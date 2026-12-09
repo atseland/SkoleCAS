@@ -38,11 +38,8 @@ describe("SkoleCAS i nettleseren", () => {
     );
     for (const o of all) assert.ok((await t.drawn(o.id)).length > 0, o.text);
     assert.equal(await t.page.locator(".cas-row").count(), 4);
-
-    // CAS godtar `g(x) = Q(x)` med Q som ukjent funksjon; feilen kommer når raden skal tegnes.
-    const row = await t.casType("g(x) = Q(x)");
-    await t.casEye(row).click();
-    await t.casError(row).getByText("Ukjent funksjon «Q».").waitFor();
+    // «Ukjent funksjon «Q».» for `g(x) = Q(x)` fantes bare i Utforsk: CAS godtar Q som en ukjent
+    // funksjon og gir ingen feil, heller ikke fra øyet. Feil i inntastingen dekkes i layout-ux.
   });
 
   // Venter på glider-raden (docs/en-flate.md, brukerens valg 2026-12-09): glidere fra «Lag glidere»
