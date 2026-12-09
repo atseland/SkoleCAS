@@ -128,17 +128,19 @@ async function tabs(box, name) {
 }
 
 export const SCENARIOS = {
-  Graf: async (name) => {
+  // CAS-flaten med figurer (før: Graf og Geometri, som er fjernet).
+  "CAS med figur": async (name) => {
     await seed();
-    await t.page.locator("[data-row]").nth(2).focus();
+    await t.typeAll("f(x) = x^2 - 2", "A = (1, 1)");
+    await t.casField(2).focus();
     await check(name);
     const field = t.field();
     await field.fill("h(x) = Q(x)");
     await submit(field);
-    await t.page.getByRole("alert").first().waitFor();
+    await t.inputError().waitFor();
     await check(`${name}, feilmelding`);
   },
-  Geometri: async (name) => {
+  Verktøy: async (name) => {
     await seed();
     await t.show("Verktøy");
     await t.tool("Linjestykke");
@@ -218,12 +220,13 @@ export const SCENARIOS = {
     await check(name);
   },
   "Meny, forslag og fullføring": async (name) => {
-    await seed(["f(x) = x^2"]);
+    await t.type("f(x) = x^2");
     await t.page.getByRole("button", { name: /^Arkiv:/ }).click();
     await t.page.getByRole("menu").waitFor();
     await check(`${name}: arkivmeny`);
     await t.page.keyboard.press("Escape");
-    await t.page.getByRole("button", { name: /^Meny for/ }).first().click();
+    // Radmenyen er «Flere» under CAS-raden.
+    await t.casMenu(1);
     await check(`${name}: radmeny`);
     await t.page.keyboard.press("Escape");
     const field = t.field();
@@ -240,11 +243,8 @@ export const SCENARIOS = {
     await tabs(t.dialog("Innstillinger"), name);
   },
   "Dialog egenskaper": async (name) => {
-    await seed(["a = 2", "A = (1, 2)"]);
-    const { text } = await t.named("a");
-    await t.page.getByRole("button", { name: `Meny for ${text}` }).click();
-    await t.page.getByRole("menuitem", { name: "Egenskaper …" }).click();
-    await tabs(t.properties(), name);
+    await t.typeAll("a = 2", "A = (1, 2)");
+    await tabs(await t.casProperties(1), name);
   },
   "Dialog hjelp": async (name) => {
     await t.menu("Hjelp og hurtigtaster", { exact: false });
@@ -305,17 +305,11 @@ export const SCENARIOS = {
     await t.dialog("Substituer").waitFor();
     await check(name);
   },
-  // Beskjed med «Angre», merknadene om CAS og tomme grafer, og feil ved feltet.
+  // Lappene i CAS og feil ved feltet. Beskjeden med «Angre» etter sletting og merknaden «Definert i
+  // CAS, men ikke vist her» fantes bare i Utforsk (Graf), som er fjernet.
   "Beskjeder og merknader": async (name) => {
     await t.rpc("cas_eval", { row: 1, text: "p(x) := x^2", mode: "exact" });
-    // En funksjon fra CAS tegnes med en gang; skjult står den bare i CAS, og merknaden vises.
-    await t.rpc("cas_show", { row: 1, shown: false });
-    await seed(["A = (0, 0)", "B = (2, 0)", "s = Linjestykke(A, B)", "h(x) = 1/0"]);
-    await t.page.getByRole("button", { name: /^Meny for A =/ }).click();
-    await t.page.getByRole("menuitem", { name: /^Slett [A-Za-z]$/ }).click();
-    await t.page.locator(".toasts").getByRole("button", { name: "Angre" }).waitFor();
-    await t.page.locator(".cas-only").waitFor();
-    await check(`${name}: algebra`);
+    await reload();
     await t.app("CAS");
     await t.page.locator(".cas-tag", { hasText: "Definisjon" }).waitFor();
     await check(`${name}: CAS`);

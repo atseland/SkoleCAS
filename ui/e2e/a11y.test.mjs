@@ -49,13 +49,13 @@ async function openList() {
 
 function keyboardTests() {
   it("har en hopplenke til inntastingen som første stopp", async () => {
-    // En side som nettopp er åpnet: harnessen har klikket på Graf, og Tab ville fortsatt derfra.
+    // En side som nettopp er åpnet: harnessen har klikket på CAS, og Tab ville fortsatt derfra.
     await t.reload();
     await press(TAB);
     await focusIs(/^Hopp til inntastingen$/, "hopplenken");
     assert.ok((await t.page.locator(".skip-link").boundingBox()).y >= 0, "synlig med fokus");
     await press("Enter");
-    await focusIs(/^Inntasting$/, "inntastingsfeltet");
+    await focusIs(/^CAS-inntasting for rad 1$/, "inntastingsfeltet");
   });
 
   it("flytter et punkt med tastaturet fra objektlisten, med rutesteg og finsteg", async () => {
@@ -166,7 +166,7 @@ function keyboardTests() {
     await focusIs(/^Arkiv:/, "fokus tilbake");
   });
 
-  for (const app of ["Graf", "Geometri", "CAS", "Sannsynlighet", "Kalkulator", "3D"]) {
+  for (const app of ["CAS", "Sannsynlighet", "Kalkulator", "3D"]) {
     it(`har synlig fokus og ingen tastaturfeller i ${app}`, async () => {
       await seed(["f(x) = x^2", "A = (1, 1)", "a = 2"]);
       await t.app(app);
@@ -205,15 +205,15 @@ function keyboardTests() {
       .getByRole("math", { name: /f av x er lik x i andre minus brøk: teller 1, nevner 2/ })
       .first()
       .waitFor();
-    assert.ok((await t.page.locator("[data-row] .math math").count()) > 0, "MathML finnes");
+    assert.ok((await t.page.locator(".cas-row math").count()) > 0, "MathML finnes");
     await announced(/Lagt til: Funksjonen f av x/);
     const description = t.page.locator("#graphics-description");
     await t.until(async () => /Grafikkfeltet viser x fra .* 1 objekt/.test(await description.textContent()), "oppsummeringen");
-    await t.app("CAS");
-    const field = t.page.getByRole("combobox", { name: "CAS-inntasting for rad 1" });
+    // Rad 1 er funksjonen; regnestykket står på rad 2.
+    const field = t.page.getByRole("combobox", { name: "CAS-inntasting for rad 2" });
     await field.fill("sqrt(8)");
     await submit(field);
-    await announced(/Rad 1: 2 ganger kvadratroten av 2|Rad 1: 2 kvadratroten av 2/);
+    await announced(/Rad 2: 2 ganger kvadratroten av 2|Rad 2: 2 kvadratroten av 2/);
   });
 }
 
@@ -301,7 +301,7 @@ function visualTests() {
         return found;
       });
     const wrong = [];
-    for (const name of ["Graf", "Geometri", "3D", "CAS", "Sannsynlighet", "Kalkulator", "Regneark", "Verditabell", "Dialog innstillinger", "Dialog egenskaper"]) {
+    for (const name of ["CAS med figur", "Verktøy", "3D", "CAS", "Sannsynlighet", "Kalkulator", "Regneark", "Verditabell", "Dialog innstillinger", "Dialog egenskaper"]) {
       await t.reset();
       const keep = recorded.sizes;
       await SCENARIOS[name](`mål: ${name}`);
@@ -315,7 +315,7 @@ function visualTests() {
     it(`taper ikke innhold ved ${width} × ${height} (forstørret visning)`, async () => {
       await t.page.setViewportSize({ width, height });
       await seed(["f(x) = x^2 - 3", "A = (1, 2)"]);
-      for (const name of ["Graf", "Geometri", "CAS", "Sannsynlighet", "Kalkulator", "3D"]) {
+      for (const name of ["CAS", "Sannsynlighet", "Kalkulator", "3D"]) {
         await t.app(name);
         const over = await t.page.evaluate(
           () => document.scrollingElement.scrollWidth - window.innerWidth,

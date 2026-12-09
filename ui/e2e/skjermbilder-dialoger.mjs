@@ -71,7 +71,7 @@ try {
     await t.closed(box);
   }
 
-  // Matematisk tastatur i Graf og Kalkulator.
+  // Matematisk tastatur i CAS (bildet heter fortsatt TastaturGraf) og Kalkulator.
   if (want("TastaturGraf") || want("TastaturKalkulator")) {
     await t.show("CAS");
     await t.page.getByRole("button", { name: /Matematisk tastatur/ }).first().click();
@@ -93,7 +93,8 @@ try {
 
   // Gi nytt navn.
   if (want("GiNyttNavn")) {
-    await t.page.getByRole("button", { name: /^Meny for/ }).first().click();
+    // Radmenyen er «Flere» under CAS-raden til f.
+    await t.casMenu(1);
     await shot("Hoyreklikk");
     await t.page.getByRole("menuitem", { name: "Gi nytt navn …" }).click();
     await shot("GiNyttNavn");

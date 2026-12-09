@@ -2,7 +2,7 @@
 // docs/design/referanse/. Kjøres med
 //   pnpm -C ui build && (cd ui && node e2e/skjermbilder.mjs [mappe])
 // Standardmappen er ui/e2e/.skjermbilder/ (ligger i .gitignore). Filnavn: <app>-<lys|mork>.png.
-// Eksempelinnhold: to funksjoner i Graf og noen rader i CAS; de andre områdene vises som de starter.
+// Eksempelinnhold: to funksjoner og noen regnerader i CAS; de andre områdene vises som de starter.
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,7 +33,8 @@ try {
   await t.type("g(x) = sin(x)");
   if (names.includes("CAS")) {
     await t.app("CAS");
-    for (const [row, text] of [[1, "f(x) := x^3 - 3x"], [2, "Derivert(f)"], [3, "Løs(f(x) = 0)"]]) {
+    // Rad 1 og 2 er f og g over.
+    for (const [row, text] of [[3, "h(x) := x^3 - 3x"], [4, "Derivert(h)"], [5, "Løs(h(x) = 0)"]]) {
       const field = t.page.getByRole("combobox", { name: new RegExp(`CAS-inntasting for rad ${row}$`) });
       await field.fill(text);
       await t.idle();
@@ -62,7 +63,7 @@ try {
       console.log(path);
     }
   }
-  // Visning-menyen åpen over Graf.
+  // Visning-menyen åpen over CAS.
   await t.emulateMedia({ colorScheme: "light" });
   await t.show("CAS");
   await t.press(t.page.getByRole("button", { name: "Visning", exact: true }));
@@ -81,23 +82,20 @@ try {
     await t.page.getByRole("combobox", { name: /CAS-inntasting for rad 2$/ }).focus();
     await shot("cas-aktiv-lys");
   }
-  // Analyser-menyen og Verditabell på en funksjon i Graf.
+  // Menyen «Flere» (med analysene) og Verditabell på funksjonen f på rad 1.
   await t.show("CAS");
-  const row = t.page.getByRole("listitem", { name: /^Objekt f\(x\)/ });
-  await row.click({ position: { x: 5, y: 5 } });
-  await t.press(row.locator("[data-analyze]"));
+  await t.casMenu(1);
   await shot("analyser-lys");
   await t.page.keyboard.press("Escape");
   await t.show("Verditabell");
   await shot("verditabell-lys");
-  await t.show("Utforsk");
-  // Egenskaper som visning i Utforsk.
-  await t.analyse("f", "Egenskaper …");
-  await t.properties().waitFor();
+  await t.show("CAS");
+  // Egenskaper som visning i CAS-panelet.
+  await t.casProperties(1);
   await shot("egenskaper-lys");
   await t.properties().getByRole("button", { name: "Ferdig" }).click();
 
-  // Geometri: trekant med omsirkel, aktivt verktøy, variantmeny, Alle verktøy og Steg for steg.
+  // Verktøyene: trekant med omsirkel, aktivt verktøy, variantmeny, Alle verktøy og Steg for steg.
   await t.reset();
   await t.show("Verktøy");
   await t.typeAll(
@@ -120,7 +118,7 @@ try {
   await t.tool("Mangekant");
   await t.show("Steg for steg");
   await shot("geometri-steg-lys");
-  await t.press(t.page.getByRole("button", { name: "Tilbake til Utforsk", exact: true }));
+  await t.press(t.page.getByRole("button", { name: "Tilbake til CAS", exact: true }));
 
   // 3D: kule, flate og kube.
   await t.app("3D");

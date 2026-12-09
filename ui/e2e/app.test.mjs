@@ -19,6 +19,9 @@ describe("SkoleCAS i nettleseren", () => {
     assert.deepEqual(t.errors, [], "feil i konsollen");
   });
 
+  /** Feilkortet under CAS-inntastingen nederst (der knappen som lager glidere står). */
+  const composerError = () => t.page.locator('#panel-cas .komponist [id^="cas-error-"]');
+
   const summary = async () =>
     (await t.objects()).map((o) => [o.name, o.kind, o.text, o.decimalValue?.text, o.visible]);
 
@@ -34,12 +37,12 @@ describe("SkoleCAS i nettleseren", () => {
       ["function", "equation", "conic", "curve"],
     );
     for (const o of all) assert.ok((await t.drawn(o.id)).length > 0, o.text);
-    assert.equal(await t.page.locator("[data-row]").count(), 4);
+    assert.equal(await t.page.locator(".cas-row").count(), 4);
 
     const field = t.field();
     await field.fill("g(x) = Q(x)");
     await field.press("Enter");
-    await t.page.getByRole("alert").getByText("Ukjent funksjon «Q».").waitFor();
+    await t.inputError().and(t.page.getByText("Ukjent funksjon «Q».")).waitFor();
   });
 
   it("lager glidere for frie parametre, og grafen følger dem", async () => {
@@ -61,7 +64,7 @@ describe("SkoleCAS i nettleseren", () => {
     await t.idle();
     // Uten feil gjør Skift+Enter det Enter gjør: inntastingen avvises, ingenting lages.
     await field.press("Shift+Enter");
-    const alert = t.page.locator("#algebra-error");
+    const alert = composerError();
     await alert.getByText("a, b er ikke definert.").waitFor();
     // Teksten blir stående, og ingenting er laget.
     assert.equal(await field.inputValue(), "f(x) = a x^2 + b");
@@ -90,7 +93,7 @@ describe("SkoleCAS i nettleseren", () => {
     await field.fill("f(x) = a x^2 + b");
     await t.idle();
     await field.press("Enter");
-    const alert = t.page.locator("#algebra-error");
+    const alert = composerError();
     await alert.getByText("a, b er ikke definert.").waitFor();
     await field.press("Shift+Tab");
     const button = alert.getByRole("button", { name: "Lag glidere a, b" });
@@ -105,7 +108,7 @@ describe("SkoleCAS i nettleseren", () => {
     await field.fill("f(x) = a x");
     await t.idle();
     await field.press("Enter");
-    const alert = t.page.locator("#algebra-error");
+    const alert = composerError();
     await alert.getByText("a er ikke definert.").waitFor();
     // Feilen gjaldt teksten slik den stod; endres den, er knappen borte, og tasten er vanlig Enter.
     await field.fill("f(x) = a x + b");
@@ -118,9 +121,8 @@ describe("SkoleCAS i nettleseren", () => {
     await t.until(async () => (await t.objects()).length === 3, "begge gliderne");
   });
 
-  it("lager glidere med knappen også i Geometri", async () => {
+  it("lager glidere med knappen også når verktøyene er valgt", async () => {
     await t.show("Verktøy");
-    // Utforsk står alltid framme i Geometri.
     const label = await t.typeWithSliders("g(x) = c x + d");
     assert.equal(label, "Lag glidere c, d");
     assert.deepEqual((await t.objects()).map((o) => o.name), ["g", "c", "d"]);
@@ -128,8 +130,8 @@ describe("SkoleCAS i nettleseren", () => {
 
   it("avviser en redefinisjon som trenger glidere, og lar raden stå", async () => {
     await t.type("f(x) = x^2");
-    await t.press(t.page.locator("[data-row] .definition"));
-    const edit = t.page.getByRole("combobox", { name: "Rediger definisjonen" });
+    // I CAS redigeres raden i sitt eget felt.
+    const edit = t.casField(1);
     await edit.fill("f(x) = a x^2");
     await edit.press("Enter");
     const button = t.page.getByRole("button", { name: "Lag glider a" });
@@ -144,8 +146,7 @@ describe("SkoleCAS i nettleseren", () => {
 
   it("lager glidere med Skift+Enter når en rad redigeres", async () => {
     await t.type("f(x) = x^2");
-    await t.press(t.page.locator("[data-row] .definition"));
-    const edit = t.page.getByRole("combobox", { name: "Rediger definisjonen" });
+    const edit = t.casField(1);
     await edit.fill("f(x) = a x^2 + b");
     // Uten feil er Skift+Enter vanlig Enter.
     await edit.press("Shift+Enter");
@@ -279,7 +280,7 @@ describe("SkoleCAS i nettleseren", () => {
     await t.page.keyboard.press("Control+o");
     await t.until(async () => (await t.objects()).length === before.length, "åpningen");
     assert.deepEqual(await summary(), before);
-    await t.page.locator("[data-row]").nth(before.length - 1).waitFor();
+    await t.page.locator(".cas-row").nth(before.length - 1).waitFor();
 
     // Nylig brukte filer kan åpnes fra menyen, med spørsmål når noe ville gått tapt.
     await t.type("q = 7");
@@ -320,7 +321,7 @@ describe("SkoleCAS i nettleseren", () => {
     assert.ok(await ask.isVisible());
     await ask.getByRole("button", { name: "Gjenopprett" }).click();
     await t.until(async () => (await t.objects()).length === 2, "gjenopprettingen");
-    await t.page.locator("[data-row]").nth(1).waitFor();
+    await t.page.locator(".cas-row").first().waitFor();
     assert.equal((await t.rpc("document_state")).dirty, true);
   });
 
@@ -340,8 +341,6 @@ describe("SkoleCAS i nettleseren", () => {
       await t.reset({ start: null });
       assert.deepEqual(await apps().allTextContents(), [
         "CAS",
-        "Graf",
-        "Geometri",
         "3D",
         "Regneark",
         "Python",
@@ -352,23 +351,24 @@ describe("SkoleCAS i nettleseren", () => {
       await t.page.getByRole("combobox", { name: "CAS-inntasting for rad 1" }).waitFor();
     });
 
-    it("gir CAS ved «Nytt», men åpner et dokument lagret i Graf i Graf", async () => {
+    // Før: lagret i Graf og åpnet i Graf. Graf er fjernet, så 3D er delappen dokumentet lagres i.
+    it("gir CAS ved «Nytt», men åpner et dokument lagret i 3D i 3D", async () => {
       await t.type("a = 1");
-      assert.equal(await current(), "Graf");
-      await t.rpc("test_set_dialog_path", { name: "graf.skcas" });
+      await t.app("3D");
+      assert.equal(await current(), "3D");
+      await t.rpc("test_set_dialog_path", { name: "rom.skcas" });
       assert.deepEqual(await t.rpc("save", { saveAs: true }), { done: true });
       await newDocument();
       await t.until(async () => (await current()) === "CAS", "CAS etter «Nytt»");
-      // «Nytt» gjelder også fra de andre delappene.
-      await t.show("Verktøy");
-      await newDocument();
-      await t.until(async () => (await current()) === "CAS", "CAS etter «Nytt» fra Geometri");
       await t.page.keyboard.press("Control+o");
-      await t.until(async () => (await current()) === "Graf", "Graf, slik dokumentet ble lagret");
+      await t.until(async () => (await current()) === "3D", "3D, slik dokumentet ble lagret");
       await t.until(() => t.named("a"), "objektet i dokumentet");
     });
 
-    it("heter «Utforsk» på bokmål og nynorsk og «Explore» på engelsk", async () => {
+    it("heter «Utforsk» på bokmål og nynorsk og «Explore» på engelsk (bare i 3D)", async () => {
+      await t.app("3D");
+      await t.page.locator(".space[data-quality]").waitFor();
+      await t.show("Utforsk");
       const title = () => t.page.locator(".panel-algebra .panelhode h2");
       assert.equal(await title().textContent(), "Utforsk");
       for (const [id, name] of [
