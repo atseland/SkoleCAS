@@ -185,9 +185,10 @@ impl Session {
     pub(crate) fn follow_points(&mut self) {
         let mut rows = document::rows(&self.construction);
         let Some(first) = cas_rows::follow_points(&self.construction, &mut rows) else { return };
-        // Grafene under den endrede raden er laget av teksten den ga (R-c, M2).
+        // Grafene som bruker svaret på den endrede raden (`$n`), er laget av teksten den ga
+        // (R-c, M2). De andre binder seg til objektet og følger det selv.
         let _ = self.change_rows(rows, |c, rows| {
-            cas_rows::sync(c, rows, first + 1);
+            cas_rows::sync_references(c, rows, first + 1);
             Ok(())
         });
     }

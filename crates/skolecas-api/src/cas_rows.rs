@@ -1749,7 +1749,21 @@ pub(crate) fn set_shown(
 /// Oppdater objektene til radene fra og med rad `from` (fra 1) etter at radene er endret. Gir en
 /// rad ikke lenger noe gyldig objekt, beholdes objektet slik det var.
 pub(crate) fn sync(c: &mut Construction, rows: &mut [Row], from: usize) {
+    sync_where(c, rows, from, |_| true);
+}
+
+/// Som [`sync`], men bare for radene som viser til svaret på en annen rad (`$n`): de andre binder
+/// seg til objektene og følger dem selv. Til glider- og punktdrag, som skjer mange ganger i
+/// sekundet (M2).
+pub(crate) fn sync_references(c: &mut Construction, rows: &mut [Row], from: usize) {
+    sync_where(c, rows, from, |r| r.input.contains('$'));
+}
+
+fn sync_where(c: &mut Construction, rows: &mut [Row], from: usize, only: impl Fn(&Row) -> bool) {
     for row in from.max(1)..=rows.len() {
+        if !only(&rows[row - 1]) {
+            continue;
+        }
         let Some(id) = rows[row - 1].graphics else { continue };
         if c.get(id).is_none() {
             // Objektet er slettet utenfor raden.
@@ -2128,6 +2142,63 @@ fn made_by_text(c: &mut Construction, input: &str) -> Vec<(ObjectKind, String)> 
     made
 }
 
+/// Er `created[i]` et punkt et senere objekt fra samme handling bygger på?
+fn part_of_later(c: &Construction, created: &[ObjectId], i: usize) -> bool {
+    let id = created[i];
+    c.get(id).is_some_and(|o| o.kind == ObjectKind::Point)
+        && !is_free_point(c, id)
+        && created[i + 1..].iter().filter_map(|l| c.get(*l)).any(|l| l.parents().contains(&id))
+}
+
+/// Punktene `main` er bygget på, og som bare er en del av det (endepunktet til et linjestykke med
+/// fast lengde), settes inn i definisjonen: `Linjestykke(A, PunktIAvstand(A, 3, 0))`. Raden kan da
+/// skrives uten dem, og de kan slettes uten å ta `main` med seg (M7).
+fn inline_parts(
+    c: &mut Construction,
+    main: ObjectId,
+    created: &[ObjectId],
+) -> Result<(), GeoError> {
+    let parts: BTreeMap<String, Expr> = created
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| part_of_later(c, created, *i))
+        .filter(|(_, id)| c.get(main).is_some_and(|o| o.parents().contains(id)))
+        .filter_map(|(_, id)| {
+            let name = c.get(*id)?.name.clone();
+            let expr = c.definition_expr(*id).ok()?;
+            let value = value_of(&expr, &name).unwrap_or(&expr).clone();
+            Some((name, value))
+        })
+        .collect();
+    if parts.is_empty() {
+        return Ok(());
+    }
+    let expr = c.definition_expr(main)?;
+    let inlined = rewrite(&expr, &|e| match e {
+        Expr::Symbol(name) => parts.get(name).cloned(),
+        _ => None,
+    });
+    c.edit_input(main, inlined)
+}
+
+/// Verktøyet ga flere løsninger av samme kall (`Skjæring(c, f, 1)` og `Skjæring(c, f, 2)`): raden
+/// skrives uten indeksen (`E := Skjæring(c, f)`), så den lager og eier begge (M3). `None` når
+/// `main` er alene om kallet.
+fn all_solutions_row(c: &Construction, main: ObjectId, created: &[ObjectId]) -> Option<String> {
+    let name = c.get(main)?.name.clone();
+    let expr = c.definition_expr(main).ok()?;
+    let Expr::Call { name: command, args } = value_of(&expr, &name)? else { return None };
+    let (Expr::Number(_), rest) = args.split_last()? else { return None };
+    let sibling = created.iter().filter(|id| **id != main).any(|id| {
+        let Some(object) = c.get(*id) else { return false };
+        let Ok(other) = c.definition_expr(*id) else { return false };
+        matches!(value_of(&other, &object.name),
+            Some(Expr::Call { name: n, args: a })
+                if n == command && matches!(a.split_last(), Some((Expr::Number(_), r)) if r == rest))
+    });
+    sibling.then(|| row_input(&name, None, &Expr::call(command.clone(), rest.to_vec())))
+}
+
 pub(crate) fn adopt(
     c: &mut Construction,
     rows: &mut Vec<Row>,
@@ -2135,9 +2206,15 @@ pub(crate) fn adopt(
     decimals: u8,
     keep_all: bool,
 ) -> Result<Vec<ObjectId>, GeoError> {
-    let Some(&main) = created.iter().find(|id| !is_free_point(c, **id)).or(created.last()) else {
-        return Ok(Vec::new());
-    };
+    // Et punkt verktøyet laget som et senere objekt bygger på (endepunktet til et linjestykke med
+    // fast lengde), er en del av det objektet, ikke raden (M7).
+    let main = created
+        .iter()
+        .enumerate()
+        .find(|(i, id)| !is_free_point(c, **id) && !part_of_later(c, created, *i))
+        .map(|(_, id)| *id)
+        .or(created.last().copied());
+    let Some(main) = main else { return Ok(Vec::new()) };
     let scale = 10f64.powi(decimals.into());
     // `+ 0.0` gjør -0 til 0.
     let round = |v: f64| (v * scale).round() / scale + 0.0;
@@ -2147,7 +2224,8 @@ pub(crate) fn adopt(
         }
     }
     round_parameter(c, main, 0.5 / scale);
-    let input = object_row_input(c, main)?;
+    inline_parts(c, main, created)?;
+    let input = all_solutions_row(c, main, created).map_or_else(|| object_row_input(c, main), Ok)?;
     // Raden skal lage det samme som teksten: det verktøyet laget i tillegg, står bare når teksten
     // også lager det (sidene i en mangekant, hjørnene til en regulær mangekant og et bilde).
     // Med `keep_all` (et eget verktøy) står resten også, og får egne rader etterpå.

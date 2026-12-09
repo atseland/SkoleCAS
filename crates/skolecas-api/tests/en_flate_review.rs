@@ -106,3 +106,46 @@ fn m6_a_row_without_a_name_follows_its_dragged_point() {
     assert!(s.move_point(point, 3.0, 4.0, 0.01, None));
     assert_eq!(inputs(&s), ["(3, 4)"]);
 }
+
+fn tool(s: &mut Session, tool: &str, at: &[(f64, f64)]) -> skolecas_api::ToolResult {
+    let mut last = None;
+    for &(x, y) in at {
+        last = Some(s.tool_click(&skolecas_api::ToolClick {
+            app: "cas".into(),
+            tool: tool.into(),
+            view: "graphics".into(),
+            x,
+            y,
+            units_per_px: 0.02,
+            object: None,
+            x_range: Some([-10.0, 10.0]),
+        }));
+    }
+    last.expect("klikk")
+}
+
+#[test]
+fn m3_intersection_of_circle_and_secant_gives_one_row_with_both_points() {
+    let mut s = Session::new();
+    tool(&mut s, "circle", &[(0.0, 0.0), (4.0, 0.0)]);
+    tool(&mut s, "line", &[(-5.0, 1.0), (5.0, 1.0)]);
+    let before = names(&s).len();
+    tool(&mut s, "intersect", &[(0.0, -4.0), (-2.0, 1.0)]);
+    assert_eq!(names(&s).len(), before + 2, "begge punktene står");
+    assert_eq!(inputs(&s).last().unwrap(), "E := Skjæring(c, f)", "{:?}", inputs(&s));
+    // Raden eier begge punktene: sletting tar dem med.
+    assert!(s.cas_delete(3));
+    assert_eq!(names(&s).len(), before);
+}
+
+#[test]
+fn m7_fixed_length_segment_row_represents_the_segment() {
+    let mut s = Session::new();
+    tool(&mut s, "segmentFixed", &[(0.0, 0.0)]);
+    s.tool_value("3");
+    let rows = s.cas_rows();
+    assert_eq!(rows.len(), 1, "{:?}", inputs(&s));
+    let shown = s.construction().get(skolecas_geo::ObjectId(rows[0].object.expect("objekt"))).unwrap();
+    assert_eq!(shown.kind, skolecas_geo::ObjectKind::Segment, "{:?}", inputs(&s));
+    assert!(inputs(&s)[0].contains("Linjestykke"), "{:?}", inputs(&s));
+}
