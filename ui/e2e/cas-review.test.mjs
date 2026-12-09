@@ -115,6 +115,67 @@ describe("CAS-flaten: funn fra reviewen", () => {
     await t.until(async () => (await composer.inputValue()) === "5 + Integral(f; ", "utkastet med malen");
   });
 
+  /** Hold svarene på `suggestions` tilbake til `release()` kalles; `only` velger hvilke id-er. */
+  async function holdSuggestions(only = () => true) {
+    let release;
+    const gate = new Promise((done) => (release = done));
+    await t.page.route("**/rpc", async (route) => {
+      const call = JSON.parse(route.request().postData());
+      if (call.command === "suggestions" && only(call.args ?? call)) await gate;
+      await route.continue();
+    });
+    return release;
+  }
+
+  /** Åpne «Flere» på rad `row` uten å vente på at grensesnittet er ledig (t.casMenu gjør det). */
+  async function openMenu(row) {
+    await t.casField(row).focus();
+    await t.page
+      .getByRole("group", { name: `Neste steg for rad ${row}`, exact: true })
+      .getByRole("button", { name: "Flere", exact: true })
+      .click();
+    const menu = t.page.getByRole("menu", { name: "Flere", exact: true });
+    await menu.waitFor();
+    return menu;
+  }
+
+  // U9: forslagene til en annen funksjon vises ikke under denne.
+  it("U9: menyen til g viser ikke forslagene til f mens svaret for g ventes", async () => {
+    await t.casType("f(x) := x^2 - 1");
+    const second = await t.casType("g(x) := x + 5");
+    await t.until(async () => (await functions()).length === 2, "begge vises");
+    await t.idle();
+    const gId = (await t.named("g")).id;
+    const first = await openMenu(1);
+    await first.getByRole("menuitem", { name: "Nullpunkter" }).waitFor();
+    await t.page.keyboard.press("Escape");
+    await first.waitFor({ state: "detached" });
+    const release = await holdSuggestions((args) => args.id === gId);
+    const menu = await openMenu(second);
+    await menu.getByRole("menuitem", { name: "Integral …" }).waitFor();
+    assert.equal(await menu.getByRole("menuitem", { name: "Nullpunkter" }).count(), 0, "forslagene til f vises under g");
+    release();
+    await menu.getByRole("menuitem", { name: "Nullpunkter" }).waitFor();
+    await t.page.keyboard.press("Escape");
+  });
+
+  // U8: fokus i menyen følger valget, ikke plassen, når forslagene settes inn foran.
+  it("U8: fokus blir på valget når forslagene kommer etter at menyen er åpnet", async () => {
+    const row = await t.casType("f(x) := x^2 - 1");
+    await t.until(async () => (await functions()).length === 1, "funksjonen vises");
+    await t.idle();
+    const release = await holdSuggestions();
+    const menu = await openMenu(row);
+    const focused = () => t.page.evaluate(() => document.activeElement?.textContent?.trim());
+    // Forslagene settes inn foran disse valgene når de kommer.
+    await menu.getByRole("menuitem", { name: "Integral …" }).focus();
+    release();
+    await menu.getByRole("menuitem", { name: "Nullpunkter" }).waitFor();
+    await t.idle();
+    assert.equal(await focused(), "Integral …", "fokus flyttet seg til et annet valg");
+    await t.page.keyboard.press("Escape");
+  });
+
   it("U1: utkastet følger raden også når gliderne angres", async () => {
     await t.casType("f(x) := a x");
     await t.casType("2 + 2");

@@ -129,10 +129,18 @@ export function useCasRowExtras(ctx: CasCtx) {
     const found = at && isFunction(casRows()[at.row - 1]);
     return found ? `${found.id} ${calmRevision()}` : false;
   });
-  const [suggestions] = createResource(asked, (key) =>
-    api.suggestions(Number(key.split(" ")[0])).catch((reason) => (fail(reason), [])),
-  );
-  suggestionsOpen = () => suggestions.latest;
+  // Svaret husker funksjonen det gjelder: `latest` er også svaret på en tidligere forespørsel, og
+  // det må ikke vises (eller klikkes) under en annen funksjon (U9).
+  const [suggestions] = createResource(asked, async (key) => {
+    const id = Number(key.split(" ")[0]);
+    return { id, list: await api.suggestions(id).catch((reason) => (fail(reason), [] as Suggestion[])) };
+  });
+  suggestionsOpen = () => {
+    const at = ctx.more();
+    const found = at && isFunction(casRows()[at.row - 1]);
+    const answer = suggestions.latest;
+    return found && answer?.id === found.id ? answer.list : undefined;
+  };
 }
 
 /**
