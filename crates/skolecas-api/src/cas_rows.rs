@@ -1575,21 +1575,31 @@ pub(crate) fn adopt(
     Ok(kept)
 }
 
-/// Radene som viser et fritt punkt skrevet som tallpar, får koordinatene punktet har nå. `true`
-/// når en rad er endret.
+/// Radene som viser et fritt punkt eller en glider, får verdien objektet har nå, så radene etter
+/// regnes med den. `true` når en rad er endret.
 pub(crate) fn follow_points(c: &Construction, rows: &mut [Row]) -> bool {
     let mut changed = false;
     for row in rows.iter_mut() {
         let Some(object) = row.object(c) else { continue };
         let name = object.name.as_str();
-        let Built::FreePoint { x, y } = object.definition else { continue };
+        let now = match object.definition {
+            Built::FreePoint { x, y } => vec![x, y],
+            _ if object.slider.is_some() => match object.value.as_number() {
+                Some(v) => vec![v],
+                None => continue,
+            },
+            _ => continue,
+        };
         let Ok(written) = skolecas_expr::parse(&row.input) else { continue };
-        let Some(Expr::Tuple(items)) = value_of(&written, name) else { continue };
+        let Some(value) = value_of(&written, name) else { continue };
+        let items = match value {
+            Expr::Tuple(items) => items.clone(),
+            other => vec![other.clone()],
+        };
         let at = |e: &Expr| skolecas_expr::eval_f64(e, &skolecas_expr::EmptyEnv).ok();
-        if let [a, b] = items.as_slice()
-            && at(a) == Some(x)
-            && at(b) == Some(y)
-        {
+        let same =
+            |e: &Expr, v: f64| at(e).is_some_and(|w| (w - v).abs() <= 1e-12 * v.abs().max(1.0));
+        if items.len() == now.len() && items.iter().zip(&now).all(|(e, &v)| same(e, v)) {
             continue;
         }
         if let Ok(text) = object_row_input(c, object.id) {

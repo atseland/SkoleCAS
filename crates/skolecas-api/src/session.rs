@@ -341,6 +341,9 @@ impl Session {
         self.continue_gesture(gesture.map(|g| (id, g)));
         self.record_traces();
         let moved = self.construction.set_number(ObjectId(id), value).is_ok();
+        if moved {
+            self.follow_points();
+        }
         self.record_traces();
         moved
     }

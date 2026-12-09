@@ -231,6 +231,18 @@ fn dragging_a_free_point_updates_the_text() {
 }
 
 #[test]
+fn dragging_a_slider_updates_the_text_and_the_rows_after() {
+    let mut s = Session::new();
+    s.cas_eval(1, "a := 2", CasMode::Exact);
+    assert!(matches!(s.cas_show(1, true), CasResult::Ok { .. }));
+    s.cas_eval(2, "a^2", CasMode::Exact);
+    assert_eq!(answer(&s.cas_rows()[1]).as_deref(), Some("4"));
+    assert!(s.set_slider(id(&s, "a"), 3.0, Some(1)));
+    assert_eq!(inputs(&s), ["a := 3", "a^2"]);
+    assert_eq!(answer(&s.cas_rows()[1]).as_deref(), Some("9"));
+}
+
+#[test]
 fn the_geometry_app_makes_no_rows() {
     let mut s = Session::new();
     for (x, y) in [(0.0, 0.0), (4.0, 0.0), (1.0, 3.0), (0.0, 0.0)] {

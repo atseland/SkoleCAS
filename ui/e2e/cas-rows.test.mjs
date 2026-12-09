@@ -34,20 +34,16 @@ describe("CAS-radene eier objektene sine", () => {
     await t.until(async () => (await t.named("a")).text === "a = 3", "objektet følger glideren");
   });
 
-  it(
-    "regner radene som bruker glideren på nytt når den dras",
-    { todo: "set_slider oppdaterer ikke CAS-radene (motoren, meldt til 0M)" },
-    async () => {
-      const row = await t.casType("a := 2");
-      await t.casShow(row);
-      const slider = t.casLine(row).getByRole("slider", { name: "Glider a" });
-      await slider.waitFor();
-      await t.casType("a^2");
-      await expect(["a = 2", "4"], "før glideren dras");
-      await slider.fill("3");
-      await expect(["a = 3", "9"], "etter glideren");
-    },
-  );
+  it("regner radene som bruker glideren på nytt når den dras", async () => {
+    const row = await t.casType("a := 2");
+    await t.casShow(row);
+    const slider = t.casLine(row).getByRole("slider", { name: "Glider a" });
+    await slider.waitFor();
+    await t.casType("a^2");
+    await expect(["a = 2", "4"], "før glideren dras");
+    await slider.fill("3");
+    await expect(["a = 3", "9"], "etter glideren");
+  });
 
   it("åpner egenskapene til objektet fra raden og endrer strektykkelsen", async () => {
     const row = await t.casType("f(x) = x^2");
