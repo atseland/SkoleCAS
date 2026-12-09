@@ -28,6 +28,26 @@ describe("vindusbytte i den ekte appen (WKWebView)", () => {
   );
   after(() => app?.stop());
 
+  // Først, mens grafikken er framme.
+  it("aksenavnet blir stående i boksen ved vindusbytte og lagres med Enter", async () => {
+    const box = await b.$('.axis-name[data-axis="x"] button');
+    await box.waitForDisplayed();
+    await box.click();
+    const field = await b.$('.axis-name[data-axis="x"] input');
+    await field.waitForDisplayed();
+    await b.keys("tid");
+    await b.execute(() => {
+      const field = document.activeElement;
+      field.dispatchEvent(new FocusEvent("blur"));
+      window.dispatchEvent(new FocusEvent("blur"));
+      window.dispatchEvent(new FocusEvent("focus"));
+      field.dispatchEvent(new FocusEvent("focus"));
+    });
+    assert.equal(await (await b.$('.axis-name[data-axis="x"] input')).getValue(), "tid");
+    await b.keys("Enter");
+    await until("navnet lagres", async () => (await (await b.$('.axis-name[data-axis="x"] button')).getText()) === "tid");
+  });
+
   it("sannsynlighetsfeltet beholder teksten ved vindusbytte og sender inn med Enter", async () => {
     await (await tab("Sannsynlighet")).click();
     const field = await b.$("#probability-n");

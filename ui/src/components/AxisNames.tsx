@@ -9,6 +9,7 @@ import { tool } from "../layout";
 import { applySettings, docSettings } from "../prefs";
 import { toScreen, type Camera, type Size } from "../render";
 import { fail } from "../state";
+import { leftWithWindow } from "../windowFocus";
 
 type NameItem = Extract<DrawItem, { type: "text" }> & { axis: "x" | "y" };
 type Axis = NameItem["axis"];
@@ -115,7 +116,8 @@ export default function AxisNames(props: {
                           finish(axis, found().text, e.key === "Enter");
                           focusButton(axis);
                         }}
-                        onBlur={() => finish(axis, found().text, true)}
+                        // Vindusbytte lagrer ikke; navnet blir stående i boksen.
+                        onBlur={(e) => !leftWithWindow(e) && finish(axis, found().text, true)}
                       />
                     </Show>
                   </div>

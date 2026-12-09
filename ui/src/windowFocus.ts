@@ -24,10 +24,9 @@ function isTextField(target: EventTarget | null): target is TextField {
 
 /** Felt der vindusbyttet slukte `change`: teksten står i feltet, men er ikke sendt inn ennå. */
 const held = new WeakSet<EventTarget>();
-let enterAt = -Infinity;
 let releasing = false;
-/** `change` rett etter Enter er en bevisst innsending, ikke et vindusbytte. */
-const ENTER_WINDOW_MS = 300;
+/** Enter er nede: en `change` nå er en bevisst innsending, ikke et vindusbytte. */
+let enterDown = false;
 
 /** Send inn det som ble holdt tilbake, som om feltet nettopp hadde sendt `change` selv. */
 function release(field: TextField) {
@@ -51,7 +50,7 @@ export function holdChangeOnWindowSwitch(): () => void {
     const target = event.target;
     if (!isTextField(target)) return;
     if (releasing) return;
-    if (leftWithWindow(event) && event.timeStamp - enterAt > ENTER_WINDOW_MS) {
+    if (leftWithWindow(event) && !enterDown) {
       held.add(target);
       event.stopImmediatePropagation();
     } else {
@@ -60,12 +59,18 @@ export function holdChangeOnWindowSwitch(): () => void {
     }
   };
   const key = (event: KeyboardEvent) => {
-    if (event.key === "Enter") enterAt = event.timeStamp;
+    if (event.key === "Enter") enterDown = true;
   };
-  // Enter sender `change` i samme hendelsesrunde som `keydown`. Kom ingen, er det fordi verdien er
-  // lik den nettleseren sist sendte for, så det holdte slippes ved `keyup`.
+  // Enter sender `change` før `keyup`. Kom ingen, er det fordi verdien er lik den nettleseren sist
+  // sendte for, så det holdte slippes her.
   const keyup = (event: KeyboardEvent) => {
-    if (event.key === "Enter" && isTextField(event.target)) release(event.target);
+    if (event.key !== "Enter") return;
+    enterDown = false;
+    if (isTextField(event.target)) release(event.target);
+  };
+  // Mistet vinduet fokus mens Enter var nede, kommer ikke `keyup`; nytt fokus nullstiller.
+  const focus = () => {
+    enterDown = false;
   };
   // Fokus flyttet seg i appen: det holdte slippes før feltets egne `blur`-behandlere.
   const blur = (event: Event) => {
@@ -75,7 +80,9 @@ export function holdChangeOnWindowSwitch(): () => void {
   window.addEventListener("keydown", key, true);
   window.addEventListener("keyup", keyup, true);
   window.addEventListener("blur", blur, true);
+  window.addEventListener("focus", focus, true);
   return () => {
+    window.removeEventListener("focus", focus, true);
     window.removeEventListener("change", change, true);
     window.removeEventListener("keydown", key, true);
     window.removeEventListener("keyup", keyup, true);

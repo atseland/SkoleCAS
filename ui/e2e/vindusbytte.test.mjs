@@ -94,6 +94,34 @@ describe("Vindusbytte midt i inntastingen", () => {
     });
   });
 
+  describe("aksenavn i grafikken", () => {
+    const xBox = () => t.page.getByRole("button", { name: /^Navn på x-aksen: / });
+    const field = () => t.page.getByRole("textbox", { name: "Navn på x-aksen", exact: true });
+    const labels = async () => (await t.rpc("view_state")).settings.graphics.xLabel;
+
+    it("navnet blir stående i boksen og lagres med Enter, ikke av vindusbyttet", async () => {
+      await t.idle();
+      await xBox().click();
+      await field().waitFor();
+      await t.page.keyboard.type("tid");
+      await awayAndBack();
+      assert.equal(await labels(), "", "vindusbyttet lagret navnet");
+      await field().waitFor();
+      assert.equal(await field().inputValue(), "tid");
+      await t.page.keyboard.press("Enter");
+      await t.until(async () => (await labels()) === "tid", "Enter lagrer");
+    });
+
+    it("et klikk et annet sted i appen lagrer som før", async () => {
+      await t.idle();
+      await xBox().click();
+      await field().waitFor();
+      await t.page.keyboard.type("1");
+      await t.page.locator("body").click({ position: { x: 5, y: 5 } });
+      await t.until(async () => (await labels()) === "1", "blur i appen lagrer");
+    });
+  });
+
   describe("sannsynlighet: felt som sender inn med change", () => {
     const panel = () => t.page.getByRole("region", { name: "Sannsynlighet", exact: true });
     const field = (name) => panel().getByRole("textbox", { name, exact: true });
