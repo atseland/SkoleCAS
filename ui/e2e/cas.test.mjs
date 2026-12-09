@@ -78,38 +78,42 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.equal(await tag(3).count(), 0, "et uttrykk får ingen lapp");
   });
 
-  it("spør «Mente du:» når navnet er brukt før, og husker valget gjennom lagring", async () => {
+  it("spør «Mente du:» for x, y og z, og husker valget gjennom lagring", async () => {
     await t.app("CAS");
     const ask = (row) => line(row).getByRole("group", { name: "Mente du:" });
     await enter(1, "a = 3");
     await enter(2, "a + 1");
+    // a er definert i rad 1: ingen spørsmål, raden er en påstand med lenke til rad 1
+    // (R-a, brukerens valg 2026-12-09, Q10).
     await enter(3, "a = 5");
-    await ask(3).waitFor();
-    assert.equal((await line(3).locator(".cas-tag").innerText()).trim(), "Uklart");
-    assert.equal(await ask(1).count(), 0, "den første raden er klar");
-    assert.equal(await line(3).getByText("usann").count(), 0, "uklar rad viser ikke «usann»");
-    assert.equal((await rows())[2].output.text, "a == 5", "uløst likning");
-    await ask(3).getByRole("button", { name: "Likning i a", exact: true }).waitFor();
-    await ask(3).getByRole("button", { name: "Likning i a", exact: true }).click();
-    await t.until(async () => (await rows())[2].interpretation?.reading === "equation", "likning");
+    await line(3).getByText("a er definert i rad 1.").waitFor();
+    await line(3).getByRole("button", { name: "Gå til rad 1" }).waitFor();
+    assert.equal(await ask(3).count(), 0, "ingen valg når navnet er definert over");
     await line(3).locator("output").getByText("usann").first().waitFor();
-    await line(3).getByRole("button", { name: /^Likning/ }).click();
+    assert.equal(await ask(1).count(), 0, "den første raden er klar");
+    await expect(["a = 3", "4", "false"], "påstanden endrer ikke a");
+
+    await enter(4, "x = 5");
+    await ask(4).waitFor();
+    assert.equal((await line(4).locator(".cas-tag").innerText()).trim(), "Uklart");
+    assert.equal(await line(4).getByText("usann").count(), 0, "uklar rad viser ikke «usann»");
+    await ask(4).getByRole("button", { name: "Likning i x", exact: true }).click();
+    await t.until(async () => (await rows())[3].interpretation?.reading === "equation", "likning");
+    await line(4).getByRole("button", { name: /^Likning/ }).click();
     await t.page.getByRole("menuitemradio", { name: "Definisjon", exact: true }).click();
-    await t.until(async () => (await rows())[2].interpretation?.reading === "definition", "valget");
-    assert.equal(await ask(3).count(), 0, "spørsmålet er besvart");
-    assert.equal((await rows())[2].input, "a = 5", "inntastingen er uendret");
-    await enter(4, "a + 1");
-    // Den siste definisjonen gjelder også for radene over (R1, orkestratorens valg 2026-12-09).
-    await expect(["a = 3", "6", "a = 5", "6"], "a er omdefinert");
-    await line(1).getByText("Erstattet av rad 3").waitFor();
+    await t.until(async () => (await rows())[3].interpretation?.reading === "definition", "valget");
+    assert.equal(await ask(4).count(), 0, "spørsmålet er besvart");
+    assert.equal((await rows())[3].input, "x = 5", "inntastingen er uendret");
+    await enter(5, "x + 1");
+    await t.until(async () => (await outputs())[4] === "6", "x er definert");
 
     await t.rpc("test_set_dialog_path", { name: "tolkning.skcas" });
     await t.rpc("save", { saveAs: true });
     await t.rpc("new_document", {});
     await t.rpc("open", {});
-    await t.until(async () => (await rows()).length === 4, "filen er åpnet");
-    assert.equal((await rows())[2].interpretation?.reading, "definition");
-    assert.deepEqual((await outputs()).slice(2), ["a = 5", "6"]);
+    await t.until(async () => (await rows()).length === 5, "filen er åpnet");
+    assert.equal((await rows())[3].interpretation?.reading, "definition");
+    assert.deepEqual((await outputs()).slice(3), ["x = 5", "6"]);
   });
 
   it("lappen byttes mellom definisjon og likning, og kan nås med tastatur", async () => {

@@ -138,18 +138,24 @@ describe("CAS-radene eier objektene sine", () => {
     return reply.table.rows[0].values[0];
   };
 
-  // R1 (orkestratorens valg 2026-12-09): svar og graf stemmer når et navn defineres på nytt.
-  it("regner radene over på nytt når en senere rad endrer objektet", async () => {
-    await t.casTypeAll("f(x) := x^2", "g(x) := f(x) + 1", "f(x) := x^2 + 3");
-    await expect(["f(x) = x^2", "g(x) = x^2 + 4", "f(x) = x^2 + 3"], "g med den nye f");
+  // R-c (brukerens valg 2026-12-09, Q10): endrer eleven en rad, regnes radene under på nytt, og
+  // grafen følger svaret.
+  it("regner radene under på nytt når en rad endres", async () => {
+    await t.casTypeAll("f(x) := x^2", "g(x) := f(x) + 1");
+    await expect(["f(x) = x^2", "g(x) = x^2 + 1"], "g med f");
+    await t.casEnter(1, "f(x) := x^2 + 3");
+    await expect(["f(x) = x^2 + 3", "g(x) = x^2 + 4"], "g med den nye f");
     assert.equal(await graphAt("g", 2), "8");
   });
 
-  it("regner radene over på nytt når en senere rad gir navnet en ny verdi", async () => {
-    await t.casTypeAll("a := 3", "p(x) := a x^2", "a := 5");
-    await expect(["a = 3", "p(x) = 5*x^2", "a = 5"], "p med a = 5");
-    assert.equal(await graphAt("p", 1), "5");
-    await t.casLine(1).getByText("Erstattet av rad 3").waitFor();
+  // R-a: ett navn har én definisjon; raden som definerer det på nytt, får feilen og en knapp.
+  it("avviser en ny definisjon av a og lar p følge den første", async () => {
+    await t.casTypeAll("a := 3", "p(x) := a x^2");
+    const row = await t.casType("a := 5", { rejected: true });
+    await t.casLine(row).getByText("a er alt definert i rad 1.").waitFor();
+    await t.casLine(row).getByRole("button", { name: "Gå til rad 1" }).waitFor();
+    assert.equal(await graphAt("p", 1), "3");
+    assert.equal((await t.casRows())[0].output.text, "a = 3");
   });
 
   // R2: definisjonen står med glideren som symbol, og det som regner med verdien, følger glideren.

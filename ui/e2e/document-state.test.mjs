@@ -384,18 +384,16 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await t.casLine(1).getByText("ingen graf").waitFor();
   });
 
-  // En ny rad med f tar over objektet f (C8b): f endres på stedet, den gamle raden står som
-  // historikk uten øye, og angre gir den objektet tilbake.
-  it("sier fra at en definisjon erstattes", async () => {
-    await t.type("f(x) = x");
+  // Ett navn har én definisjon (R-a, brukerens valg 2026-12-09, Q10): en ny definisjon av f
+  // avvises og peker til raden som definerer f. Objektet er uendret.
+  it("avviser en andre definisjon av samme navn og peker til den første", async () => {
+    await t.type("f(x) := x");
+    const row = await t.casType("f(x) := x^2", { rejected: true });
+    await t.casLine(row).getByText("f er alt definert i rad 1.").waitFor();
+    await t.casLine(row).getByRole("button", { name: "Gå til rad 1" }).click();
+    assert.equal((await t.named("f")).text, "f(x) = x");
     assert.equal(await toastUndo().count(), 0);
-    await t.type("f(x) = x^2");
-    await t.page.locator(".toasts").getByText("f ble endret").waitFor();
-    assert.equal(await t.casEye(1).count(), 0);
-    await t.casLine(1).getByText("Erstattet av rad 2").waitFor();
-    await t.press(toastUndo());
-    await t.until(async () => (await t.named("f")).text === "f(x) = x", "den gamle");
-    await t.until(async () => (await t.casRows())[0].shown, "at rad 1 viser f igjen");
+    assert.equal(await t.casEye(1).count(), 1, "den første raden viser f");
   });
 
   it("sier fra om en funksjon som er for tung å regne ut", async () => {
