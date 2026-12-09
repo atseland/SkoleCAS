@@ -1,3 +1,7 @@
 # esbuild (brukt av Vite) henter riktig binærfil i et installasjonsskript.
 allowBuilds:
   esbuild: true
+# webdriverio drar med seg nettleserdrivere som lastes ned i installasjonsskriptet. De brukes ikke:
+# e2e-app/ snakker med WebDriver-serveren i selve appen.
+  edgedriver: false
+  geckodriver: false

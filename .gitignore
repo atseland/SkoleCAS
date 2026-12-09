@@ -9,5 +9,7 @@ src-tauri/gen/
 # Pyodide ligger i et delt mellomlager; ui/public/pyodide er en symlenke dit (ui/scripts/fetch-pyodide.mjs)
 ui/public/pyodide
 ui/e2e/.skjermbilder/
+# Skjermbilder fra e2e mot den ekte Tauri-appen (ui/e2e-app/)
+ui/e2e-app/skjermbilder/
 # Trace fra e2e-tester som feilet (ui/e2e/harness.mjs)
 ui/e2e-traces/
