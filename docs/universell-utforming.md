@@ -63,13 +63,11 @@ en glider eller rotasjon i 3D, går den i hopp, ett i sekundet. Zoom skjer allti
 | Dialogene for egne verktøy | Tab, Mellomrom, piltaster (ikonvalg) | Velg utdata, inndata og ikon; ↑/↓-knappene endrer rekkefølgen |
 | Verktøylinjer, faner | Piltaster, Home, End | Flytt mellom knappene |
 | Panelskille | Piltast venstre/høyre | Endre bredden |
-| Utforsk | Pil opp/ned, Home, End | Mellom radene |
-| Rad i Utforsk | Enter / F2 | Rediger |
-| Utforsk, rad i Utforsk under redigering, Geometri, CAS-rad og «Vis i grafikk» | Skift+Enter, bare når feilen «… er ikke definert» med knappen «Lag glidere» vises | Lag glidere (det samme som knappen); ellers vanlig Enter |
-| Rad i Utforsk | Mellomrom | Vis eller skjul |
-| Rad i Utforsk | ⌘/Ctrl + Mellomrom | Merk flere |
-| Rad i Utforsk | Delete | Slett |
-| Rad i Utforsk | Shift+F10 | Meny |
+| CAS-rad | Enter / Ctrl/⌘+Enter / Alt+Enter | Regn ut / gi desimaltall / regn ut og behold inntastingen |
+| CAS-rad | Pil opp/ned | Bytt rad |
+| CAS-rad | Skift+Enter, bare når raden spør med «Lag glidere» | Lag glidere (det samme som knappen); ellers vanlig Enter |
+| CAS-rad med objekt, uten ulagret endring | F2 / ⌘/Ctrl + D | Gi nytt navn / dupliser |
+| CAS-rad med objekt | ⌘/Ctrl + Skift + Mellomrom | Merk eller avmerk (merk flere) |
 | Grafikkfeltet | Piltaster | Flytt utsnittet |
 | Grafikkfeltet | + / − / Home | Zoom inn / ut / hjem |
 | Grafikkfeltet | N | Velg neste punkt |
