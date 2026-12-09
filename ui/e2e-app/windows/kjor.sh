@@ -20,22 +20,29 @@ container=windows-test
 ui=$(cd "$(dirname "$0")/../.." && pwd)
 files=${*:-$(cd "$ui" && echo e2e-app/*.test.mjs)}
 
-# Testfilene settes rett inn i jobbskriptet, så bare enkle stier slipper gjennom, og de må finnes.
+# Testfilene settes rett inn i jobbskriptet, så bare enkle stier til e2e-app/*.test.mjs slipper
+# gjennom, de må finnes, og minst én må være valgt (ellers søker node --test selv, eller kjører en
+# hjelpefil uten tester og melder grønt).
+count=0
 for f in $files; do
-  case $f in *[!A-Za-z0-9._/-]*) echo "ugyldig testfil: $f" >&2; exit 2 ;; esac
+  case $f in *[!A-Za-z0-9._/-]* | *..*) echo "ugyldig testfil: $f" >&2; exit 2 ;; esac
+  case $f in e2e-app/*.test.mjs) ;; *) echo "ikke en testfil i e2e-app/: $f" >&2; exit 2 ;; esac
   [ -f "$ui/$f" ] || { echo "finnes ikke: ui/$f" >&2; exit 2; }
+  count=$((count + 1))
 done
+[ "$count" -gt 0 ] || { echo "ingen testfiler valgt" >&2; exit 2; }
 
 # Samba i containeren gir Windows leases som ikke brytes når filer skrives rett på hermes, og da ser
-# Windows ikke nye jobber. dockur skriver smb.conf på nytt ved hver start (og /run tømmes), så
-# merket i /run settes først når endringen er lest inn og Windows har koblet til på nytt.
+# Windows ikke nye jobber. dockur skriver smb.conf på nytt ved hver start, så merket ligger i
+# /dev/shm (en ny tmpfs for hver containerstart) og settes først når endringen er lest inn og Windows
+# har koblet til på nytt.
 ssh "$host" "docker exec $container sh -ec '
-  test -f /run/skolecas-leases-av && exit 0
+  test -f /dev/shm/skolecas-leases-av && exit 0
   grep -q \"smb2 leases = no\" /etc/samba/smb.conf ||
     sed -i \"/^\[global\]/a\    smb2 leases = no\n    smb3 directory leases = no\n    oplocks = no\" /etc/samba/smb.conf
   smbcontrol smbd reload-config
   smbcontrol smbd close-share Data
-  touch /run/skolecas-leases-av'"
+  touch /dev/shm/skolecas-leases-av'"
 
 # Appen fra kjøringen, lastet ned én gang.
 cache="$(git -C "$ui" rev-parse --path-format=absolute --git-common-dir)/windows-e2e/$run"
