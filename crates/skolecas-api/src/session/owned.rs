@@ -63,6 +63,21 @@ impl Session {
         self.construction.end_group();
     }
 
+    /// Gjør `act` slik at automatiske navn hopper over navn CAS-radene definerer, uten at det den
+    /// lager får rader. Er navnene alt reservert (inne i `with_rows`), gjør den ingenting ekstra.
+    pub(crate) fn avoiding_row_names<T>(&mut self, act: impl FnOnce(&mut Self) -> T) -> T {
+        let own = self.construction.reserved_names_is_empty();
+        if own {
+            let rows = document::rows(&self.construction);
+            self.construction.reserve_names(cas_rows::defined_names(&rows));
+        }
+        let out = act(self);
+        if own {
+            self.construction.reserve_names(Default::default());
+        }
+        out
+    }
+
     /// Gjør `act` som én handling der alt den lager, får en rad.
     pub(crate) fn with_rows<T>(&mut self, act: impl FnOnce(&mut Self) -> T) -> T {
         let before = self.begin_rows();

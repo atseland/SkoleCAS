@@ -124,7 +124,7 @@ fn written_number(expr: &Expr) -> Option<f64> {
 
 impl Construction {
     fn taken_names(&self) -> BTreeSet<String> {
-        self.objects().map(|o| o.name.clone()).collect()
+        self.objects().map(|o| o.name.clone()).chain(self.reserved_names().cloned()).collect()
     }
 
     /// Gi uttrykk uten funksjonshode den formen de lagres i: `x^2` blir `f(x) = x^2`.

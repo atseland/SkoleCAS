@@ -321,7 +321,7 @@ impl Session {
         // Spor følger også verdier som settes ved inntasting.
         self.protocol_step = None;
         self.record_traces();
-        let result = self.construction.input_with(expr, sliders);
+        let result = self.avoiding_row_names(|s| s.construction.input_with(expr, sliders));
         self.record_traces();
         match result {
             Ok(ids) => match ids.first() {

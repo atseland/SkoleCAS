@@ -263,7 +263,7 @@ impl Session {
         let c = self.construction();
         if let Some(base) = label_name(label).filter(|n| usable(n)) {
             for name in variants(&base).filter(|n| !used.contains(n)) {
-                if c.find(&name).is_none() {
+                if !c.name_taken(&name) {
                     return (name, false);
                 }
                 if is_point_list(c, &name) && name == base {
@@ -273,7 +273,7 @@ impl Session {
         }
         let name = (1..)
             .map(|n| format!("{FALLBACK_NAME}{n}"))
-            .find(|n| c.find(n).is_none() && !used.contains(n))
+            .find(|n| !c.name_taken(n) && !used.contains(n))
             .expect("uendelig mange navn");
         (name, false)
     }
@@ -286,7 +286,7 @@ impl Session {
             if is_polyline_of(c, &name, list) {
                 return None;
             }
-            if c.find(&name).is_none() && usable(&name) {
+            if !c.name_taken(&name) && usable(&name) {
                 return Some(name);
             }
         }

@@ -337,6 +337,21 @@ impl Construction {
         self.reserved = names;
     }
 
+    /// Er navnet tatt, av et objekt eller av en CAS-rad (se [`Self::reserve_names`])? Automatiske
+    /// navn bruker dette.
+    pub fn name_taken(&self, name: &str) -> bool {
+        self.find(name).is_some() || self.reserved.contains(name)
+    }
+
+    /// Er ingen navn reservert utenfor konstruksjonen akkurat nå?
+    pub fn reserved_names_is_empty(&self) -> bool {
+        self.reserved.is_empty()
+    }
+
+    pub(crate) fn reserved_names(&self) -> impl Iterator<Item = &String> {
+        self.reserved.iter()
+    }
+
     /// Nummeret på gjeldende innhold. Det endres ved hver endring og kommer tilbake ved angring,
     /// så eieren kan vite om innholdet er lagret.
     pub fn revision(&self) -> u64 {

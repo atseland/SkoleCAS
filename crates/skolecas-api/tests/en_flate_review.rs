@@ -239,3 +239,34 @@ fn m8_renaming_a_point_rewrites_rows_that_refer_to_other_rows() {
     assert_eq!(inputs(&s), ["B := (1, 2)", "7", "Avstand(B, (0, 0)) + $2"]);
     assert!(s.cas_rows()[2].error.is_none(), "{:?}", s.cas_rows()[2]);
 }
+
+#[test]
+fn m10_python_series_skip_names_that_a_row_defines() {
+    use serde_json::json;
+    use skolecas_api::Host;
+    let mut host = Host::new(None);
+    eval(&mut host.session, 1, "data1 := 2");
+    let sent = skolecas_api::rpc::call(
+        &mut host,
+        "python_to_graphics",
+        json!({ "series": [{ "name": "", "kind": "points", "points": [[0, 0], [1, 1]] }] }),
+    )
+    .unwrap();
+    let created: Vec<&str> =
+        sent["created"].as_array().unwrap().iter().map(|n| n.as_str().unwrap()).collect();
+    assert!(!created.contains(&"data1"), "{created:?}");
+    assert_eq!(value_of_row(&host.session, 0), "data1 := 2");
+}
+
+fn value_of_row(s: &Session, i: usize) -> String {
+    s.cas_rows()[i].input.clone()
+}
+
+#[test]
+fn m10_a_typed_function_skips_names_that_a_row_defines() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "f := 2");
+    let result = s.eval_input("x^2");
+    assert!(matches!(result, skolecas_api::InputResult::Ok { .. }), "{result:?}");
+    assert!(!names(&s).contains(&"f".to_string()), "{:?}", names(&s));
+}
