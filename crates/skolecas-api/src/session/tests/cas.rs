@@ -480,3 +480,100 @@ fn a_taken_over_object_survives_saving() {
     assert_eq!((rows[0].shown, rows[0].replaced_by, rows[1].shown), (false, Some(2), true));
     assert_eq!(named(&loaded, "f").text, "f(x) = x^2");
 }
+
+/// Svaret i rad `row` (fra 1), en funksjonsdefinisjon, regnet ut i `x`, og objektet `name` i
+/// samme punkt: raden og grafen skal stemme.
+fn answer_and_graph(s: &Session, row: usize, name: &str, x: f64) -> (f64, f64) {
+    let rows = s.cas_rows();
+    let text = output(&rows[row - 1]);
+    let expr = skolecas_expr::parse(text).unwrap_or_else(|e| panic!("{text}: {e:?}"));
+    let value = match &expr {
+        skolecas_expr::Expr::Equation { rhs, .. } => rhs.as_ref(),
+        other => other.assigned_value().unwrap_or(other),
+    };
+    let env = skolecas_expr::BindVar { name: "x", value: x, parent: &skolecas_expr::EmptyEnv };
+    let answer = skolecas_expr::eval_f64(value, &env).unwrap_or_else(|e| panic!("{text}: {e:?}"));
+    let graph = s.construction().eval_function(ObjectId(named(s, name).id), &[x]).unwrap();
+    (answer, graph)
+}
+
+#[test]
+fn rows_above_follow_a_redefined_object() {
+    // R1a: g bygger på f, og f tar over objektet i rad 3. Raden til g regnes med den nye f.
+    let mut s = session();
+    next(&mut s, "f(x) := x^2", CasMode::Exact);
+    next(&mut s, "g(x) := f(x) + 1", CasMode::Exact);
+    next(&mut s, "f(x) := x^2 + 3", CasMode::Exact);
+    assert_eq!(outputs(&s)[1], "g(x) = x^2 + 4");
+    assert_eq!(answer_and_graph(&s, 2, "g", 2.0), (8.0, 8.0));
+    // Angre gir den gamle f, og g følger.
+    assert!(s.undo());
+    assert_eq!(answer_and_graph(&s, 2, "g", 2.0), (5.0, 5.0));
+}
+
+#[test]
+fn rows_above_follow_a_redefined_name() {
+    // R1b: a er ikke et objekt, men den siste definisjonen gjelder for p over den.
+    let mut s = session();
+    next(&mut s, "a := 3", CasMode::Exact);
+    next(&mut s, "p(x) := a x^2", CasMode::Exact);
+    next(&mut s, "a := 5", CasMode::Exact);
+    assert_eq!(outputs(&s), ["a = 3", "p(x) = 5*x^2", "a = 5"]);
+    assert_eq!(answer_and_graph(&s, 2, "p", 1.0), (5.0, 5.0));
+    // Den gamle definisjonen står som historikk, og teksten i raden til p er uendret.
+    let rows = s.cas_rows();
+    assert_eq!((rows[0].replaced_by, rows[2].replaced_by), (Some(3), None));
+    assert_eq!(rows[1].input, "p(x) := a x^2");
+    // Slettes den nye definisjonen, gjelder den gamle igjen, og angre gir den nye tilbake.
+    assert!(s.cas_delete(3));
+    assert_eq!(answer_and_graph(&s, 2, "p", 1.0), (3.0, 3.0));
+    assert_eq!(s.cas_rows()[0].replaced_by, None);
+    assert!(s.undo());
+    assert_eq!(answer_and_graph(&s, 2, "p", 1.0), (5.0, 5.0));
+    // Skrives den nye om, følger p.
+    eval(&mut s, 3, "a := 7", CasMode::Exact);
+    assert_eq!(answer_and_graph(&s, 2, "p", 1.0), (7.0, 7.0));
+}
+
+#[test]
+fn redefinitions_keep_their_own_previous_value() {
+    // Raden som definerer navnet på nytt, regner med verdien før; radene mellom ser den nye.
+    let mut s = session();
+    for text in ["a := 3", "b := a * 2", "a := a + 1", "a + b"] {
+        next(&mut s, text, CasMode::Exact);
+    }
+    assert_eq!(outputs(&s), ["a = 3", "b = 8", "a = 4", "12"]);
+    // `$n` til en rad mellom følger også.
+    let mut s = session();
+    for text in ["a := 3", "a + 1", "$2 * 10", "a := 5"] {
+        next(&mut s, text, CasMode::Exact);
+    }
+    assert_eq!(outputs(&s), ["a = 3", "6", "60", "a = 5"]);
+    // To navn som begge defineres på nytt.
+    let mut s = session();
+    for text in ["a := 1", "b := 2", "p(x) := a x + b", "a := 3", "b := a + 1"] {
+        next(&mut s, text, CasMode::Exact);
+    }
+    assert_eq!(outputs(&s)[2], "p(x) = 3*x + 4");
+    assert_eq!(answer_and_graph(&s, 3, "p", 1.0), (7.0, 7.0));
+    // `a = 5` uten `:=` er en likning til eleven velger, og tar ikke over a.
+    let mut s = session();
+    for text in ["a := 3", "a + 1"] {
+        next(&mut s, text, CasMode::Exact);
+    }
+    s.cas_eval(3, "a = 5", CasMode::Exact);
+    assert_eq!(outputs(&s)[1], "4");
+}
+
+#[test]
+fn a_redefinition_through_a_row_above_is_circular() {
+    // a := p(2) bygger på a gjennom p: det kan ikke gjelde for p, så raden gir feil.
+    let mut s = session();
+    for text in ["a := 3", "p(x) := a x^2", "a := p(2)"] {
+        let line = s.cas_rows().len() + 1;
+        s.cas_eval(line, text, CasMode::Exact);
+    }
+    let rows = s.cas_rows();
+    assert_eq!(rows[2].error.as_ref().map(|e| e.code.as_str()), Some("circular"));
+    assert_eq!(answer_and_graph(&s, 2, "p", 1.0), (3.0, 3.0));
+}
