@@ -1519,6 +1519,8 @@ fn graphics_source(rows: &[Row], row: usize, c: &Construction) -> Result<Expr, G
     let mut answer = Err(GeoError::Symbolic(msg!("row.missing")));
     for (index, saved) in rows.iter().take(row).enumerate() {
         let current = index + 1 == row;
+        // Objektene raden selv og radene under eier, er ikke definert over raden (M1).
+        let blocked = if current { locals.below.clone() } else { BTreeSet::new() };
         let parsed = parse_row(saved, index + 1, c, &locals);
         let (expr, _) = match parsed {
             Ok(found) => found,
@@ -1560,6 +1562,22 @@ fn graphics_source(rows: &[Row], row: usize, c: &Construction) -> Result<Expr, G
         });
         if current {
             answer = full.clone().ok_or_else(|| GeoError::Symbolic(msg!("row.noAnswer")));
+            // Grafen binder ikke navn til objekter under raden; svaret har dem som frie symboler.
+            if let Ok(shown) = &answer {
+                let own = defines(&saved.input, saved.mode, &expr).map(|(n, _)| n.to_owned());
+                let params: BTreeSet<String> = match shown {
+                    Expr::Assign { params: Some(p), .. } => p.iter().cloned().collect(),
+                    _ => BTreeSet::new(),
+                };
+                let below: Vec<String> = shown
+                    .free_symbols()
+                    .into_iter()
+                    .filter(|n| blocked.contains(n) && !params.contains(n) && Some(n) != own.as_ref())
+                    .collect();
+                if !below.is_empty() {
+                    answer = Err(GeoError::UndefinedNames(below));
+                }
+            }
         }
         if let Some(name) = definition {
             // Viser raden objektet, følger det som bygger på navnet, objektet og ikke teksten.
