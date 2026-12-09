@@ -173,6 +173,20 @@ fn check(c: &Case) -> Vec<String> {
     if !s.redo() || objects(&s) != after {
         wrong.push("gjør om gir ikke handlingen tilbake".into());
     }
+    // Lagret og åpnet igjen: de samme radene, ingen nye (objekter uten rad får rad ved åpning).
+    let dir = std::env::temp_dir().join(format!("skolecas-space-rows-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join(format!("{}.skcas", c.tool));
+    s.save_to(path.clone()).unwrap();
+    let mut loaded = Session::new();
+    loaded.open(path).unwrap();
+    let inputs = |s: &Session| s.cas_rows().into_iter().map(|r| r.input).collect::<Vec<_>>();
+    if inputs(&loaded) != inputs(&s) {
+        wrong.push(format!("åpnet igjen: {:?}, før {:?}", inputs(&loaded), inputs(&s)));
+    }
+    if objects(&loaded) != after {
+        wrong.push("åpnet igjen: objektene er ikke de samme".into());
+    }
     if let Some(row) = new.last() {
         let (n, input) = (row.row, row.input.clone());
         match s.cas_eval(n, &input, CasMode::Exact) {
