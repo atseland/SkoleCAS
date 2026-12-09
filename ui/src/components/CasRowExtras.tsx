@@ -11,7 +11,8 @@ import { errorText, t, type Key } from "../i18n";
 import { spaceApi } from "../spaceApi";
 import { inform } from "../toast";
 import { ANALYSIS_ICONS, applySuggestion, duplicateObject } from "../objectActions";
-import { openProperties, setRenaming } from "../selection";
+import { announce } from "../a11y";
+import { marked, openProperties, setRenaming, toggleMark } from "../selection";
 import { calmRevision, casRows, change, fail } from "../state";
 import { type CasCtx } from "./CasController";
 import { type MenuItem } from "./ContextMenu";
@@ -220,6 +221,13 @@ export function casRowKeys(ctx: CasCtx, event: KeyboardEvent, row: number): bool
   // Feltet viser en annen tekst enn den lagrede: objektet er ikke det eleven ser på (U5).
   if (!object || ctx.changed(row)) return false;
   const command = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey;
+  // Ctrl/Cmd+Skift+mellomrom merker eller avmerker raden, som Ctrl/Cmd-klikk. (Ctrl/Cmd+mellomrom
+  // er forslagslista i feltet.)
+  if ((event.ctrlKey || event.metaKey) && event.shiftKey && !event.altKey && event.code === "Space") {
+    toggleMark(object.id);
+    announce(t(marked().has(object.id) ? "cas.marked" : "cas.unmarked", { row }));
+    return true;
+  }
   if (event.key === "F2" && object.name) setRenaming(object.id);
   else if (command && event.key.toLowerCase() === "d") duplicateObject(object.id);
   else return false;

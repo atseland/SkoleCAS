@@ -127,6 +127,33 @@ describe("CAS-flaten: funn fra reviewen", () => {
     return release;
   }
 
+  // U11: tastaturvei til merking. Ctrl/Cmd+mellomrom er forslagslista i feltet; merking er
+  // Ctrl/Cmd+Skift+mellomrom.
+  it("U11: Ctrl/Cmd+Skift+mellomrom merker og avmerker raden med tastaturet", async () => {
+    await t.casTypeAll("A := (1, 1)", "B := (2, 1)");
+    await t.until(async () => (await t.casRows()).every((r) => r.shown), "punktene vises");
+    const marked = () => t.page.locator(".cas-row.marked");
+    await t.casField(1).focus();
+    await t.page.keyboard.press("ControlOrMeta+Shift+Space");
+    await t.until(async () => (await marked().count()) === 1, "rad 1 er merket");
+    await t.casField(2).focus();
+    await t.page.keyboard.press("ControlOrMeta+Shift+Space");
+    await t.until(async () => (await marked().count()) === 2, "begge er merket");
+    assert.equal(await t.casField(2).inputValue(), "B := (2, 1)", "mellomrommet ble ikke skrevet");
+    await t.casProperties(2);
+    await t.properties("Egenskaper for 2 objekter").waitFor();
+    await t.page.keyboard.press("Escape");
+    await t.idle();
+    await t.casField(1).focus();
+    await t.page.keyboard.press("ControlOrMeta+Shift+Space");
+    await t.until(async () => (await marked().count()) === 1, "rad 1 er avmerket");
+    // Ctrl/Cmd+mellomrom er fortsatt forslagslista, ikke merking.
+    await t.casField(1).focus();
+    await t.page.keyboard.press("ControlOrMeta+Space");
+    await t.idle();
+    assert.equal(await marked().count(), 1, "Ctrl/Cmd+mellomrom merket");
+  });
+
   /** Merkene ved øyene: `dash|shape`, og om merket er en strek (`line`) eller en figur (`shape`). */
   const badges = () =>
     t.page.locator(".cas-row .pattern-badge").evaluateAll((all) =>
