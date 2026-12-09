@@ -45,6 +45,9 @@ pub struct Session {
     pub(crate) construction: Construction,
     /// Klikkverktøyet som er i bruk.
     pub(crate) active: ActiveTool,
+    /// Det siste verktøyklikket kom fra CAS, med desimalene en piksel gir der. Tallet verktøyet
+    /// så venter på (radius, vinkel, tekst), gir da også en rad.
+    pub(crate) cas_tool: Option<u8>,
     gesture: Option<Gesture>,
     /// Filen dokumentet hører til, og hva som er lagret.
     file: FileStatus,
@@ -122,6 +125,7 @@ impl Session {
             file: FileStatus::untouched(construction.revision()),
             construction,
             active: ActiveTool::default(),
+            cas_tool: None,
             gesture: None,
             frame: settings::fresh_document(&defaults),
             cas: SymbolicCas::default(),

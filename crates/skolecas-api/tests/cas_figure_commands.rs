@@ -84,6 +84,27 @@ fn an_action_works_on_the_object_without_owning_it() {
     assert!(s.construction().get(a).unwrap().style.visible);
 }
 
+/// V4: en rad som lager flere objekter (begge skjæringspunktene, hjørnene til et bilde), tar dem
+/// med seg når den skjules eller slettes.
+#[test]
+fn a_row_takes_what_it_made_with_it() {
+    for (text, made) in
+        [("E := Skjæring(c, Linje(A, (4, 2)))", 2), ("t' := Speil(t, Linje(O, (1, 0)))", 4)]
+    {
+        let mut s = setup();
+        eval(&mut s, 6, "t := Mangekant(A, B, C)");
+        let before = s.construction().objects().count();
+        assert!(eval(&mut s, 7, text).shown, "{text}");
+        assert_eq!(s.construction().objects().count(), before + made, "{text}");
+        assert!(matches!(s.cas_show(7, false), CasResult::Ok { .. }));
+        assert_eq!(s.construction().objects().count(), before, "{text} skjult");
+        assert!(matches!(s.cas_show(7, true), CasResult::Ok { .. }));
+        assert_eq!(s.construction().objects().count(), before + made, "{text} vist igjen");
+        assert!(s.cas_delete(7));
+        assert_eq!(s.construction().objects().count(), before, "{text} slettet");
+    }
+}
+
 #[test]
 fn a_function_defined_by_cases_stands_and_chooses_its_branch_when_used() {
     let mut s = Session::new();

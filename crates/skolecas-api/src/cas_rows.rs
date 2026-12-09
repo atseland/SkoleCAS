@@ -1126,12 +1126,48 @@ fn graphics_source(rows: &[Row], row: usize, c: &Construction) -> Result<Expr, G
     Err(GeoError::Symbolic(msg!("row.missing")))
 }
 
-/// Fjern objektet en rad viste. Bygger andre objekter på det, blir det stående skjult.
-pub(crate) fn withdraw(c: &mut Construction, id: ObjectId) -> Result<(), GeoError> {
+/// Objektene teksten i raden lager i tillegg til `main`, og som ingen rad viser: hjørnene til et
+/// bilde (`Hjørne(t', 1)`) og de andre løsningene av samme kall (`Skjæring(c, f, 2)` ved siden av
+/// `Skjæring(c, f, 1)`). De hører til raden og går med den.
+fn companions(c: &Construction, rows: &[Row], main: ObjectId) -> Vec<ObjectId> {
+    let value = |id: ObjectId| {
+        let name = c.get(id)?.name.clone();
+        let expr = c.definition_expr(id).ok()?;
+        Some(value_of(&expr, &name).unwrap_or(&expr).clone())
+    };
+    let Some(object) = c.get(main) else { return Vec::new() };
+    let Some(Expr::Call { name: command, args }) = value(main) else { return Vec::new() };
+    let symbol = Expr::symbol(object.name.clone());
+    // Samme kall med en annen indeks til slutt.
+    let same_call = |other: &[Expr]| {
+        matches!((args.split_last(), other.split_last()),
+            (Some((Expr::Number(_), rest)), Some((Expr::Number(_), others))) if rest == others)
+    };
+    c.objects()
+        .filter(|o| o.id != main && !rows.iter().any(|r| r.graphics == Some(o.id)))
+        .filter(|o| match value(o.id) {
+            Some(Expr::Call { name, args: other }) => {
+                let corner = o.parents() == [main]
+                    && matches!(other.as_slice(), [first, Expr::Number(_)] if *first == symbol);
+                corner || (name == command && same_call(&other))
+            }
+            _ => false,
+        })
+        .map(|o| o.id)
+        .collect()
+}
+
+/// Fjern objektet en rad viste, med det teksten laget i tillegg ([`companions`]). Bygger andre
+/// objekter på dem, blir de stående skjult.
+pub(crate) fn withdraw(c: &mut Construction, rows: &[Row], id: ObjectId) -> Result<(), GeoError> {
     if c.get(id).is_none() {
         return Ok(());
     }
-    if c.deletion_set(&[id]).len() == 1 { c.delete(id).map(drop) } else { c.set_visible(id, false) }
+    let group: Vec<ObjectId> = std::iter::once(id).chain(companions(c, rows, id)).collect();
+    if c.deletion_set(&group).len() == group.len() {
+        return c.delete_many(&group).map(drop);
+    }
+    group.into_iter().try_for_each(|id| c.set_visible(id, false))
 }
 
 /// Et kall til en handling i registeret, som virker på objekter som finnes, i stedet for å lage
@@ -1166,7 +1202,7 @@ pub(crate) fn set_shown(
         }
         (false, Some(id)) => {
             rows[row - 1].graphics = None;
-            withdraw(c, id)
+            withdraw(c, rows, id)
         }
         (true, None) => {
             let expr = graphics_source(rows, row, c)?;
@@ -1386,7 +1422,7 @@ pub(crate) fn rename_shown(c: &Construction, rows: &mut [Row], id: ObjectId, old
     let Some(new) = c.get(id).map(|o| o.name.clone()) else { return false };
     let mut changed = false;
     for row in rows.iter_mut().filter(|r| r.graphics == Some(id)) {
-        let Ok(expr) = skolecas_expr::parse(&row.input) else { continue };
+        let Ok(expr) = c.parse(&row.input) else { continue };
         let text = match &expr {
             Expr::Assign { name, params, pieces } if name == old && pieces.len() == 1 => {
                 row_input(&new, params.clone(), &pieces[0].value)
@@ -1432,6 +1468,27 @@ pub(crate) fn defined_names(rows: &[Row]) -> BTreeSet<String> {
 /// punkt, ellers punktet) blir en ny rad som viser det. Nye frie punkter rundes av til `decimals`
 /// desimaler, så raden kan skrive dem. Andre objekter verktøyet laget i tillegg (sidene i en
 /// mangekant), fjernes, siden ingen rad viser dem. Gir objektene som står igjen.
+/// Det `input` lager når det skrives inn, utenom objektet selv: typen og verdien til hvert av de
+/// andre objektene. Prøves og rulles tilbake; ingenting endres.
+fn made_by_text(c: &mut Construction, input: &str) -> Vec<(ObjectKind, String)> {
+    // Konstruksjonen leser navn som `t'` som navn, ikke som en derivert.
+    let Ok(expr) = c.parse(input) else { return Vec::new() };
+    // Uten navnet, som det objektet har fra før.
+    let value = expr.assigned_value().cloned().unwrap_or(expr);
+    let mut made = Vec::new();
+    let before: BTreeSet<ObjectId> = c.objects().map(|o| o.id).collect();
+    let _ = c.transaction(|c| {
+        let ids = c.input_with(value, Sliders::Reject)?;
+        made = c
+            .objects()
+            .filter(|o| !before.contains(&o.id) && ids.first() != Some(&o.id))
+            .map(|o| (o.kind, format!("{:?}", o.value)))
+            .collect();
+        Err::<(), _>(GeoError::Symbolic(msg!("row.noObject")))
+    });
+    made
+}
+
 pub(crate) fn adopt(
     c: &mut Construction,
     rows: &mut Vec<Row>,
@@ -1444,19 +1501,29 @@ pub(crate) fn adopt(
     let scale = 10f64.powi(decimals.into());
     // `+ 0.0` gjør -0 til 0.
     let round = |v: f64| (v * scale).round() / scale + 0.0;
-    let mut kept = Vec::new();
     for &id in created {
-        match c.get(id).map(|o| o.definition.clone()) {
-            Some(Built::FreePoint { x, y }) => {
-                c.drag_point(id, round(x), round(y))?;
-                kept.push(id);
-            }
-            Some(_) if id == main => kept.push(id),
-            Some(_) => drop(c.delete(id)?),
-            None => {}
+        if let Some(Built::FreePoint { x, y }) = c.get(id).map(|o| o.definition.clone()) {
+            c.drag_point(id, round(x), round(y))?;
         }
     }
     let input = object_row_input(c, main)?;
+    // Raden skal lage det samme som teksten: det verktøyet laget i tillegg, står bare når teksten
+    // også lager det (hjørnene til et bilde, men ikke sidene i en mangekant).
+    let mut also = made_by_text(c, &input);
+    let mut kept = Vec::new();
+    for &id in created {
+        let Some(object) = c.get(id) else { continue };
+        let free = matches!(object.definition, Built::FreePoint { .. });
+        let key = (object.kind, format!("{:?}", object.value));
+        if free || id == main {
+            kept.push(id);
+        } else if let Some(i) = also.iter().position(|k| *k == key) {
+            also.swap_remove(i);
+            kept.push(id);
+        } else {
+            c.delete(id)?;
+        }
+    }
     rows.push(Row {
         input,
         mode: CasMode::Exact,
@@ -1500,7 +1567,7 @@ pub(crate) fn withdraw_with_points(
     id: ObjectId,
 ) -> Result<(), GeoError> {
     let points = free_points_of(c, id);
-    withdraw(c, id)?;
+    withdraw(c, rows, id)?;
     // En rad som ikke kan leses, kan bruke punktet; da står det igjen.
     let uses = |r: &Row, p: ObjectId, point: &str| {
         r.graphics == Some(p) || skolecas_expr::parse(&r.input).map_or(true, |e| e.mentions(point))
@@ -1536,8 +1603,9 @@ fn new_points(
 }
 
 /// Feilene motoren gir for en kommando som bygger en figur: den regner ikke med punkter som skal
-/// konstrueres, likninger som argument eller en regresjon den ikke kjenner.
-const FIGURE_ERRORS: [&str; 3] = ["cas.notPoint", "cas.notRelation", "fit.input"];
+/// konstrueres, likninger som argument, tekst plassert i figuren eller en regresjon den ikke
+/// kjenner.
+const FIGURE_ERRORS: [&str; 4] = ["cas.notPoint", "cas.notRelation", "cas.notText", "fit.input"];
 
 /// Motoren kunne ikke regne raden fordi den lager en figur (`Midtpunkt(A, B)`, `Kule(O, 2)`,
 /// `Farge(A, "red")`): et kall til en kommando i registeret som ikke bare er en CAS-kommando, med

@@ -69,19 +69,29 @@ impl Session {
             tolerance: HIT_PX * click.units_per_px,
         });
         if click.app != CAS_APP {
+            self.cas_tool = None;
             return self.plane_pick(&click.tool, pointed, click.x_range);
         }
-        // I CAS blir det verktøyet lager, en rad, og klikket og raden er ett angresteg.
+        let decimals = pixel_decimals(click.units_per_px);
+        self.cas_tool = Some(decimals);
+        self.as_cas_row(decimals, |s| s.plane_pick(&click.tool, pointed, click.x_range))
+    }
+
+    /// I CAS blir det verktøyet lager, en rad, og handlingen og raden er ett angresteg.
+    fn as_cas_row(
+        &mut self,
+        decimals: u8,
+        act: impl FnOnce(&mut Self) -> ToolResult,
+    ) -> ToolResult {
         self.end_gesture();
         self.construction.begin_group();
         // Nye objekter får ikke navn som en CAS-rad alt gir en verdi.
         let rows = crate::document::rows(&self.construction);
         self.construction.reserve_names(crate::cas_rows::defined_names(&rows));
-        let mut result = self.plane_pick(&click.tool, pointed, click.x_range);
+        let mut result = act(self);
         self.construction.reserve_names(Default::default());
         if result.status == ToolStatus::Created {
             let created: Vec<ObjectId> = result.created.iter().map(|id| ObjectId(*id)).collect();
-            let decimals = pixel_decimals(click.units_per_px);
             match self.adopt(&created, decimals) {
                 Ok(kept) => result.created = kept.iter().map(|id| id.0).collect(),
                 Err(e) => {
@@ -148,6 +158,13 @@ impl Session {
         if let Some(result) = self.space_tool_value(text) {
             return result;
         }
+        match self.cas_tool {
+            Some(decimals) => self.as_cas_row(decimals, |s| s.plane_value(text)),
+            None => self.plane_value(text),
+        }
+    }
+
+    fn plane_value(&mut self, text: &str) -> ToolResult {
         self.end_gesture();
         // Tekstverktøyet tar teksten slik den er skrevet.
         let parsed = match self.active.plane() {
