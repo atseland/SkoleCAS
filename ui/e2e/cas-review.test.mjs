@@ -87,6 +87,34 @@ describe("CAS-flaten: funn fra reviewen", () => {
     await box.getByRole("button", { name: "Ferdig", exact: true }).click();
   });
 
+  const functions = async () => (await t.objects()).filter((o) => o.kind === "function").map((o) => o.name);
+
+  // U5: hurtigtastene virker på objektet bare når feltet viser den lagrede teksten.
+  it("U5: Ctrl/Cmd+D og F2 gjør ingenting mens raden har et endret utkast", async () => {
+    const row = await t.casType("f(x) := x^2");
+    await t.until(async () => (await functions()).length === 1, "funksjonen vises");
+    await t.casField(row).fill("f(x) := x^3");
+    await t.page.keyboard.press("ControlOrMeta+d");
+    await t.page.keyboard.press("F2");
+    await t.idle();
+    assert.equal((await functions()).length, 1, "kopi ble laget av det lagrede objektet");
+    assert.equal(await t.page.getByRole("dialog").count(), 0, "navnedialogen åpnet");
+    assert.equal(await t.casField(row).inputValue(), "f(x) := x^3", "utkastet er urørt");
+    // Forkastes utkastet, virker tastene igjen.
+    await t.casField(row).press("Escape");
+    await t.page.keyboard.press("ControlOrMeta+d");
+    await t.until(async () => (await functions()).length === 2, "kopien når raden er uendret");
+  });
+
+  // U6: «Integral …» mister ikke et halvferdig utkast nederst.
+  it("U6: Integral fra menyen setter malen inn i utkastet i stedet for å erstatte det", async () => {
+    const row = await t.casType("f(x) := x^2");
+    const composer = t.casField(row + 1);
+    await composer.fill("5 + ");
+    await t.casMenuItem(row, "Integral …");
+    await t.until(async () => (await composer.inputValue()) === "5 + Integral(f; ", "utkastet med malen");
+  });
+
   it("U1: utkastet følger raden også når gliderne angres", async () => {
     await t.casType("f(x) := a x");
     await t.casType("2 + 2");

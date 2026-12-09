@@ -131,7 +131,7 @@ export interface CasCtx {
   next: (from: number, mode: CasMode) => void;
   /** Regn ut `source` i en ny rad nederst; et uferdig utkast i komponisten blir stående. */
   append: (source: string, mode: CasMode) => void;
-  /** Sett `text` i inntastingen nederst og markøren etter den. */
+  /** Sett `text` i inntastingen nederst og markøren etter den; står det alt et utkast der, settes den inn ved markøren. */
   fillComposer: (text: string) => void;
   keys: (event: KeyboardEvent, row: number) => void;
   reference: (row: number, copy: boolean) => void;
@@ -326,7 +326,7 @@ export function createCasController(): CasCtx {
     } else if (event.key === "ArrowUp") focusRow(row - 1);
     else if (event.key === "ArrowDown") focusRow(row + 1);
     else if (event.key === "Escape" && casRows()[row - 1] && changed(row)) discard(row);
-    else if (!casRowKeys(event, row)) return;
+    else if (!casRowKeys(ctx, event, row)) return;
     event.preventDefault();
   }
 
@@ -416,10 +416,20 @@ export function createCasController(): CasCtx {
 
   function fillComposer(value: string) {
     const row = count() + 1;
-    setDraft(row, value);
+    const field = () => list?.parentElement?.querySelector<HTMLInputElement>(`[data-cas-row="${row}"]`);
+    if (text(row).trim() === "") {
+      setDraft(row, value);
+      focusRow(row);
+      field()?.setSelectionRange(value.length, value.length);
+      return;
+    }
+    // Et halvferdig utkast går ikke tapt: malen settes inn ved markøren (U6).
     focusRow(row);
-    const field = list?.parentElement?.querySelector<HTMLInputElement>(`[data-cas-row="${row}"]`);
-    field?.setSelectionRange(value.length, value.length);
+    const input = field();
+    if (!input) return;
+    const start = input.selectionStart ?? input.value.length;
+    input.setRangeText(value, start, input.selectionEnd ?? start, "end");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
   const composer = () => count() + 1;

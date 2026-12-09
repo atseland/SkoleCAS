@@ -207,9 +207,10 @@ export function casRowMenuItems(ctx: CasCtx, row: number): MenuItem[] {
  * Tastene på en lagret rad som eier et objekt: F2 gir nytt navn og Ctrl/Cmd+D dupliserer, som i
  * radmenyen. `true` når tasten er brukt.
  */
-export function casRowKeys(event: KeyboardEvent, row: number): boolean {
+export function casRowKeys(ctx: CasCtx, event: KeyboardEvent, row: number): boolean {
   const object = rowObject(casRows()[row - 1]);
-  if (!object) return false;
+  // Feltet viser en annen tekst enn den lagrede: objektet er ikke det eleven ser på (U5).
+  if (!object || ctx.changed(row)) return false;
   const command = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey;
   if (event.key === "F2" && object.name) setRenaming(object.id);
   else if (command && event.key.toLowerCase() === "d") duplicateObject(object.id);
