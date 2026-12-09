@@ -96,8 +96,8 @@ describe("Kjeglesnitt og 3D", () => {
   const openSpace = async () => {
     await t.app("3D");
     await t.page.locator(".space[data-quality]").waitFor();
-    // 3D åpner med verktøyene; testene skriver i algebrafeltet.
-    await t.show("Utforsk");
+    // 3D har CAS-loggen ved siden av rommet; testene skriver i den.
+    await t.show("CAS");
   };
   const camera = async () =>
     Promise.all(

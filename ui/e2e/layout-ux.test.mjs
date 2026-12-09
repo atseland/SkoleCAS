@@ -156,24 +156,15 @@ describe("Layout og navigasjon", () => {
     await region.getByText("Klikk to punkter.").waitFor();
   });
 
-  it("lar synlighetsprikken beholde formen", async () => {
-    // Prikken som ren skive; med mønstre (standard) tegnes formen i stedet.
-    await t.page.evaluate(() => localStorage.setItem("skolecas.patterns", "off"));
-    await t.reload();
-    // Prikken står på radene i Utforsk, som bare finnes i 3D (CAS-raden har øyet).
+  it("viser på CAS-raden i 3D at et skrevet objekt vises", async () => {
+    // Før: synlighetsprikken på raden i Utforsk (3D). Nå eier CAS-raden objektet, og øyet viser det.
     await t.app("3D");
     await t.page.locator(".space[data-quality]").waitFor();
-    await t.show("Utforsk");
-    await t.type("P = (1, 2, 3)");
-    const look = (locator) =>
-      locator.evaluate((e) => {
-        const css = getComputedStyle(e);
-        return { clip: css.backgroundClip, width: css.width, color: css.backgroundColor };
-      });
-    // Prikken er 44 piksler å treffe (merket tegnes inni), også når objektet vises.
-    const dot = t.page.locator("[data-row] .dot").first();
-    assert.equal(await dot.getAttribute("aria-pressed"), "true");
-    assert.deepEqual([(await look(dot)).width, (await look(dot)).clip], ["44px", "border-box"]);
+    await t.show("CAS");
+    await t.casType("P = (1, 2, 3)");
+    const eye = t.casEye(1);
+    await t.until(async () => (await eye.getAttribute("aria-pressed")) === "true", "at P vises");
+    assert.equal((await t.named("P")).kind, "point3");
   });
 
   it("viser objektets egen farge i feltet for egendefinert farge", async () => {

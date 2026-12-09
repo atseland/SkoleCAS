@@ -335,20 +335,22 @@ function visualTests() {
     });
   }
 
-  it("skiller objekter med form og mønster som standard, og kan slås av", async () => {
-    // Fargeprikken med form står i Utforsk, som bare finnes i 3D; CAS-raden har ingen prikk.
-    await t.app("3D");
+  it("skiller objekter med mønster som standard, og kan slås av", async () => {
+    // Fargeprikken med form sto i Utforsk, som er borte (CAS-raden har ingen formprikk). Mønstrene
+    // i grafikken er igjen: g får stiplet strek, og uten mønster tegnes den hel.
     await t.type("f(x) = x");
     await t.type("g(x) = -x");
-    assert.equal(await t.page.locator(".dot[data-shape]").count(), 2);
-    const shapes = await t.page.locator(".dot").evaluateAll((all) => all.map((e) => e.dataset.shape));
-    assert.notEqual(shapes[0], shapes[1]);
+    await t.idle();
+    const shot = () => t.canvas().screenshot();
+    const before = await shot();
+    assert.ok(before.equals(await shot()), "tegningen står stille");
     await t.menu("Innstillinger …");
     const box = t.dialog("Innstillinger");
     await box.getByRole("tab", { name: "Lesing og syn" }).click();
     await box.getByRole("switch", { name: "Skill objekter med mønster og form" }).click();
     await box.getByRole("button", { name: "Bruk", exact: true }).click();
-    await t.until(async () => (await t.page.locator(".dot[data-shape]").count()) === 0, "uten former");
+    await t.closed(box);
+    await t.until(async () => !(await shot()).equals(before), "tegning uten mønster");
   });
 
   it("animerer i rolige hopp når mindre bevegelse er ønsket", async () => {

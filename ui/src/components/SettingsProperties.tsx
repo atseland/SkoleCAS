@@ -1,4 +1,4 @@
-// Egenskapene til ett eller flere objekter, som visning inne i Utforsk (tilbakepil, «Ferdig»).
+// Egenskapene til ett eller flere objekter, i dialogen «Egenskaper» («Ferdig», Escape lukker).
 // Endringene gjelder med en gang. Bare feltene brukeren endrer, sendes, så forskjeller mellom
 // objektene ellers beholdes.
 import { createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
@@ -79,7 +79,7 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
     if (now) void commit();
   }
 
-  /** «Ferdig», tilbakepilen og Escape: det som venter, sendes før visningen lukkes. */
+  /** «Ferdig»: det som venter, sendes før dialogen lukkes. */
   async function done() {
     if (await commit()) props.onClose();
   }
@@ -92,17 +92,6 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
   onMount(() => {
     form.querySelector<HTMLElement>("button, input, select, textarea")?.focus({ preventScroll: true });
   });
-  // Escape virker i hele visningen, også på tilbakeknappen i panelhodet (utenfor skjemaet), men
-  // ikke mens en meny eller dialog er åpen.
-  const onEscape = (event: KeyboardEvent) => {
-    if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
-    const panel = form.closest(".panel");
-    if (!(event.target instanceof Node) || !panel?.contains(event.target)) return;
-    event.preventDefault();
-    void done();
-  };
-  document.addEventListener("keydown", onEscape);
-  onCleanup(() => document.removeEventListener("keydown", onEscape));
   const beforeObject = before?.getAttribute("data-a11y-object");
   onCleanup(() => {
     // Raden kan være tegnet på nytt mens visningen var åpen (ny beskrivelse); finn den igjen. Står
@@ -374,7 +363,7 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
   );
 }
 
-/** Tittelen i panelhodet: navnet på objektet, eller hvor mange som endres. */
+/** Tittelen på dialogen: navnet på objektet, eller hvor mange som endres. */
 export function propertiesTitle(ids: number[]) {
   if (ids.length > 1) return t("props.titleMany", { count: ids.length });
   const name = objects().find((o) => o.id === ids[0])?.name;

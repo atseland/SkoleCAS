@@ -346,41 +346,28 @@ export async function start({ args = [] } = {}) {
     await idle();
   }
 
-  /** Står Utforsk framme? Den finnes bare i 3D (til 3D får CAS-panelet, bølge 3 i docs/en-flate.md). */
-  const explore = async () => (await page.locator(".panel-algebra").count()) > 0;
-  /** Inntastingen nederst: i CAS-loggen, eller i Utforsk i 3D (de står aldri framme samtidig). */
-  const field = () => page.locator("#cas-ny, #panel-algebra .komponist input");
+  /** Inntastingen nederst i CAS-loggen. */
+  const field = () => page.locator("#cas-ny");
   /**
-   * Teksten i den siste feilen fra inntastingen: i feilkortet under feltet (CAS eller Utforsk i 3D),
-   * eller i raden CAS lagret med feilen (en utregning motoren ikke får til, lagres som feilrad).
+   * Teksten i den siste feilen fra inntastingen: i feilkortet under feltet, eller i raden CAS
+   * lagret med feilen (en utregning motoren ikke får til, lagres som feilrad).
    */
   const inputError = () =>
-    page
-      .locator('[id^="cas-error-"] .feil-innhold > p:first-child, #algebra-error .feil-innhold > p:first-child, #panel-cas .cas-row p.error')
-      .last();
+    page.locator('[id^="cas-error-"] .feil-innhold > p:first-child, #panel-cas .cas-row p.error').last();
 
   /**
-   * Skriv en inntasting og vent til den er godtatt: i Utforsk i 3D, ellers som en ny rad i
-   * CAS-loggen (`casType`, som feiler om raden avvises). I CAS blir rene tall, matriser og
-   * tallister ikke objekter ved Enter; definerer raden et navn, vises den derfor med øyet, så
-   * navnet blir et objekt slik det ble i Utforsk og testene kan lese det med `named`.
+   * Skriv en inntasting som en ny rad i CAS-loggen og vent til den er godtatt (`casType`, som
+   * feiler om raden avvises). I CAS blir rene tall, matriser og tallister ikke objekter ved Enter;
+   * definerer raden et navn, vises den derfor med øyet, så navnet blir et objekt testene kan lese
+   * med `named`.
    */
   async function type(text) {
     await idle();
-    if (!(await explore())) {
-      const row = await casType(text);
-      const saved = (await casRows())[row - 1];
-      if (saved?.defines && !saved.shown && !saved.error && (await casEye(row).count())) {
-        await casShow(row);
-      }
-      return;
+    const row = await casType(text);
+    const saved = (await casRows())[row - 1];
+    if (saved?.defines && !saved.shown && !saved.error && (await casEye(row).count())) {
+      await casShow(row);
     }
-    const field = page.getByRole("combobox", { name: "Inntasting" });
-    await field.fill(text);
-    // Forslagslisten kommer etter en kort pause, og tar da Enter; ventes den inn, er det avgjort.
-    await idle();
-    await field.press("Enter");
-    await until(async () => (await field.inputValue()) === "", `at «${text}» ble godtatt`);
   }
 
   /**
@@ -389,17 +376,7 @@ export async function start({ args = [] } = {}) {
    */
   async function typeWithSliders(text) {
     await idle();
-    if (!(await explore())) return casTypeWithSliders(text);
-    const field = page.getByRole("combobox", { name: "Inntasting" });
-    await field.fill(text);
-    await idle();
-    await field.press("Enter");
-    const button = page.locator("#algebra-error").getByRole("button", { name: /^Lag glider/ });
-    await button.waitFor({ timeout: 10_000 });
-    const label = await button.textContent();
-    await button.click();
-    await until(async () => (await field.inputValue()) === "", `at «${text}» ble godtatt med glidere`);
-    return label;
+    return casTypeWithSliders(text);
   }
 
   async function press(button) {
@@ -434,27 +411,18 @@ export async function start({ args = [] } = {}) {
     }
     return press(all.getByRole("button", { name, exact: true }).first());
   };
-  /**
-   * Velg `item` i Analyser-menyen til objektet `name`: på raden i Utforsk (3D), ellers i menyen til
-   * CAS-raden som definerer det (`casAnalyse`).
-   */
+  /** Velg `item` i Analyser-menyen til CAS-raden som definerer objektet `name` (`casAnalyse`). */
   const analyse = async (name, item) => {
     await idle();
-    if (!(await explore())) {
-      const at = await until(async () => {
-        const index = (await casRows()).findIndex((r) => r.defines === name);
-        return index >= 0 ? index + 1 : undefined;
-      }, `CAS-raden som definerer ${name}`);
-      return casAnalyse(at, item);
-    }
-    const row = page.getByRole("listitem", { name: new RegExp(`^Objekt ${name}\\b`) });
-    await row.click({ position: { x: 5, y: 5 } });
-    await press(row.locator("[data-analyze]"));
-    await press(page.getByRole("menu", { name: /^Analyser/ }).getByRole("menuitem", { name: item, exact: true }));
+    const at = await until(async () => {
+      const index = (await casRows()).findIndex((r) => r.defines === name);
+      return index >= 0 ? index + 1 : undefined;
+    }, `CAS-raden som definerer ${name}`);
+    return casAnalyse(at, item);
   };
   /**
-   * Vis et panel. «Utforsk», «Verktøy» og «CAS» gir CAS-loggen med verktøykolonnen (i 3D gir
-   * «Utforsk» Utforsk-panelet), «Regneark» regnearket. «Steg for steg» og «Verditabell» åpnes i
+   * Vis et panel. «Utforsk», «Verktøy» og «CAS» gir CAS-loggen (med verktøykolonnen utenfor 3D;
+   * «Utforsk» er det gamle navnet), «Regneark» regnearket. «Steg for steg» og «Verditabell» åpnes i
    * stedet for loggen (tilbakepilen går tilbake); Verditabell er hele tabellen med valg av
    * funksjoner og «Punkter», og uten funksjon lages `f(x) = x` først. Står det alt framme, skjer
    * ingenting. Tabellen under én CAS-rad er `casView("Verditabell")`.
@@ -462,11 +430,6 @@ export async function start({ args = [] } = {}) {
   const show = async (name) => {
     await idle();
     if (name === "Regneark") return app(name);
-    if (name === "Utforsk" && (await explore())) {
-      const back = page.getByRole("button", { name: "Tilbake til Utforsk", exact: true });
-      if (await back.count()) await press(back);
-      return;
-    }
     if (name === "Utforsk" || name === "Verktøy" || name === "CAS") return casView("CAS");
     if (name === "Steg for steg") return casView(name);
     if (name === "Verditabell") {
@@ -619,8 +582,7 @@ export async function start({ args = [] } = {}) {
     await press(menu.getByRole("menuitem", { name: item, exact: true }));
   }
 
-  // CAS-versjonene av hjelperne for Utforsk (`show`, `properties`, `analyse`, `rowFor`), så testene
-  // kan flyttes til CAS-flaten når Utforsk fjernes. Raden eier objektet: alt åpnes fra raden.
+  // Hjelperne for CAS-flaten. Raden eier objektet: alt åpnes fra raden.
 
   /**
    * Nummeret på den lagrede raden med inntastingen `text`, når den finnes. Venter på den.
@@ -631,7 +593,7 @@ export async function start({ args = [] } = {}) {
       return index >= 0 ? index + 1 : undefined;
     }, `CAS-raden «${text}»`);
 
-  /** Listepunktet for CAS-raden med inntastingen `text` (CAS-versjonen av `rowFor`). Venter på raden. */
+  /** Listepunktet for CAS-raden med inntastingen `text` Venter på raden. */
   const casRowFor = async (text) => casLine(await casRowNumber(text));
 
   /**
@@ -713,10 +675,8 @@ export async function start({ args = [] } = {}) {
     return (await drawList()).filter((i) => i.object === id && (!kind || i.type === kind));
   }
 
-  /** Raden i algebrafeltet for objektet med teksten `text`. */
-  const rowFor = (text) => page.locator(`[data-row][aria-label="Objekt ${text}"]`);
   const dialog = (name) => page.getByRole("dialog", { name });
-  /** Egenskapene til et objekt: visningen i Utforsk (eller dialogen når Utforsk ikke finnes). */
+  /** Egenskapene til et objekt: dialogen «Egenskaper …». */
   const properties = (name = /^Egenskaper/) => page.getByRole("region", { name });
   /** Vent til dialogen er borte og det den satte i gang, er ferdig. */
   async function closed(box) {
@@ -863,7 +823,6 @@ export async function start({ args = [] } = {}) {
     casView,
     drawList,
     drawn,
-    rowFor,
     dialog,
     closed,
     menu,
