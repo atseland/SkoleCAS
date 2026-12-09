@@ -104,7 +104,8 @@ function guardLifetime(dir) {
       process.exit(128);
     });
   }
-  return (pid) => known.add(pid);
+  // `forget` etter stopp: Windows gjenbruker pid-er, og vakta skal ikke drepe en annen prosess senere.
+  return { remember: (pid) => known.add(pid), forget: () => known.clear() };
 }
 
 /** Start appen med en midlertidig datamappe, og gi `{ browser, port, stop }`. */
@@ -113,7 +114,7 @@ export async function startApp({ startTimeout = 60_000 } = {}) {
   // Appen lager datamappa i denne mappa (selftest::data_dir) og får aldri røre brukerens ekte data.
   // Mappa slettes i `stop`, også når appen avsluttes med signal og ikke rydder selv.
   const dir = mkdtempSync(path.join(tmpdir(), "skolecas-app-e2e-"));
-  const remember = guardLifetime(dir);
+  const guard = guardLifetime(dir);
   let browser;
   try {
     browser = await startWdioSession({
@@ -133,7 +134,7 @@ export async function startApp({ startTimeout = 60_000 } = {}) {
     });
     const pid = listenerPid(port, dir);
     if (!pid) throw new Error(`porten ${port} er ikke bundet av appen testen startet`);
-    remember(pid);
+    guard.remember(pid);
   } catch (error) {
     if (browser) await cleanupWdioSession(browser).catch(() => {});
     removeDir(dir);
@@ -146,6 +147,7 @@ export async function startApp({ startTimeout = 60_000 } = {}) {
     async stop() {
       try {
         await cleanupWdioSession(browser);
+        guard.forget();
       } finally {
         removeDir(dir);
       }

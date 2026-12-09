@@ -1,10 +1,17 @@
-# En e2e-kjoering i VM-en, sendt av kjor.sh. FILES byttes ut med testfilene (relativt til ui/).
+# En e2e-kjoering i VM-en, sendt av kjor.sh. JOB og FILES byttes ut av kjor.sh (bare [A-Za-z0-9._/-]).
+# Testene, appen og ui-filene ligger i Shared\kjoringer\JOB, saa to innsendinger ikke deler filer.
 # Node og avhengighetene fra ui/pnpm-lock.yaml legges i C:\e2e foerste gang (uten installasjonsskript,
-# saa Pyodide hentes ikke); appen og testene kopieres fra Shared til lokal disk foer kjoeringen.
+# saa Pyodide hentes ikke); appen og testene kopieres til lokal disk foer kjoeringen.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $share = Resolve-Path "$PSScriptRoot\..\.."
+$data = "$share\kjoringer\JOB"
+$exe = 'C:\e2e\skolecas-app-e2e.exe'
 $node = 'v26.15.0'
+
+# Bare appen denne koeen starter (full sti), aldri andre prosesser med samme navn.
+function Get-OurApp { Get-Process skolecas-app-e2e -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } }
+
 New-Item -ItemType Directory -Force C:\e2e\ui | Out-Null
 if (-not (Test-Path C:\e2e\node\node.exe)) {
   Invoke-WebRequest -UseBasicParsing "https://nodejs.org/dist/$node/node-$node-win-x64.zip" -OutFile C:\e2e\node.zip
@@ -13,29 +20,32 @@ if (-not (Test-Path C:\e2e\node\node.exe)) {
   Remove-Item C:\e2e\node.zip
 }
 $env:Path = "C:\e2e\node;$env:Path"
-$ErrorActionPreference = 'Continue'
 
-$lock = (Get-FileHash "$share\ui\pnpm-lock.yaml").Hash
+$lock = (Get-FileHash "$data\ui\pnpm-lock.yaml").Hash
 if (-not (Test-Path C:\e2e\ui\node_modules) -or ((Get-Content C:\e2e\lock.hash -ErrorAction SilentlyContinue) -ne $lock)) {
-  Copy-Item "$share\ui\*" C:\e2e\ui -Force
+  Copy-Item "$data\ui\*" C:\e2e\ui -Force
   Set-Location C:\e2e\ui
   cmd /c "npx -y pnpm@12.25.1 install --frozen-lockfile --ignore-scripts 2>&1"
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   Set-Content C:\e2e\lock.hash $lock
 }
 
-Get-Process skolecas-app-e2e -ErrorAction SilentlyContinue | Stop-Process -Force
-Remove-Item -Recurse -Force C:\e2e\ui\e2e-app -ErrorAction SilentlyContinue
-Copy-Item -Recurse "$share\e2e-app" C:\e2e\ui\e2e-app
-Copy-Item -Force "$share\skolecas-app-e2e.exe" C:\e2e\skolecas-app-e2e.exe
-"app sha256 $((Get-FileHash C:\e2e\skolecas-app-e2e.exe).Hash.ToLower())"
-$env:E2E_APP_BIN = 'C:\e2e\skolecas-app-e2e.exe'
+Get-OurApp | Stop-Process -Force
+if (Test-Path C:\e2e\ui\e2e-app) { Remove-Item -Recurse -Force C:\e2e\ui\e2e-app }
+Copy-Item -Recurse "$data\e2e-app" C:\e2e\ui\e2e-app
+Copy-Item -Force "$data\skolecas-app-e2e.exe" $exe
+$want = (Get-Content "$data\sha256").Trim()
+$have = (Get-FileHash $exe).Hash.ToLower()
+if ($have -ne $want) { "appen har feil sha256: $have, ventet $want"; exit 4 }
+"app sha256 $have"
+
+$env:E2E_APP_BIN = $exe
 Set-Location C:\e2e\ui
+$ErrorActionPreference = 'Continue'
 cmd /c "node --test --test-concurrency=1 FILES 2>&1"
 $code = $LASTEXITCODE
 
-Remove-Item -Recurse -Force "$share\skjermbilder" -ErrorAction SilentlyContinue
-if (Test-Path C:\e2e\ui\e2e-app\skjermbilder) { Copy-Item -Recurse C:\e2e\ui\e2e-app\skjermbilder "$share\skjermbilder" }
-$left = Get-Process skolecas-app-e2e -ErrorAction SilentlyContinue
+if (Test-Path C:\e2e\ui\e2e-app\skjermbilder) { Copy-Item -Recurse C:\e2e\ui\e2e-app\skjermbilder "$data\skjermbilder" }
+$left = Get-OurApp
 if ($left) { "appen kjoerer fortsatt etter testene: $($left.Id -join ', ')"; $left | Stop-Process -Force; if ($code -eq 0) { $code = 3 } }
 exit $code
