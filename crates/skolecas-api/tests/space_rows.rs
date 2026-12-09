@@ -246,6 +246,30 @@ fn written_space_objects_are_shown_on_enter() {
 }
 
 #[test]
+fn spheres_and_planes_answer_with_their_equation() {
+    // R3: som en sirkel i planet svarer med likningen sin.
+    let mut s = Session::new();
+    let answer = |s: &mut Session, text: &str| match eval(s, text) {
+        CasResult::Ok { row } => {
+            let line = &row.result[0];
+            (line.sign, row.output.unwrap().text)
+        }
+        other => panic!("{text}: {other:?}"),
+    };
+    use skolecas_api::ResultSign::{Approx, Gives};
+    assert_eq!(answer(&mut s, "K := Kule((0, 0, 0), 2)"), (Gives, "x^2 + y^2 + z^2 = 4".into()));
+    assert_eq!(
+        answer(&mut s, "Kule((1, -2, 0), 1)"),
+        (Gives, "(x - 1)^2 + (y + 2)^2 + z^2 = 1".into())
+    );
+    assert_eq!(
+        answer(&mut s, "p := Plan((0, 0, 1), (1, 0, 1), (0, 1, 1))"),
+        (Gives, "z = 1".into())
+    );
+    assert_eq!(answer(&mut s, "Kule((0, 0, 0), 1/3)").0, Approx);
+}
+
+#[test]
 fn a_row_follows_a_dragged_point_in_space() {
     let mut s = Session::new();
     eval(&mut s, "A := (1, 2, 3)");

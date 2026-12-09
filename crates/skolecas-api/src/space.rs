@@ -370,6 +370,24 @@ fn plain(text: String) -> ValueDto {
     ValueDto { latex: text.clone(), text }
 }
 
+/// Likningen til et plan eller en kule, og om tallene i den står uten avrunding. Svaret til en
+/// CAS-rad som viser objektet (R3), slik en sirkel svarer med likningen sin.
+pub(crate) fn equation(value: &GeoValue) -> Option<(ValueDto, bool)> {
+    let GeoValue::Space(space) = value else { return None };
+    let numbers: Vec<f64> = match space {
+        SpaceValue::Plane(p) => reduced([p.normal.x, p.normal.y, p.normal.z, p.d]).to_vec(),
+        SpaceValue::Sphere(s) => vec![s.center.x, s.center.y, s.center.z, s.radius * s.radius],
+        _ => return None,
+    };
+    let exact = numbers.iter().all(|&v| {
+        let shown = skolecas_expr::parse(&decimal_text(v.abs()))
+            .ok()
+            .and_then(|e| skolecas_expr::eval_f64(&e, &skolecas_expr::EmptyEnv).ok());
+        shown.is_some_and(|s| (s - v.abs()).abs() <= 1e-12 * v.abs().max(1.0))
+    });
+    Some((value_text(value, false)?, exact))
+}
+
 /// Det som vises under definisjonen til et 3D-objekt. `typed` er sant når definisjonen selv er
 /// en likning.
 pub(crate) fn value_text(value: &GeoValue, typed: bool) -> Option<ValueDto> {

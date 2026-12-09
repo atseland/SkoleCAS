@@ -2528,8 +2528,8 @@ fn defines_by_cases(full: &Expr, outcome: &Outcome) -> bool {
 }
 
 /// Svaret til en figurrad. Raden står som den er skrevet og har ikke noe svar, bortsett fra en
-/// sirkel, som svarer med likningen sin, og et punkt eller en vektor, som svarer med verdien i
-/// figuren.
+/// sirkel, et plan og en kule, som svarer med likningen sin, og et punkt eller en vektor, som
+/// svarer med verdien i figuren.
 fn figure_outcome(
     saved: &Row,
     kept: Outcome,
@@ -2540,6 +2540,11 @@ fn figure_outcome(
     let mut outcome = Outcome { lines: Vec::new(), ..kept };
     let object = saved.object(c);
     if let Some((equation, exact)) = object.and_then(|o| circle_answer(c, o.id, cas, definitions)) {
+        let sign = if exact { ResultSign::Gives } else { ResultSign::Approx };
+        outcome.lines = vec![result::line(sign, equation.clone())];
+        outcome.output = Some(equation);
+    } else if let Some((equation, exact)) = object.and_then(|o| crate::space::equation(&o.value)) {
+        // Et plan eller en kule svarer med likningen, som sirkelen (R3).
         let sign = if exact { ResultSign::Gives } else { ResultSign::Approx };
         outcome.lines = vec![result::line(sign, equation.clone())];
         outcome.output = Some(equation);
