@@ -1,8 +1,10 @@
 // WebGL-tegning av scenen motoren leverer, og treffsøk i den. All matematikk om innholdet ligger i
 // Rust; her gjøres nett og polylinjer om til three.js-objekter.
 import {
+  BoxGeometry,
   BufferAttribute,
   BufferGeometry,
+  OctahedronGeometry,
   Color,
   DirectionalLight,
   DoubleSide,
@@ -24,6 +26,8 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import type { PatternMark, PatternShape } from "../a11y";
 import { Line2 } from "three/examples/jsm/lines/Line2.js";
 import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
@@ -139,6 +143,8 @@ export class SpaceRenderer {
   /** Sidekanten i boksen, i verdensenheter. */
   private span = 10;
   private disposables: (BufferGeometry | Material)[] = [];
+  private readonly shapes = new Map<PatternShape, BufferGeometry>();
+  private pattern: (object: number | null) => PatternMark | undefined = () => undefined;
   private dots: Dot[] = [];
   private strokes: Stroke[] = [];
   private surfaces: Surface[] = [];
@@ -189,8 +195,13 @@ export class SpaceRenderer {
   }
 
   /** Bytt ut innholdet. `color` oversetter fargenavn fra motoren til gjeldende tema. */
-  setContent(content: Content, color: (name: string) => string) {
+  setContent(
+    content: Content,
+    color: (name: string) => string,
+    pattern: (object: number | null) => PatternMark | undefined = () => undefined,
+  ) {
     this.clear();
+    this.pattern = pattern;
     const { min, max } = content.view;
     this.span = max[0] - min[0];
     const slack = this.span * 1e-4;
@@ -414,14 +425,35 @@ export class SpaceRenderer {
     );
     material.resolution.set(this.size.width, this.size.height);
     const line = new Line2(geometry, material);
-    if (item.style.dashed) {
+    const mark = this.pattern(item.object);
+    // Mønsteret (valget «Skill objekter med mønster og form») bytter motorens strek på kurver;
+    // andre objekter beholder sin egen strek og får mønsteret bare når de ikke har noen.
+    const dash = mark ? (mark.rotating ? mark.dash : item.style.dashed ? [9, 5] : mark.dash) : item.style.dashed ? [9, 5] : null;
+    if (dash) {
+      const unit = this.span / 70 / 9;
       material.dashed = true;
-      material.dashSize = this.span / 70;
-      material.gapSize = this.span / 110;
+      material.dashSize = unit * dash[0];
+      material.gapSize = unit * (dash[1] ?? dash[0]);
       line.computeLineDistances();
     }
     this.scene.add(line);
     this.strokes.push({ object: item.object ?? -1, points, line, material, width });
+  }
+
+  /** Punktmerket i 3D: kule, terning, oktaeder (rombe), gitterkule (ring) eller tre staver (kryss). */
+  private shapeGeometry(shape: PatternShape): BufferGeometry {
+    if (shape === "dot" || shape === "ring") return this.dot;
+    let found = this.shapes.get(shape);
+    if (!found) {
+      if (shape === "square") found = new BoxGeometry(1.7, 1.7, 1.7);
+      else if (shape === "diamond") found = new OctahedronGeometry(1.5);
+      else {
+        const bar = (x: number, y: number, z: number) => new BoxGeometry(x, y, z);
+        found = mergeGeometries([bar(2.4, 0.6, 0.6), bar(0.6, 2.4, 0.6), bar(0.6, 0.6, 2.4)]);
+      }
+      this.shapes.set(shape, found);
+    }
+    return found;
   }
 
   private addPoint(item: PointItem, color: (name: string) => string) {
@@ -432,7 +464,10 @@ export class SpaceRenderer {
         opacity: item.style.opacity,
       }),
     );
-    const mesh = new Mesh(this.dot, material);
+    const shape = this.pattern(item.object)?.shape ?? "dot";
+    // «ring» er et gitter (tegnet som tråder), de andre er heltrukne legemer.
+    if (shape === "ring") material.wireframe = true;
+    const mesh = new Mesh(this.shapeGeometry(shape), material);
     mesh.position.set(...item.pos);
     this.scene.add(mesh);
     this.dots.push({ item, mesh, material });
@@ -564,6 +599,7 @@ export class SpaceRenderer {
   dispose() {
     this.clear();
     this.dot.dispose();
+    for (const geometry of this.shapes.values()) geometry.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
   }

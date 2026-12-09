@@ -358,6 +358,31 @@ function visualTests() {
     await t.closed(box);
   });
 
+  it("gir to funksjoner og to punkter ulike merker ved øyet, og ingen med valget av", async () => {
+    const badges = () =>
+      t.page.locator(".cas-row .pattern-badge").evaluateAll((all) =>
+        all.map((b) => `${b.dataset.patternDash}|${b.dataset.patternShape}`),
+      );
+    await t.type("f(x) = x");
+    await t.type("g(x) = x + 1");
+    await t.type("A = (1, 2)");
+    await t.type("B = (3, 4)");
+    await t.idle();
+    const on = await badges();
+    assert.equal(on.length, 4, `merke på hver rad: ${on}`);
+    assert.notEqual(on[0], on[1], "funksjonene har ulik strek");
+    assert.notEqual(on[2], on[3], "punktene har ulikt merke");
+    // Valget av: ingen merker ved radene, og tegningen er som før.
+    await t.menu("Innstillinger …");
+    const box = t.dialog("Innstillinger");
+    await box.getByRole("tab", { name: "Lesing og syn" }).click();
+    await box.getByRole("switch", { name: "Skill objekter med mønster og form" }).click();
+    await box.getByRole("button", { name: "Bruk", exact: true }).click();
+    await t.closed(box);
+    await t.idle();
+    assert.deepEqual(await badges(), []);
+  });
+
   it("animerer i rolige hopp når mindre bevegelse er ønsket", async () => {
     await t.emulateMedia({ reducedMotion: "reduce" });
     // Glideren står i CAS-raden som eier a; et objekt laget uten rad har ingen glider å vise.

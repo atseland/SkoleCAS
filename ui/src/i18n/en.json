@@ -693,7 +693,7 @@
   "a11y.canvas3d": "3D coordinate system. Arrow keys rotate, plus and minus zoom, Home resets, N selects the next point, Shift and arrow moves it, Page Up and Page Down change its height, Enter opens the object list or gives the tool the selected point.",
   "a11y.completion": "Suggestions and parameter help",
   "a11y.patterns": "Tell objects apart by pattern and shape",
-  "a11y.patternsHelp": "Each colour also gets its own dash, point marker and dot shape in Explore in 3D.",
+  "a11y.patternsHelp": "Curves and lines get a dash that follows the colour, and each point gets its own marker. The mark also appears next to the eye in the CAS row, so you can match the row to the figure without colour.",
   "a11y.row": "Row {row}",
   "group.conics": "Conics",
   "tool.ellipse": "Ellipse",

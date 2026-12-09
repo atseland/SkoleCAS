@@ -1,10 +1,12 @@
 // Universell utforming i grensesnittet: kunngjøringer til skjermleser, opplest matematikk,
 // mønstre som skiller objekter uten farge, og brukerens ønske om mindre bevegelse.
 // Alle beskrivelser lages i Rust (crates/skolecas-api/src/a11y.rs).
-import { createEffect, createSignal, onCleanup, type Accessor } from "solid-js";
+import { createEffect, createMemo, createRoot, createSignal, onCleanup, type Accessor } from "solid-js";
 import type { DrawItem, DrawList, ViewId, Viewport } from "./api";
 import { inMotion } from "./calm";
 import { OBJECT_PALETTE } from "./generated/contract";
+import type { ObjectKind } from "./generated/dto";
+import { objects } from "./state";
 import { language, t } from "./i18n";
 import { patterns, setPatterns } from "./choices";
 import { call, logError, track } from "./transport";
@@ -150,9 +152,19 @@ export { reducedMotion };
 
 export { patterns, setPatterns };
 
-/** Strekmønster og punktmerke for hver av fargene i paletten, i fargenes rekkefølge. */
+/** Strekmønster for hver av fargene i paletten, i fargenes rekkefølge. */
 const DASHES: (number[] | null)[] = [null, [9, 5], [2, 4], [12, 4, 2, 4], [16, 6], [5, 3, 5, 9]];
-const SHAPES = ["dot", "square", "diamond", "ring", "cross", "triangle"] as const;
+/** Punktmerkene motoren kan tegne (`PointStyle`); punktene får dem etter tur. */
+export const SHAPES = ["dot", "square", "diamond", "ring", "cross"] as const;
+export type PatternShape = (typeof SHAPES)[number];
+
+/** Merket et objekt har i grafikken når valget står på: streken og/eller punktmerket. */
+export interface PatternMark {
+  dash: number[] | null;
+  shape: PatternShape;
+  /** Motoren gir selv kurven en strek som ikke følger fargen; mønsteret erstatter den. */
+  rotating: boolean;
+}
 
 /** Nummeret til fargen i paletten, fra 0. */
 export function paletteIndex(color: string): number | undefined {
@@ -160,6 +172,44 @@ export function paletteIndex(color: string): number | undefined {
   return found < 0 ? undefined : found;
 }
 
+/** Slagene som tegnes med strek: de får strekmønsteret til fargen sin. */
+const STROKED = new Set<ObjectKind>([
+  "function", "equation", "curve", "conic", "line", "segment", "ray", "circle", "polygon", "vector",
+  "inequality", "locus", "arc", "sector", "line3", "segment3", "circle3", "polygon3", "curve3",
+]);
+/** Kurvene der motoren selv gir hver ny kurve en strek (`next_curve_style`), uavhengig av fargen. */
+const ROTATING = new Set<ObjectKind>(["function", "equation", "curve", "conic", "curve3"]);
+
+/**
+ * Merket hvert objekt har når valget står på. Kurver får strek etter fargen i paletten. Punkter
+ * har ingen palettfarge (frie punkter er svarte, avhengige grå), så de får punktmerke etter tur
+ * blant punktene, i rekkefølgen objektene ble laget. Dette er det eneste stedet merket bestemmes:
+ * tegningen (2D og 3D) og raden bruker det samme.
+ */
+const marks = createRoot(() =>
+  createMemo(() => {
+    const found = new Map<number, PatternMark>();
+    if (!patterns()) return found;
+    let points = 0;
+    for (const o of objects()) {
+      if (!o.visible) continue;
+      if (o.kind === "point" || o.kind === "point3") {
+        found.set(o.id, { dash: null, shape: SHAPES[points++ % SHAPES.length], rotating: false });
+      } else if (STROKED.has(o.kind)) {
+        const index = paletteIndex(o.color);
+        if (index !== undefined) {
+          found.set(o.id, { dash: DASHES[index], shape: "dot", rotating: ROTATING.has(o.kind) });
+        }
+      }
+    }
+    return found;
+  }),
+);
+
+/** Merket til objektet `id`, eller `undefined` når valget står av eller objektet ikke har noe. */
+export function patternOf(id: number | null | undefined): PatternMark | undefined {
+  return id === null || id === undefined ? undefined : marks().get(id);
+}
 
 /** Tegnelisten der objekter i ulike farger også har ulike mønstre, når brukeren har valgt det. */
 export function patterned(list: DrawList): DrawList {
@@ -167,15 +217,16 @@ export function patterned(list: DrawList): DrawList {
   return {
     items: list.items.map((item): DrawItem => {
       if (!("style" in item) || !("object" in item) || item.object === null) return item;
-      const index = paletteIndex(item.style.color);
-      if (index === undefined) return item;
+      const mark = marks().get(item.object);
+      if (!mark) return item;
       if (item.type === "point") {
-        const shape = SHAPES[index] === "triangle" ? "ring" : SHAPES[index];
-        if (shape === "dot") return item;
-        return { ...item, type: "marker", shape } as DrawItem;
+        return mark.shape === "dot" ? item : ({ ...item, type: "marker", shape: mark.shape } as DrawItem);
       }
       if (item.type === "polyline" || item.type === "circle" || item.type === "polygon") {
-        return { ...item, style: { ...item.style, dash: item.style.dash ?? DASHES[index] } };
+        // Motorens egen strek på kurver følger ikke fargen, så den byttes; en strek brukeren har
+        // valgt på andre objekter står.
+        const dash = mark.rotating ? mark.dash : (item.style.dash ?? mark.dash);
+        return { ...item, style: { ...item.style, dash } };
       }
       return item;
     }),
