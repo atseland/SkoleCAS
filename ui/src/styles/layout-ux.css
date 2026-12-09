@@ -162,7 +162,8 @@
   --behind: var(--matte-flate);
 }
 
-.row.marked :is(.definition, .result) {
+.row.marked :is(.definition, .result),
+.cas-row.marked output {
   --behind: var(--accent-soft);
 }
 
@@ -182,7 +183,8 @@
   --behind: var(--matte-flate);
 }
 
-.row.marked .clip {
+.row.marked .clip,
+.cas-row.marked .clip {
   --behind: var(--accent-soft);
 }
 

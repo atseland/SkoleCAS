@@ -13,6 +13,8 @@ import ResultLines from "./ResultLines";
 import Note from "./Note";
 import NextSteps from "./CasNextSteps";
 import { CasRowBelow, CasRowSide } from "./CasRowExtras";
+import { rowObject } from "./CasRowObject";
+import { clearMarks, marked, toggleMark } from "../selection";
 import { type CasCtx } from "./CasController";
 
 export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; index: number }) {
@@ -22,8 +24,30 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
   const slot = props.slot;
   const row = props.index + 1;
   const failure = () => (ctx.error()?.row === row ? ctx.error() : undefined);
+  const object = () => rowObject(slot());
+  // Ctrl- eller Cmd-klikk hvor som helst på raden merker objektet den eier, for felles egenskaper
+  // (som i Utforsk). Klikket fanges før knappene (radnummer, øye), så de ikke gjør noe i tillegg.
+  // Et vanlig klikk tømmer merkingen, men ikke i høyre kolonne og «Neste steg», der Egenskaper og
+  // radmenyen virker på alle de merkede.
+  function markClick(event: MouseEvent) {
+    const found = object();
+    if (event.ctrlKey || event.metaKey) {
+      if (!found) return;
+      event.preventDefault();
+      event.stopPropagation();
+      toggleMark(found.id);
+    } else if (!(event.target as Element).closest(".cas-side, .nestesteg")) clearMarks();
+  }
   return (
-    <li class="cas-row casrad" classList={{ selected: current() === row, "er-aktiv": current() === row }}>
+    <li
+      ref={(el) => el.addEventListener("click", markClick, true)}
+      class="cas-row casrad"
+      classList={{
+        selected: current() === row,
+        "er-aktiv": current() === row,
+        marked: !!object() && marked().has(object()!.id),
+      }}
+    >
       <div class="cas-left">
         <button
           type="button"

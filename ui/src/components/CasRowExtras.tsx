@@ -1,14 +1,16 @@
 // Radfunksjonene i CAS-loggen (bølge 1R): det eleven kunne gjøre med et objekt i Utforsk, gjøres fra
 // raden som eier objektet (`rowObject`). Under svaret: merknader om søket, glideren og
 // verditabellen. I høyre kolonne: Egenskaper. I radens meny («Flere»): forslagene (nullpunkter,
-// ekstremalpunkt …), verditabell, gi nytt navn, dupliser og egenskaper.
+// ekstremalpunkt …), Derivert, Integral, verditabell, form på kjeglesnitt, gi nytt navn, dupliser
+// og egenskaper. Tastene F2 og Ctrl/Cmd+D på raden (`casRowKeys`).
 import { createMemo, createResource, createSignal, type Accessor, Show } from "solid-js";
-import { api, type CasRow as CasRowDto, type Suggestion } from "../api";
+import { api, type CasRow as CasRowDto, type ObjectDto, type Suggestion } from "../api";
+import { conicApi } from "../conicApi";
 import { onNewDocument } from "../documentScope";
 import { t, type Key } from "../i18n";
 import { ANALYSIS_ICONS, applySuggestion, duplicateObject } from "../objectActions";
 import { openProperties, setRenaming } from "../selection";
-import { calmRevision, casRows, fail } from "../state";
+import { calmRevision, casRows, change, fail } from "../state";
 import { type CasCtx } from "./CasController";
 import { type MenuItem } from "./ContextMenu";
 import CasRowSlider from "./CasRowSlider";
@@ -125,10 +127,23 @@ export function useCasRowExtras(ctx: CasCtx) {
 }
 
 /**
+ * Derivert: en ny rad `f'(x) := Derivert(f)` som tegner den deriverte, som i Utforsk. `Derivert(f)`
+ * alene svarer bare med uttrykket. Står den deriverte alt i en rad, går markøren dit.
+ */
+function derive(ctx: CasCtx, fn: ObjectDto) {
+  const name = `${fn.name}'`;
+  const there = casRows().findIndex((r) => r.defines === name);
+  if (there >= 0) return ctx.focusRow(there + 1);
+  // Variabelen står i definisjonen: `s(t) = t^3`.
+  const variable = /^[^(]*\(([^)]*)\)/.exec(fn.text)?.[1]?.trim() || "x";
+  ctx.append(`${name}(${variable}) := Derivert(${fn.name})`, "exact");
+}
+
+/**
  * Ekstra valg i radens meny («Flere»), før Slett. `row` kan være inntastingen nederst
  * (`row > ctx.count()`), som ikke er lagret og ikke eier noe objekt.
  */
-export function casRowMenuItems(_ctx: CasCtx, row: number): MenuItem[] {
+export function casRowMenuItems(ctx: CasCtx, row: number): MenuItem[] {
   const slot = casRows()[row - 1];
   const object = rowObject(slot);
   if (!object) return [];
@@ -141,13 +156,39 @@ export function casRowMenuItems(_ctx: CasCtx, row: number): MenuItem[] {
           disabled: !s.available,
           run: () => void applySuggestion(fn.id, s.key),
         })),
+        { label: t("analyze.derivative"), run: () => derive(ctx, fn) },
+        // Grensene skriver eleven selv; valgene står etter semikolon i CAS.
+        { label: t("analyze.integral"), run: () => ctx.fillComposer(`Integral(${fn.name}; `) },
         { label: t("panel.table"), run: () => toggleTable(fn.id) },
       ]
     : [];
+  const conic = object.conic;
   return [
     ...analysis,
+    ...(conic
+      ? [
+          {
+            label: t(conic.general ? "conic.standard" : "conic.general"),
+            run: () => void change(conicApi.form(object.id, !conic.general)),
+          },
+        ]
+      : []),
     ...(object.name ? [{ label: t("row.rename"), run: () => setRenaming(object.id) }] : []),
     { label: t("row.duplicate"), run: () => duplicateObject(object.id) },
     { label: t("row.settings"), run: () => openProperties(object.id) },
   ];
+}
+
+/**
+ * Tastene på en lagret rad som eier et objekt: F2 gir nytt navn og Ctrl/Cmd+D dupliserer, som i
+ * radmenyen. `true` når tasten er brukt.
+ */
+export function casRowKeys(event: KeyboardEvent, row: number): boolean {
+  const object = rowObject(casRows()[row - 1]);
+  if (!object) return false;
+  const command = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey;
+  if (event.key === "F2" && object.name) setRenaming(object.id);
+  else if (command && event.key.toLowerCase() === "d") duplicateObject(object.id);
+  else return false;
+  return true;
 }

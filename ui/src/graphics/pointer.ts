@@ -5,7 +5,7 @@ import { beyondClick, localPoint, pinch } from "../canvasGestures";
 import { tool } from "../layout";
 import { prefsApi } from "../prefsApi";
 import { sliderGeometry, toWorld, type Camera, type Size } from "../render";
-import { openProperties } from "../selection";
+import { clearMarks, openProperties, toggleMark } from "../selection";
 import { dragSender, fail, newGesture, pauseAll, release } from "../state";
 import { menuTarget, pointAt, widgetAt, type PointItem, type Shown, type SliderItem } from "./hit";
 
@@ -87,6 +87,24 @@ export function graphicsPointers(options: {
     return true;
   }
 
+  /**
+   * Ctrl- eller Cmd-klikk merker objektet under pekeren for felles egenskaper, som på radene i
+   * CAS-loggen. Ingenting dras.
+   */
+  async function mark(at: Vec2, from: Vec2) {
+    let id = widgetAt(shown(), at)?.item.object ?? pointAt(shown(), at)?.object;
+    if (id == null) {
+      try {
+        id = (await api.pick(from[0], from[1], units()))?.id;
+      } catch (reason) {
+        fail(reason);
+      }
+    }
+    if (id == null) return;
+    toggleMark(id);
+    options.select(id);
+  }
+
   function down(event: PointerEvent) {
     if (event.button !== 0) return;
     options.canvas().setPointerCapture(event.pointerId);
@@ -102,6 +120,10 @@ export function graphicsPointers(options: {
       return;
     }
     const from = world(at);
+    if (event.ctrlKey || event.metaKey) {
+      void mark(at, from);
+      return;
+    }
     if (grabWidget(at, from)) return;
     const hit = pointAt(shown(), at);
     if (hit?.draggable && hit.object !== null) {
@@ -122,6 +144,8 @@ export function graphicsPointers(options: {
       .pick(from[0], from[1], units())
       .then((found) => {
         options.select(found?.id ?? null);
+        // Et klikk på tomt lerret tar bort merkingen.
+        if (!found) clearMarks();
         if (drag !== pending) return;
         if (found?.draggable && !found.point) {
           pauseAll();
