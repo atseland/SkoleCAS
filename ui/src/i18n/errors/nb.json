@@ -509,6 +509,8 @@
   "error.geo.cycle": "Definisjonen ville gjort at objektet avhenger av seg selv.",
   "error.cas.fromFigure": "Fra figuren: {names}",
   "error.cas.newPoints": "Nye punkter: {names}",
+  "error.cas.alreadyDefined": "{name} er alt definert i rad {row}.",
+  "error.cas.definedAbove": "{name} er definert i rad {row}.",
   "error.geo.undefinedName": "{names} er ikke definert.",
   "error.geo.undefinedNames": "{names} er ikke definert.",
   "error.geo.toolInput": "Punktet «{name}» er verken blant inndataene eller avhengig av dem.",

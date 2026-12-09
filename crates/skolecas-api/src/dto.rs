@@ -440,12 +440,13 @@ pub struct CasRowDto {
     /// spør eleven med «Lag glidere» i stedet for å lage dem ved Enter (brukerens valg S1).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub undefined_names: Vec<String>,
-    /// Raden definerer et navn som en senere rad har tatt over (`f(x) := x^2` etter
-    /// `f(x) := x`, eller `a := 5` etter `a := 3`): nummeret på den raden. Raden står som
-    /// historikk uten øye. Utledes av hvilken rad som viser objektet, eller, for et navn uten
-    /// objekt, hvilken rad som definerer det sist, så det lagres ikke.
+    /// Raden som definerer navnet denne raden gjelder: ett navn har én definisjon (R-a, brukerens
+    /// valg 2026-12-09, Q10). Satt når raden definerer et navn som alt er definert i en rad over
+    /// (`f(x) := …` etter `f(x) := …`; feilen «f er alt definert i rad n»), og når `a = 5` leses
+    /// som en påstand fordi `a` er definert over (merknaden «a er definert i rad n»). Grensesnittet
+    /// viser knappen som går til raden. Utledes hver gang, så det lagres ikke.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub replaced_by: Option<usize>,
+    pub defined_in: Option<usize>,
 }
 
 /// Hvordan en rad som både kan være en definisjon og en likning, leses.

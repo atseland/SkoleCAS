@@ -81,7 +81,9 @@ impl Session {
     /// et angresteg.
     fn give_loaded_rows(&mut self) {
         let rows = document::rows(&self.construction);
-        let all: Vec<ObjectId> = self.construction.objects().map(|o| o.id).collect();
+        // Foreldre før barn: en rad ser bare oppover (R-b), og et objekt kan være redefinert til
+        // å bruke et som ble laget senere.
+        let all: Vec<ObjectId> = self.construction.topological_order();
         let mut given = rows.clone();
         cas_rows::give_rows(&self.construction, &mut given, &all);
         if given.len() != rows.len() {

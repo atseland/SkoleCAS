@@ -284,7 +284,7 @@ fn everything() -> Session {
     };
     let a = s_.objects().into_iter().find(|o| o.name.as_deref() == Some("w_1")).unwrap().id;
     assert!(matches!(s_.update_objects(&[a], &patch), InputResult::Ok { .. }));
-    s.cas_eval(1, "w_1 + 1", CasMode::Numeric);
+    s.cas_eval(1, "0.3 + 1", CasMode::Numeric);
     s.cas_eval(2, "x^2 = $1", CasMode::Solve);
     conics(&mut s);
     space_everything(&mut s);
@@ -537,7 +537,7 @@ fn space_everything(s: &mut Session) {
     space_click(s, "sphere", Some("D_7"), None);
     space_click(s, "sphere", None, Some([1.0, -4.0]));
     space_click(s, "prism", Some("P_7"), None);
-    assert_eq!(s.tool_value("k_7 + 1").status, ToolStatus::Created);
+    assert_eq!(s.tool_value("2.5").status, ToolStatus::Created);
     for ground in [[5.0, 5.0], [6.0, 5.0], [5.0, 6.0], [5.0, 5.0]] {
         space_click(s, "pyramid", None, Some(ground));
     }

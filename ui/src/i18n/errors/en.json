@@ -509,6 +509,8 @@
   "error.geo.cycle": "The definition would make the object depend on itself.",
   "error.cas.fromFigure": "From the figure: {names}",
   "error.cas.newPoints": "New points: {names}",
+  "error.cas.alreadyDefined": "{name} is already defined in row {row}.",
+  "error.cas.definedAbove": "{name} is defined in row {row}.",
   "error.geo.undefinedName": "{names} is not defined.",
   "error.geo.undefinedNames": "{names} are not defined.",
   "error.geo.toolInput": "The point “{name}” is neither among the inputs nor dependent on them.",

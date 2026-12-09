@@ -74,9 +74,10 @@ mod tests {
     fn an_old_document_with_command_named_objects_opens() {
         let mut s = Session::new();
         for input in ["l = {1, 5, 9}", "qa := 3", "m = Snitt(l)", "P = (qa, 1)"] {
-            assert!(matches!(s.eval_input(input), InputResult::Ok { .. }), "{input}");
+            let made = s.with_rows(|s| s.eval_input(input));
+            assert!(matches!(made, InputResult::Ok { .. }), "{input}");
         }
-        let result = s.cas_eval(1, "qa + Snitt(l)", CasMode::Exact);
+        let result = s.cas_eval(100, "qa + Snitt(l)", CasMode::Exact);
         assert!(matches!(result, CasResult::Ok { .. }), "{result:?}");
         s.sheet_set("A1", "=2*qa").unwrap();
         let mut document = s.to_document().unwrap();
@@ -110,8 +111,8 @@ mod tests {
         assert!(named("P").visible);
         assert_eq!(named("Snitt_1").error, None);
         let rows = s.cas_rows();
-        assert_eq!(rows[0].input, "Snitt_1 + Snitt(l)");
-        assert_eq!(rows[0].output.as_ref().map(|v| v.text.as_str()), Some("8"), "{:?}", rows[0]);
+        let last = rows.iter().find(|r| r.input == "Snitt_1 + Snitt(l)").expect("raden finnes");
+        assert_eq!(last.output.as_ref().map(|v| v.text.as_str()), Some("8"), "{last:?}");
         let cell = serde_json::to_value(s.sheet_cell("A1").unwrap()).unwrap();
         assert_eq!(cell["input"], "=2*Snitt_1", "{cell}");
         assert_eq!(cell["text"], "6", "{cell}");

@@ -72,15 +72,13 @@ impl Session {
             return *result;
         }
         let before = rows.get(row - 1).cloned();
-        // Radene over som ser navnet raden definerte, får det nye (R1).
-        let reach = cas_rows::Scope::reach(&rows, row, &self.construction);
         match rows.get_mut(row - 1) {
             Some(existing) => *existing = saved,
             None => rows.push(saved),
         }
         let stored = self.change_rows(rows, |c, rows| {
-            let from = reach.min(cas_rows::Scope::reach(rows, row, c));
-            cas_rows::sync(c, rows, from);
+            // Radene under ser bare det raden gir (R-b), så de regnes ut på nytt (R-c).
+            cas_rows::sync(c, rows, row);
             // Det som kan tegnes, vises med en gang, som del av samme angresteg.
             cas_rows::show_on_enter(c, rows, row, before.as_ref());
             Ok(())
@@ -125,11 +123,9 @@ impl Session {
             return input_failure(msg!("cas.unknownRowUnnamed"), "");
         }
         let text = rows[row - 1].input.clone();
-        let reach = cas_rows::Scope::reach(&rows, row, &self.construction);
         rows[row - 1].interpretation = choice;
         match self.change_rows(rows, |c, rows| {
-            let from = reach.min(cas_rows::Scope::reach(rows, row, c));
-            cas_rows::sync(c, rows, from);
+            cas_rows::sync(c, rows, row);
             Ok(())
         }) {
             Ok(()) => self.row_result(row),
@@ -193,15 +189,9 @@ impl Session {
             return None;
         }
         let removal = cas_rows::removal(&self.construction, &rows, row);
-        // Radene over som så et navn en slettet rad definerte, får det de ser nå (R1).
-        let first = removal
-            .rows
-            .iter()
-            .map(|&r| cas_rows::Scope::reach(&rows, r, &self.construction))
-            .fold(removal.rows[0], usize::min);
         self.change_rows(rows, |c, rows| {
             cas_rows::remove_rows(c, rows, &removal)?;
-            cas_rows::sync(c, rows, first);
+            cas_rows::sync(c, rows, removal.rows[0]);
             Ok(())
         })
         .ok()?;

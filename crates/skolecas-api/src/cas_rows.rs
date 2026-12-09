@@ -57,8 +57,98 @@ const PLACEHOLDER: &str = "Zref";
 /// Flere noder enn dette gir ikke et svar; referanser kan ellers doble uttrykket for hver rad.
 const MAX_NODES: usize = 5_000;
 
-/// Navnene tidligere rader har definert, med om de er funksjoner.
-pub(crate) type Locals = BTreeMap<String, bool>;
+/// Det en rad ser av radene over seg (R-b, brukerens valg 2026-12-09, Q10): navnene de definerer,
+/// raden som definerte hvert navn først (R-a), og hvilke objekter som hører til raden selv eller
+/// radene under, så et navn som bare er definert lenger ned, er et fritt symbol. Én eier for
+/// «hva er definert over raden»: svaret (`compute`), objektet (`graphics_source`) og lesingen av
+/// `a = 5` spør her.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Locals {
+    /// Navnene radene definerer, med om de er funksjoner.
+    names: BTreeMap<String, bool>,
+    /// Raden (fra 1) som først definerer navnet: teksten, eller objektet raden viser.
+    defined_in: BTreeMap<String, usize>,
+    /// Navn som følger er delt over flere rader (`a(1) := 1`, `a(n) := …`): én definisjon (R-d).
+    sequences: BTreeSet<String>,
+    /// Navnene på objektene raden selv og radene under eier; de er ikke definert over raden.
+    below: BTreeSet<String>,
+    /// Navnene på objektene hver rad eier, i radens rekkefølge.
+    owned: std::rc::Rc<Vec<Vec<String>>>,
+}
+
+impl Locals {
+    /// Det en første rad ser: ingenting er definert, og alle objekter radene eier, er under.
+    pub(crate) fn start(rows: &[Row], c: &Construction) -> Locals {
+        let owned: Vec<Vec<String>> = rows
+            .iter()
+            .map(|r| {
+                let Some(id) = r.object(c).map(|o| o.id) else { return Vec::new() };
+                std::iter::once(id)
+                    .chain(companions(c, rows, id))
+                    .filter_map(|id| Some(c.get(id)?.name.clone()))
+                    .collect()
+            })
+            .collect();
+        let below = owned.iter().flatten().cloned().collect();
+        Locals { below, owned: std::rc::Rc::new(owned), ..Locals::default() }
+    }
+
+    pub(crate) fn contains_key(&self, name: &str) -> bool {
+        self.names.contains_key(name)
+    }
+
+    pub(crate) fn get(&self, name: &str) -> Option<&bool> {
+        self.names.get(name)
+    }
+
+    pub(crate) fn iter(&self) -> impl Iterator<Item = (&String, &bool)> {
+        self.names.iter()
+    }
+
+    /// Raden (fra 1) som først definerer `name`, eller viser objektet med navnet.
+    pub(crate) fn defined_at(&self, name: &str) -> Option<usize> {
+        self.defined_in.get(name).copied()
+    }
+
+    /// Hører objektet `name` til raden selv eller en rad under? Da er navnet ikke definert over.
+    pub(crate) fn is_below(&self, name: &str) -> bool {
+        self.below.contains(name)
+    }
+
+    /// Navnene på objektene rad `row` (fra 1) eier.
+    fn owned_by(&self, row: usize) -> &[String] {
+        self.owned.get(row.wrapping_sub(1)).map_or(&[], Vec::as_slice)
+    }
+
+    /// Raden `saved` (rad `row`) definerer et navn som alt er definert over (R-a): navnet og raden
+    /// som definerer det. En følge delt over flere rader er én definisjon (R-d).
+    fn redefinition(&self, saved: &Row, expr: &Expr) -> Option<(String, usize)> {
+        let (name, _) = defines(&saved.input, saved.mode, expr)?;
+        let at = self.defined_at(name)?;
+        let sequence = cas_sequences::classify(&saved.input, saved.mode, expr).is_some();
+        (!(sequence && self.sequences.contains(name))).then(|| (name.to_owned(), at))
+    }
+
+    /// Rad `row` (fra 1) er gjennomgått: navnet den definerer og objektene den eier, er definert
+    /// for radene under. `defined` er `None` for en rad som ikke definerer noe, og for en som feiler
+    /// på R-a.
+    fn pass(&mut self, row: usize, defined: Option<(&str, bool, bool)>) {
+        if let Some((name, function, sequence)) = defined {
+            self.names.insert(name.to_owned(), function);
+            if !self.defined_in.contains_key(name) {
+                self.defined_in.insert(name.to_owned(), row);
+                if sequence {
+                    self.sequences.insert(name.to_owned());
+                }
+            }
+        }
+        let owned: Vec<String> = self.owned_by(row).to_vec();
+        for name in owned {
+            self.below.remove(&name);
+            self.defined_in.entry(name).or_insert(row);
+        }
+    }
+}
 
 /// Feil ved tolkning av en CAS-rad, med posisjon i byte.
 pub(crate) struct RowError {
@@ -123,11 +213,34 @@ struct Readable {
     fallback: Interpretation,
 }
 
-/// Er navnet brukt fra før: definert i en tidligere rad eller et objekt i dokumentet som ikke er
-/// raden selv?
-fn known_name(saved: &Row, name: &str, c: &Construction, locals: &Locals) -> bool {
-    let own = saved.shows(c, name);
-    locals.contains_key(name) || (!own && c.find(name).is_some())
+/// Er navnet definert over raden: i en tidligere rad, som objektet en tidligere rad viser, eller
+/// som et objekt ingen rad eier? Et objekt raden selv eller en rad under eier, er ikke definert
+/// over (R-b).
+fn known_name(name: &str, c: &Construction, locals: &Locals) -> bool {
+    locals.defined_at(name).is_some() || (c.find(name).is_some() && !locals.is_below(name))
+}
+
+/// Raden `a = 5` der `a` er definert i en rad over: den leses som en påstand, ikke som en
+/// definisjon eller en likning å løse (R-a, brukerens valg 2026-12-09, Q10). Gir navnet og raden.
+fn statement_of(saved: &Row, expr: &Expr, locals: &Locals) -> Option<(String, usize)> {
+    if saved.input.contains(":=") || cas_engine::command_of(saved.mode).is_some() {
+        return None;
+    }
+    let (name, rhs) = match expr {
+        Expr::Equation { lhs, rhs } => match lhs.as_ref() {
+            Expr::Symbol(name) => (name, rhs.as_ref()),
+            _ => return None,
+        },
+        Expr::Assign { name, params: None, pieces } => match pieces.as_slice() {
+            [skolecas_expr::Piece { value, condition: None }] => (name, value),
+            _ => return None,
+        },
+        _ => return None,
+    };
+    if name.starts_with(PLACEHOLDER) || rhs.free_symbols().contains(name) {
+        return None;
+    }
+    Some((name.clone(), locals.defined_at(name)?))
 }
 
 /// Hvordan raden `expr` leses etter reglene. `None` når den verken er `navn = …` eller
@@ -157,20 +270,21 @@ fn readable(saved: &Row, expr: &Expr, c: &Construction, locals: &Locals) -> Opti
         if name.starts_with(PLACEHOLDER) {
             return None;
         }
-        let (reading, fallback) = if value.free_symbols().contains(name) {
-            (CasReading::Equation, Interpretation::Equation)
-        } else if UNKNOWNS.contains(&name.as_str()) || known_name(saved, name, c, locals) {
-            (CasReading::Ask, Interpretation::Equation)
-        } else {
-            (CasReading::Definition, Interpretation::Definition)
-        };
+        let (reading, fallback) =
+            if value.free_symbols().contains(name) || statement_of(saved, expr, locals).is_some() {
+                (CasReading::Equation, Interpretation::Equation)
+            } else if UNKNOWNS.contains(&name.as_str()) || known_name(name, c, locals) {
+                (CasReading::Ask, Interpretation::Equation)
+            } else {
+                (CasReading::Definition, Interpretation::Definition)
+            };
         return Some(Readable { variable: name.clone(), reading, fallback });
     };
     let variable = params.first()?.clone();
     let constant = params.iter().all(|p| !value.free_symbols().contains(p));
     // Før valget gjelder det motoren alltid har gjort: en funksjon som finnes fra før og får en
     // konstant høyreside, er en likning.
-    let (reading, fallback) = if !known_function(saved, name, c, locals) {
+    let (reading, fallback) = if !known_function(name, c, locals) {
         (CasReading::Definition, Interpretation::Definition)
     } else if constant {
         (CasReading::Ask, Interpretation::Equation)
@@ -180,13 +294,10 @@ fn readable(saved: &Row, expr: &Expr, c: &Construction, locals: &Locals) -> Opti
     Some(Readable { variable, reading, fallback })
 }
 
-fn known_function(saved: &Row, name: &str, c: &Construction, locals: &Locals) -> bool {
-    let own = saved.shows(c, name);
+fn known_function(name: &str, c: &Construction, locals: &Locals) -> bool {
     locals.get(name).copied().unwrap_or_else(|| {
-        !own && c
-            .find(name)
-            .and_then(|id| c.get(id))
-            .is_some_and(|o| o.kind == ObjectKind::Function)
+        !locals.is_below(name)
+            && c.find(name).and_then(|id| c.get(id)).is_some_and(|o| o.kind == ObjectKind::Function)
     })
 }
 
@@ -288,7 +399,7 @@ fn parse_row_read(
     let text = saved.input.as_str();
     let (source, refs) = placeholders(text);
     let mut ctx: ParseContext = c.parse_context();
-    for (name, function) in locals {
+    for (name, function) in locals.iter() {
         if *function {
             ctx.define_function(name.clone());
         } else {
@@ -329,155 +440,37 @@ fn defines<'a>(text: &str, mode: CasMode, expr: &'a Expr) -> Option<(&'a str, bo
     cas_engine::command_of(mode).is_none().then_some((name.as_str(), params.is_some()))
 }
 
-/// Navnene radene før rad `row` (fra 1) definerer.
+/// Rad `row` (fra 1), lest som `expr` (`None` når den ikke kan leses), er gjennomgått: det den
+/// definerer og eier, er definert for radene under. En rad som definerer et navn som alt er
+/// definert over, definerer ingenting (R-a); den gir `Some((navn, raden som definerer det))`.
+fn advance(
+    locals: &mut Locals,
+    saved: &Row,
+    row: usize,
+    expr: Option<&Expr>,
+) -> Option<(String, usize)> {
+    let redefined = expr.and_then(|e| locals.redefinition(saved, e));
+    let defined = expr.filter(|_| redefined.is_none()).and_then(|e| {
+        let (name, function) = defines(&saved.input, saved.mode, e)?;
+        let sequence = cas_sequences::classify(&saved.input, saved.mode, e).is_some();
+        Some((name, function, sequence))
+    });
+    locals.pass(row, defined);
+    redefined
+}
+
+/// Det rad `row` (fra 1) ser av radene over seg.
 pub(crate) fn locals_before(rows: &[Row], row: usize, c: &Construction) -> Locals {
-    let mut locals = Locals::new();
+    let mut locals = Locals::start(rows, c);
     for (index, saved) in rows.iter().take(row.saturating_sub(1)).enumerate() {
-        if let Ok((expr, _)) = parse_row(saved, index + 1, c, &locals)
-            && let Some((name, function)) = defines(&saved.input, saved.mode, &expr)
-        {
-            locals.insert(name.to_owned(), function);
-        }
+        let parsed = parse_row(saved, index + 1, c, &locals).ok();
+        advance(&mut locals, saved, index + 1, parsed.as_ref().map(|(expr, _)| expr));
     }
     locals
 }
 
-/// Navnene uttrykket bruker: symboler og funksjoner som kalles.
-fn mentioned(expr: &Expr) -> BTreeSet<String> {
-    fn calls(expr: &Expr, out: &mut BTreeSet<String>) {
-        if let Expr::Call { name, .. } = expr {
-            out.insert(name.clone());
-        }
-        expr.children().into_iter().for_each(|e| calls(e, out));
-    }
-    let mut out = expr.free_symbols();
-    calls(expr, &mut out);
-    out
-}
-
-/// Hvilken definisjon en rad ser for et navn flere rader definerer uten at det er et objekt
-/// (`a := 3`, `p(x) := a x^2`, `a := 5`; R1, orkestratorens valg 2026-12-09). Den siste raden
-/// som definerer navnet, gjelder for alle radene som bruker det, også de over, slik et objekt
-/// gjør når det endres (C8b) og en glider gjør når den dras. Radene som definerer navnet, regner
-/// selv med verdien før (`a := a + 1`), og de tidligere står som historikk («Erstattet av rad
-/// n»). Bygger den siste definisjonen på navnet gjennom en rad over (`a := p(2)`), er den
-/// sirkulær og gir feil (agentens forslag). Navn en rad viser som objekt, følger objektet
-/// ([`live`]). Én eier for regelen: både svaret (`compute`) og objektet (`graphics_source`)
-/// spør her.
-#[derive(Debug, Default)]
-pub(crate) struct Scope {
-    /// Radene (fra 1) som definerer navnet, i rekkefølge; bare navn med minst to.
-    definers: BTreeMap<String, Vec<usize>>,
-    /// Navn med en siste definisjon som er sirkulær, og raden med den.
-    circular: BTreeMap<String, usize>,
-}
-
-impl Scope {
-    pub(crate) fn of(rows: &[Row], c: &Construction) -> Scope {
-        let mut locals = Locals::new();
-        let mut definers: BTreeMap<String, Vec<usize>> = BTreeMap::new();
-        // Navnene hvert lokalt navn og hver rad bygger på, også gjennom andre navn og `$n`.
-        let mut name_uses: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-        let mut row_uses: Vec<BTreeSet<String>> = Vec::new();
-        let mut circular = BTreeMap::new();
-        // En følge bygges over flere rader (`a(1) := 1`, `a(n) := …`); det er ingen ny definisjon.
-        let mut sequences = BTreeSet::new();
-        for (index, saved) in rows.iter().enumerate() {
-            let row = index + 1;
-            let Ok((expr, refs)) = parse_row(saved, row, c, &locals) else {
-                row_uses.push(BTreeSet::new());
-                continue;
-            };
-            let defined = defines(&saved.input, saved.mode, &expr).map(|(n, f)| (n.to_owned(), f));
-            let name = defined.as_ref().map(|(n, _)| n.as_str());
-            // Gjennom andre navn og rader; navnet selv direkte er verdien før.
-            let mut through = BTreeSet::new();
-            for s in mentioned(&expr) {
-                if Some(s.as_str()) != name {
-                    through.extend(name_uses.get(&s).into_iter().flatten().cloned());
-                }
-                through.insert(s);
-            }
-            for n in &refs {
-                through.extend(row_uses.get(n - 1).into_iter().flatten().cloned());
-            }
-            if let Some((name, function)) = defined {
-                if cas_sequences::classify(&saved.input, saved.mode, &expr).is_some() {
-                    sequences.insert(name.clone());
-                }
-                let earlier = definers.entry(name.clone()).or_default();
-                if !earlier.is_empty()
-                    && name_uses
-                        .iter()
-                        .any(|(s, uses)| *s != name && uses.contains(&name) && through.contains(s))
-                {
-                    circular.insert(name.clone(), row);
-                }
-                earlier.push(row);
-                let mut own = through.clone();
-                own.insert(name.clone());
-                name_uses.insert(name.clone(), own);
-                locals.insert(name, function);
-            }
-            row_uses.push(through);
-        }
-        definers.retain(|name, rows_of| {
-            rows_of.len() > 1
-                && !circular.contains_key(name)
-                && !sequences.contains(name)
-                && !live(rows, c, name)
-        });
-        circular.retain(|name, _| !live(rows, c, name) && !sequences.contains(name));
-        Scope { definers, circular }
-    }
-
-    fn is_empty(&self) -> bool {
-        self.definers.is_empty()
-    }
-
-    /// Den siste raden som definerer `name`, når rad `row` (fra 1) skal se den i stedet for
-    /// definisjonen over: raden ligger etter den første definisjonen og før den siste, og
-    /// definerer ikke navnet selv.
-    fn later(&self, name: &str, row: usize) -> Option<usize> {
-        let rows = self.definers.get(name)?;
-        let last = *rows.last()?;
-        (rows[0] < row && row < last && !rows.contains(&row)).then_some(last)
-    }
-
-    /// Navnene rad `row` (fra 1) ser fra en senere rad, med den raden.
-    fn later_names(&self, row: usize) -> impl Iterator<Item = (&str, usize)> + '_ {
-        self.definers.keys().filter_map(move |n| Some((n.as_str(), self.later(n, row)?)))
-    }
-
-    /// Den siste raden som definerer `name`, når `row` (fra 1) er en tidligere definisjon.
-    fn replaced(&self, name: &str, row: usize) -> Option<usize> {
-        let rows = self.definers.get(name)?;
-        rows.last().copied().filter(|&last| last != row && rows.contains(&row))
-    }
-
-    /// Den første raden (fra 1) som må regnes ut på nytt når rad `row` endres: den første som
-    /// definerer det samme navnet, eller raden selv.
-    pub(crate) fn reach(rows: &[Row], row: usize, c: &Construction) -> usize {
-        let Some(saved) = rows.get(row.wrapping_sub(1)) else { return row.max(1) };
-        let locals = locals_before(rows, row, c);
-        let Ok((expr, _)) = parse_row(saved, row, c, &locals) else { return row };
-        let Some((name, _)) = defines(&saved.input, saved.mode, &expr) else { return row };
-        let mut locals = Locals::new();
-        for (index, saved) in rows.iter().take(row - 1).enumerate() {
-            if let Ok((expr, _)) = parse_row(saved, index + 1, c, &locals)
-                && let Some((defined, function)) = defines(&saved.input, saved.mode, &expr)
-            {
-                if defined == name {
-                    return index + 1;
-                }
-                locals.insert(defined.to_owned(), function);
-            }
-        }
-        row
-    }
-}
-
-/// Viser en rad objektet `name`? Da følger alt som bygger på navnet, objektet (C8b).
+/// Viser en rad objektet `name`? Da er det objektet, ikke teksten, som gjelder for alt som
+/// bygger på navnet.
 fn live(rows: &[Row], c: &Construction, name: &str) -> bool {
     rows.iter().any(|r| r.shows(c, name))
 }
@@ -969,44 +962,24 @@ fn define(name: &str, outcome: Outcome, definitions: &mut Definitions) -> Outcom
 }
 
 /// Alle radene regnet ut i rekkefølge mot dokumentet slik det er nå, med resultatet hver rad gir
-/// videre. Definerer flere rader samme navn ([`Scope`]), regnes radene først for å finne den
-/// siste definisjonen, og så med den.
+/// videre. En rad ser bare oppover (R-b, brukerens valg 2026-12-09, Q10): et navn som ikke er
+/// definert over raden, er et fritt symbol i den, selv om det defineres lenger ned. Hvert navn
+/// har én definisjon (R-a); en rad som definerer det på nytt, gir feil.
 fn compute(
     rows: &[Row],
     c: &Construction,
     cas: &SymbolicCas,
     form: AnswerForm,
 ) -> (Vec<CasRowDto>, Vec<Option<Expr>>) {
-    let scope = Scope::of(rows, c);
-    if scope.is_empty() {
-        return compute_with(rows, c, cas, form, &scope, None).0;
-    }
-    let (_, finals) = compute_with(rows, c, cas, form, &scope, None);
-    compute_with(rows, c, cas, form, &scope, Some(&finals)).0
-}
-
-type Computed = (Vec<CasRowDto>, Vec<Option<Expr>>);
-
-/// Som [`compute`]. Uten `finals` regnes radene i rekkefølge, og definisjonene de siste radene i
-/// `scope` gir, samles opp. Med `finals` ser radene mellom den første og den siste definisjonen
-/// den siste.
-fn compute_with(
-    rows: &[Row],
-    c: &Construction,
-    cas: &SymbolicCas,
-    form: AnswerForm,
-    scope: &Scope,
-    finals: Option<&Definitions>,
-) -> (Computed, Definitions) {
     cas.make_room(rows.len());
     let mut results: Vec<Option<Expr>> = Vec::new();
     let mut out = Vec::new();
-    // Definisjonene i rekkefølge; raden selv ser `definitions` under.
-    let mut sequential = cas_engine::definitions(c);
-    // Det objektene i figuren er definert med; et navn en rad viser, følger objektet (C8b-b).
-    let figure_definitions = sequential.clone();
-    let mut captured = Definitions::new();
-    let mut locals = Locals::new();
+    let mut locals = Locals::start(rows, c);
+    // Det objektene i figuren er definert med, og det raden ser: definisjonene i rekkefølge. Et
+    // objekt en rad eier, ses først av radene etter den (R-b).
+    let figure_definitions = cas_engine::definitions(c);
+    let mut sequential = figure_definitions.clone();
+    sequential.retain(|name, _| !locals.is_below(name));
     // Hva hver rad henter fra figuren, så en rad som viser til den med `$n`, kan arve det, og
     // hva et radlokalt navn bygger på.
     let mut marks: Vec<BTreeSet<String>> = Vec::new();
@@ -1023,22 +996,21 @@ fn compute_with(
         let mut is_figure = false;
         let mut figure = BTreeSet::new();
         let mut sliders = Vec::new();
-        // Navn en senere rad definerer på nytt, har den senere definisjonen her ([`Scope`]).
-        let view = finals.and_then(|finals| {
-            let mut names = scope.later_names(row).peekable();
-            names.peek()?;
-            let mut view = sequential.clone();
-            for (name, _) in names {
-                if let Some(d) = finals.get(name) {
-                    view.insert(name.to_owned(), d.clone());
-                }
-            }
-            Some(view)
-        });
-        let definitions = view.as_ref().unwrap_or(&sequential);
+        let mut redefined = None;
+        let mut statement = None;
+        let mut passed = None;
+        let definitions = &sequential;
         let (latex, set, outcome) = match parse_row_read(saved, row, c, &locals) {
             Ok((expr, refs, choice)) => {
                 interpretation = choice;
+                statement = statement_of(saved, &expr, &locals);
+                redefined = locals.redefinition(saved, &expr);
+                passed = defines(&saved.input, saved.mode, &expr)
+                    .filter(|_| redefined.is_none())
+                    .map(|(name, function)| {
+                        let sequence = cas_sequences::classify(&saved.input, saved.mode, &expr);
+                        (name.to_owned(), function, sequence.is_some())
+                    });
                 sliders = used_sliders(saved, &expr, c, &locals);
                 let latex = input_latex(&saved.input, &expr, &refs);
                 let set = skolecas_expr::is_equation_set(&expr);
@@ -1049,9 +1021,14 @@ fn compute_with(
                 let sequence = full
                     .as_ref()
                     .and_then(|e| cas_sequences::classify(&saved.input, saved.mode, e));
-                let outcome = match (&full, &sequence) {
-                    (_, Some(row)) => run(CasMode::Keep, row.echo(), c, cas, definitions),
-                    (Some(full), None)
+                let already = redefined
+                    .as_ref()
+                    .map(|(name, at)| msg!("cas.alreadyDefined", name = name, row = *at));
+                let outcome = match (&already, &full, &sequence) {
+                    // Ett navn har én definisjon (R-a): raden regnes ikke ut.
+                    (Some(message), _, _) => Outcome::failed(message.clone()),
+                    (_, _, Some(row)) => run(CasMode::Keep, row.echo(), c, cas, definitions),
+                    (_, Some(full), None)
                         if figure_row(saved, full, c)
                             && !(answered_by_cas(saved, full, c)
                                 && run(saved.mode, full.clone(), c, cas, definitions)
@@ -1065,7 +1042,7 @@ fn compute_with(
                         };
                         figure_outcome(saved, kept, c, cas, definitions)
                     }
-                    (Some(full), None) => {
+                    (_, Some(full), None) => {
                         // En uklar rad står som uløst likning til eleven har valgt: den regnes ikke
                         // ut mot en tidligere definisjon av samme navn.
                         let unasked = unasked_name(&interpretation, full);
@@ -1098,7 +1075,7 @@ fn compute_with(
                             in_degrees(saved, outcome, c)
                         }
                     }
-                    (None, None) => Outcome::failed(msg!("cas.unknownRowUnnamed")),
+                    (_, None, None) => Outcome::failed(msg!("cas.unknownRowUnnamed")),
                 };
                 if outcome.error.is_none() {
                     for name in &outcome.used {
@@ -1122,35 +1099,25 @@ fn compute_with(
                     }
                     _ => outcome,
                 };
-                let outcome = match defines(&saved.input, saved.mode, &expr) {
-                    Some((name, function)) => {
-                        locals.insert(name.to_owned(), function);
-                        local_marks.insert(name.to_owned(), figure.clone());
-                        let outcome = match scope.circular.get(name) == Some(&row) {
-                            true => Outcome::failed(msg!("circular", name = name)),
-                            false => outcome,
-                        };
+                let outcome = match &passed {
+                    Some((name, _, _)) => {
+                        local_marks.insert(name.clone(), figure.clone());
                         let outcome = match &sequence {
                             Some(row) => define_sequence(row, outcome, &mut sequential),
                             None => define(name, outcome, &mut sequential),
                         };
-                        if replaced_by(c, rows, row, Some(name)).is_some()
-                            && let Some(object) = figure_definitions.get(name)
-                        {
-                            // En senere rad har tatt over objektet (C8b): radene mellom regner med
-                            // objektet, som grafikken gjør.
-                            sequential.insert(name.to_owned(), object.clone());
-                        }
-                        if finals.is_none()
-                            && scope.definers.get(name).and_then(|r| r.last()) == Some(&row)
-                            && let Some(d) = sequential.get(name)
-                        {
-                            captured.insert(name.to_owned(), d.clone());
-                        }
-                        defined = outcome.error.is_none().then(|| name.to_owned());
+                        defined = outcome.error.is_none().then(|| name.clone());
                         outcome
                     }
                     None => outcome,
+                };
+                // `a = 5` med `a` definert over raden er en påstand; raden sier hvor.
+                let outcome = match (&statement, outcome.error.is_none()) {
+                    (Some((name, at)), true) => Outcome {
+                        note: Some(msg!("cas.definedAbove", name = name, row = *at)),
+                        ..outcome
+                    },
+                    _ => outcome,
                 };
                 equation =
                     outcome.error.is_none() && crate::solve_note::unsolved(saved.mode, &expr);
@@ -1158,6 +1125,18 @@ fn compute_with(
             }
             Err(e) => (String::new(), false, Outcome::failed(e.error)),
         };
+        locals.pass(
+            row,
+            passed.as_ref().map(|(name, function, seq)| (name.as_str(), *function, *seq)),
+        );
+        // Objektene raden eier, ses av radene under (R-b).
+        for name in locals.owned_by(row) {
+            if !sequential.contains_key(name)
+                && let Some(d) = figure_definitions.get(name)
+            {
+                sequential.insert(name.clone(), d.clone());
+            }
+        }
         let shown = saved.object(c).is_some();
         let undefined_names = match outcome.error.is_none() {
             true => wanted_sliders(c, rows, row, &locals, &mut trial),
@@ -1198,8 +1177,7 @@ fn compute_with(
         }
         let from_figure = figure_message(c, cas, &figure);
         marks.push(figure);
-        let replaced_by = replaced_by(c, rows, row, defined.as_deref())
-            .or_else(|| defined.as_deref().and_then(|name| scope.replaced(name, row)));
+        let defined_in = redefined.as_ref().map(|(_, at)| *at).or(statement.as_ref().map(|s| s.1));
         out.push(CasRowDto {
             row,
             input: saved.input.clone(),
@@ -1231,29 +1209,10 @@ fn compute_with(
                 .collect(),
             sliders,
             undefined_names,
-            replaced_by,
+            defined_in,
         });
     }
-    ((out, results), captured)
-}
-
-/// Den senere raden som har tatt over objektet `name` rad `row` (fra 1) definerer (C8b), hvis
-/// raden ikke viser det selv. Raden må definere navnet; en rad som viser et objekt som bare har
-/// fått navnet ved visning (`f(x) + 1` blir g), har ikke tatt over noe.
-fn replaced_by(c: &Construction, rows: &[Row], row: usize, name: Option<&str>) -> Option<usize> {
-    let name = name?;
-    if rows[row - 1].shows(c, name) {
-        return None;
-    }
-    let defines_name = |r: &Row| match c.parse(&r.input) {
-        Ok(Expr::Assign { name: n, .. }) => n == name,
-        Ok(Expr::Equation { lhs, .. }) => match *lhs {
-            Expr::Symbol(n) | Expr::Call { name: n, .. } => n == name,
-            _ => false,
-        },
-        _ => false,
-    };
-    rows.iter().skip(row).position(|r| r.shows(c, name) && defines_name(r)).map(|i| row + 1 + i)
+    (out, results)
 }
 
 /// Navnene som må bli glidere før rad `row` kan vises, eller før objektet til en vist rad som er
@@ -1530,32 +1489,15 @@ fn inline(expr: &Expr, sources: &[Source]) -> Expr {
 
 /// Uttrykket objektet for rad `row` (fra 1) skal defineres med: radens egen inntasting med
 /// referanser og lokale definisjoner satt inn, så det følger glidere og andre objekter. Navn som
-/// selv vises i grafikken, beholdes. Et navn en senere rad definerer på nytt, settes inn slik den
-/// senere raden definerer det ([`Scope`]).
+/// selv vises i grafikken, beholdes. Raden ser bare radene over seg (R-b, brukerens valg
+/// 2026-12-09, Q10), akkurat som svaret ([`compute`]), og en rad som definerer et navn på nytt
+/// (R-a), har ingen kilde.
 fn graphics_source(rows: &[Row], row: usize, c: &Construction) -> Result<Expr, GeoError> {
-    let scope = Scope::of(rows, c);
-    let last = (1..=row).flat_map(|r| scope.later_names(r).map(|(_, last)| last)).max();
-    let Some(last) = last else { return graphics_pass(rows, row, row, c, &scope, None).0 };
-    let (_, finals) = graphics_pass(rows, row, last, c, &scope, None);
-    graphics_pass(rows, row, row, c, &scope, Some(&finals)).0
-}
-
-/// Som [`graphics_source`], gjennom radene til og med `upto`. Uten `finals` settes definisjonene
-/// inn i rekkefølge, og de siste definisjonene i `scope` samles opp.
-fn graphics_pass(
-    rows: &[Row],
-    row: usize,
-    upto: usize,
-    c: &Construction,
-    scope: &Scope,
-    finals: Option<&BTreeMap<String, Source>>,
-) -> (Result<Expr, GeoError>, BTreeMap<String, Source>) {
-    let mut locals = Locals::new();
+    let mut locals = Locals::start(rows, c);
     let mut sources: Vec<Source> = Vec::new();
     let mut built: Vec<Option<Expr>> = Vec::new();
     let mut answer = Err(GeoError::Symbolic(msg!("row.missing")));
-    let mut captured = BTreeMap::new();
-    for (index, saved) in rows.iter().take(upto.max(row)).enumerate() {
+    for (index, saved) in rows.iter().take(row).enumerate() {
         let current = index + 1 == row;
         let parsed = parse_row(saved, index + 1, c, &locals);
         let (expr, _) = match parsed {
@@ -1564,23 +1506,23 @@ fn graphics_pass(
                 if current {
                     answer = Err(GeoError::Symbolic(e.error));
                 }
+                advance(&mut locals, saved, index + 1, None);
                 built.push(None);
                 continue;
             }
         };
-        // Navn en senere rad definerer på nytt, har den senere definisjonen her.
-        let mut seen = sources.clone();
-        for (name, _) in finals.map(|_| scope.later_names(index + 1)).into_iter().flatten() {
-            if let Some(source) = finals.and_then(|f| f.get(name)) {
-                seen.retain(|s| s.name != name);
-                seen.push(source.clone());
+        if let Some((name, at)) = advance(&mut locals, saved, index + 1, Some(&expr)) {
+            if current {
+                answer = Err(GeoError::Symbolic(msg!("cas.alreadyDefined", name = name, row = at)));
             }
+            built.push(None);
+            continue;
         }
-        let definition = defines(&saved.input, saved.mode, &expr).map(|(n, f)| (n.to_owned(), f));
+        let definition = defines(&saved.input, saved.mode, &expr).map(|(n, _)| n.to_owned());
         let full = substitute(&expr, &built).map(|full| match full {
             Expr::Assign { name, params, pieces } => {
                 // Parametrene skygger for definisjoner med samme navn.
-                let own: Vec<Source> = seen
+                let own: Vec<Source> = sources
                     .iter()
                     .filter(|s| params.iter().flatten().all(|p| *p != s.name))
                     .cloned()
@@ -1594,40 +1536,27 @@ fn graphics_pass(
                     _ => Expr::Assign { name, params, pieces },
                 }
             }
-            other => cas_engine::with_command(saved.mode, &inline(&other, &seen)),
+            other => cas_engine::with_command(saved.mode, &inline(&other, &sources)),
         });
         if current {
             answer = full.clone().ok_or_else(|| GeoError::Symbolic(msg!("row.noAnswer")));
         }
-        if let Some((name, function)) = definition {
-            locals.insert(name.clone(), function);
-            sources.retain(|s| s.name != name);
-            // Har en senere rad tatt over objektet (C8b), følger det som bygger på navnet,
-            // objektet og ikke den gamle teksten.
-            let live = live(rows, c, &name);
+        if let Some(name) = definition {
+            // Viser raden objektet, følger det som bygger på navnet, objektet og ikke teksten.
+            let live = saved.shows(c, &name);
             // En følge regnes av motoren, ikke av innsetting av formelen.
             let sequence = cas_sequences::classify(&saved.input, saved.mode, &expr).is_some();
-            // En sirkulær definisjon gir feil og skygger for navnet, som i svaret.
-            let circular = scope.circular.get(&name) == Some(&(index + 1));
             if let Some(Expr::Assign { params, .. }) = &full
                 && let Some(value) = full.as_ref().and_then(Expr::assigned_value)
                 && !live
                 && !sequence
-                && !circular
             {
-                let source =
-                    Source { name: name.clone(), params: params.clone(), value: value.clone() };
-                if finals.is_none()
-                    && scope.definers.get(&name).and_then(|r| r.last()) == Some(&(index + 1))
-                {
-                    captured.insert(name, source.clone());
-                }
-                sources.push(source);
+                sources.push(Source { name, params: params.clone(), value: value.clone() });
             }
         }
         built.push(full);
     }
-    (answer, captured)
+    answer
 }
 
 /// Objektene teksten i raden lager i tillegg til `main`, og som ingen rad viser: sidene i en
@@ -1762,24 +1691,12 @@ pub(crate) fn set_shown(
                 c.input_with(expr, sliders)?;
                 return Ok(());
             }
-            // En definisjon tar over objektet en tidligere rad viser med samme navn (C8b,
-            // orkestratorens valg 2026-12-09): objektet endres på stedet, så det som bygger på det,
-            // følger med, og den gamle raden blir stående som historikk. Andre objekter med navnet
-            // tas ikke over.
+            // En definisjon skal ikke ta over et objekt som finnes fra før: ett navn har én
+            // definisjon (R-a, brukerens valg 2026-12-09, Q10).
             if let Expr::Assign { name, .. } = &expr
-                && let Some(existing) = c.find(name)
+                && c.find(name).is_some()
             {
-                let Some(owner) =
-                    rows[..row - 1].iter().rposition(|r| r.graphics == Some(existing))
-                else {
-                    return Err(GeoError::NameInUse(name.clone()));
-                };
-                let sides = companions(c, rows, existing);
-                c.edit_input_with(existing, expr, sliders)?;
-                drop_old_sides(c, &sides);
-                rows[owner].graphics = None;
-                rows[row - 1].graphics = Some(existing);
-                return Ok(());
+                return Err(GeoError::NameInUse(name.clone()));
             }
             let id: ObjectId = *c
                 .input_with(expr, sliders)?
@@ -1798,6 +1715,16 @@ pub(crate) fn sync(c: &mut Construction, rows: &mut [Row], from: usize) {
         let Some(id) = rows[row - 1].graphics else { continue };
         if c.get(id).is_none() {
             // Objektet er slettet utenfor raden.
+            rows[row - 1].graphics = None;
+            continue;
+        }
+        // En rad som nå definerer et navn som er definert over (en rad over er skrevet om til
+        // det, R-a), gir feil og eier ikke lenger objektet.
+        let locals = locals_before(rows, row, c);
+        let redefines = parse_row(&rows[row - 1], row, c, &locals)
+            .is_ok_and(|(expr, _)| locals.redefinition(&rows[row - 1], &expr).is_some());
+        if redefines {
+            let _ = withdraw(c, rows, id);
             rows[row - 1].graphics = None;
             continue;
         }
@@ -1914,9 +1841,6 @@ fn show_drawable(c: &mut Construction, rows: &mut [Row], row: usize) -> bool {
     if !may_draw(&rows[row - 1], row, rows, c) {
         return false;
     }
-    // Radene rulles ikke tilbake med konstruksjonen; tar raden over et objekt fra en annen rad,
-    // må den få det tilbake når visningen mislykkes.
-    let before = rows.to_vec();
     let shown = c.transaction(|c| {
         set_shown(c, rows, row, true, SLIDERS_ON_ENTER)?;
         match rows[row - 1].object(c) {
@@ -1927,7 +1851,6 @@ fn show_drawable(c: &mut Construction, rows: &mut [Row], row: usize) -> bool {
         }
     });
     if shown.is_err() {
-        rows.clone_from_slice(&before);
         rows[row - 1].graphics = None;
     }
     shown.is_ok()
@@ -2427,7 +2350,7 @@ pub(crate) fn shown_definitions(
 /// serie på nytt, tabellen skriver listen), skrives om, så raden fortsatt er kilden. Bare objekter
 /// som er endret siden `before`, og bare når radens tekst er den samme: har eleven skrevet om
 /// raden, er det teksten som endret objektet. Er objektet det raden selv sier (en rad over er
-/// endret, R1), står teksten.
+/// endret, R-c), står teksten.
 pub(crate) fn follow_definitions(
     c: &Construction,
     rows: &mut [Row],
@@ -2500,7 +2423,7 @@ fn builds_figure(
         && value
             .free_symbols()
             .iter()
-            .all(|n| UNKNOWNS.contains(&n.as_str()) || known_name(saved, n, c, locals))
+            .all(|n| UNKNOWNS.contains(&n.as_str()) || known_name(n, c, locals))
 }
 
 /// En rad som viser en vinkel (`α := Vinkel(A, B, C)` fra vinkelverktøyet), svarer i gradmodus

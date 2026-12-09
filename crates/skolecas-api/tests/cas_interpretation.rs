@@ -56,21 +56,41 @@ fn a_left_side_that_is_no_name_or_a_right_side_with_the_name_is_an_equation() {
 }
 
 #[test]
-fn the_app_asks_for_x_y_z_and_for_names_used_before() {
+fn the_app_asks_for_x_y_z_and_for_names_defined_only_below() {
     for typed in ["x = 3", "y = 2x + 1", "z = 1"] {
         assert_eq!(reading(&after(&[], typed)), Some(CasReading::Ask), "{typed}");
     }
-    assert_eq!(reading(&after(&["a = 3"], "a = 5")), Some(CasReading::Ask));
-    assert_eq!(reading(&after(&["a := 3"], "a = 5")), Some(CasReading::Ask));
-    assert_eq!(reading(&after(&["f(x) = x"], "f(x) = 2")), Some(CasReading::Ask));
+    // Q10 (2026-12-09): et navn definert ovenfor gir ikke noe valg, raden er et utsagn.
+    for above in ["a = 3", "a := 3"] {
+        let row = after(&[above], "a = 5");
+        assert_eq!(reading(&row), None, "{above}");
+        assert_eq!(row.defined_in, Some(1), "{above}");
+        assert_eq!(row.note.as_ref().map(|n| n.code.as_str()), Some("cas.definedAbove"));
+    }
+    // Et navn som bare er definert lenger ned, spør som før.
     let mut s = Session::new();
-    s.eval_input("g(x) = x^2");
-    assert_eq!(reading(&put(&mut s, 1, "g(x) = 5")), Some(CasReading::Ask));
+    put(&mut s, 1, "x = 5");
+    put(&mut s, 2, "x := 3");
+    assert_eq!(reading(&s.cas_rows()[0]), Some(CasReading::Ask));
+}
+
+#[test]
+fn a_second_definition_of_a_name_is_an_error_naming_the_first_row() {
+    for (above, typed) in [("a := 3", "a := 5"), ("f(x) = x", "f(x) := 2"), ("a = 3", "a := 5")] {
+        let mut s = Session::new();
+        put(&mut s, 1, above);
+        let CasResult::Ok { row } = s.cas_eval(2, typed, CasMode::Exact) else {
+            panic!("{above} / {typed}: raden skal finnes med feil")
+        };
+        let code = row.error.as_ref().map(|e| e.code.as_str());
+        assert_eq!(code, Some("cas.alreadyDefined"), "{above} / {typed}");
+        assert_eq!(row.defined_in, Some(1), "{above} / {typed}");
+    }
 }
 
 #[test]
 fn walrus_always_defines_and_never_asks() {
-    let row = after(&["a := 3"], "a := 5");
+    let row = after(&[], "a := 5");
     assert!(row.interpretation.is_none());
     assert_eq!(row.defines.as_deref(), Some("a"));
     assert!(after(&[], "x := 3").interpretation.is_none());
@@ -79,24 +99,35 @@ fn walrus_always_defines_and_never_asks() {
 #[test]
 fn the_choice_decides_and_is_a_single_undo_step() {
     let mut s = Session::new();
-    put(&mut s, 1, "a = 3");
-    put(&mut s, 2, "a = 5");
-    // Før valget står en uklar rad som uløst likning, ikke regnet mot a = 3.
-    assert_eq!(text(&s.cas_rows()[1]), "a == 5");
-    let CasResult::Ok { row } = s.cas_interpret(2, Some(Interpretation::Definition)) else {
+    put(&mut s, 1, "x = 3");
+    put(&mut s, 2, "x + 1");
+    assert_eq!(reading(&s.cas_rows()[0]), Some(CasReading::Ask));
+    let CasResult::Ok { row } = s.cas_interpret(1, Some(Interpretation::Definition)) else {
         panic!("valget feilet")
     };
     assert_eq!(reading(&row), Some(CasReading::Definition));
-    assert_eq!(row.defines.as_deref(), Some("a"));
-    assert_eq!(row.input, "a = 5", "inntastingen er uendret");
-    assert_eq!(text(&put(&mut s, 3, "a + 1")), "6");
-    s.cas_interpret(2, Some(Interpretation::Equation));
-    assert_eq!(text(&s.cas_rows()[1]), "false", "valgt likning regnes mot a = 3");
-    assert_eq!(text(&s.cas_rows()[2]), "4");
+    assert_eq!(row.defines.as_deref(), Some("x"));
+    assert_eq!(row.input, "x = 3", "inntastingen er uendret");
+    assert_eq!(text(&s.cas_rows()[1]), "4");
+    s.cas_interpret(1, Some(Interpretation::Equation));
+    assert_eq!(text(&s.cas_rows()[1]), "x + 1");
     assert!(s.undo());
-    assert_eq!(reading(&s.cas_rows()[1]), Some(CasReading::Definition));
-    s.cas_interpret(2, None);
-    assert_eq!(reading(&s.cas_rows()[1]), Some(CasReading::Ask));
+    assert_eq!(reading(&s.cas_rows()[0]), Some(CasReading::Definition));
+    assert_eq!(text(&s.cas_rows()[1]), "4");
+    s.cas_interpret(1, None);
+    assert_eq!(reading(&s.cas_rows()[0]), Some(CasReading::Ask));
+}
+
+#[test]
+fn choosing_definition_above_a_later_definition_gives_the_later_one_the_error() {
+    let mut s = Session::new();
+    put(&mut s, 1, "a = 5");
+    put(&mut s, 2, "a := 3");
+    s.cas_interpret(1, Some(Interpretation::Definition));
+    let rows = s.cas_rows();
+    assert_eq!(rows[0].defines.as_deref(), Some("a"));
+    assert_eq!(rows[1].error.as_ref().map(|e| e.code.as_str()), Some("cas.alreadyDefined"));
+    assert_eq!(rows[1].defined_in, Some(1));
 }
 
 #[test]

@@ -150,59 +150,64 @@ fn rows_shown_in_graphics_follow_edits_as_one_undo_step() {
     assert!(s.undo());
     assert_eq!(s.objects().len(), 1);
 
-    // Et navn på et objekt ingen rad eier, tas ikke over. En senere rad tar over objektet til en
-    // tidligere rad (C8b); se `a_new_row_takes_over_the_object`.
-    ok(&mut s, "h(x) = x");
-    next(&mut s, "h(x) := x^2", CasMode::Exact);
-    let line = s.cas_rows().len();
-    let taken = s.cas_show(line, true);
+    // Ett navn har én definisjon (R-a): en ny rad med navnet gir feil og tar ikke over objektet.
+    s.with_rows(|s| ok(s, "h(x) = x"));
+    let at = s.cas_rows().len();
+    let second = eval(&mut s, at + 1, "h(x) := x^2", CasMode::Exact);
+    assert_eq!(second.error.as_ref().map(|e| e.code.as_str()), Some("cas.alreadyDefined"));
+    assert_eq!((second.defined_in, second.shown), (Some(at), false));
+    let taken = s.cas_show(at + 1, true);
     assert!(
-        matches!(taken, CasResult::Error { ref error, .. } if error.code == "nameTaken"),
+        matches!(taken, CasResult::Error { ref error, .. } if error.code == "cas.alreadyDefined"),
         "{taken:?}"
     );
     assert_eq!(named(&s, "h").text, "h(x) = x");
 }
 
 #[test]
-fn a_new_row_takes_over_the_object() {
+fn a_second_definition_is_an_error_on_the_row() {
+    // R-a: f er definert i rad 1; rad 3 gir feil, og rad 1 beholder objektet.
     let mut s = session();
     next(&mut s, "f(x) := x", CasMode::Exact);
     next(&mut s, "g(x) := f(x) + 1", CasMode::Exact);
     let (f, g) = (named(&s, "f").id, named(&s, "g").id);
-    next(&mut s, "f(x) := x^2", CasMode::Exact);
-    // Objektet f endres på stedet, og g følger med.
-    assert_eq!((named(&s, "f").id, named(&s, "f").text.as_str()), (f, "f(x) = x^2"));
-    let g_at_3 = |s: &Session| s.construction().eval_function(ObjectId(g), &[3.0]);
-    assert_eq!(g_at_3(&s), Some(10.0));
+    let third = eval(&mut s, 3, "f(x) := x^2", CasMode::Exact);
+    assert_eq!(third.error.as_ref().map(|e| e.code.as_str()), Some("cas.alreadyDefined"));
+    assert_eq!(
+        (third.defined_in, third.shown, third.object, third.defines),
+        (Some(1), false, None, None)
+    );
     let rows = s.cas_rows();
-    assert_eq!((rows[0].shown, rows[0].replaced_by, rows[0].object), (false, Some(3), None));
-    assert_eq!((rows[2].shown, rows[2].replaced_by, rows[2].object), (true, None, Some(f)));
-    // Angre gir den gamle raden objektet tilbake.
+    assert_eq!((rows[0].shown, rows[0].object, rows[0].defined_in), (true, Some(f), None));
+    assert_eq!(named(&s, "f").text, "f(x) = x");
+    let g_at_3 = |s: &Session| s.construction().eval_function(ObjectId(g), &[3.0]);
+    assert_eq!(g_at_3(&s), Some(4.0));
+    // Raden som feiler, definerer ikke noe: rader under bruker rad 1.
+    assert_eq!(next(&mut s, "f(2)", CasMode::Exact), "2");
+    // Vil eleven endre f, redigerer hen rad 1, og det som bygger på f, regnes ut på nytt (R-c).
+    eval(&mut s, 1, "f(x) := x^2", CasMode::Exact);
+    assert_eq!(g_at_3(&s), Some(10.0));
+    assert_eq!(outputs_or_errors(&s).last().unwrap(), "4");
+    // Den fornyede raden er fortsatt den ene definisjonen; rad 3 feiler fortsatt.
+    assert_eq!(s.cas_rows()[2].defined_in, Some(1));
+    // Angre gir den gamle f tilbake.
     assert!(s.undo());
     assert_eq!(named(&s, "f").text, "f(x) = x");
-    let rows = s.cas_rows();
-    assert_eq!((rows[0].shown, rows[0].replaced_by), (true, None));
-    assert_eq!(rows.len(), 2);
-    assert!(s.redo());
-    assert_eq!(s.cas_rows()[0].replaced_by, Some(3));
-    // g følger objektet også når radene regnes ut på nytt fra rad 1.
-    assert_eq!(row(s.cas_interpret(1, None)).replaced_by, Some(3));
-    assert_eq!(g_at_3(&s), Some(10.0));
+    assert_eq!(g_at_3(&s), Some(4.0));
+    // Slettes rad 3, er det ingen feil igjen.
+    assert!(s.cas_delete(3));
+    assert!(s.cas_rows().iter().all(|r| r.error.is_none()));
 
-    // En overtakelse som ikke kan vises, lar den gamle raden beholde objektet.
-    next(&mut s, "f := 5", CasMode::Exact);
-    let rows = s.cas_rows();
-    assert_eq!((rows[2].shown, rows[3].shown), (true, false), "{:?}", rows[3]);
-    assert_eq!(named(&s, "f").text, "f(x) = x^2");
-
-    // En rad før raden som viser objektet, tar det ikke over.
+    // Skrives en tidligere rad om til et navn en senere rad eier, gir den senere raden feil og
+    // gir fra seg objektet; den tidligere raden får det.
     let mut s = session();
     next(&mut s, "1 + 1", CasMode::Exact);
     next(&mut s, "h(x) := x", CasMode::Exact);
     eval(&mut s, 1, "h(x) := x^3", CasMode::Exact);
     let rows = s.cas_rows();
-    assert_eq!((rows[0].shown, rows[1].shown), (false, true));
-    assert_eq!(named(&s, "h").text, "h(x) = x");
+    assert_eq!((rows[0].shown, rows[1].shown), (true, false));
+    assert_eq!(rows[1].error.as_ref().map(|e| e.code.as_str()), Some("cas.alreadyDefined"));
+    assert_eq!(named(&s, "h").text, "h(x) = x^3");
 }
 
 #[test]
@@ -469,16 +474,19 @@ fn remembered_rows_follow_every_change() {
 }
 
 #[test]
-fn a_taken_over_object_survives_saving() {
+fn a_double_definition_opens_with_an_error_on_the_later_row() {
+    // Filformatet er uendret: et dokument med to definisjoner av samme navn åpnes, og den senere
+    // raden viser feilen (R-a).
     let mut s = session();
     next(&mut s, "f(x) := x", CasMode::Exact);
-    next(&mut s, "f(x) := x^2", CasMode::Exact);
+    next_any(&mut s, "f(x) := x^2");
     let document = s.to_document().unwrap();
     let mut loaded = session();
     loaded.load_document(&document).unwrap();
     let rows = loaded.cas_rows();
-    assert_eq!((rows[0].shown, rows[0].replaced_by, rows[1].shown), (false, Some(2), true));
-    assert_eq!(named(&loaded, "f").text, "f(x) = x^2");
+    assert_eq!((rows[0].shown, rows[0].defined_in, rows[1].shown), (true, None, false));
+    assert_eq!(rows[1].error.as_ref().map(|e| e.code.as_str()), Some("cas.alreadyDefined"));
+    assert_eq!(named(&loaded, "f").text, "f(x) = x");
 }
 
 /// Svaret i rad `row` (fra 1), en funksjonsdefinisjon, regnet ut i `x`, og objektet `name` i
@@ -498,83 +506,134 @@ fn answer_and_graph(s: &Session, row: usize, name: &str, x: f64) -> (f64, f64) {
 }
 
 #[test]
-fn rows_above_follow_a_redefined_object() {
-    // R1a: g bygger på f, og f tar over objektet i rad 3. Raden til g regnes med den nye f.
+fn rows_do_not_see_a_name_defined_below() {
+    // R-b: g bygger på f; f kan ikke defineres på nytt lenger ned, så g står som den er, i både
+    // svar og graf.
     let mut s = session();
     next(&mut s, "f(x) := x^2", CasMode::Exact);
     next(&mut s, "g(x) := f(x) + 1", CasMode::Exact);
-    next(&mut s, "f(x) := x^2 + 3", CasMode::Exact);
-    assert_eq!(outputs(&s)[1], "g(x) = x^2 + 4");
-    assert_eq!(answer_and_graph(&s, 2, "g", 2.0), (8.0, 8.0)); // Angre gir den gamle f, og g følger.
-    assert!(s.undo());
+    next_any(&mut s, "f(x) := x^2 + 3");
+    assert_eq!(outputs_or_errors(&s)[1], "g(x) = x^2 + 1");
     assert_eq!(answer_and_graph(&s, 2, "g", 2.0), (5.0, 5.0));
+    // Redigerer eleven rad 1, følger g (R-c), også i grafen.
+    eval(&mut s, 1, "f(x) := x^2 + 3", CasMode::Exact);
+    assert_eq!(outputs_or_errors(&s)[1], "g(x) = x^2 + 4");
+    assert_eq!(answer_and_graph(&s, 2, "g", 2.0), (8.0, 8.0));
+
+    // Et navn som ikke er definert over raden, er et fritt symbol i den, selv om det defineres
+    // lenger ned. Svaret og tallene i grafen er de samme.
+    let mut s = session();
+    next(&mut s, "a + 1", CasMode::Exact);
+    next_any(&mut s, "a := 5");
+    next(&mut s, "a + 1", CasMode::Exact);
+    assert_eq!(outputs(&s), ["a + 1", "a = 5", "6"]);
+    // `Løs(f(1) = 3, f(2) = 9; a, b)` virker med frie a og b, også når de defineres lenger ned.
+    let mut s = session();
+    next(&mut s, "f(x) := a x^2 + b", CasMode::Exact);
+    let solved = next(&mut s, "Løs(f(1) = 3, f(2) = 9; a, b)", CasMode::Exact);
+    next(&mut s, "a := 1", CasMode::Exact);
+    next(&mut s, "b := 1", CasMode::Exact);
+    assert_eq!(solved, "a = 2, b = 1");
+    assert_eq!(outputs(&s)[1], "a = 2, b = 1");
+}
+
+/// Svarene i radene, eller feilkoden for rader som feiler.
+fn outputs_or_errors(s: &Session) -> Vec<String> {
+    let text = |r: &CasRowDto| match (&r.error, &r.output) {
+        (Some(e), _) => e.code.clone(),
+        (None, Some(o)) => o.text.clone(),
+        (None, None) => String::new(),
+    };
+    s.cas_rows().iter().map(text).collect()
 }
 
 #[test]
-fn rows_above_follow_a_redefined_name() {
-    // R1b: a er ikke et objekt, men den siste definisjonen gjelder for p over den.
+fn a_name_has_one_definition_and_rows_below_follow_an_edit() {
+    // R-a og R-c: a står i rad 1; rad 3 gir feil; redigeres rad 1, følger p, i svar og graf.
     let mut s = session();
     next(&mut s, "a := 3", CasMode::Exact);
     next(&mut s, "p(x) := a x^2", CasMode::Exact);
-    next(&mut s, "a := 5", CasMode::Exact);
-    assert_eq!(outputs(&s), ["a = 3", "p(x) = 5*x^2", "a = 5"]);
-    assert_eq!(answer_and_graph(&s, 2, "p", 1.0), (5.0, 5.0));
-    // Den gamle definisjonen står som historikk, og teksten i raden til p er uendret.
-    let rows = s.cas_rows();
-    assert_eq!((rows[0].replaced_by, rows[2].replaced_by), (Some(3), None));
-    assert_eq!(rows[1].input, "p(x) := a x^2");
-    // Slettes den nye definisjonen, gjelder den gamle igjen, og angre gir den nye tilbake.
-    assert!(s.cas_delete(3));
+    next_any(&mut s, "a := 5");
+    assert_eq!(outputs_or_errors(&s), ["a = 3", "p(x) = 3*x^2", "cas.alreadyDefined"]);
     assert_eq!(answer_and_graph(&s, 2, "p", 1.0), (3.0, 3.0));
-    assert_eq!(s.cas_rows()[0].replaced_by, None);
-    assert!(s.undo());
-    assert_eq!(answer_and_graph(&s, 2, "p", 1.0), (5.0, 5.0));
-    // Skrives den nye om, følger p.
-    eval(&mut s, 3, "a := 7", CasMode::Exact);
+    let rows = s.cas_rows();
+    assert_eq!((rows[0].defined_in, rows[2].defined_in), (None, Some(1)));
+    assert_eq!(rows[1].input, "p(x) := a x^2");
+    // Redigeres rad 1, regnes radene under ut på nytt.
+    eval(&mut s, 1, "a := 7", CasMode::Exact);
     assert_eq!(answer_and_graph(&s, 2, "p", 1.0), (7.0, 7.0));
+    assert_eq!(s.cas_rows()[2].defined_in, Some(1));
+    // Slettes rad 1, er a et fritt symbol i p, og rad 3 definerer a.
+    assert!(s.cas_delete(1));
+    assert_eq!(outputs_or_errors(&s), ["p(x) = a*x^2", "a = 5"]);
 }
 
 #[test]
-fn redefinitions_keep_their_own_previous_value() {
-    // Raden som definerer navnet på nytt, regner med verdien før; radene mellom ser den nye.
+fn a_definition_never_sees_its_own_name_twice() {
+    // `a := a + 1` etter `a := 3` er en ny definisjon av a, og gir feil på raden.
     let mut s = session();
     for text in ["a := 3", "b := a * 2", "a := a + 1", "a + b"] {
-        next(&mut s, text, CasMode::Exact);
+        next_any(&mut s, text);
     }
-    assert_eq!(outputs(&s), ["a = 3", "b = 8", "a = 4", "12"]);
-    // `$n` til en rad mellom følger også.
-    let mut s = session();
-    for text in ["a := 3", "a + 1", "$2 * 10", "a := 5"] {
-        next(&mut s, text, CasMode::Exact);
-    }
-    assert_eq!(outputs(&s), ["a = 3", "6", "60", "a = 5"]);
-    // To navn som begge defineres på nytt.
-    let mut s = session();
-    for text in ["a := 1", "b := 2", "p(x) := a x + b", "a := 3", "b := a + 1"] {
-        next(&mut s, text, CasMode::Exact);
-    }
-    assert_eq!(outputs(&s)[2], "p(x) = 3*x + 4");
-    assert_eq!(answer_and_graph(&s, 3, "p", 1.0), (7.0, 7.0));
-    // `a = 5` uten `:=` er en likning til eleven velger, og tar ikke over a.
+    assert_eq!(outputs_or_errors(&s), ["a = 3", "b = 6", "cas.alreadyDefined", "9"]);
+    // `$n` til en rad som feiler, finnes ikke.
+    // `a = 5` uten `:=` etter `a := 3` er en påstand: raden sier hvor a er definert.
     let mut s = session();
     for text in ["a := 3", "a + 1"] {
-        next(&mut s, text, CasMode::Exact);
+        next_any(&mut s, text);
     }
-    s.cas_eval(3, "a = 5", CasMode::Exact);
+    let claim = eval(&mut s, 3, "a = 5", CasMode::Exact);
+    assert_eq!(claim.interpretation, None);
+    assert_eq!(claim.defined_in, Some(1));
+    assert_eq!(claim.note.as_ref().map(|n| n.code.as_str()), Some("cas.definedAbove"));
+    assert_eq!(claim.boolean, Some(false));
+    // Som `3 = 5`.
+    let plain = eval(&mut s, 3, "3 = 5", CasMode::Exact);
+    assert_eq!((claim.boolean, output(&claim)), (plain.boolean, output(&plain)));
     assert_eq!(outputs(&s)[1], "4");
+    let truth = eval(&mut s, 3, "a = 3", CasMode::Exact);
+    assert_eq!((truth.boolean, output(&truth)), (Some(true), "true"));
 }
 
 #[test]
-fn a_redefinition_through_a_row_above_is_circular() {
-    // a := p(2) bygger på a gjennom p: det kan ikke gjelde for p, så raden gir feil.
+fn an_equation_in_a_name_defined_only_below_asks_what_was_meant() {
+    // `a = 5` over en senere definisjon av a: raden ser ikke a, så den får valget som ellers.
+    let mut s = session();
+    next(&mut s, "a := 3", CasMode::Exact);
+    // Rad 1 skrives om til `a = 5` etter at a er definert i rad 2: a er ikke definert over.
+    next(&mut s, "b := 2", CasMode::Exact);
+    eval(&mut s, 1, "b = 5", CasMode::Exact);
+    let rows = s.cas_rows();
+    let choice = rows[0].interpretation.as_ref().unwrap();
+    assert_eq!((choice.reading, choice.variable.as_str()), (crate::CasReading::Definition, "b"));
+    assert_eq!(rows[0].error, None);
+    // Den senere definisjonen av b får feilen når eleven velger Definer (her er det valget).
+    assert_eq!(rows[1].error.as_ref().map(|e| e.code.as_str()), Some("cas.alreadyDefined"));
+    assert_eq!(rows[1].defined_in, Some(1));
+    // Velger eleven Likning, er b fri og rad 2 definerer den.
+    s.cas_interpret(1, Some(skolecas_doc::Interpretation::Equation));
+    let rows = s.cas_rows();
+    assert_eq!(rows[1].error, None);
+    assert_eq!(rows[1].defined_in, None);
+}
+
+#[test]
+fn a_definition_through_a_row_above_is_still_one_definition() {
+    // `a := p(2)` etter `a := 3` og `p(x) := a x^2` er en ny definisjon av a: feil på raden, og p
+    // regner med den første.
     let mut s = session();
     for text in ["a := 3", "p(x) := a x^2", "a := p(2)"] {
-        let line = s.cas_rows().len() + 1;
-        s.cas_eval(line, text, CasMode::Exact);
+        next_any(&mut s, text);
     }
     let rows = s.cas_rows();
-    assert_eq!(rows[2].error.as_ref().map(|e| e.code.as_str()), Some("circular"));
+    assert_eq!(rows[2].error.as_ref().map(|e| e.code.as_str()), Some("cas.alreadyDefined"));
     assert_eq!(answer_and_graph(&s, 2, "p", 1.0), (3.0, 3.0));
+}
+
+/// Som `next`, men raden kan gi feil.
+fn next_any(s: &mut Session, text: &str) {
+    let line = s.cas_rows().len() + 1;
+    s.cas_eval(line, text, CasMode::Exact);
 }
 
 #[test]
@@ -619,20 +678,23 @@ fn sequence_rows_are_not_redefinitions() {
             next(&mut s, text, CasMode::Exact);
         }
         let rows = s.cas_rows();
-        assert!(rows.iter().all(|r| r.replaced_by.is_none()), "{texts:?}");
+        assert!(rows.iter().all(|r| r.defined_in.is_none() && r.error.is_none()), "{texts:?}");
         assert_eq!(outputs(&s)[2], "9", "{texts:?}");
     }
 }
 
 #[test]
-fn a_figure_follows_a_redefined_name() {
-    // Sirkelen bruker den siste r; teksten i raden står som skrevet.
+fn a_figure_follows_an_edited_name() {
+    // Sirkelen bruker r fra rad 1; `r := 3` lenger ned er en ny definisjon og gir feil. Redigeres
+    // rad 1, følger sirkelen; teksten i raden står som skrevet.
     let mut s = session();
     for text in ["r := 2", "c := Sirkel((0, 0), r)", "r := 3"] {
-        next(&mut s, text, CasMode::Exact);
+        next_any(&mut s, text);
     }
-    assert_eq!(outputs(&s)[1], "x^2 + y^2 = 9");
+    assert_eq!(outputs_or_errors(&s), ["r = 2", "x^2 + y^2 = 4", "cas.alreadyDefined"]);
+    eval(&mut s, 1, "r := 3", CasMode::Exact);
+    assert_eq!(outputs_or_errors(&s)[1], "x^2 + y^2 = 9");
     assert_eq!(s.cas_rows()[1].input, "c := Sirkel((0, 0), r)");
     assert!(s.cas_delete(3));
-    assert_eq!(outputs(&s)[1], "x^2 + y^2 = 4");
+    assert_eq!(outputs(&s)[1], "x^2 + y^2 = 9");
 }

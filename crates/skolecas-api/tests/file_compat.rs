@@ -61,7 +61,7 @@ fn ordinary(dir: &TempDir) -> Value {
     let mut host = Host::new(None);
     input(&mut host, "a = 2");
     input(&mut host, "A = (1, 2)");
-    host.session.cas_eval(1, "a + 1", CasMode::Exact);
+    host.session.cas_eval(1, "2 + 1", CasMode::Exact);
     host.session.cas_eval(2, "x^2 - 4", CasMode::Factor);
     host.session.sheet_set("A1", "3").unwrap();
     host.session.sheet_set("B2", "=A1*2").unwrap();
