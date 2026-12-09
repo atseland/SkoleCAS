@@ -1,6 +1,7 @@
 // Kortene for det aktive arbeidsområdet: fast bredde for panelene, og grafikken tar resten.
 import { createEffect, createSignal, For, lazy, Match, on, onCleanup, onMount, Show, Switch } from "solid-js";
 import { t, type Key } from "../i18n";
+import { ANALYSIS_ICONS } from "../objectActions";
 import { setSorting, sorting, type Sorting } from "../sorting";
 import ContextMenu, { type MenuItem } from "./ContextMenu";
 import { keyboardOpen } from "../keyboard";
@@ -44,7 +45,8 @@ function Content(props: { panel: PanelId }) {
   return (
     <Switch fallback={<p class="hint">{t("panel.later")}</p>}>
       <Match when={props.panel === "algebra"}>
-        {/* Utforsk beholder teksten og valget mens Verditabell eller Steg for steg er åpen. */}
+        {/* Utforsk finnes bare i 3D (til 3D får CAS-panelet, bølge 3 i docs/en-flate.md). Den beholder
+            teksten og valget mens Verditabell eller Egenskaper er åpen. */}
         <div class="panel-slot" hidden={drill() !== undefined}>
           <AlgebraPanel />
         </div>
@@ -62,10 +64,13 @@ function Content(props: { panel: PanelId }) {
         <ProbabilityPanel />
       </Match>
       <Match when={props.panel === "cas"}>
-        {/* Loggen beholder teksten og valget mens Steg for steg er åpen. */}
-        <div class="panel-slot" hidden={drill() === "protocol"}>
+        {/* Loggen beholder teksten og valget mens Verditabell eller Steg for steg er åpen. */}
+        <div class="panel-slot" hidden={drill() !== undefined}>
           <CasPanel />
         </div>
+        <Show when={drill() === "table"}>
+          <TablePanel />
+        </Show>
         <Show when={drill() === "protocol"}>
           <ProtocolPanel />
         </Show>
@@ -94,6 +99,7 @@ function Content(props: { panel: PanelId }) {
 
 const ICON = {
   sort: "M4 6h11M4 12h8M4 18h5M18 5v14M14.5 15.5 18 19l3.5-3.5",
+  table: ANALYSIS_ICONS.table,
   protocol: "M10 6h10M10 12h10M10 18h10M4 5l1.5-1v4M4 12h2l-2 3h2",
   graphics: "M3 4h18v16H3zM6 16c3-8 5-8 6-4s3 4 6-4",
 };
@@ -160,8 +166,8 @@ function SortButton() {
 function Header(props: { panel: PanelId }) {
   const algebra = () => props.panel === "algebra";
   const cas = () => props.panel === "cas";
-  // Det som er åpnet inne i panelet: alt fra Utforsk, og Steg for steg i CAS.
-  const opened = () => (algebra() || (cas() && drill() === "protocol") ? drill() : undefined);
+  // Det som er åpnet inne i panelet: alt fra Utforsk (3D), og Verditabell og Steg for steg i CAS.
+  const opened = () => (algebra() || cas() ? drill() : undefined);
   const properties = () => (algebra() && drill() === "properties" ? propertiesFor() : undefined);
   const title = () => {
     const ids = properties();
@@ -188,8 +194,12 @@ function Header(props: { panel: PanelId }) {
       <Show when={["algebra", "cas", "sheet"].includes(props.panel)}>
         <AngleBadge />
       </Show>
-      {/* Steg for steg: i Geometri fra Utforsk, og i CAS-panelet. */}
-      <Show when={!opened() && (cas() || (algebra() && app() === "geometry"))}>
+      {/* Hele verditabellen (flere funksjoner og Punkter) og Steg for steg vises i stedet for loggen. */}
+      <Show when={!opened() && cas()}>
+        <button type="button" class="tekstknapp" aria-pressed="false" onClick={() => setDrill("table")}>
+          <Glyph d={ICON.table} />
+          {t("panel.table")}
+        </button>
         <button
           type="button"
           class="tekstknapp"

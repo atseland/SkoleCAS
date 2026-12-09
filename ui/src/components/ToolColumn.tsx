@@ -1,4 +1,4 @@
-// Verktøykolonnen til venstre i grafikken (Geometri og CAS): de seks kjerneverktøyene (hurtigtast
+// Verktøykolonnen til venstre i grafikken (CAS): de seks kjerneverktøyene (hurtigtast
 // 1–6), verktøyene brukeren har festet, «Sist brukt» og «Alle verktøy». Én `toolbar` med én
 // tabulatorstopp.
 import { createMemo, createSignal, For, Show } from "solid-js";

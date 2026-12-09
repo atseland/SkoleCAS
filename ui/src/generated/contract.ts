@@ -189,8 +189,6 @@ export const THEMES = [
 export type Theme = (typeof THEMES)[number];
 export const APPS = [
   "cas",
-  "graph",
-  "geometry",
   "threeD",
   "sheet",
   "python",

@@ -218,7 +218,7 @@ mod tests {
 
     fn layout(ids: &[(&str, f64)]) -> LayoutState {
         LayoutState {
-            app: "geometry".to_owned(),
+            app: "cas".to_owned(),
             perspective: true,
             panels: ids
                 .iter()

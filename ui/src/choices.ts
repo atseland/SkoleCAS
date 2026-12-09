@@ -78,7 +78,7 @@ export const [numberKeys, setNumberKeys] = remembered("calc.numberKeys", false, 
 /** Forslagene brukeren sist har valgt. */
 export const [recentHelp, setRecentHelp] = remembered<string[]>("help.recent", [], texts);
 
-/** Verktøyene brukeren har festet i verktøykolonnen i Geometri, i den rekkefølgen de ble festet. */
+/** Verktøyene brukeren har festet i verktøykolonnen, i den rekkefølgen de ble festet. */
 export const [pinnedTools, setPinnedTools] = remembered<string[]>("tools.pinned", [], texts);
 
 /** Verktøyene som er brukt sist, det nyeste først («Sist brukt»). */

@@ -311,7 +311,7 @@ fn the_view_is_stored_with_the_document() {
     let update = ViewUpdate {
         generation: view.generation,
         layout: Some(LayoutState {
-            app: "geometry".into(),
+            app: "threeD".into(),
             perspective: true,
             panels: vec![PanelSize { id: "graphics".into(), size: 2.5 }],
         }),

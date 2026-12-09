@@ -273,9 +273,10 @@ fn app_wide_display_options_default_are_cleaned_and_migrate_old_files() {
     let loaded = load(&data);
     assert_eq!(loaded["hiddenApps"], json!(["cas", "python"]));
     assert_eq!(loaded["dyslexia"], false);
+    // «graph» og «geometry» er fjernet og filtreres bort som andre ukjente id-er.
     let all = json!({ "hiddenApps": ["cas", "graph", "geometry", "threeD", "sheet", "python", "probability", "calculator"] });
     fs::write(data.join("settings.json"), all.to_string()).unwrap();
-    assert_eq!(load(&data)["hiddenApps"].as_array().unwrap().len(), 7);
+    assert_eq!(load(&data)["hiddenApps"].as_array().unwrap().len(), 5);
     // En hel fil i formatet fra før redesignet leses som før og settes ikke til side.
     let mut old = fresh.clone();
     let object = old.as_object_mut().unwrap();

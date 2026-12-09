@@ -1,7 +1,7 @@
 // «Kommandohjelp»: alle kommandoer, funksjoner og konstanter, med søk, skrivemåter og eksempler
 // som settes inn med ett klikk. Tekstene og søket kommer fra motoren.
 import { createEffect, createSignal, createUniqueId, For, on, Show } from "solid-js";
-import { fieldOf, helpRequest, insertLine, setHelpRequest, type HelpRequest } from "../help";
+import { exampleField, fieldOf, helpRequest, insertLine, setHelpRequest, type HelpRequest } from "../help";
 import { CATEGORIES, helpApi, type Category, type Example, type Help, type HelpItem } from "../helpApi";
 import { arrowNav } from "../focus";
 import { language, t } from "../i18n";
@@ -81,7 +81,7 @@ function Contents(props: { request: HelpRequest }) {
       return void requestAnimationFrame(() => python.insert(example.line));
     }
     const origin = props.request.origin;
-    const field = origin?.isConnected ? fieldOf(origin) : example.fields[0];
+    const field = origin?.isConnected ? fieldOf(origin) : exampleField(example.fields);
     let prepared;
     try {
       prepared = await helpApi.example(entry.id, example.index, field, language());

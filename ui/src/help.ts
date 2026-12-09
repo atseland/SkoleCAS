@@ -83,10 +83,20 @@ function mainInput(field: Field) {
   return [...document.querySelectorAll<HTMLInputElement>(selector[field])].at(-1);
 }
 
+/**
+ * Feltet et eksempel settes inn i når hjelpen ikke er åpnet fra et felt. Utforsk finnes bare i 3D,
+ * så utenfor 3D går et eksempel som også virker i CAS, dit.
+ */
+export function exampleField(fields: Field[]): Field {
+  const [first] = fields;
+  if (first === "algebra" && !panels().includes("algebra") && fields.includes("cas")) return "cas";
+  return first;
+}
+
 /** Sett en eksempellinje inn i feltet den hører til, og vis panelet hvis det er skjult. */
 export async function insertLine(line: string, field: Field, origin?: HTMLInputElement) {
-  // Utforsk skjuler inntastingen mens Verditabell, Steg for steg eller Egenskaper er åpen.
-  if (field === "algebra" && drill() !== undefined) {
+  // Utforsk og CAS skjuler inntastingen mens Verditabell, Steg for steg eller Egenskaper er åpen.
+  if ((field === "algebra" || field === "cas") && drill() !== undefined) {
     setDrill(undefined);
     await frame();
   }

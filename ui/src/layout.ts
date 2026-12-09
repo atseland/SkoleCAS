@@ -20,7 +20,10 @@ export const PANELS = [
 ] as const;
 export type PanelId = (typeof PANELS)[number];
 
-/** Det som kan åpnes inne i Utforsk-panelet, med tilbakepil i panelhodet. */
+/**
+ * Det som kan åpnes i stedet for innholdet i det første panelet, med tilbakepil i panelhodet:
+ * Verditabell og Steg for steg i CAS og i Utforsk (3D), Egenskaper bare i Utforsk.
+ */
 export type Drill = "table" | "protocol" | "properties";
 
 export interface ToolGroup {
@@ -36,17 +39,10 @@ interface Preset {
 const MOVE: ToolGroup = { title: "group.basic", tools: ["move"] };
 
 export const PRESETS: Record<AppId, Preset> = {
-  graph: {
-    panels: ["algebra", "graphics"],
-    tools: [
-      MOVE,
-      { title: "group.points", tools: ["point", "pointOnObject", "intersect"] },
-      { title: "group.other", tools: ["slider", "text"] },
-    ],
-  },
-  geometry: {
-    // Verktøyene står i kolonnen inne i grafikken (se ToolColumn).
-    panels: ["algebra", "graphics"],
+  cas: {
+    panels: ["cas", "graphics"],
+    // Planverktøyene: kolonnen i grafikken (CORE i geometryTools.ts) og «Alle verktøy». Det de
+    // lager, blir rader i loggen. «Substituer» står blant operasjonene i CAS-panelet.
     tools: [
       MOVE,
       { title: "group.points", tools: ["point", "pointOnObject", "midpoint", "intersect"] },
@@ -77,16 +73,6 @@ export const PRESETS: Record<AppId, Preset> = {
       { title: "group.measure", tools: ["distance", "volume"] },
     ],
   },
-  cas: {
-    panels: ["cas", "graphics"],
-    // «Substituer» står blant operasjonene i CAS-panelet. Verktøyene står i kolonnen i grafikken
-    // (CAS_CORE), og det de lager, blir rader.
-    tools: [
-      MOVE,
-      { title: "group.points", tools: ["point"] },
-      { title: "group.shapes", tools: ["circle", "polygon"] },
-    ],
-  },
   sheet: { panels: ["sheet", "graphics"], tools: [MOVE] },
   probability: { panels: ["probability"], tools: [] },
   calculator: { panels: ["calculator"], tools: [] },
@@ -101,7 +87,7 @@ export const [tool, setTool] = createSignal("move");
 /** Delappene der grafikken kan skjules; i de andre er den alltid framme (eller finnes ikke). */
 export const HIDEABLE_GRAPHICS: readonly AppId[] = ["cas", "sheet"];
 const [hiddenGraphics, setHiddenGraphics] = createSignal<Partial<Record<AppId, boolean>>>({});
-/** Verditabell, Steg for steg eller Egenskaper, åpnet inne i Utforsk. */
+/** Verditabell, Steg for steg eller Egenskaper, åpnet i det første panelet (se `Drill`). */
 export const [drill, setDrill] = createSignal<Drill>();
 
 /** Panelene som vises, fra venstre mot høyre. Oppsettet er fast for hver delapp. */
@@ -110,14 +96,17 @@ export const panels = (): PanelId[] =>
 
 /** Standardbredden i piksler; paneler uten bredde deler resten av plassen. */
 const WIDTHS: Partial<Record<AppId, Partial<Record<PanelId, number>>>> = {
-  graph: { algebra: 440 },
-  geometry: { algebra: 440 },
   threeD: { algebra: 440 },
   cas: { cas: 580 },
   sheet: { sheet: 680 },
 };
-/** Steg for steg trenger plass til tabellen, så Utforsk er bredere mens den er åpen. */
+/** Steg for steg trenger plass til tabellen, så panelet er bredere mens den er åpen. */
 const PROTOCOL_WIDTH = 640;
+/** Panelene som kan vise en `Drill` i stedet for innholdet sitt. */
+const DRILL_HOSTS: readonly PanelId[] = ["cas", "algebra"];
+/** Panelet i denne delappen som viser Verditabell og Steg for steg, om den har et. */
+const drillHost = (on: AppId = app()): PanelId | undefined =>
+  PRESETS[on].panels.find((p) => DRILL_HOSTS.includes(p));
 /** Grenser for dragbar bredde: panelet skal kunne leses, og grafikken må ikke forsvinne. */
 export const PANEL_MIN = 280;
 export const GRAPHICS_MIN = 320;
@@ -126,7 +115,7 @@ const [custom, setCustom] = createSignal<Partial<Record<AppId, number>>>({});
 /** Bredden i Steg for steg gjelder bare mens den er åpen og lagres ikke. */
 const [protocolWidth, setProtocolWidth] = createSignal(PROTOCOL_WIDTH);
 
-const inProtocol = () => drill() === "protocol" && PRESETS[app()].panels[0] === "algebra";
+const inProtocol = () => drill() === "protocol" && drillHost() !== undefined;
 /** Panelet med dragbar bredde: det første, når det har en standardbredde og grafikken står ved siden av. */
 export const sizedPanel = (): PanelId | undefined => {
   const all = panels();
@@ -135,10 +124,10 @@ export const sizedPanel = (): PanelId | undefined => {
 };
 export const defaultWidth = (): number | undefined => {
   const p = sizedPanel();
-  return p === undefined ? undefined : inProtocol() && p === "algebra" ? PROTOCOL_WIDTH : WIDTHS[app()]![p];
+  return p === undefined ? undefined : inProtocol() && p === drillHost() ? PROTOCOL_WIDTH : WIDTHS[app()]![p];
 };
 export const widthOf = (panel: PanelId): number | undefined => {
-  if (panel === "algebra" && drill() === "protocol") return protocolWidth();
+  if (inProtocol() && panel === drillHost()) return protocolWidth();
   const base = WIDTHS[app()]?.[panel];
   return base === undefined ? undefined : (custom()[app()] ?? base);
 };
@@ -150,7 +139,8 @@ export function setPanelWidth(px: number | undefined) {
   const a = app();
   setCustom((all) => {
     const next = { ...all };
-    if (px === undefined || px === WIDTHS[a]?.[sizedPanel() ?? "algebra"]) delete next[a];
+    const panel = sizedPanel();
+    if (px === undefined || (panel && px === WIDTHS[a]?.[panel])) delete next[a];
     else next[a] = px;
     return next;
   });
@@ -174,8 +164,9 @@ export function showPanel(panel: PanelId) {
     if (hiddenGraphics()[app()]) toggleGraphics();
     return;
   }
+  // Verditabell og Steg for steg åpnes i CAS, eller i Utforsk i 3D.
   if (panel === "table" || panel === "protocol") {
-    if (!PRESETS[app()].panels.includes("algebra")) setApp("graph");
+    if (!drillHost()) setApp(DEFAULT_APP);
     setDrill(panel);
     return;
   }

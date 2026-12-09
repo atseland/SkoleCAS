@@ -159,7 +159,7 @@ fn free_text_from_before_the_exam_stays_outside() {
     let dir = folder("freetext");
     let data = dir.join("data");
     let host = Mutex::new(Host::with_exam(Some(data.clone()), true));
-    let layout = json!({ "app": "graph", "perspective": true,
+    let layout = json!({ "app": "cas", "perspective": true,
                          "panels": [{ "id": "graphics", "size": 1.0 }] });
     run(&host, "perspective_save", json!({ "name": "s = v*t", "scope": "app", "layout": layout }))
         .unwrap();

@@ -439,14 +439,14 @@ pub struct Layout {
     pub unknown: UnknownFields,
 }
 
+/// Graf og Geometri er fjernet (brukerens valg 2026-12-09, docs/en-flate.md); en fil med dem, eller
+/// med en annen ukjent verdi, åpnes i CAS (`lenient` gir standardverdien).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum SubApp {
-    #[default]
-    Graf,
-    Geometri,
     #[serde(rename = "3d")]
     TreD,
+    #[default]
     Cas,
     Sannsynlighet,
     Kalkulator,

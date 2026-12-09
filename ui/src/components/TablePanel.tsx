@@ -77,8 +77,8 @@ function Values(props: { only?: number }) {
     setLeftOut(next);
   };
 
-  /** Vis algebrafeltet, som tabellen har byttet ut, og sett markøren i det. */
-  function toAlgebra() {
+  /** Vis inntastingen (CAS, eller Utforsk i 3D), som tabellen har byttet ut, og sett markøren i den. */
+  function toInput() {
     setDrill(undefined);
     queueMicrotask(() => mainInput()?.focus());
   }
@@ -90,8 +90,8 @@ function Values(props: { only?: number }) {
         <Show when={loaded()}>
           <div class="empty-state">
             <p class="hint">{t("table.noFunctions")}</p>
-            <button type="button" class="primary" onClick={toAlgebra}>
-              {t("layout.table.goAlgebra")}
+            <button type="button" class="primary" onClick={toInput}>
+              {t("layout.table.goInput")}
             </button>
           </div>
         </Show>

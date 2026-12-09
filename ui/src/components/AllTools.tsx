@@ -1,4 +1,4 @@
-// «Alle verktøy»: søk, grupper og en knapp per rad for å feste verktøyet i kolonnen (Geometri og CAS).
+// «Alle verktøy»: søk, grupper og en knapp per rad for å feste verktøyet i kolonnen (CAS).
 // Samme vindu åpnes fra «Verktøy» i 3D-kortet, der det ikke finnes noen kolonne å feste i.
 import { createMemo, createSignal, createUniqueId, For, onCleanup, onMount, Show } from "solid-js";
 import { setDialog } from "../commands";

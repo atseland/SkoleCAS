@@ -1,7 +1,5 @@
 {
   "app.switcher": "Workspace",
-  "app.graph": "Graphing",
-  "app.geometry": "Geometry",
   "app.threeD": "3D",
   "app.cas": "CAS",
   "app.probability": "Probability",
@@ -894,7 +892,7 @@
   "toolguide.next.either": "Pick the next point or object.",
   "toolguide.cancel": "Cancel",
   "layout.group.linesPlanes": "Lines and planes",
-  "layout.table.goAlgebra": "Go to Explore",
+  "layout.table.goInput": "Enter a function",
   "filemenu.button": "Menu",
   "filemenu.recent": "Recent files",
   "filemenu.shift": "Shift",

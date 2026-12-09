@@ -32,7 +32,7 @@ export default function SettingsDialogs() {
           <ExamEndDialog onClose={close} />
         </Match>
       </Switch>
-      {/* Med Utforsk i oppsettet vises egenskapene der (Workspace); ellers i en dialog. */}
+      {/* Med Utforsk i oppsettet (bare 3D) vises egenskapene der (Workspace); ellers i en dialog. */}
       <Show when={!panels().includes("algebra") && propertiesFor()} keyed>
         {(ids) => (
           <Dialog title={propertiesTitle(ids)} onCancel={closeProperties}>

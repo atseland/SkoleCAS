@@ -38,7 +38,7 @@ import ViewCorner from "./ViewCorner";
 
 export default function GraphicsView(props: { view: ViewId }) {
   let canvas!: HTMLCanvasElement;
-  // Verktøykolonnen står i grafikken i Geometri og i CAS (der lager verktøyene rader).
+  // Verktøykolonnen står i grafikken i CAS (der lager verktøyene rader).
   const columned = () => hasColumn() && props.view === "graphics";
   const [base, setCamera] = cameras[props.view];
   // Målestokken loddrett følger dokumentets innstillinger.
@@ -173,7 +173,7 @@ export default function GraphicsView(props: { view: ViewId }) {
 
   return (
     <div class="graphics" classList={{ "med-kolonne": columned() }}>
-      {/* Nøklet på delappen: bytte rett mellom CAS og Geometri lager kolonnen på nytt. */}
+      {/* Nøklet på delappen: et bytte av delapp lager kolonnen på nytt. */}
       <Show when={columned() ? app() : undefined} keyed>
         {(_current) => <ToolColumn />}
       </Show>

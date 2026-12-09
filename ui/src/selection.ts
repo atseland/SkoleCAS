@@ -18,7 +18,7 @@ export const [propertiesFor, setPropertiesFor] = createSignal<number[]>();
 /** Vis egenskapene til objektet, eller til alle de merkede når det er ett av dem. */
 export function openProperties(id: number) {
   setPropertiesFor(marked().has(id) ? [...marked()] : [id]);
-  // Med Utforsk i oppsettet vises egenskapene der; ellers i en dialog.
+  // Med Utforsk i oppsettet (bare 3D) vises egenskapene der; ellers i en dialog.
   if (panels().includes("algebra")) setDrill("properties");
 }
 

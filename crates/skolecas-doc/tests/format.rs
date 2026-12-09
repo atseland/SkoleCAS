@@ -324,7 +324,7 @@ fn unknown_fields_and_choices_from_newer_minor_versions_are_ignored() {
     assert_eq!(document.format, FormatVersion { major: 1, minor: 9 });
     assert_eq!(document.objects[0].style.line_dash, LineDash::Solid);
     assert_eq!(document.views.graphics.grid_type, GridType::Major);
-    assert_eq!(document.layout.sub_app, SubApp::Graf);
+    assert_eq!(document.layout.sub_app, SubApp::Cas);
     assert_eq!(document.settings.language, Language::Nb);
     assert_eq!(document.settings.font_size, 22);
 
@@ -360,6 +360,19 @@ fn spreadsheet_sub_app_is_saved_and_read() {
     value["layout"]["subApp"] = json!("regneark");
     let read = from_bytes(&file_with(&value)).unwrap();
     assert_eq!(read.layout.sub_app, SubApp::Regneark);
+}
+
+#[test]
+fn removed_graph_and_geometry_sub_apps_open_in_cas() {
+    for removed in ["graf", "geometri"] {
+        let mut value = serde_json::to_value(full_document()).unwrap();
+        value["layout"]["subApp"] = json!(removed);
+        let read = from_bytes(&file_with(&value)).unwrap();
+        assert_eq!(read.layout.sub_app, SubApp::Cas, "{removed}");
+    }
+    let mut value = serde_json::to_value(full_document()).unwrap();
+    value["layout"].as_object_mut().unwrap().remove("subApp");
+    assert_eq!(from_bytes(&file_with(&value)).unwrap().layout.sub_app, SubApp::Cas);
 }
 
 #[test]

@@ -1,4 +1,4 @@
-// Verktøykolonnen (Geometri og CAS) og «Alle verktøy»:hvilke verktøy som står hvor, og hva som huskes.
+// Verktøykolonnen (CAS) og «Alle verktøy»: hvilke verktøy som står hvor, og hva som huskes.
 // Selve verktøyene ligger i Rust; her er bare oppstillingen og valget som huskes (se choices.ts).
 import { createSignal } from "solid-js";
 import { chosenVariants, pinnedTools, recentTools, setChosenVariants, setPinnedTools, setRecentTools } from "./choices";
@@ -25,22 +25,18 @@ export const CORE: readonly CoreTool[] = [
 ];
 
 /**
- * Delappene med verktøykolonnen. CAS har hele verktøysettet fra Geometri (som også dekker Grafs
- * verktøy); det verktøyene lager i CAS, blir en rad i loggen (se `adopt` i Rust).
+ * Delappene med verktøykolonnen. Det verktøyene lager i CAS, blir en rad i loggen (se `adopt` i
+ * Rust).
  */
-export const COLUMN_APPS: readonly AppId[] = ["geometry", "cas"];
+export const COLUMN_APPS: readonly AppId[] = ["cas"];
 export const hasColumn = (on: AppId = app()) => COLUMN_APPS.includes(on);
 
-/**
- * Verktøygruppene en delapp har, til «Alle verktøy» og festet/sist brukt. Én kilde for planverktøyene:
- * delappene med kolonnen bruker Geometris liste, til Geometri-fanen fjernes (bølge 2 i docs/en-flate.md).
- */
-export const groupsOf = (on: AppId = app()): readonly ToolGroup[] =>
-  PRESETS[hasColumn(on) ? "geometry" : on].tools;
+/** Verktøygruppene en delapp har (`PRESETS` i layout.ts), til «Alle verktøy» og festet/sist brukt. */
+export const groupsOf = (on: AppId = app()): readonly ToolGroup[] => PRESETS[on].tools;
 
 const MAX_RECENT = 8;
 
-/** «Alle verktøy» er åpent (kolonnen i Geometri og knappen i 3D åpner det samme vinduet). */
+/** «Alle verktøy» er åpent (kolonnen i CAS og knappen i 3D åpner det samme vinduet). */
 export const [allToolsOpen, setAllToolsOpen] = createSignal(false);
 
 /** Ikonet til et verktøy; et av brukerens egne har det ikonet brukeren valgte. */

@@ -361,11 +361,10 @@ pub struct LayoutState {
     pub panels: Vec<PanelSize>,
 }
 
-/// Rekkefølgen er den i delapp-raden: CAS først, siden det er den eleven leverer fra.
-const APPS: [(&str, SubApp); 8] = [
+/// Rekkefølgen er den i delapp-raden: CAS først, siden det er den eleven leverer fra. Graf og
+/// Geometri er fjernet; det de kunne, gjøres i CAS (docs/en-flate.md).
+const APPS: [(&str, SubApp); 6] = [
     ("cas", SubApp::Cas),
-    ("graph", SubApp::Graf),
-    ("geometry", SubApp::Geometri),
     ("threeD", SubApp::TreD),
     ("sheet", SubApp::Regneark),
     ("python", SubApp::Python),
@@ -374,7 +373,7 @@ const APPS: [(&str, SubApp); 8] = [
 ];
 
 /// Delappene, med navnet grensesnittet bruker.
-pub fn app_ids() -> [&'static str; 8] {
+pub fn app_ids() -> [&'static str; 6] {
     APPS.map(|(name, _)| name)
 }
 
@@ -461,7 +460,7 @@ impl Session {
     pub fn view_state(&self) -> ViewState {
         let saved = |v: &GraphicsView| v.viewport_saved.then_some(v.viewport);
         let layout = &self.frame.layout;
-        let app = APPS.iter().find(|(_, a)| *a == layout.sub_app).map_or("graph", |(n, _)| n);
+        let app = APPS.iter().find(|(_, a)| *a == layout.sub_app).map_or("cas", |(n, _)| n);
         ViewState {
             generation: self.generation,
             settings: self.settings(),

@@ -69,7 +69,7 @@ export default function SettingsPrint(props: { onClose: () => void }) {
         <Show when={image()}>{(src) => <img src={src()} alt={t("panel.graphics")} />}</Show>
         <Show when={picture()}>{(src) => <img src={src()} alt={t("panel.graphics3d")} />}</Show>
         <Show when={objects().length > 0}>
-          <h2>{t("panel.algebra")}</h2>
+          <h2>{t("algebra.list")}</h2>
           <ul>
             <For each={objects().filter((o) => o.visible)}>
               {(o) => (

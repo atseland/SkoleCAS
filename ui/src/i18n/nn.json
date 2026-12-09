@@ -1,7 +1,5 @@
 {
   "app.switcher": "Arbeidsområde",
-  "app.graph": "Graf",
-  "app.geometry": "Geometri",
   "app.threeD": "3D",
   "app.cas": "CAS",
   "app.probability": "Sannsyn",
@@ -894,7 +892,7 @@
   "toolguide.next.either": "Vel neste punkt eller objekt.",
   "toolguide.cancel": "Avbryt",
   "layout.group.linesPlanes": "Linjer og plan",
-  "layout.table.goAlgebra": "Gå til Utforsk",
+  "layout.table.goInput": "Skriv ein funksjon",
   "filemenu.button": "Meny",
   "filemenu.recent": "Nyleg brukte filer",
   "filemenu.shift": "Skift",

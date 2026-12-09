@@ -75,9 +75,9 @@ fn ordinary(dir: &TempDir) -> Value {
     host.session.set_view_state(ViewUpdate {
         generation: state.generation,
         layout: Some(LayoutState {
-            app: "graph".into(),
+            app: "cas".into(),
             perspective: false,
-            panels: vec![PanelSize { id: "algebra".into(), size: 0.3 }],
+            panels: vec![PanelSize { id: "cas".into(), size: 0.3 }],
         }),
         graphics: None,
         graphics2: None,
