@@ -494,3 +494,18 @@ fn a_point_on_an_object_has_a_readable_parameter() {
     assert!(matches!(s.cas_eval(2, &row, CasMode::Exact), CasResult::Ok { .. }));
     assert_eq!(point_at(&s, "C"), at);
 }
+
+#[test]
+fn rows_using_new_points_say_they_come_from_the_figure() {
+    // B1: punktene et verktøy lager, har ingen egen rad («Nye punkter»), så en rad som bruker dem,
+    // merkes «Fra figuren».
+    let mut s = Session::new();
+    circle(&mut s);
+    type_rows(&mut s, &["Avstand(A, B)"]);
+    let row = &s.cas_rows()[1];
+    let mark = row.from_figure.as_ref().map(|m| m.message.as_str());
+    assert_eq!(
+        (row.output.as_ref().map(|o| o.text.as_str()), mark),
+        (Some("4"), Some("Fra figuren: A, B"))
+    );
+}

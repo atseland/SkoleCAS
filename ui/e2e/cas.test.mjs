@@ -236,40 +236,35 @@ describe("CAS og kalkulator i nettleseren", () => {
     );
   });
 
-  it("merker CAS-svar som bruker navn fra figuren, også når glideren endres", { todo: "med en rad per glider (0R) kommer a og b fra CAS-rader, og bare navn uten rad merkes «Fra figuren» (valg om radmodellen)" }, async () => {
+  // Med en rad per objekt (0R) har nesten alle navn en rad. Punktene et verktøy lager («Nye
+  // punkter» under raden), har ingen egen rad, og en rad som bruker dem, merkes «Fra figuren» (B1).
+  it("merker CAS-svar som bruker punkter fra figuren, også når punktet flyttes", async () => {
     await t.app("CAS");
-    await enter(1, "Expand((a+b)^2)");
-    await expect(["a^2 + 2*a*b + b^2"], "uten figur");
-    assert.equal(await line(1).locator(".cas-figure").count(), 0);
-    // Funksjonen lages på flaten; gliderne lages med knappen, og først da henter rad 1 verdiene.
-    await t.typeWithSliders("f(x) = a x^2 + b");
-    const first = (wanted, what) => t.until(async () => (await outputs())[0] === wanted, what);
-    await first("4", "med gliderne");
-    const mark = line(1).locator(".cas-figure");
-    await mark.getByText(/^Fra figuren:/).waitFor();
+    assert.equal(await t.casConstruct("Sirkel", [0, 0], [2, 0]), 1, "raden fra sirkelverktøyet");
+    await enter(2, "Avstand(A, B)");
+    const second = (wanted, what) => t.until(async () => (await outputs())[1] === wanted, what);
+    await second("2", "avstanden");
+    await line(2).getByText(/^Fra figuren:/).waitFor();
     const marked = async (row) => (await rows())[row - 1].fromFigure?.message;
-    assert.equal(await marked(1), "Fra figuren: a = 1, b = 1");
-    // Drar man glideren, viser merket den nye verdien.
-    await t.rpc("set_slider", { id: (await t.named("a")).id, value: 2 });
-    await first("9", "etter glideren");
-    await t.until(async () => (await marked(1)) === "Fra figuren: a = 2, b = 1", "merket følger glideren");
+    assert.equal(await marked(2), "Fra figuren: A, B");
+    // Rad 1 eier punktene og merkes ikke.
+    assert.equal(await marked(1), undefined);
+    // Flyttes punktet, følger svaret.
+    await t.rpc("move_point", { id: (await t.named("B")).id, x: 3, y: 0, unitsPerPx: 0.02 });
+    await second("3", "etter flyttingen");
     // Skjermleseren får merket sammen med svaret.
-    const next = (await rows()).length + 1;
-    await enter(next, "$1 + 1");
+    await enter(3, "$2 + 1");
     await t.until(
-      async () =>
-        new RegExp(`Rad ${next}: 10.*Fra figuren`).test(
-          await t.page.locator("[data-announcer]").textContent(),
-        ),
+      async () => /Rad 3: 4.*Fra figuren/.test(await t.page.locator("[data-announcer]").textContent()),
       "kunngjøringen",
     );
-    assert.equal(await marked(next), "Fra figuren: a = 2, b = 1");
+    assert.equal(await marked(3), "Fra figuren: A, B");
     // Utskriften har merket også, på hver rad som har det.
     await t.menu("Skriv ut …");
     const view = t.dialog("Utskrift");
     await view.locator(".cas-figure").first().waitFor();
     const wanted = (await rows()).filter((r) => r.fromFigure).length;
-    assert.ok(wanted >= 2, "rad 1 og raden som arver");
+    assert.equal(wanted, 2, "rad 2 og raden som arver");
     assert.equal(await view.locator(".cas-figure").count(), wanted);
     await t.page.keyboard.press("Escape");
     await t.closed(view);
