@@ -167,6 +167,11 @@ funksjon (`Wording`, `ui/src/wording.ts`), ikke som en ferdig streng.
   [python-selvtest.md](python-selvtest.md).
 - Verktøylinje med verktøygrupper, inntastingsfelt med autoforslag, matematisk tastatur.
 - Språk: norsk bokmål (standard), nynorsk og engelsk via i18n-filer.
+- **Vindusbytte sender ikke inn** (F3, brukerens valg): et felt som sender inn på `blur`, må spørre
+  `leftWithWindow(event)` i `ui/src/windowFocus.ts` og la teksten stå når vinduet mistet fokus.
+  Tekstfelt som sender inn med `change`, er dekket av `holdChangeOnWindowSwitch()` (installert i
+  `index.tsx`) uten endring. Målt i WKWebView: ved vindusbytte kommer `change`, `blur` på feltet og
+  `blur` på `window`, og aktivt element er fortsatt feltet; ingen `focusout` eller `visibilitychange`.
 
 ## CI
 
