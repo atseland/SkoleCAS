@@ -245,12 +245,13 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await t.closed(view);
   });
 
-  // Uavklart (meldt til orkestratoren): i CAS flytter et dra på bakgrunnen med «Flytt» ikke
-  // utsnittet som `view_state` viser (midten blir stående i (0, 0)). Årsaken er ikke funnet.
-  it("lagrer utsnitt og paneler med dokumentet", { todo: true }, async () => {
+  it("lagrer utsnitt og paneler med dokumentet", async () => {
     // Et bytte av appens valg i et urørt dokument må ikke stoppe lagringen av utsnittet.
     await t.chooseTheme("Mørkt");
     await t.until(async () => (await t.rpc("app_settings")).theme !== null, "appens valg");
+    // Visning står over grafikken. Før lukket byttet til Geometri den; CAS er allerede framme.
+    await t.page.keyboard.press("Escape");
+    await t.page.getByRole("dialog", { name: "Visning" }).waitFor({ state: "detached" });
     await t.show("Verktøy");
     await t.page.getByRole("button", { name: "Punkt", exact: true }).waitFor();
     const centre = async () => {

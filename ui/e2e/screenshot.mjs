@@ -23,13 +23,12 @@ try {
   await t.type("α = Vinkel(B, A, C)");
   await t.typeWithSliders("f(x) = k (x - 3)^2 - 2");
   await t.page.getByRole("slider", { name: "Glider k" }).fill("0.8");
-  const row = t.page.getByRole("listitem", { name: /Objekt f\(x\)/ });
   for (const suggestion of ["Nullpunkter", "Topp- og bunnpunkt"]) {
     await t.analyse("f", suggestion);
     await t.page.waitForTimeout(200);
   }
-  await row.click({ position: { x: 5, y: 5 } });
-  await row.scrollIntoViewIfNeeded();
+  // Raden til f er valgt, så «Neste steg» står under den.
+  await (await t.casRowFor("f(x) = k (x - 3)^2 - 2")).scrollIntoViewIfNeeded();
   await t.page.mouse.move(0, 0);
   await t.page.waitForTimeout(500);
   await t.page.screenshot({ path: target });

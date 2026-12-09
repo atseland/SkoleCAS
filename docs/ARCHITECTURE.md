@@ -614,7 +614,7 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   polynom av grad 46 eller 60.
 - **Regresjon**: dialogen, objektet i grafikken og forklaringen bruker samme avrundede formel
   (minst fem gjeldende siffer, flere når modellen ellers slutter å passe).
-- **Én vinkelenhet per dokument** (`DocSettings::angle_unit`) for Graf, Geometri, 3D, CAS,
+- **Én vinkelenhet per dokument** (`DocSettings::angle_unit`) for CAS med grafikken, 3D,
   Kalkulator, tabeller og regneark. `standard` regner i radianer og viser målte vinkler i grader;
   `radians` viser også vinklene i radianer; `degrees` regner i grader. Den symbolske motoren
   regner alltid i radianer, og oversettingen ligger bare i `skolecas_geo::angles`
