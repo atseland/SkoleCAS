@@ -191,6 +191,13 @@ export function createCasController(): CasCtx {
     if (createSlidersKey(event, error()?.row === row ? error() : undefined, () => void show(row, true, true))) {
       return;
     }
+    // Skift+Enter på en uendret rad som spør med «Lag glidere», gjør det knappen gjør.
+    const asking = !changed(row) && (casRows()[row - 1]?.undefinedNames ?? []).length > 0;
+    if (asking && event.key === "Enter" && event.shiftKey && !(event.ctrlKey || event.metaKey || event.altKey)) {
+      event.preventDefault();
+      void show(row, true, true);
+      return;
+    }
     if (event.key === "Enter") {
       const mode = event.ctrlKey || event.metaKey ? "numeric" : event.altKey ? "keep" : undefined;
       run(row, mode ?? enterMode(row), true);

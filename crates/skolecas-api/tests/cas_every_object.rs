@@ -270,3 +270,35 @@ fn renaming_an_object_rewrites_the_rows_that_use_it() {
     assert!(all.iter().all(|r| r.error.is_none()), "{all:#?}");
     reads_back(&host);
 }
+
+/// R7 (S1): en rad med navn som ikke er definert, står uvist og gir navnene «Lag glidere» skal
+/// lage. Etter knappen er raden vist, og navnene er borte.
+#[test]
+fn a_row_with_undefined_names_asks_for_sliders() {
+    let mut host = Host::new(None);
+    let row = eval(&mut host, "k(x) := q x^2 + s");
+    assert!(!row.shown);
+    assert_eq!(row.undefined_names, ["q", "s"]);
+    assert!(eval(&mut host, "P := (1, 2)").undefined_names.is_empty());
+    host.session.cas_show_with(1, true, skolecas_api::Sliders::Create);
+    let first = &rows(&host)[0];
+    assert!(first.shown && first.undefined_names.is_empty(), "{first:?}");
+}
+
+/// R7: et punkt fra figuren får `≈` bare når siffer er falt bort, som andre svar.
+#[test]
+fn a_figure_point_is_approximate_only_when_rounded() {
+    use skolecas_api::ResultSign;
+    let mut host = Host::new(None);
+    for text in ["A := (0, 0)", "B := (4, 1)", "C := (1, 0)"] {
+        eval(&mut host, text);
+    }
+    let sign = |row: &CasRowDto| row.result.first().map(|l| l.sign);
+    let exact = eval(&mut host, "M := Midtpunkt(A, B)");
+    assert_eq!(exact.result[0].value.text, "(2, 0.5)");
+    assert_eq!(sign(&exact), Some(ResultSign::Gives));
+    let rounded = eval(&mut host, "N := Midtpunkt(B, (0, 0.2) + C)");
+    assert_eq!(sign(&rounded), Some(ResultSign::Gives), "{rounded:?}");
+    let third = eval(&mut host, "T := Tyngdepunkt(Mangekant(A, B, C))");
+    assert_eq!(sign(&third), Some(ResultSign::Approx), "{third:?}");
+}

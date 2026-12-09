@@ -262,6 +262,11 @@ export interface CasRow {
    * glider eies av sin egen rad, der den vises.
    */
   sliders?: number[];
+  /**
+   * Navnene som må bli glidere før raden kan vises (`a` i `f(x) := a x^2` uten `a`). Raden
+   * spør eleven med «Lag glidere» i stedet for å lage dem ved Enter (brukerens valg S1).
+   */
+  undefinedNames?: string[];
 }
 
 /** Svaret fra `cas_eval`. */

@@ -777,6 +777,7 @@ fn compute(
     // Objekter radene selv har vist i grafikken; raden er kilden til dem.
     let shown_by_rows: BTreeSet<&str> = rows.iter().filter_map(|r| r.shown_name(c)).collect();
     let mut listed_points = BTreeSet::new();
+    let mut trial = None;
     for (index, saved) in rows.iter().enumerate() {
         let row = index + 1;
         let mut defined = None;
@@ -873,6 +874,10 @@ fn compute(
             Err(e) => (String::new(), false, Outcome::failed(e.error)),
         };
         let shown = saved.object(c).is_some();
+        let undefined_names = match outcome.error.is_none() && !shown {
+            true => wanted_sliders(c, rows, row, &locals, &mut trial),
+            false => Vec::new(),
+        };
         // Et svar som bare er et tall, gir ingenting å vise i grafikken.
         let number_only = outcome.error.is_none()
             && outcome.boolean.is_none()
@@ -922,9 +927,49 @@ fn compute(
             figure: is_figure,
             object: saved.object(c).map(|o| o.id.0),
             sliders,
+            undefined_names,
         });
     }
     (out, results)
+}
+
+/// Navnene som må bli glidere før rad `row` kan vises. Glidere lages ikke ved Enter (brukerens
+/// valg S1, `SLIDERS_ON_ENTER`), så raden spør med «Lag glidere». Visningen prøves på en kopi av
+/// konstruksjonen (`trial`, laget første gang den trengs), og bare når raden har et navn som
+/// ikke er definert.
+fn wanted_sliders(
+    c: &Construction,
+    rows: &[Row],
+    row: usize,
+    locals: &Locals,
+    trial: &mut Option<Construction>,
+) -> Vec<String> {
+    let saved = &rows[row - 1];
+    let Ok(expr) = c.parse(&saved.input) else { return Vec::new() };
+    let params: BTreeSet<&String> = match &expr {
+        Expr::Assign { params: Some(p), .. } => p.iter().collect(),
+        _ => BTreeSet::new(),
+    };
+    let unknown = expr.free_symbols().into_iter().any(|n| {
+        !matches!(n.as_str(), "x" | "y" | "z")
+            && !params.contains(&n)
+            && !locals.contains_key(n.as_str())
+            && c.find(&n).is_none()
+    });
+    if !unknown || !may_draw(saved, row, rows, c) {
+        return Vec::new();
+    }
+    let copy = trial.get_or_insert_with(|| c.clone());
+    let mut rows = rows.to_vec();
+    let tried = copy.transaction(|copy| {
+        set_shown(copy, &mut rows, row, true, Sliders::Reject)?;
+        // Alt prøves bare; kopien rulles tilbake.
+        Err::<(), _>(GeoError::Symbolic(msg!("row.noObject")))
+    });
+    match tried {
+        Err(GeoError::UndefinedNames(names)) => names,
+        _ => Vec::new(),
+    }
 }
 
 /// Gliderne raden bruker uten å eie dem: navn i raden som ikke er definert i en tidligere rad,
@@ -1953,10 +1998,31 @@ fn figure_outcome(
             && o.value.is_defined()
     }) && let Some(value) = crate::object::decimal_value(o)
     {
-        outcome.lines = vec![result::line(ResultSign::Approx, value.clone())];
+        // `≈` bare når siffer er falt bort, som for andre svar: midtpunktet av (0, 0) og (4, 0)
+        // er (2, 0).
+        let sign =
+            if shows_exactly(&value, &o.value) { ResultSign::Gives } else { ResultSign::Approx };
+        outcome.lines = vec![result::line(sign, value.clone())];
         outcome.output = Some(value);
     }
     outcome
+}
+
+/// `true` når tallene `value` viser, er koordinatene i figuren, uten avrunding.
+fn shows_exactly(value: &ValueDto, figure: &skolecas_geo::GeoValue) -> bool {
+    use skolecas_geo::GeoValue as V;
+    let coordinates = match figure {
+        V::Point(p) => [p.x, p.y],
+        V::Vector { start, end } => [end.x - start.x, end.y - start.y],
+        _ => return false,
+    };
+    let Ok(Expr::Tuple(items)) = skolecas_expr::parse(&value.text) else { return false };
+    let env = skolecas_expr::EmptyEnv;
+    items.len() == 2
+        && items.iter().zip(coordinates).all(|(item, exact)| {
+            skolecas_expr::eval_f64(item, &env)
+                .is_ok_and(|shown| (shown - exact).abs() <= 1e-12 * exact.abs().max(1.0))
+        })
 }
 
 /// Tallet slik det skrives: heltall som heltall, ellers som desimaltall.
