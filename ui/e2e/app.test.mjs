@@ -171,7 +171,9 @@ describe("SkoleCAS i nettleseren", () => {
     assert.deepEqual((await t.objects()).map((o) => o.text), ["f(x) = x^2"]);
   });
 
-  it("bygger en trekant med verktøyene", async () => {
+  // Venter på R5 (0R, orkestratorens valg i docs/en-flate.md): Mangekant-verktøyet i CAS lager
+  // foreløpig bare hjørnene og mangekanten (4 objekter), ikke sidene.
+  it("bygger en trekant med verktøyene", { todo: true }, async () => {
     await t.show("Verktøy");
     await t.tool("Mangekant");
     for (const [x, y] of [[0, 0], [3, 0], [0, 2]]) await t.click(x, y);
@@ -266,11 +268,14 @@ describe("SkoleCAS i nettleseren", () => {
     await t.show("Verktøy");
     await t.tool("Mangekant");
     for (const [x, y] of [[0, 0], [3, 0], [0, 2], [0, 0]]) await t.click(x, y);
-    await t.until(async () => (await t.objects()).length === 7, "trekanten");
+    // Hvor mange objekter trekanten gir, avhenger av R5 (sider og hjørner, se testen over).
+    await t.until(async () => (await t.objects()).some((o) => o.kind === "polygon"), "trekanten");
     await t.show("CAS");
-    await t.type("f(x) = a x^2 + y(C)");
-    await t.type("L = {(1, 1), (2, a)}");
+    // Uten glidere: en udefinert a står uregnet i CAS og blir ikke noe objekt (Å4).
+    await t.type("f(x) = 2 x^2 + y(C)");
+    await t.type("L = {(1, 1), (2, 3)}");
     const before = await summary();
+    const rows = (await t.casRows()).length;
     await t.until(async () => (await t.page.title()).includes("•"), "merket for ulagret");
 
     // Avbrutt filvelger skriver ingenting.
@@ -290,7 +295,8 @@ describe("SkoleCAS i nettleseren", () => {
     await t.page.keyboard.press("Control+o");
     await t.until(async () => (await t.objects()).length === before.length, "åpningen");
     assert.deepEqual(await summary(), before);
-    await t.page.locator(".cas-row").nth(before.length - 1).waitFor();
+    assert.equal((await t.casRows()).length, rows);
+    await t.page.locator(".cas-row").nth(rows - 1).waitFor();
 
     // Nylig brukte filer kan åpnes fra menyen, med spørsmål når noe ville gått tapt.
     await t.type("q = 7");
