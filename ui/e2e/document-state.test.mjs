@@ -285,9 +285,10 @@ describe("Dokumenttilstand, angring og flyt", () => {
     assert.equal(await entries.count(), 1);
   });
 
-  // venter på svar fra orkestratoren: meldingen om det som ble slettet med objektet (flow.deletedOne)
-  // fantes bare i Utforsk, og en CAS-rad som slettes, skjuler objekter som bygger på den.
-  it("sier hva som ble slettet sammen med et punkt, og kan angre", { todo: "CAS mangler meldingen" }, async () => {
+  // Venter på et valg om radmodellen: Utforsk slettet s sammen med A og sa det (flow.deletedOne).
+  // `cas_delete` sletter ikke det som bygger på punktet; A blir stående skjult uten rad, og s og
+  // raden dens står. Meldingen ville vært usann før det er avgjort om slettingen skal gå videre.
+  it("sier hva som ble slettet sammen med et punkt, og kan angre", { todo: "sletting av en CAS-rad skjuler A i stedet for å slette s (valg om radmodellen)" }, async () => {
     await t.type("A = (0, 0)");
     await t.type("B = (2, 0)");
     await t.type("s = Linjestykke(A, B)");
@@ -379,11 +380,15 @@ describe("Dokumenttilstand, angring og flyt", () => {
 
   // Funksjoner uten verdier og erstattede definisjoner.
 
-  // venter på svar fra orkestratoren: «ingen graf» (flow.noGraph) og «f ble endret» (flow.redefined)
-  // fantes bare i Utforsk. I CAS gjelder en ny rad med f bare radene etter seg.
-  it("sier fra om en funksjon uten verdier, og at en definisjon erstattes", { todo: "CAS mangler meldingene" }, async () => {
+  it("sier fra om en funksjon uten verdier", async () => {
     await t.type("h(x) = 1/0");
     await t.casLine(1).getByText("ingen graf").waitFor();
+  });
+
+  // Venter på et valg om radmodellen: Utforsk sa «f ble endret» når en ny inntasting erstattet
+  // objektet f. I CAS erstatter en ny rad med f ingenting: den gjelder radene etter seg, står uvist,
+  // og f er fortsatt x. Meldingen trenger først et valg om en ny rad skal ta over objektet.
+  it("sier fra at en definisjon erstattes", { todo: "en ny CAS-rad med f erstatter ikke objektet f (valg om radmodellen)" }, async () => {
     await t.type("f(x) = x");
     assert.equal(await toastUndo().count(), 0);
     await t.type("f(x) = x^2");
@@ -392,8 +397,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await t.until(async () => (await t.named("f")).text === "f(x) = x", "den gamle");
   });
 
-  // venter på svar fra orkestratoren: «For tung å regne ut» (flow.tooHeavy) fantes bare i Utforsk.
-  it("sier fra om en funksjon som er for tung å regne ut", { todo: "CAS mangler meldingen" }, async () => {
+  it("sier fra om en funksjon som er for tung å regne ut", async () => {
     // Hvert ledd kaller det forrige, så a_70 går dypere enn taket for dybde.
     await t.rpc("eval_input", { text: "a_1(x) = x + 1" });
     for (let i = 2; i < 70; i++) {
@@ -422,13 +426,12 @@ describe("Dokumenttilstand, angring og flyt", () => {
 
   // Skriving og piltaster mens svaret ventes.
 
-  // CAS mangler: feltet nederst tømmes når svaret på forrige rad kommer, så det som ble skrevet
-  // imens, forsvinner. Utforsk (Graf) holdt på det; CAS ble ikke testet for dette før.
-  for (const [app, command, field, todo] of [
-    ["CAS", "cas_eval", input, true],
-    ["Kalkulator", "calc_run", calcField, false],
+  // I CAS flyttes det som ble skrevet imens, til feltet nederst, som da er neste rad.
+  for (const [app, command, field] of [
+    ["CAS", "cas_eval", input],
+    ["Kalkulator", "calc_run", calcField],
   ]) {
-    it(`beholder det som skrives mens svaret ventes (${app})`, { todo }, async () => {
+    it(`beholder det som skrives mens svaret ventes (${app})`, async () => {
       await t.app(app);
       await field().fill("1 + 1");
       await t.idle();

@@ -23,7 +23,13 @@ const COMMANDS: CasMode[] = ["solve", "nSolve", "factor", "expand", "derivative"
 
 export type RowFailure = SourcedFailure & { row: number };
 /** Hvor en meny åpnes, og for hvilken rad. */
-export type MenuAt = { x: number; y: number; row: number };
+export type MenuAt = {
+  x: number;
+  y: number;
+  row: number;
+  /** Knappen som åpnet menyen; fokus går dit når menyen lukkes (som for en menyknapp). */
+  opener?: HTMLElement;
+};
 
 // Uferdige inntastinger overlever bytte av delapp.
 const [drafts, setDrafts] = createSignal<Record<number, string>>({});
@@ -171,6 +177,7 @@ export function createCasController(): CasCtx {
 
   async function evaluate(row: number, source: string, mode: CasMode, advance: boolean) {
     const born = documentEpoch();
+    const fromComposer = row === count() + 1;
     evaluating++;
     const result = await change(api.casEval(row, source, mode)).finally(() => evaluating--);
     if (!result || born !== documentEpoch()) return;
@@ -182,6 +189,15 @@ export function createCasController(): CasCtx {
     } else if (text(row) === source || text(row) === result.row.input) {
       // Er raden skrevet videre på, beholdes det nye utkastet.
       setDraft(row, undefined);
+    } else if (fromComposer) {
+      // Det som ble skrevet i feltet nederst mens svaret ventet, hører til den neste raden: feltet
+      // nederst er nå rad `row + 1`.
+      const typed = drafts()[row];
+      setDrafts((all) => {
+        const rest = { ...all, [row + 1]: typed! };
+        delete rest[row];
+        return rest;
+      });
     }
     if (stayed) focusRow(advance && result.status === "ok" ? row + 1 : row);
     // Svaret leses opp; feil har sin egen varsling.

@@ -32,9 +32,9 @@ describe("Feil på valgt språk", () => {
     }
   }
 
-  // venter på svar fra orkestratoren: CAS-raden gir «Forventet et uttrykk, ikke et punkt.»
-  // (cas.notPoint), ikke forklaringen om argumentene Utforsk ga.
-  it("oversetter en feil med deler satt inn i hverandre", { todo: "CAS mangler forklaringen" }, async () => {
+  // CAS-raden gir forklaringen fra figuren, som Utforsk ga, ikke motorens «Forventet et uttrykk,
+  // ikke et punkt.» (`figure_refusal` i cas_rows.rs).
+  it("oversetter en feil med deler satt inn i hverandre", async () => {
     await t.type("A = (0, 0)");
     await refused("Midtpunkt(A, 3, 4)");
     await inEveryLanguage({

@@ -862,7 +862,7 @@ fn compute(
                             .is_some_and(|e| FIGURE_ERRORS.contains(&e.code.as_str()))
                             || (outcome.error.is_none() && outcome.result.as_ref() == Some(full));
                         let refused = match unanswered && saved.object(c).is_none() {
-                            true => figure_refusal(c, rows, row, &mut trial),
+                            true => figure_refusal(c, rows, row, full, &mut trial),
                             false => None,
                         };
                         if let Some(message) = refused {
@@ -1030,17 +1030,18 @@ fn figure_refusal(
     c: &Construction,
     rows: &[Row],
     row: usize,
+    full: &Expr,
     trial: &mut Option<Construction>,
 ) -> Option<Message> {
-    let expr = graphics_source(rows, row, c).ok()?;
-    let value = match &expr {
-        Expr::Assign { params: None, .. } => expr.assigned_value().unwrap_or(&expr),
+    let value = match full {
+        Expr::Assign { params: None, .. } => full.assigned_value().unwrap_or(full),
         other => other,
     };
     let Expr::Call { name, .. } = value else { return None };
     if !commands::named(name).any(|r| r.owner() != commands::Owner::Cas) {
         return None;
     }
+    let expr = graphics_source(rows, row, c).ok()?;
     let copy = trial.get_or_insert_with(|| c.clone());
     let mut refused = None;
     let _ = copy.transaction(|copy| {

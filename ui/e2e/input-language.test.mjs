@@ -74,15 +74,15 @@ describe("Inntastingsspråket", () => {
     }, "at skjæringspunktene følger sentrum");
   });
 
-  // venter på svar fra orkestratoren: i CAS står `Skjæring(a, y = x)` uregnet, uten feil.
-  it("sier hva en kommando venter når argumentet har feil type", { todo: "CAS mangler feilen" }, async () => {
+  // CAS lagrer raden med feilen fra figuren (en feilrad, ikke et feilkort ved feltet).
+  it("sier hva en kommando venter når argumentet har feil type", async () => {
     await t.type("a = 3");
     const field = t.field();
     await field.fill("Skjæring(a, y = x)");
+    await t.idle();
     await field.press("Enter");
-    await t.page
-      .getByRole("alert")
-      .getByText("«Skjæring» forventer to objekter som kan skjære hverandre, fikk «a», som er et tall.")
+    await t.inputError()
+      .and(t.page.getByText("«Skjæring» forventer to objekter som kan skjære hverandre, fikk «a», som er et tall.", { exact: true }))
       .waitFor();
   });
 });

@@ -1,4 +1,4 @@
-import { For, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, For, on, onCleanup, onMount, Show } from "solid-js";
 import { arrowNav } from "../focus";
 
 export interface MenuItem {
@@ -32,9 +32,11 @@ export default function ContextMenu(props: {
   items?: MenuItem[];
   sections?: MenuSection[];
   onClose: () => void;
+  /** Hvor fokus går når menyen lukkes; ellers dit fokus var da den ble åpnet. */
+  returnFocus?: HTMLElement;
 }) {
   let menu!: HTMLDivElement;
-  const before = document.activeElement;
+  const before = props.returnFocus ?? document.activeElement;
   const close = () => {
     props.onClose();
     if (before instanceof HTMLElement && before.isConnected) before.focus();
@@ -42,20 +44,52 @@ export default function ContextMenu(props: {
   const outside = (event: Event) => {
     if (!menu.contains(event.target as Node)) props.onClose();
   };
-  onMount(() => {
-    // Holder menyen inne i vinduet. Med større skrift er siden forstørret (i nettleseren), og
-    // da regnes vinduet og klikkstedet om til sidens egne piksler.
+  /** Holder menyen inne i vinduet, også når valgene kommer etter at den er åpnet. */
+  function place() {
+    // Med større skrift er siden forstørret (i nettleseren), og da regnes vinduet og klikkstedet
+    // om til sidens egne piksler.
     const zoom = Number(document.documentElement.style.zoom) || 1;
     const [width, height] = [window.innerWidth / zoom, window.innerHeight / zoom];
     menu.style.maxHeight = `${height - 8}px`;
     menu.style.left = `${Math.max(4, Math.min(props.x / zoom, width - menu.offsetWidth - 4))}px`;
     menu.style.top = `${Math.max(4, Math.min(props.y / zoom, height - menu.offsetHeight - 4))}px`;
-    menu.querySelector("button")?.focus();
+  }
+  const buttons = () => [...menu.querySelectorAll<HTMLButtonElement>("button")];
+  // Valget som hadde fokus, så fokus kan settes tilbake når valgene tegnes på nytt (forslagene til
+  // en funksjon kommer etter at menyen er åpnet).
+  let focusedAt = 0;
+  // Esc lukker menyen også når fokus er falt ut av den, til `body`.
+  const escape = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    event.preventDefault();
+    close();
+  };
+  onMount(() => {
+    place();
+    buttons()[0]?.focus();
     document.addEventListener("pointerdown", outside, true);
-    onCleanup(() => document.removeEventListener("pointerdown", outside, true));
+    document.addEventListener("keydown", escape);
+    onCleanup(() => {
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("keydown", escape);
+    });
   });
   const sections = () =>
     (props.sections ?? [{ items: props.items ?? [] }]).filter((s) => s.items.length > 0);
+  createEffect(
+    on(
+      sections,
+      () => {
+        place();
+        if (menu.contains(document.activeElement)) return;
+        if (document.activeElement && document.activeElement !== document.body) return;
+        const all = buttons();
+        all[Math.min(focusedAt, all.length - 1)]?.focus();
+      },
+      { defer: true },
+    ),
+  );
   const entry = (item: MenuItem) => (
     <button
       type="button"
@@ -109,6 +143,10 @@ export default function ContextMenu(props: {
       class="menu meny"
       role="menu"
       aria-label={props.label}
+      onFocusIn={(event) => {
+        const at = buttons().indexOf(event.target as HTMLButtonElement);
+        if (at >= 0) focusedAt = at;
+      }}
       onKeyDown={(event) => {
         if (event.key === "Escape" || event.key === "Tab") {
           event.preventDefault();

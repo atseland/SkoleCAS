@@ -27,6 +27,18 @@ fn construction_commands_explain_their_arguments() {
 }
 
 #[test]
+fn a_shown_number_is_named_in_the_explanation() {
+    let mut host = Host::new(None);
+    row(&mut host, 1, "a = 3");
+    rpc::call(&mut host, "cas_show", json!({ "row": 1, "shown": true })).unwrap();
+    let r = row(&mut host, 2, "Skjæring(a, y = x)");
+    assert_eq!(r["error"]["code"], json!("geo.arguments"), "{r}");
+    let found = &r["error"]["params"]["found"];
+    assert_eq!(found["code"], json!("found.named"), "{r}");
+    assert_eq!(found["params"]["name"], json!("a"), "{r}");
+}
+
+#[test]
 fn accepted_commands_are_unchanged() {
     let mut host = Host::new(None);
     row(&mut host, 1, "A = (0, 0)");
@@ -43,6 +55,10 @@ fn a_yes_no_question_is_true_or_false() {
     row(&mut host, 1, "u = Vektor((2, 1))");
     row(&mut host, 2, "v = Vektor((1, 2))");
     assert_eq!(row(&mut host, 3, "p = ErVinkelrett(u, v)")["boolean"], json!(false));
+    // Vist med øyet, som i e2e: raden svarer fortsatt usann.
+    let shown = rpc::call(&mut host, "cas_show", json!({ "row": 3, "shown": true })).unwrap();
+    assert_eq!(shown["row"]["shown"], json!(true), "{shown}");
+    assert_eq!(shown["row"]["boolean"], json!(false), "{shown}");
     row(&mut host, 4, "w = Vektor((-1, 2))");
     assert_eq!(row(&mut host, 5, "ErVinkelrett(u, w)")["boolean"], json!(true));
 }

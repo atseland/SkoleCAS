@@ -174,9 +174,8 @@ describe("Elev- og lærerflyt", () => {
     assert.deepEqual(await violations(), []);
   });
 
-  // CAS mangler (0R): Esc lukker ikke «Flere» etter et klikk på knappen. Trolig mister menyen
-  // fokus når forslagene kommer og menyen tegnes på nytt; ContextMenu tar bare Esc med fokus inni.
-  it("samler forslagene i menyen «Flere» under CAS-raden, som kan brukes med tastaturet", { todo: true }, async () => {
+  // Forslagene kommer etter at menyen er åpnet; menyen holder fokus og plassen i vinduet da også.
+  it("samler forslagene i menyen «Flere» under CAS-raden, som kan brukes med tastaturet", async () => {
     await t.typeAll("g(x) = x", "f(x) = x^2 - 4");
     // Knappen står under raden som er valgt (i Utforsk var det Analyser-knappen på raden).
     const flere = () =>

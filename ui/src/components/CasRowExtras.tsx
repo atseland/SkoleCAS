@@ -58,6 +58,13 @@ export function CasRowBelow(props: CasRowSlotProps) {
           <>
             <ExtremumNote object={found()} />
             <SearchNotes object={found()} />
+            {/* Som i Utforsk: en funksjon uten verdier eller som er for tung, har ingen graf. */}
+            <Show when={found().noValues}>
+              <p class="hint">{t("flow.noGraph")}</p>
+            </Show>
+            <Show when={found().tooHeavy}>
+              <p class="hint">{t("flow.tooHeavy")}</p>
+            </Show>
           </>
         )}
       </Show>

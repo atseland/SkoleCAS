@@ -32,6 +32,7 @@ export default function CasPanel() {
             y={at().y}
             label={t("cas.more")}
             items={ctx.moreItems(at().row)}
+            returnFocus={at().opener}
             onClose={() => ctx.setMore(undefined)}
           />
         )}
@@ -43,6 +44,7 @@ export default function CasPanel() {
             y={at().y}
             label={t("cas.tag.menu")}
             items={ctx.readingItems(at().row)}
+            returnFocus={at().opener}
             onClose={() => ctx.setReading(undefined)}
           />
         )}

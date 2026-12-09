@@ -196,7 +196,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={(e) => {
                       const box = e.currentTarget.getBoundingClientRect();
-                      setReading({ x: box.left, y: box.bottom + 4, row });
+                      setReading({ x: box.left, y: box.bottom + 4, row, opener: e.currentTarget });
                     }}
                   >
                     {found().reading === "definition"

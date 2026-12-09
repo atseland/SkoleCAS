@@ -97,8 +97,7 @@ describe("Lister, regresjon og vektorer", () => {
     assert.match(described.find((o) => o.name === "w").description, /^Vektor w er lik/);
   });
 
-  // venter på svar fra orkestratoren: CAS-raden viser «p = 0», ikke «usann» som objektet har.
-  it("skriver en usann påstand som «usann» i raden", { todo: "CAS viser p = 0" }, async () => {
+  it("skriver en usann påstand som «usann» i raden", async () => {
     await t.typeAll("u = Vektor((2, 1))", "v = Vektor((1, 2))", "p = ErVinkelrett(u, v)");
     await (await t.casRowFor("p = ErVinkelrett(u, v)")).getByText("usann").first().waitFor();
   });
@@ -128,10 +127,10 @@ describe("Lister, regresjon og vektorer", () => {
     assert.deepEqual(help.map((h) => h.id).sort(), ["Normalfordeling", "Vinkelrett"]);
   });
 
-  // venter på svar fra orkestratoren: CAS-raden gir ikke forklaringen med begge formene.
-  it("forklarer begge formene når Normal får feil argumenter", { todo: "CAS mangler feilen" }, async () => {
+  it("forklarer begge formene når Normal får feil argumenter", async () => {
     const field = t.field();
     await field.fill("Normal(1, 2)");
+    await t.idle();
     await field.press("Enter");
     await t.inputError().and(t.page.getByText(/Normalfordeling\(μ, σ, x\)/)).waitFor();
   });

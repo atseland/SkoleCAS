@@ -33,7 +33,7 @@ export default function CasNextSteps(props: { ctx: CasCtx; row: number; saved: b
         aria-expanded={ctx.more()?.row === props.row}
         onClick={(e) => {
           const box = e.currentTarget.getBoundingClientRect();
-          ctx.setMore({ x: box.left, y: box.bottom + 4, row: props.row });
+          ctx.setMore({ x: box.left, y: box.bottom + 4, row: props.row, opener: e.currentTarget });
         }}
       >
         {t("cas.more")}
