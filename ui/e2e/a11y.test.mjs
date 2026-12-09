@@ -206,7 +206,8 @@ function keyboardTests() {
       .first()
       .waitFor();
     assert.ok((await t.page.locator(".cas-row math").count()) > 0, "MathML finnes");
-    await announced(/Lagt til: Funksjonen f av x/);
+    // CAS leser opp raden med svaret («Rad 1: …»), ikke «Lagt til» som Utforsk.
+    await announced(/Rad 1: f av x er lik/);
     const description = t.page.locator("#graphics-description");
     await t.until(async () => /Grafikkfeltet viser x fra .* 1 objekt/.test(await description.textContent()), "oppsummeringen");
     // Rad 1 er funksjonen; regnestykket står på rad 2.
@@ -273,7 +274,7 @@ function visualTests() {
   it("består axe også med høy kontrast", async () => {
     for (const theme of ["light", "dark"]) {
       await t.emulateMedia({ colorScheme: theme, contrast: "more" });
-      await SCENARIOS.Graf(`${theme} høy kontrast: Graf`);
+      await SCENARIOS["CAS med figur"](`${theme} høy kontrast: CAS med figur`);
       await t.reset();
     }
     await t.emulateMedia({ colorScheme: "light", contrast: "no-preference" });
@@ -335,7 +336,10 @@ function visualTests() {
   }
 
   it("skiller objekter med form og mønster som standard, og kan slås av", async () => {
-    await seed(["f(x) = x", "g(x) = -x"]);
+    // Fargeprikken med form står i Utforsk, som bare finnes i 3D; CAS-raden har ingen prikk.
+    await t.app("3D");
+    await t.type("f(x) = x");
+    await t.type("g(x) = -x");
     assert.equal(await t.page.locator(".dot[data-shape]").count(), 2);
     const shapes = await t.page.locator(".dot").evaluateAll((all) => all.map((e) => e.dataset.shape));
     assert.notEqual(shapes[0], shapes[1]);
@@ -349,7 +353,8 @@ function visualTests() {
 
   it("animerer i rolige hopp når mindre bevegelse er ønsket", async () => {
     await t.emulateMedia({ reducedMotion: "reduce" });
-    await seed(["a = 1"]);
+    // Glideren står i CAS-raden som eier a; et objekt laget uten rad har ingen glider å vise.
+    await t.type("a = 1");
     const values = [];
     await t.idle();
     await t.page.getByRole("button", { name: "Start animasjon av a" }).click();

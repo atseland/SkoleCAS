@@ -234,7 +234,8 @@ export const SCENARIOS = {
     await t.page.getByRole("listbox").waitFor();
     await check(`${name}: fullføring`);
     await field.fill("");
-    await field.pressSequentially("Sirkel(");
+    // I CAS viser parameterhjelpen seg for en CAS-kommando (som i autocomplete.test.mjs).
+    await field.pressSequentially("Løs(x^2 = 4, ");
     await t.page.locator("[data-active-param]").waitFor();
     await check(`${name}: parameterhjelp`);
   },

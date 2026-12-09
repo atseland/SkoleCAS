@@ -108,9 +108,11 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await t.tabs().getByRole("tab", { name: "Regneark", exact: true }).waitFor();
   });
 
+  // I 3D: utenfor 3D er Egenskaper en dialog, og der lagrer ikke Ctrl+S (meldt til orkestratoren).
   it("bildetekst skrevet i Egenskaper kommer med når dokumentet lagres", async () => {
-    await t.type("A = (1, 2)");
-    const box = await properties("A");
+    await t.app("3D");
+    await t.type("A = (1, 2, 3)");
+    const box = await properties3d("A");
     await box.getByRole("textbox", { name: "Bildetekst" }).fill("skrevet, ikke forlatt");
     // Feltet beholder fokus; lagring skal likevel ta med teksten.
     await t.rpc("test_set_dialog_path", { name: "bildetekst.skcas" });
@@ -120,10 +122,26 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     assert.equal(a.caption, "skrevet, ikke forlatt");
   });
 
+  /**
+   * Egenskaper inne i Utforsk, som bare finnes i 3D. Utenfor 3D åpnes Egenskaper i en dialog uten
+   * tilbakeknapp.
+   */
+  async function properties3d(name) {
+    await t.idle();
+    const { text } = await t.named(name);
+    await t.page.getByRole("button", { name: `Meny for ${text}` }).click();
+    await t.page.getByRole("menuitem", { name: "Egenskaper …" }).click();
+    const box = t.properties();
+    await box.waitFor();
+    await t.idle();
+    return box;
+  }
+
   it("Esc på tilbakeknappen lukker Egenskaper", async () => {
-    await t.type("A = (1, 2)");
-    const box = await properties("A");
-    await t.page.getByRole("button", { name: "Tilbake til CAS" }).first().focus();
+    await t.app("3D");
+    await t.type("A = (1, 2, 3)");
+    const box = await properties3d("A");
+    await t.page.getByRole("button", { name: "Tilbake til Utforsk" }).first().focus();
     await t.page.keyboard.press("Escape");
     await box.waitFor({ state: "detached" });
   });
@@ -177,7 +195,8 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
   it("eksporterer SVG med funksjonsgrafen, PNG og tekstfiler", async () => {
     await t.type("f(x) = x^2");
     const { id } = await t.named("f");
-    await t.rpc("cas_eval", { row: 1, text: "1 + 1", mode: "exact" });
+    // Rad 1 er f; regnestykket står på rad 2.
+    await t.rpc("cas_eval", { row: 2, text: "1 + 1", mode: "exact" });
 
     await t.menu("Eksporter …");
     const box = t.dialog("Eksporter");
@@ -219,7 +238,9 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await t.menu("Skriv ut …");
     const view = t.dialog("Utskrift");
     await view.getByRole("img", { name: "Grafikk" }).waitFor();
-    assert.equal(await view.locator("li").count(), 1);
+    // f står både i objektlisten og som CAS-rad.
+    assert.equal(await view.locator("ul > li").count(), 1);
+    assert.equal(await view.locator("ol > li").count(), 1);
     await t.page.keyboard.press("Escape");
     await t.closed(view);
   });

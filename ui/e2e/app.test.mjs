@@ -39,13 +39,15 @@ describe("SkoleCAS i nettleseren", () => {
     for (const o of all) assert.ok((await t.drawn(o.id)).length > 0, o.text);
     assert.equal(await t.page.locator(".cas-row").count(), 4);
 
-    const field = t.field();
-    await field.fill("g(x) = Q(x)");
-    await field.press("Enter");
-    await t.inputError().and(t.page.getByText("Ukjent funksjon «Q».")).waitFor();
+    // CAS godtar `g(x) = Q(x)` med Q som ukjent funksjon; feilen kommer når raden skal tegnes.
+    const row = await t.casType("g(x) = Q(x)");
+    await t.casEye(row).click();
+    await t.casError(row).getByText("Ukjent funksjon «Q».").waitFor();
   });
 
-  it("lager glidere for frie parametre, og grafen følger dem", async () => {
+  // Venter på glider-raden (docs/en-flate.md, brukerens valg 2026-12-09): glidere fra «Lag glidere»
+  // i CAS får ingen rad og dermed ingen glider å dra, når Utforsk er borte.
+  it("lager glidere for frie parametre, og grafen følger dem", { todo: true }, async () => {
     await t.typeWithSliders("f(x) = a x + b");
     assert.deepEqual(
       (await t.objects()).map((o) => o.text),
@@ -58,7 +60,10 @@ describe("SkoleCAS i nettleseren", () => {
     assert.ok(Math.abs(y - (2 * x + 1)) < 1e-9);
   });
 
-  it("avviser navn som ikke er definert, og lager glidere bare når eleven ber om det", async () => {
+  // Venter på Å4 (glidere ved Enter, docs/en-flate.md): CAS godtar `f(x) = a x^2 + b` symbolsk, og
+  // «Lag glidere» kommer foreløpig fra øyet (dekket i cas.test.mjs). Feilen i feltet med Skift+Enter
+  // fantes bare i Utforsk.
+  it("avviser navn som ikke er definert, og lager glidere bare når eleven ber om det", { todo: true }, async () => {
     const field = t.field();
     await field.fill("f(x) = a x^2 + b");
     await t.idle();
@@ -88,7 +93,8 @@ describe("SkoleCAS i nettleseren", () => {
 
   // WebKit på macOS hopper over knapper med Tab som standard (som Safari); der er hurtigtasten
   // veien til glidere, og her sjekkes bare at knappen kan nås der Tab tar knapper.
-  it("når knappen i feilen med Skift+Tab, og lager glidere med Enter", { skip: BROWSER === "webkit" }, async () => {
+  // Venter på Å4, som testen over.
+  it("når knappen i feilen med Skift+Tab, og lager glidere med Enter", { skip: BROWSER === "webkit", todo: true }, async () => {
     const field = t.field();
     await field.fill("f(x) = a x^2 + b");
     await t.idle();
@@ -103,7 +109,8 @@ describe("SkoleCAS i nettleseren", () => {
     assert.equal((await t.objects()).length, 3);
   });
 
-  it("Skift+Enter virker ikke etter at teksten er endret, og gjelder den nye feilen", async () => {
+  // Venter på Å4, som testene over.
+  it("Skift+Enter virker ikke etter at teksten er endret, og gjelder den nye feilen", { todo: true }, async () => {
     const field = t.field();
     await field.fill("f(x) = a x");
     await t.idle();
@@ -128,7 +135,8 @@ describe("SkoleCAS i nettleseren", () => {
     assert.deepEqual((await t.objects()).map((o) => o.name), ["g", "c", "d"]);
   });
 
-  it("avviser en redefinisjon som trenger glidere, og lar raden stå", async () => {
+  // Venter på Å4: en redigert rad som trenger glidere, godtas symbolsk i CAS.
+  it("avviser en redefinisjon som trenger glidere, og lar raden stå", { todo: true }, async () => {
     await t.type("f(x) = x^2");
     // I CAS redigeres raden i sitt eget felt.
     const edit = t.casField(1);
@@ -144,7 +152,8 @@ describe("SkoleCAS i nettleseren", () => {
     );
   });
 
-  it("lager glidere med Skift+Enter når en rad redigeres", async () => {
+  // Venter på Å4, som testen over.
+  it("lager glidere med Skift+Enter når en rad redigeres", { todo: true }, async () => {
     await t.type("f(x) = x^2");
     const edit = t.casField(1);
     await edit.fill("f(x) = a x^2 + b");
@@ -231,7 +240,8 @@ describe("SkoleCAS i nettleseren", () => {
     assert.equal((await t.named("A")).text, "A = (1, -1)");
   });
 
-  it("lager punkter fra forslagene, og de følger glideren", async () => {
+  // Venter på glider-raden: gliderne fra «Lag glidere» har ingen kontroll i CAS (se over).
+  it("lager punkter fra forslagene, og de følger glideren", { todo: true }, async () => {
     await t.typeWithSliders("f(x) = x^2 - k");
     await t.page.getByRole("slider", { name: "Glider k" }).fill("4");
     await t.until(async () => (await t.named("k")).slider.value === 4, "glideren");
