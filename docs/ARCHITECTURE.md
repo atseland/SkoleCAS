@@ -151,7 +151,7 @@ funksjon (`Wording`, `ui/src/wording.ts`), ikke som en ferdig streng.
   (`skolecas-doc`, `lenient`); ellers er filformatet uendret.
 - **Utforsk (panel-id `algebra`) er fjernet** (bølge 3 i [en-flate.md](en-flate.md)). 3D har
   CAS-panelet ved siden av rommet, og romverktøyene gir én CAS-rad per handling (`as_cas_row`).
-  Egenskaper åpnes alltid i en dialog. En fil lagret med panelet `algebra` åpnes med CAS i stedet
+  Egenskaper åpnes alltid i en dialog (agentens forslag 2026-12-09: «nærmest planet»). En fil lagret med panelet `algebra` åpnes med CAS i stedet
   (`restoreLayout`), og objekter uten rad får en rad når filen åpnes (`give_loaded_rows`).
   `Field::Algebra` i kommandohjelpen og i18n-nøklene `algebra.list`/`algebra.makeSlider*` beholder
   det interne navnet. Kommandokategorien «Algebra» er faget, ikke flaten, og står.
