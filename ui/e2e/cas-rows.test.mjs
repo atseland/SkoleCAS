@@ -125,7 +125,14 @@ describe("CAS-radene eier objektene sine", () => {
     await t.page.keyboard.press("Escape");
   });
 
-  it("CAS-hjelperne finner raden etter inntastingen", async () => {
+  it("raden fra glider-verktøyet viser glideren", async () => {
+    const row = await t.casConstruct("Glider", [-3, -3]);
+    await t.casLine(row).getByRole("slider", { name: /^Glider / }).waitFor();
+  });
+
+  it("CAS-hjelperne finner raden etter inntastingen, og åpner Steg for steg", async () => {
+    await t.casView("Steg for steg");
+    await t.casView("CAS");
     await t.casType("f(x) = x^2");
     const line = await t.casRowFor("f(x) = x^2");
     await line.getByRole("button", { name: "Egenskaper for rad 1" }).waitFor();

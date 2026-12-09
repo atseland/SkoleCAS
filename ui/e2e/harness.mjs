@@ -626,14 +626,29 @@ export async function start({ args = [] } = {}) {
   }
 
   /**
-   * CAS-versjonen av `show`: «CAS» og «Utforsk» går til CAS-flaten, «Regneark» til regnearket, og
+   * CAS-versjonen av `show`: «CAS», «Utforsk» og «Verktøy» går til CAS-flaten (med
+   * verktøykolonnen), «Regneark» til regnearket, «Steg for steg» åpner den i CAS-panelet, og
    * «Verditabell» åpner tabellen under første funksjonsrad (lager `f(x) = x` om det ikke finnes
-   * en). Gir listepunktet for raden med tabellen ved «Verditabell».
+   * en). Gir listepunktet for raden med tabellen ved «Verditabell». Tabellen viser bare den ene
+   * funksjonen, uten valg av funksjoner og uten «Punkter».
    */
   async function casView(name) {
     await idle();
-    if (name === "CAS" || name === "Utforsk") return casOpen();
+    if (name === "CAS" || name === "Utforsk" || name === "Verktøy") {
+      await casOpen();
+      // Står Steg for steg framme, gir tilbakepilen loggen igjen.
+      const back = page.getByRole("button", { name: "Tilbake til CAS", exact: true });
+      if (await back.count()) await press(back);
+      return;
+    }
     if (name === "Regneark") return app(name);
+    if (name === "Steg for steg") {
+      await casOpen();
+      const header = page.locator("#panel-cas .panelhode");
+      if (await header.locator("h2", { hasText: /^Steg for steg$/ }).count()) return;
+      await press(header.getByRole("button", { name, exact: true }));
+      return header.locator("h2", { hasText: /^Steg for steg$/ }).waitFor();
+    }
     if (name === "Verditabell") {
       await casOpen();
       const fn = async () => {
