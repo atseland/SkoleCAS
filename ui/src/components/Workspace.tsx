@@ -62,7 +62,13 @@ function Content(props: { panel: PanelId }) {
         <ProbabilityPanel />
       </Match>
       <Match when={props.panel === "cas"}>
-        <CasPanel />
+        {/* Loggen beholder teksten og valget mens Steg for steg er åpen. */}
+        <div class="panel-slot" hidden={drill() === "protocol"}>
+          <CasPanel />
+        </div>
+        <Show when={drill() === "protocol"}>
+          <ProtocolPanel />
+        </Show>
       </Match>
       <Match when={props.panel === "calculator"}>
         <CalculatorPanel />
@@ -153,11 +159,14 @@ function SortButton() {
 /** Panelhodet for panelene som har ett; grafikken og Python har ingen (tittelen er bare for skjermlesere). */
 function Header(props: { panel: PanelId }) {
   const algebra = () => props.panel === "algebra";
+  const cas = () => props.panel === "cas";
+  // Det som er åpnet inne i panelet: alt fra Utforsk, og Steg for steg i CAS.
+  const opened = () => (algebra() || (cas() && drill() === "protocol") ? drill() : undefined);
   const properties = () => (algebra() && drill() === "properties" ? propertiesFor() : undefined);
   const title = () => {
     const ids = properties();
     if (ids) return propertiesTitle(ids);
-    return algebra() && drill() ? t(`panel.${drill()!}`) : t(`panel.${props.panel}`);
+    return opened() ? t(`panel.${opened()!}`) : t(`panel.${props.panel}`);
   };
   const shown = () => {
     const ids = properties();
@@ -168,9 +177,9 @@ function Header(props: { panel: PanelId }) {
       title={title()}
       subtitle={<Show when={shown()}>{(o) => <Formula latex={o().latex} text={o().text} />}</Show>}
       back={
-        algebra() && drill()
+        opened()
           ? {
-              label: t("panel.algebra"),
+              label: t(`panel.${algebra() ? "algebra" : "cas"}`),
               onClick: () => (drill() === "properties" ? closeProperties() : setDrill(undefined)),
             }
           : undefined
@@ -179,18 +188,19 @@ function Header(props: { panel: PanelId }) {
       <Show when={["algebra", "cas", "sheet"].includes(props.panel)}>
         <AngleBadge />
       </Show>
+      {/* Steg for steg: i Geometri fra Utforsk, og i CAS-panelet. */}
+      <Show when={!opened() && (cas() || (algebra() && app() === "geometry"))}>
+        <button
+          type="button"
+          class="tekstknapp"
+          aria-pressed="false"
+          onClick={() => setDrill("protocol")}
+        >
+          <Glyph d={ICON.protocol} />
+          {t("panel.protocol")}
+        </button>
+      </Show>
       <Show when={algebra() && !drill()}>
-        <Show when={app() === "geometry"}>
-          <button
-            type="button"
-            class="tekstknapp"
-            aria-pressed="false"
-            onClick={() => setDrill("protocol")}
-          >
-            <Glyph d={ICON.protocol} />
-            {t("panel.protocol")}
-          </button>
-        </Show>
         <SortButton />
       </Show>
       <Show when={graphicsHideable() && ["cas", "sheet"].includes(props.panel)}>

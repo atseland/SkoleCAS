@@ -1,5 +1,6 @@
 // Det CAS-panelet gjør når verktøyene i grafikken virker inn på loggen. Selve verktøykolonnen i
-// CAS-fanen tegnes av GraphicsView (`CAS_CORE`); det verktøyene lager, blir rader i motoren. Her
+// CAS-fanen tegnes av GraphicsView (samme verktøysett som Geometri, se `groupsOf` i
+// geometryTools.ts); det verktøyene lager, blir rader i motoren. Her
 // står bare panelets side: utkastet flyttes forbi nye figurrader, og verktøy som åpner noe i
 // panelet (som «Sett inn»), fanges opp. Nye verktøy som skal virke på loggen, festes her.
 import { createEffect, on } from "solid-js";

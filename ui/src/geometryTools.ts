@@ -1,4 +1,4 @@
-// Verktøykolonnen i Geometri og «Alle verktøy»: hvilke verktøy som står hvor, og hva som huskes.
+// Verktøykolonnen (Geometri og CAS) og «Alle verktøy»:hvilke verktøy som står hvor, og hva som huskes.
 // Selve verktøyene ligger i Rust; her er bare oppstillingen og valget som huskes (se choices.ts).
 import { createSignal } from "solid-js";
 import { chosenVariants, pinnedTools, recentTools, setChosenVariants, setPinnedTools, setRecentTools } from "./choices";
@@ -6,7 +6,7 @@ import { PREFIX, usableTools } from "./customTools";
 import type { ToolId } from "./generated/contract";
 import { iconOr } from "./components/Icon";
 import type { Key } from "./i18n";
-import { app, PRESETS, setTool, type AppId } from "./layout";
+import { app, PRESETS, setTool, type AppId, type ToolGroup } from "./layout";
 
 /** Et kjerneverktøy i kolonnen. Det første i `tools` er standardvarianten. */
 export interface CoreTool {
@@ -24,13 +24,19 @@ export const CORE: readonly CoreTool[] = [
   { label: "tool.angle", tools: ["angle"] },
 ];
 
-/** Verktøyene i kolonnen i CAS. Det de lager, blir en rad i CAS-loggen (se `adopt` i Rust). */
-export const CAS_CORE: readonly CoreTool[] = [
-  { label: "tool.move", tools: ["move"] },
-  { label: "tool.point", tools: ["point"] },
-  { label: "toolcolumn.circle", tools: ["circle"] },
-  { label: "tool.polygon", tools: ["polygon"] },
-];
+/**
+ * Delappene med verktøykolonnen. CAS har hele verktøysettet fra Geometri (som også dekker Grafs
+ * verktøy); det verktøyene lager i CAS, blir en rad i loggen (se `adopt` i Rust).
+ */
+export const COLUMN_APPS: readonly AppId[] = ["geometry", "cas"];
+export const hasColumn = (on: AppId = app()) => COLUMN_APPS.includes(on);
+
+/**
+ * Verktøygruppene en delapp har, til «Alle verktøy» og festet/sist brukt. Én kilde for planverktøyene:
+ * delappene med kolonnen bruker Geometris liste, til Geometri-fanen fjernes (bølge 2 i docs/en-flate.md).
+ */
+export const groupsOf = (on: AppId = app()): readonly ToolGroup[] =>
+  PRESETS[hasColumn(on) ? "geometry" : on].tools;
 
 const MAX_RECENT = 8;
 
@@ -52,10 +58,10 @@ export const variantOf = (core: CoreTool): ToolId =>
 export const coreOf = (id: string): CoreTool | undefined =>
   CORE.find((c) => (c.tools as string[]).includes(id));
 
-/** Alle verktøy en delapp har; de brukeren har laget kommer sist (bare i Geometri). */
+/** Alle verktøy en delapp har; de brukeren har laget kommer sist (bare der kolonnen står). */
 export function toolsOf(on: AppId = app()): string[] {
-  const own = PRESETS[on].tools.flatMap((group) => group.tools) as string[];
-  return on === "geometry" ? [...own, ...usableTools().map((tool) => PREFIX + tool.name)] : own;
+  const own = groupsOf(on).flatMap((group) => group.tools) as string[];
+  return hasColumn(on) ? [...own, ...usableTools().map((tool) => PREFIX + tool.name)] : own;
 }
 
 /** Velg et verktøy fra kolonnen, hurtigtasten eller «Alle verktøy»; det huskes som sist brukt. */
