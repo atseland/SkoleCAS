@@ -464,6 +464,128 @@ export async function start({ args = [] } = {}) {
     for (const text of texts) await type(text);
   }
 
+  // CAS-flaten: loggen med rader og grafikken ved siden av. Rad n er 1-basert; inntastingen nederst
+  // er rad `antall rader + 1`. Svarene leses fra motoren (`cas_rows`), ikke fra skjermen.
+
+  /** Radene i CAS-loggen, slik motoren har dem. */
+  const casRows = () => rpc("cas_rows");
+  /** Inntastingsfeltet på rad `row` (også inntastingen nederst). */
+  const casField = (row) => page.getByRole("combobox", { name: `CAS-inntasting for rad ${row}`, exact: true });
+  /** Listepunktet for den lagrede raden `row`. */
+  const casLine = (row) => page.locator(".cas-row").nth(row - 1);
+  /** Svaret på rad `row` som tekst fra motoren, eller `undefined`. */
+  const casAnswer = async (row) => (await casRows())[row - 1]?.output?.text;
+  /** Feilen under rad `row` (eller under inntastingen nederst). */
+  const casError = (row) => page.locator(`#cas-error-${row}`);
+  /** Øyet («Vis i grafikk») på rad `row`. Det står bare på lagrede rader som kan vises. */
+  const casEye = (row) => casLine(row).getByRole("button", { name: /^Vis i grafikk/ });
+
+  /** Gå til CAS-flaten om den ikke står framme. */
+  async function casOpen() {
+    await idle();
+    if (!(await page.locator(".cas-panel").count())) await app("CAS");
+  }
+
+  /** Skriv `text` på rad `row` og trykk `key`. Venter ikke på svaret. */
+  async function casEnter(row, text, key = "Enter") {
+    await idle();
+    await casField(row).fill(text);
+    // Forslagslisten kommer etter en kort pause, og tar da Enter; ventes den inn, er det avgjort.
+    await idle();
+    await casField(row).press(key);
+  }
+
+  /**
+   * Skriv en ny rad i inntastingen nederst, og vent til motoren har lagret den. Gir radnummeret.
+   * «Lagret» er ikke det samme som at et objekt finnes (slik `type` venter på): raden kan være en
+   * feilrad, vente på tolkning (Definisjon/Likning) eller ikke vises. Vent på objektet selv ved behov.
+   * Avvises inntastingen (feil under feltet), feiler hjelperen, med mindre `rejected: true`; da gis
+   * radnummeret når feilen står.
+   */
+  async function casType(text, { rejected = false } = {}) {
+    await casOpen();
+    const row = (await casRows()).length + 1;
+    await casEnter(row, text);
+    const outcome = await until(async () => {
+      if (await casError(row).count()) return "rejected";
+      return (await casRows()).length >= row ? "saved" : undefined;
+    }, `CAS-rad ${row} «${text}»`);
+    if (outcome === "rejected" && !rejected) {
+      throw new Error(`CAS-rad ${row} «${text}» ble avvist: ${await casError(row).innerText()}`);
+    }
+    return row;
+  }
+
+  async function casTypeAll(...texts) {
+    for (const text of texts) await casType(text);
+  }
+
+  /**
+   * Vis rad `row` i grafikken (`shown = false` skjuler) med øyet, og vent til motoren har gjort det
+   * eller feilen står under raden (f.eks. knappen som lager glidere).
+   */
+  async function casShow(row, shown = true) {
+    await idle();
+    const eye = casEye(row);
+    if ((await eye.getAttribute("aria-pressed")) !== String(shown)) await press(eye);
+    await until(
+      async () => (await casRows())[row - 1]?.shown === shown || (await casError(row).count()) > 0,
+      `at rad ${row} ${shown ? "vises" : "skjules"}`,
+    );
+  }
+
+  /**
+   * Skriv en rad med navn som ikke er definert, og lag gliderne med knappen i feilen (fra
+   * inntastingen eller fra øyet). Gir teksten på knappen, eller `undefined` om raden ble vist uten.
+   */
+  async function casTypeWithSliders(text) {
+    const row = await casType(text, { rejected: true });
+    const button = casError(row).getByRole("button", { name: /^Lag glider/ });
+    if (!(await button.count()) && (await casRows()).length >= row) {
+      if ((await casEye(row).count()) && !(await casRows())[row - 1].shown) await casShow(row);
+    }
+    if (!(await button.count())) return undefined;
+    const label = await button.textContent();
+    await press(button);
+    await until(async () => (await casRows())[row - 1]?.shown, `glidere for rad ${row}`);
+    return label;
+  }
+
+  /**
+   * Velg verktøyet `name` i CAS-flaten og klikk punktene (koordinater i grafikken). Venter til
+   * verktøyet har laget en ny rad, og gir nummeret på den siste nye raden.
+   */
+  async function casConstruct(name, ...points) {
+    await casOpen();
+    const before = (await casRows()).length;
+    await tool(name);
+    for (const [x, y] of points) await click(x, y);
+    return until(async () => {
+      const now = (await casRows()).length;
+      return now > before ? now : undefined;
+    }, `en rad fra verktøyet ${name}`);
+  }
+
+  /**
+   * Åpne menyen til rad `row` («Flere» under raden) og gi den. Raden må være lagret og regnet ut;
+   * knappen står bare under raden som er valgt, så feltet får fokus først.
+   */
+  async function casMenu(row) {
+    await idle();
+    await casField(row).focus();
+    const steps = page.getByRole("group", { name: `Neste steg for rad ${row}`, exact: true });
+    await press(steps.getByRole("button", { name: "Flere", exact: true }));
+    const menu = page.getByRole("menu", { name: "Flere", exact: true });
+    await menu.waitFor();
+    return menu;
+  }
+
+  /** Velg `item` i menyen til rad `row`. */
+  async function casMenuItem(row, item) {
+    const menu = await casMenu(row);
+    await press(menu.getByRole("menuitem", { name: item, exact: true }));
+  }
+
   /** Tegnelisten motoren gir for `view` i utsnittet `VIEWPORT`. */
   const drawList = async (view = "graphics") =>
     (await rpc("draw_list", { view, viewport: VIEWPORT })).items;
@@ -602,6 +724,21 @@ export async function start({ args = [] } = {}) {
     type,
     typeWithSliders,
     typeAll,
+    casRows,
+    casField,
+    casLine,
+    casAnswer,
+    casError,
+    casEye,
+    casOpen,
+    casEnter,
+    casType,
+    casTypeAll,
+    casShow,
+    casTypeWithSliders,
+    casConstruct,
+    casMenu,
+    casMenuItem,
     drawList,
     drawn,
     rowFor,

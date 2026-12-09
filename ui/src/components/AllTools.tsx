@@ -1,12 +1,11 @@
-// «Alle verktøy»: søk, grupper og en knapp per rad for å feste verktøyet i kolonnen (Geometri).
+// «Alle verktøy»: søk, grupper og en knapp per rad for å feste verktøyet i kolonnen (Geometri og CAS).
 // Samme vindu åpnes fra «Verktøy» i 3D-kortet, der det ikke finnes noen kolonne å feste i.
 import { createMemo, createSignal, createUniqueId, For, onCleanup, onMount, Show } from "solid-js";
 import { setDialog } from "../commands";
 import { CUSTOM_TOOLS_ENABLED } from "../flags";
 import { loadTools, PREFIX, toolTitle, usableTools } from "../customTools";
-import { iconFor, isPinned, recent, selectTool, setAllToolsOpen, togglePin } from "../geometryTools";
+import { groupsOf, hasColumn, iconFor, isPinned, recent, selectTool, setAllToolsOpen, togglePin } from "../geometryTools";
 import { t } from "../i18n";
-import { app, PRESETS } from "../layout";
 import { ToolIcon } from "./Icon";
 
 interface Group {
@@ -21,7 +20,7 @@ export default function AllTools(props: { /** Under hodet til 3D-kortet i stedet
   const searchId = createUniqueId();
   const [query, setQuery] = createSignal("");
   const before = document.activeElement;
-  const pinnable = () => app() === "geometry";
+  const pinnable = () => hasColumn();
 
   void loadTools();
   onMount(() => search.focus());
@@ -36,8 +35,8 @@ export default function AllTools(props: { /** Under hodet til 3D-kortet i stedet
     const own = usableTools().map((x) => PREFIX + x.name);
     const all: Group[] = [
       { title: t("tools.recent"), tools: q ? [] : recent() },
-      ...PRESETS[app()].tools.map((g) => ({ title: t(g.title), tools: g.tools as string[] })),
-      { title: t("tools.custom"), tools: app() === "geometry" ? own : [] },
+      ...groupsOf().map((g) => ({ title: t(g.title), tools: g.tools as string[] })),
+      { title: t("tools.custom"), tools: hasColumn() ? own : [] },
     ];
     return all
       .map((g) => ({ ...g, tools: g.tools.filter((id) => toolTitle(id).toLocaleLowerCase().includes(q)) }))

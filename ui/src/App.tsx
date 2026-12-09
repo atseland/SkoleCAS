@@ -27,8 +27,8 @@ import { language, t } from "./i18n";
 import { closeKeyboard, hideKeyboard, keyboardOpen, watchFocus } from "./keyboard";
 import { openHelp } from "./help";
 import { onMac } from "./shortcuts";
-import { CORE, selectTool, variantOf } from "./geometryTools";
-import { app, setTool, tool } from "./layout";
+import { CORE, hasColumn, selectTool, variantOf } from "./geometryTools";
+import { app, graphicsShown, setTool, tool } from "./layout";
 import { documentState, redo, refresh, undo } from "./state";
 import { applyTheme } from "./theme";
 import { cancel } from "./tools";
@@ -80,8 +80,8 @@ export default function App() {
       void cancel().then((had) => had || setTool("move"));
       return;
     }
-    // Geometriverktøy 1–6; i felt og menyer er sifrene vanlige tegn.
-    if (app() === "geometry" && /^[1-6]$/.test(event.key) && !(event.metaKey || event.ctrlKey || event.altKey)) {
+    // Kjerneverktøy 1–6 der verktøykolonnen vises; i felt og menyer er sifrene vanlige tegn.
+    if (hasColumn() && graphicsShown() && /^[1-6]$/.test(event.key) && !(event.metaKey || event.ctrlKey || event.altKey)) {
       const into = event.target;
       const typing = writes(into) || into instanceof HTMLInputElement || into instanceof HTMLSelectElement;
       if (!typing && !(into instanceof Element && into.closest('[role="menu"], [role="dialog"]'))) {

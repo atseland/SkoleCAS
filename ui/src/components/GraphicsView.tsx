@@ -27,7 +27,7 @@ import {
   sizes,
   viewportOf,
 } from "../viewstate";
-import { allToolsOpen, CAS_CORE } from "../geometryTools";
+import { allToolsOpen, hasColumn } from "../geometryTools";
 import A11yNavigator from "./A11yNavigator";
 import AllTools from "./AllTools";
 import GraphicsTexts from "./GraphicsTexts";
@@ -38,8 +38,8 @@ import ViewCorner from "./ViewCorner";
 
 export default function GraphicsView(props: { view: ViewId }) {
   let canvas!: HTMLCanvasElement;
-  // Verktøykolonnen står i grafikken i Geometri og i CAS (der med fire verktøy som lager rader).
-  const columned = () => (app() === "geometry" || app() === "cas") && props.view === "graphics";
+  // Verktøykolonnen står i grafikken i Geometri og i CAS (der lager verktøyene rader).
+  const columned = () => hasColumn() && props.view === "graphics";
   const [base, setCamera] = cameras[props.view];
   // Målestokken loddrett følger dokumentets innstillinger.
   const camera = createMemo<Camera>(() => ({ ...base(), ratio: ratioOf(props.view) }));
@@ -175,7 +175,7 @@ export default function GraphicsView(props: { view: ViewId }) {
     <div class="graphics" classList={{ "med-kolonne": columned() }}>
       {/* Nøklet på delappen: bytte rett mellom CAS og Geometri lager kolonnen på nytt. */}
       <Show when={columned() ? app() : undefined} keyed>
-        {(current) => <ToolColumn core={current === "cas" ? CAS_CORE : undefined} />}
+        {(_current) => <ToolColumn />}
       </Show>
       {/* Tegneflaten med alt som ligger oppå den, også hjelpepillen. */}
       <div class="graphics-surface">
@@ -236,7 +236,7 @@ export default function GraphicsView(props: { view: ViewId }) {
         </Show>
         <ToolGuide hint={tool() === "move" ? undefined : toolHint(tool())} />
       </div>
-      <Show when={app() === "geometry" && columned() && allToolsOpen()}>
+      <Show when={columned() && allToolsOpen()}>
         <AllTools />
       </Show>
     </div>

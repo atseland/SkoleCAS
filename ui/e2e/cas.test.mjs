@@ -13,10 +13,11 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.deepEqual(t.errors, [], "feil i konsollen");
   });
 
-  const rows = () => t.rpc("cas_rows");
+  // Hjelperne for CAS-flaten ligger i harness.mjs (t.cas*).
+  const rows = () => t.casRows();
   const outputs = async () => (await rows()).map((r) => r.output?.text);
-  const field = (row) => t.page.getByRole("combobox", { name: `CAS-inntasting for rad ${row}` });
-  const line = (row) => t.page.locator(".cas-row").nth(row - 1);
+  const field = (row) => t.casField(row);
+  const line = (row) => t.casLine(row);
   /** «Neste steg»-knappene under raden som er valgt, eller under inntastingen når den har tekst. */
   const mode = (name) => t.page.getByRole("group", { name: /^Neste steg/ }).getByRole("button", { name, exact: true });
   /** Et valg under «Flere». */
@@ -29,12 +30,7 @@ describe("CAS og kalkulator i nettleseren", () => {
   const focused = () => t.page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
 
   /** Skriv i en CAS-rad og trykk en tast. */
-  async function enter(row, text, key = "Enter") {
-    await t.idle();
-    await field(row).fill(text);
-    await t.idle();
-    await field(row).press(key);
-  }
+  const enter = (row, text, key = "Enter") => t.casEnter(row, text, key);
 
   it("regner ut CAS-rader, og $1 følger raden over", async () => {
     await t.app("CAS");
@@ -182,6 +178,17 @@ describe("CAS og kalkulator i nettleseren", () => {
     );
   });
 
+  it("hjelperne for CAS-flaten: glidere fra øyet, og en avvist inntasting", async () => {
+    assert.equal(await t.casTypeWithSliders("q(x) := a x^2 + b"), "Lag glidere a, b");
+    await t.until(
+      async () => (await t.objects()).map((o) => o.name).join(",") === "q,a,b",
+      "funksjonen og gliderne",
+    );
+    assert.equal(await t.casType("1 +", { rejected: true }), 2);
+    await t.casError(2).waitFor();
+    assert.equal((await rows()).length, 1);
+  });
+
   it("lager glidere av en CAS-rad med Skift+Enter, fra avkrysningsboksen og fra feltet", async () => {
     await t.app("CAS");
     await enter(1, "q(x) := a x^2 + b");
@@ -259,12 +266,12 @@ describe("CAS og kalkulator i nettleseren", () => {
     await expect(["p(x) = x^2 - 1"], "definisjonen");
     // Uten at eleven trykker vis.
     await t.until(async () => (await t.named("p"))?.text === "p(x) = x^2 - 1", "objektet");
-    const eye = line(1).getByRole("button", { name: /Vis i grafikk/ });
+    const eye = t.casEye(1);
     assert.equal(await eye.getAttribute("aria-pressed"), "true");
     await enter(1, "p(x) := x^2 - 4");
     await t.until(async () => (await t.named("p")).text === "p(x) = x^2 - 4", "at objektet følger");
     // Øyet skjuler den, og valget huskes når raden endres.
-    await eye.click();
+    await t.casShow(1, false);
     await t.until(async () => (await t.objects()).length === 0, "at objektet fjernes");
     await enter(1, "p(x) := x^2 - 5");
     await expect(["p(x) = x^2 - 5"], "den endrede definisjonen");
@@ -419,8 +426,7 @@ describe("CAS og kalkulator i nettleseren", () => {
     await t.app("CAS");
     await enter(1, "1/3 + 1/4");
     await expect(["7/12"], "rad 1");
-    await field(1).focus();
-    await more("Numerisk ≈");
+    await t.casMenuItem(1, "Numerisk ≈");
     await t.until(async () => (await rows()).length === 2 && (await rows())[1].status === "ok", "desimalrad");
     const [first, second] = await rows();
     assert.equal(first.output.text, "7/12");
@@ -431,13 +437,17 @@ describe("CAS og kalkulator i nettleseren", () => {
 
   it("sirkelverktøyet i grafikken gir én rad som eier sirkelen, og slettes raden, går sirkelen", async () => {
     await t.app("CAS");
-    // Kolonnen i CAS har bare de fire verktøyene.
+    // Kolonnen i CAS har de seks kjerneverktøyene fra Geometri (resten: se cas-tools.test.mjs).
     const column = t.page.getByRole("toolbar", { name: "Konstruksjonsverktøy" });
-    assert.deepEqual(await column.getByRole("button").allTextContents(), ["Flytt", "Punkt", "Sirkel", "Mangekant"]);
-    await t.tool("Sirkel");
-    await t.click(0, 0);
-    await t.click(2, 0);
-    await t.until(async () => (await rows()).length === 1, "raden fra sirkelverktøyet");
+    assert.deepEqual((await column.getByRole("button").allTextContents()).slice(0, 6), [
+      "Flytt",
+      "Punkt",
+      "Linjestykke",
+      "Mangekant",
+      "Sirkel",
+      "Vinkel",
+    ]);
+    assert.equal(await t.casConstruct("Sirkel", [0, 0], [2, 0]), 1, "raden fra sirkelverktøyet");
     const [row] = await rows();
     // Verktøyrader skrives med `:=`, så de leses inn igjen som definisjon (V3 i en-flate.md).
     assert.equal(row.input, "c := Sirkel(A, B)");
@@ -458,9 +468,8 @@ describe("CAS og kalkulator i nettleseren", () => {
   });
 
   it("Slett er synlig på alle lagrede rader, også med uferdig redigering", async () => {
-    await t.app("CAS");
-    await enter(1, "1 + 1");
-    await enter(2, "2 + 2");
+    await t.casTypeAll("1 + 1", "2 + 2");
+    assert.equal(await t.casAnswer(2), "4");
     await expect(["2", "4"], "to rader");
     await field(1).fill("3 + 3");
     await t.page.getByRole("button", { name: "Slett rad 1" }).click();
