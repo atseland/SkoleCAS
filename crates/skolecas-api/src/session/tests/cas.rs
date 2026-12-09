@@ -180,7 +180,13 @@ fn rows_and_symbolic_objects_survive_saving() {
         rows.iter_mut().for_each(|r| r.object = r.object.map(|_| 0));
         rows
     };
-    assert_eq!(without_ids(&loaded), without_ids(&s));
+    // f og f' er laget utenfor loggen (som i Utforsk i en eldre fil), og får hver sin rad ved
+    // åpning, etter radene filen hadde.
+    let mut kept = without_ids(&loaded);
+    let given = kept.split_off(s.cas_rows().len());
+    assert_eq!(kept, without_ids(&s));
+    let given: Vec<_> = given.iter().map(|r| (r.input.as_str(), r.shown)).collect();
+    assert_eq!(given, [("f(x) = x^3", true), ("f'(x) = Derivative(f)", true)]);
     let texts =
         |s: &Session| s.objects().into_iter().map(|o| (o.text, o.exact_value)).collect::<Vec<_>>();
     assert_eq!(texts(&loaded), texts(&s));
@@ -403,7 +409,8 @@ fn remembered_rows_follow_every_change() {
     fill(&mut s);
     check(&s);
     s.load_document(&saved).unwrap();
-    assert_eq!(check(&s).len(), 4);
+    // De fire radene, og en rad for glideren `a`, som ble laget utenfor loggen.
+    assert_eq!(check(&s).len(), 5);
     // Vinkelenheten byttes i et urørt dokument uten at innholdet får nytt nummer.
     let mut s = session();
     let before = s.revision();

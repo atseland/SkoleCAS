@@ -94,7 +94,7 @@ impl Session {
 
     /// I CAS blir det verktøyet lager, en rad, og handlingen og raden er ett angresteg. Med
     /// `keep_all` står det raden ikke lager, igjen med egne rader.
-    fn as_cas_row(
+    pub(crate) fn as_cas_row(
         &mut self,
         decimals: u8,
         keep_all: bool,
