@@ -73,8 +73,8 @@ Orkestratorens valg:
   nye punktene til en rad som går med, slettes når ingen annen rad bruker dem. En regnerad uten
   objekt (`Avstand(A, B)`) står igjen.
 - **Ett navn har én definisjon (Q10, brukerens valg 2026-12-09; erstatter C8b og R1):**
-  - R-a: en rad som definerer et navn som alt er definert i en rad over (`:=`, `f(x) = …`,
-    `a(1) := …` unntatt følger), gir feilen «f er alt definert i rad n» (`cas.alreadyDefined`) med
+  - R-a: en rad som definerer et navn som alt er definert i en rad over (`:=`, og `f(x) = …` når
+    den leses som definisjon; ikke følger som `a(1) := …`), gir feilen «f er alt definert i rad n» (`cas.alreadyDefined`) med
     en knapp som går til rad n. Feilen og `CasRowDto::defined_in` utledes hver gang og lagres ikke;
     en fil med to definisjoner av samme navn åpnes, og den senere raden viser feilen.
   - R-b: en rad ser bare oppover. Et navn som bare er definert lenger ned, er et fritt symbol
