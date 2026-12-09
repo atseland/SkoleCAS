@@ -270,12 +270,20 @@ describe("Elev- og lærerflyt", () => {
     const cas = await t.page.locator(".workspace > .panel-cas").boundingBox();
     assert.ok(cas.width >= 300, `CAS er hovedfeltet i CAS (${cas.width} px)`);
 
-    // Fokusrammen på en rad i Utforsk, som bare finnes i 3D.
+    // Fokusrammen på CAS-feltet i 3D (Utforsk, som hadde rammen på raden, er fjernet): kanten får
+    // fokusfargen.
     await t.app("3D");
     await t.type("f(x) = x^2");
-    const row = t.page.locator(".row").first();
-    await row.focus();
+    const field = t.casField(1);
+    await field.focus();
     await t.page.keyboard.press("Shift");
-    assert.equal(await row.evaluate((e) => getComputedStyle(e).outlineOffset), "-3px");
+    const [border, focus] = await field.evaluate((e) => {
+      const probe = document.body.appendChild(document.createElement("i"));
+      probe.style.color = "var(--fokus)";
+      const wanted = getComputedStyle(probe).color;
+      probe.remove();
+      return [getComputedStyle(e).borderTopColor, wanted];
+    });
+    assert.equal(border, focus);
   });
 });

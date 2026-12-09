@@ -331,7 +331,7 @@ describe("SkoleCAS i nettleseren", () => {
     assert.equal((await t.rpc("document_state")).dirty, true);
   });
 
-  describe("startdelapp og navnet Utforsk", () => {
+  describe("startdelapp", () => {
     const apps = () => t.tabs().getByRole("tab");
     const current = async () =>
       (await apps().evaluateAll((all) => all.find((b) => b.ariaSelected === "true")?.textContent)) ?? "";
@@ -371,20 +371,6 @@ describe("SkoleCAS i nettleseren", () => {
       await t.until(() => t.named("a"), "objektet i dokumentet");
     });
 
-    it("heter «Utforsk» på bokmål og nynorsk og «Explore» på engelsk (bare i 3D)", async () => {
-      await t.app("3D");
-      await t.page.locator(".space[data-quality]").waitFor();
-      await t.show("Utforsk");
-      const title = () => t.page.locator(".panel-algebra .panelhode h2");
-      assert.equal(await title().textContent(), "Utforsk");
-      for (const [id, name] of [
-        ["nn", "Utforsk"],
-        ["en", "Explore"],
-      ]) {
-        await t.language(id);
-        assert.equal(await title().textContent(), name, id);
-        assert.ok(!/algebra/i.test(await title().textContent()), id);
-      }
-    });
+    // Testen av navnet «Utforsk» er fjernet: Utforsk finnes ikke lenger, heller ikke i 3D.
   });
 });

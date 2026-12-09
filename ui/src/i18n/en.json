@@ -219,6 +219,7 @@
   "cas.ask.define": "Define {text}",
   "cas.ask.equation": "Equation in {variable}",
   "cas.show": "Show in graphics",
+  "cas.replacedBy": "Replaced by row {row}",
   "cas.row": "for row {row}",
   "cas.keys": "Enter evaluates · Ctrl/⌘+Enter gives decimals · Alt+Enter keeps the input · up and down arrows change row",
   "cas.mode.nSolve": "NSolve",

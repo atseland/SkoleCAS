@@ -385,16 +385,18 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await t.casLine(1).getByText("ingen graf").waitFor();
   });
 
-  // Venter på et valg om radmodellen: Utforsk sa «f ble endret» når en ny inntasting erstattet
-  // objektet f. I CAS erstatter en ny rad med f ingenting: den gjelder radene etter seg, står uvist,
-  // og f er fortsatt x. Meldingen trenger først et valg om en ny rad skal ta over objektet.
-  it("sier fra at en definisjon erstattes", { todo: "en ny CAS-rad med f erstatter ikke objektet f (valg om radmodellen)" }, async () => {
+  // En ny rad med f tar over objektet f (C8b): f endres på stedet, den gamle raden står som
+  // historikk uten øye, og angre gir den objektet tilbake.
+  it("sier fra at en definisjon erstattes", async () => {
     await t.type("f(x) = x");
     assert.equal(await toastUndo().count(), 0);
     await t.type("f(x) = x^2");
     await t.page.locator(".toasts").getByText("f ble endret").waitFor();
+    assert.equal(await t.casEye(1).count(), 0);
+    await t.casLine(1).getByText("Erstattet av rad 2").waitFor();
     await t.press(toastUndo());
     await t.until(async () => (await t.named("f")).text === "f(x) = x", "den gamle");
+    await t.until(async () => (await t.casRows())[0].shown, "at rad 1 viser f igjen");
   });
 
   it("sier fra om en funksjon som er for tung å regne ut", async () => {

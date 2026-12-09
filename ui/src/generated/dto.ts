@@ -272,6 +272,12 @@ export interface CasRow {
    * spør eleven med «Lag glidere» i stedet for å lage dem ved Enter (brukerens valg S1).
    */
   undefinedNames?: string[];
+  /**
+   * Raden definerer et navn som en senere rad har tatt over (`f(x) := x^2` etter
+   * `f(x) := x`): nummeret på den raden. Raden står som historikk uten øye. Utledes av hvilken
+   * rad som viser objektet, så det lagres ikke.
+   */
+  replacedBy?: number;
 }
 
 /** Svaret fra `cas_eval`. */

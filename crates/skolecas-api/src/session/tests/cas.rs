@@ -150,7 +150,8 @@ fn rows_shown_in_graphics_follow_edits_as_one_undo_step() {
     assert!(s.undo());
     assert_eq!(s.objects().len(), 1);
 
-    // Et navn brukeren allerede har, tas ikke over.
+    // Et navn på et objekt ingen rad eier, tas ikke over. En senere rad tar over objektet til en
+    // tidligere rad (C8b); se `a_new_row_takes_over_the_object`.
     ok(&mut s, "h(x) = x");
     next(&mut s, "h(x) := x^2", CasMode::Exact);
     let line = s.cas_rows().len();
@@ -159,6 +160,48 @@ fn rows_shown_in_graphics_follow_edits_as_one_undo_step() {
         matches!(taken, CasResult::Error { ref error, .. } if error.code == "nameTaken"),
         "{taken:?}"
     );
+    assert_eq!(named(&s, "h").text, "h(x) = x");
+}
+
+#[test]
+fn a_new_row_takes_over_the_object() {
+    let mut s = session();
+    next(&mut s, "f(x) := x", CasMode::Exact);
+    next(&mut s, "g(x) := f(x) + 1", CasMode::Exact);
+    let (f, g) = (named(&s, "f").id, named(&s, "g").id);
+    next(&mut s, "f(x) := x^2", CasMode::Exact);
+    // Objektet f endres på stedet, og g følger med.
+    assert_eq!((named(&s, "f").id, named(&s, "f").text.as_str()), (f, "f(x) = x^2"));
+    let g_at_3 = |s: &Session| s.construction().eval_function(ObjectId(g), &[3.0]);
+    assert_eq!(g_at_3(&s), Some(10.0));
+    let rows = s.cas_rows();
+    assert_eq!((rows[0].shown, rows[0].replaced_by, rows[0].object), (false, Some(3), None));
+    assert_eq!((rows[2].shown, rows[2].replaced_by, rows[2].object), (true, None, Some(f)));
+    // Angre gir den gamle raden objektet tilbake.
+    assert!(s.undo());
+    assert_eq!(named(&s, "f").text, "f(x) = x");
+    let rows = s.cas_rows();
+    assert_eq!((rows[0].shown, rows[0].replaced_by), (true, None));
+    assert_eq!(rows.len(), 2);
+    assert!(s.redo());
+    assert_eq!(s.cas_rows()[0].replaced_by, Some(3));
+    // g følger objektet også når radene regnes ut på nytt fra rad 1.
+    assert_eq!(row(s.cas_interpret(1, None)).replaced_by, Some(3));
+    assert_eq!(g_at_3(&s), Some(10.0));
+
+    // En overtakelse som ikke kan vises, lar den gamle raden beholde objektet.
+    next(&mut s, "f := 5", CasMode::Exact);
+    let rows = s.cas_rows();
+    assert_eq!((rows[2].shown, rows[3].shown), (true, false), "{:?}", rows[3]);
+    assert_eq!(named(&s, "f").text, "f(x) = x^2");
+
+    // En rad før raden som viser objektet, tar det ikke over.
+    let mut s = session();
+    next(&mut s, "1 + 1", CasMode::Exact);
+    next(&mut s, "h(x) := x", CasMode::Exact);
+    eval(&mut s, 1, "h(x) := x^3", CasMode::Exact);
+    let rows = s.cas_rows();
+    assert_eq!((rows[0].shown, rows[1].shown), (false, true));
     assert_eq!(named(&s, "h").text, "h(x) = x");
 }
 

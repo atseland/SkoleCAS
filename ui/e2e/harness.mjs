@@ -411,14 +411,22 @@ export async function start({ args = [] } = {}) {
     }
     return press(all.getByRole("button", { name, exact: true }).first());
   };
-  /** Velg `item` i Analyser-menyen til CAS-raden som definerer objektet `name` (`casAnalyse`). */
+  /**
+   * Velg `item` i Analyser-menyen til CAS-raden som definerer objektet `name` (`casAnalyse`). Har
+   * en senere rad tatt over objektet, er det den raden.
+   */
   const analyse = async (name, item) => {
     await idle();
-    const at = await until(async () => {
-      const index = (await casRows()).findIndex((r) => r.defines === name);
-      return index >= 0 ? index + 1 : undefined;
-    }, `CAS-raden som definerer ${name}`);
+    const at = await until(async () => (await rowDefining(name)) || undefined, `CAS-raden som definerer ${name}`);
     return casAnalyse(at, item);
+  };
+  /**
+   * Nummeret på CAS-raden som definerer `name`: raden som viser objektet når en rad gjør det
+   * (en eldre rad med samme navn kan være erstattet), ellers den første. 0 når ingen gjør det.
+   */
+  const rowDefining = async (name) => {
+    const rows = (await casRows()).filter((r) => r.defines === name);
+    return (rows.find((r) => r.object !== undefined) ?? rows[0])?.row ?? 0;
   };
   /**
    * Vis et panel. «Utforsk», «Verktøy» og «CAS» gir CAS-loggen (med verktøykolonnen utenfor 3D;
@@ -803,6 +811,7 @@ export async function start({ args = [] } = {}) {
     field,
     inputError,
     casRows,
+    rowDefining,
     casField,
     casLine,
     casAnswer,

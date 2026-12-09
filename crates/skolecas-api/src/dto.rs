@@ -440,6 +440,11 @@ pub struct CasRowDto {
     /// spør eleven med «Lag glidere» i stedet for å lage dem ved Enter (brukerens valg S1).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub undefined_names: Vec<String>,
+    /// Raden definerer et navn som en senere rad har tatt over (`f(x) := x^2` etter
+    /// `f(x) := x`): nummeret på den raden. Raden står som historikk uten øye. Utledes av hvilken
+    /// rad som viser objektet, så det lagres ikke.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replaced_by: Option<usize>,
 }
 
 /// Hvordan en rad som både kan være en definisjon og en likning, leses.

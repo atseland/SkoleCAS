@@ -219,6 +219,7 @@
   "cas.ask.define": "Definer {text}",
   "cas.ask.equation": "Likning i {variable}",
   "cas.show": "Vis i grafikk",
+  "cas.replacedBy": "Erstattet av rad {row}",
   "cas.row": "for rad {row}",
   "cas.keys": "Enter regner ut · Ctrl/⌘+Enter gir desimaltall · Alt+Enter beholder inntastingen · pil opp og ned bytter rad",
   "cas.mode.nSolve": "NLøs",

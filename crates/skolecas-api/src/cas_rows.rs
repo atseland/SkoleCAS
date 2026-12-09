@@ -956,6 +956,7 @@ fn compute(
         }
         let from_figure = figure_message(c, cas, &figure);
         marks.push(figure);
+        let replaced_by = replaced_by(c, rows, row, defined.as_deref());
         out.push(CasRowDto {
             row,
             input: saved.input.clone(),
@@ -987,9 +988,20 @@ fn compute(
                 .collect(),
             sliders,
             undefined_names,
+            replaced_by,
         });
     }
     (out, results)
+}
+
+/// Den senere raden som har tatt over objektet `name` rad `row` (fra 1) definerer (C8b), hvis
+/// raden ikke viser det selv.
+fn replaced_by(c: &Construction, rows: &[Row], row: usize, name: Option<&str>) -> Option<usize> {
+    let name = name?;
+    if rows[row - 1].shows(c, name) {
+        return None;
+    }
+    rows.iter().skip(row).position(|r| r.shows(c, name)).map(|i| row + 1 + i)
 }
 
 /// Navnene som må bli glidere før rad `row` kan vises, eller før objektet til en vist rad som er
@@ -1308,7 +1320,9 @@ fn graphics_source(rows: &[Row], row: usize, c: &Construction) -> Result<Expr, G
         if let Some((name, function)) = definition {
             locals.insert(name.clone(), function);
             sources.retain(|s| s.name != name);
-            let live = saved.shows(c, &name);
+            // Har en senere rad tatt over objektet (C8b), følger det som bygger på navnet,
+            // objektet og ikke den gamle teksten.
+            let live = rows.iter().any(|r| r.shows(c, &name));
             // En følge regnes av motoren, ikke av innsetting av formelen.
             let sequence = cas_sequences::classify(&saved.input, saved.mode, &expr).is_some();
             if let Some(Expr::Assign { params, .. }) = &full
@@ -1456,11 +1470,24 @@ pub(crate) fn set_shown(
                 c.input_with(expr, sliders)?;
                 return Ok(());
             }
-            // En definisjon skal ikke ta over et objekt brukeren har laget fra før.
+            // En definisjon tar over objektet en tidligere rad viser med samme navn (C8b,
+            // orkestratorens valg 2026-12-09): objektet endres på stedet, så det som bygger på det,
+            // følger med, og den gamle raden blir stående som historikk. Andre objekter med navnet
+            // tas ikke over.
             if let Expr::Assign { name, .. } = &expr
-                && c.find(name).is_some()
+                && let Some(existing) = c.find(name)
             {
-                return Err(GeoError::NameInUse(name.clone()));
+                let Some(owner) =
+                    rows[..row - 1].iter().rposition(|r| r.graphics == Some(existing))
+                else {
+                    return Err(GeoError::NameInUse(name.clone()));
+                };
+                let sides = companions(c, rows, existing);
+                c.edit_input_with(existing, expr, sliders)?;
+                drop_old_sides(c, &sides);
+                rows[owner].graphics = None;
+                rows[row - 1].graphics = Some(existing);
+                return Ok(());
             }
             let id: ObjectId = *c
                 .input_with(expr, sliders)?
@@ -1595,6 +1622,9 @@ fn show_drawable(c: &mut Construction, rows: &mut [Row], row: usize) -> bool {
     if !may_draw(&rows[row - 1], row, rows, c) {
         return false;
     }
+    // Radene rulles ikke tilbake med konstruksjonen; tar raden over et objekt fra en annen rad,
+    // må den få det tilbake når visningen mislykkes.
+    let before = rows.to_vec();
     let shown = c.transaction(|c| {
         set_shown(c, rows, row, true, SLIDERS_ON_ENTER)?;
         match rows[row - 1].object(c) {
@@ -1605,6 +1635,7 @@ fn show_drawable(c: &mut Construction, rows: &mut [Row], row: usize) -> bool {
         }
     });
     if shown.is_err() {
+        rows.clone_from_slice(&before);
         rows[row - 1].graphics = None;
     }
     shown.is_ok()

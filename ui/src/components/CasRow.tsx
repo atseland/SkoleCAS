@@ -62,7 +62,12 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
         </button>
         <Show
           when={
-            slot() && !changed(row) && (slot().status === "ok" || slot().shown) && !slot().numberOnly
+            slot() &&
+            !changed(row) &&
+            (slot().status === "ok" || slot().shown) &&
+            !slot().numberOnly &&
+            // En senere rad har tatt over objektet; denne står som historikk.
+            !slot().replacedBy
           }
         >
           <button
@@ -264,6 +269,9 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
           </Show>
           <Show when={slot().newPoints}>
             {(points) => <Note class="hint cas-figure cas-new-points" note={points()} />}
+          </Show>
+          <Show when={slot().replacedBy}>
+            {(by) => <p class="hint cas-figure cas-replaced">{t("cas.replacedBy", { row: by() })}</p>}
           </Show>
           <Show when={slot().error}>
             {(e) => (
