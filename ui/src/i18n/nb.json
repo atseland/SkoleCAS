@@ -499,6 +499,7 @@
   "props.tab.colour": "Farge",
   "props.tab.style": "Stil",
   "props.tab.advanced": "Avansert",
+  "props.rejected": "En endring i Egenskaper ble avvist",
   "props.name": "Navn",
   "props.definition": "Definisjon",
   "props.caption": "Bildetekst",

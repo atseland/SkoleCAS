@@ -69,8 +69,11 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
       return true;
     }).catch((reason) => (fail(reason), false));
   }
-  // Ctrl/⌘+S og bytte av dokument venter på det som er skrevet i feltene her.
-  const unregister = onPendingEdits(() => commit());
+  // Ctrl/⌘+S og bytte av dokument venter på det som er skrevet i feltene her. Avvises det, kastes
+  // feilen, så lagringen stopper (som for Python-filer); feilen står også i dialogen.
+  const unregister = onPendingEdits(async () => {
+    if (!(await commit())) throw new Error(problem() ?? t("props.rejected"));
+  });
   onCleanup(unregister);
 
   function set<K extends keyof ObjectProps>(key: K, value: ObjectProps[K], now = true) {

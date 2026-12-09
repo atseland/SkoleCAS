@@ -499,6 +499,7 @@
   "props.tab.colour": "Colour",
   "props.tab.style": "Style",
   "props.tab.advanced": "Advanced",
+  "props.rejected": "A change in Properties was rejected",
   "props.name": "Name",
   "props.definition": "Definition",
   "props.caption": "Caption",

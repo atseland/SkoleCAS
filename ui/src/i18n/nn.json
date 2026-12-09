@@ -499,6 +499,7 @@
   "props.tab.colour": "Farge",
   "props.tab.style": "Stil",
   "props.tab.advanced": "Avansert",
+  "props.rejected": "Ei endring i Eigenskapar vart avvist",
   "props.name": "Namn",
   "props.definition": "Definisjon",
   "props.caption": "Bilettekst",

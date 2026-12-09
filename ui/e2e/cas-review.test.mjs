@@ -33,6 +33,44 @@ describe("CAS-flaten: funn fra reviewen", () => {
     assert.equal((await inputs())[1], "f(x) := a x", "funksjonen ble ikke erstattet");
   });
 
+  const dirty = async () => (await t.rpc("document_state")).dirty;
+
+  // U2: Ctrl+S gjelder bare fra Egenskaper-dialogen, ikke fra «Lagre endringene?».
+  it("U2: Ctrl+S i spørsmålet «Lagre endringene?» lagrer ikke", async () => {
+    await t.casType("A := (1, 2)");
+    await t.until(dirty, "ulagret dokument");
+    await t.rpc("test_set_dialog_path", { name: "u2.skcas" });
+    await t.idle();
+    await t.page.keyboard.press("Control+n");
+    const dialog = t.page.getByRole("dialog", { name: "Lagre endringene?" });
+    await dialog.waitFor();
+    await dialog.getByRole("button", { name: "Avbryt" }).focus();
+    await t.page.keyboard.press("Control+s");
+    await t.idle();
+    await new Promise((done) => setTimeout(done, 500));
+    assert.equal(await dirty(), true, "dokumentet ble lagret mens spørsmålet ventet");
+    assert.equal((await t.page.title()).startsWith("u2"), false, "filen fikk navn");
+    await dialog.getByRole("button", { name: "Avbryt" }).click();
+  });
+
+  // U3: en avvist endring i Egenskaper stopper lagringen.
+  it("U3: ugyldig «Vis bare når» og Ctrl+S før feltet forlates lagrer ikke", async () => {
+    await t.casType("A := (1, 2)");
+    const box = await t.casProperties(1);
+    await box.getByRole("tab", { name: "Avansert" }).click();
+    await box.getByRole("textbox", { name: "Vis bare når" }).fill("a >");
+    await t.rpc("test_set_dialog_path", { name: "u3.skcas" });
+    await t.page.keyboard.press("Control+s");
+    await t.idle();
+    await new Promise((done) => setTimeout(done, 500));
+    assert.equal((await t.page.title()).startsWith("u3"), false, "filen ble lagret med en avvist endring");
+    await box.getByRole("alert").waitFor();
+    await box.getByRole("textbox", { name: "Vis bare når" }).fill("");
+    await t.page.keyboard.press("Control+s");
+    await t.until(async () => (await t.page.title()).startsWith("u3"), "lagring når endringen er gyldig");
+    await box.getByRole("button", { name: "Ferdig", exact: true }).click();
+  });
+
   it("U1: utkastet følger raden også når gliderne angres", async () => {
     await t.casType("f(x) := a x");
     await t.casType("2 + 2");
