@@ -2,6 +2,7 @@
 // cellen.
 import { Index, Show } from "solid-js";
 import { t } from "../i18n";
+import { leftWithWindow } from "../windowFocus";
 import { cellName, COLS, columnName, edit, ROWS, selection, sheetApi } from "../sheet";
 import type { sheetClipboard } from "./sheetClipboard";
 import type { SheetEditing } from "./sheetEditing";
@@ -173,6 +174,8 @@ export default function SheetGrid(props: {
               else cell.begin("enter", value);
             }}
             onBlur={(e) => {
+              // Vindusbytte sender ikke inn; teksten blir stående i cellen.
+              if (leftWithWindow(e)) return;
               const current = cell.editing();
               if (!current || current.mode === "bar") return;
               if (e.relatedTarget !== dom.bar) cell.commit();

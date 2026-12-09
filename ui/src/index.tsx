@@ -5,6 +5,10 @@ import "./design/tokens.css";
 import "./design/components.css";
 import "./styles.css";
 import App from "./App";
+import { holdChangeOnWindowSwitch } from "./windowFocus";
+
+// Før noe annet lytter på `change`, så vindusbytte ikke sender inn halvferdige felt.
+holdChangeOnWindowSwitch();
 
 try {
   render(() => <App />, document.getElementById("root")!);

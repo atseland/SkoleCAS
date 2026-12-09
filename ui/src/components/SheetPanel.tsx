@@ -32,6 +32,7 @@ import "../styles/sheet.css";
 import ContextMenu, { type MenuItem } from "./ContextMenu";
 import SheetStatsDialog from "./SheetStatsDialog";
 import SheetGrid from "./SheetGrid";
+import { leftWithWindow } from "../windowFocus";
 import { sheetClipboard } from "./sheetClipboard";
 import { sheetEditing } from "./sheetEditing";
 import { sheetKeyboard } from "./sheetKeyboard";
@@ -221,7 +222,7 @@ export default function SheetPanel() {
           value={address() ?? rangeName(selection())}
           onInput={(e) => setAddress(e.currentTarget.value)}
           onKeyDown={goTo}
-          onBlur={() => setAddress(undefined)}
+          onBlur={(event) => !leftWithWindow(event) && setAddress(undefined)}
           spellcheck={false}
           autocomplete="off"
         />
@@ -247,7 +248,7 @@ export default function SheetPanel() {
             const current = cell.editing();
             if (current) editorKeys(event, current);
           }}
-          onBlur={(event) => event.relatedTarget !== dom.sink && cell.commit()}
+          onBlur={(event) => !leftWithWindow(event) && event.relatedTarget !== dom.sink && cell.commit()}
           spellcheck={false}
           autocomplete="off"
         />
