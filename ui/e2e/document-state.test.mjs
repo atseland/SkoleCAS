@@ -171,8 +171,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
     assert.equal(await box().isChecked(), true);
   });
 
-  // venter på M2: merking av rader fantes bare i Utforsk.
-  it("lar ikke merking treffe objekter i neste dokument", { todo: "venter på M2" }, async () => {
+  it("lar ikke merking treffe objekter i neste dokument", async () => {
     await t.type("f(x) = x");
     await t.casLine(1).click({ modifiers: ["ControlOrMeta"], position: { x: 40, y: 8 } });
     await t.page.locator(".cas-row.marked").waitFor();

@@ -53,8 +53,7 @@ describe("Kjeglesnitt og 3D", () => {
     assert.match(said, /^Ellipsen .* med sentrum \(0, 0\) og halvakser 3 og 2; likning/);
   });
 
-  // venter på M1: valget av form for et kjeglesnitt fantes bare i menyen på raden i Utforsk.
-  it("viser den generelle formen fra menyen på CAS-raden", { todo: "venter på M1" }, async () => {
+  it("viser den generelle formen fra menyen på CAS-raden", async () => {
     await t.type("x^2/9 + y^2/4 = 1");
     await t.casMenuItem(1, "Vis generell form");
     await t.until(async () => (await only("conic")).conic.general, "generell form");

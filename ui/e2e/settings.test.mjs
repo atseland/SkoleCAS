@@ -327,8 +327,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     assert.equal(a.condition, "k > 2");
   });
 
-  // venter på M2: merking av flere rader fantes bare i Utforsk.
-  it("endrer flere merkede objekter samtidig", { todo: "venter på M2" }, async () => {
+  it("endrer flere merkede objekter samtidig", async () => {
     await t.type("A = (1, 1)");
     await t.type("B = (2, 1)");
     // Cmd på macOS og Ctrl ellers merker radene.
