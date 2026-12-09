@@ -86,6 +86,7 @@ describe("CAS-raden: form, merking, analyse og taster", () => {
     const before = (await t.rpc("document_state")).generation;
     await t.idle();
     await t.page.keyboard.press("Control+n");
+    await t.idle();
     const discard = t.page.getByRole("dialog").getByRole("button", { name: "Ikke lagre" });
     if (await discard.count()) await discard.click();
     await t.until(async () => (await t.rpc("document_state")).generation !== before, "det nye dokumentet");
