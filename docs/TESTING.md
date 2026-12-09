@@ -1,7 +1,18 @@
 # Testregime for SkoleCAS
 
-**Status:** forslag, ikke innført. Gjeldende regler for testkjøring står i `CLAUDE.md` under «Tester» til dette er gjennomgått og vedtatt.
-Bygget så langt: e2e-sperren i `.claude/hooks/agent-guard.sh` (2026-12-08). Forslaget er gjennomgått mot koden av to andre modeller samme dag (GPT-6.2 Astra og Gemini 4 Neon), og funnene er ført inn. Ikke bygget: G3-hooken, fasitfilene, røyktesten, tabellen fra sti til e2e-filer og UI-laget uten nettleser.
+**Status (oppdatert 2026-12-09):** delvis innført; resten er forslag. Gjeldende regler for testkjøring står i `CLAUDE.md` under «Tester», og de går foran dette dokumentet der de er uenige. Åpne punkter står også i [gjenstar.md](gjenstar.md) (V3, V4, B6).
+
+**Innført og sjekket i repoet 2026-12-09:**
+- e2e-sperren i `.claude/hooks/agent-guard.sh` (samme fil nektes på nytt på samme kode, hele suiten krever `# godkjent-av-bruker`).
+- `cargo nextest run -p <crate>` og `cargo test --doc -p <crate>` for berørt crate (brukerens valg 2026-12-08, `CLAUDE.md`).
+- T2: fem e2e-filer samtidig, og testserveren bygges én gang per kjøring (`ui/e2e/global-setup.mjs`, brukerens valg 2026-12-08). Full kjøring er ikke målt på nytt.
+- Køen og det lagrede resultatet: `pnpm e2e`-skriptene går gjennom `maskin/bin/testkjor.py`; samme kode og kommando gir det lagrede resultatet (brukerens valg 2026-12-09).
+- Trace ved feil i `ui/e2e/harness.mjs`, og `a11y` delt i `a11y` og `a11y-axe`.
+- `pnpm -C ui e2e:app`: røyktest mot den ekte Tauri-appen (WKWebView) i `ui/e2e-app/smoke.test.mjs`, med featuren `e2e-webdriver` (bare debug-bygg). Dette erstatter ikke røyktesten som er foreslått under L4, og tar bare macOS.
+
+**Fortsatt forslag, ikke bygget:** G3-hooken (bestemt av brukeren, ikke bygget), fasitfilene (Q4 utsatt), den vanlige røyktesten per område i Chromium og WebKit, T1 (tabell fra sti til e2e-filer), T3 (én testbinær per crate), LU (Vitest), FLYTT NED-gjennomgangen og Windows-kjøringen (`python-selftest.yml` er aldri kjørt). Tallene i avsnitt 6 er målt før T2 og e2e:app, bortsett fra det som er merket «Målt 2026-12-08».
+
+Bygget tidligere: e2e-sperren (2026-12-08). Forslaget er gjennomgått mot koden av to andre modeller samme dag (GPT-6.2 Astra og Gemini 4 Neon), og funnene er ført inn.
 
 Dokumentet er skrevet for agenter som skal gå gjennom testene som finnes, og for agenter som skriver nye.
 
@@ -21,7 +32,7 @@ Dokumentet er skrevet for agenter som skal gå gjennom testene som finnes, og fo
 | Om fasitsvarene lagres som filer eller GIAC kjøres i testene (Q4). | brukeren | utsatt. Agentens forslag står under L2. |
 | Måling av faktiske tider før regimet innføres. | brukeren | ikke nå. e2e-tid per fil er likevel målt utenom Python, se avsnitt 6. |
 | T1: en tabell fra endrede stier til e2e-filer avgjør hva «berørt» betyr. | agenten | forslag |
-| T2: to e2e-filer samtidig ved full kjøring. | agenten | forslag, ikke målt |
+| T2: flere e2e-filer samtidig (forslaget var to; innført som fem, avsnitt 3). | agenten foreslo, brukeren valgte 2026-12-08 | innført; stabilitet under last målt bare én gang (Q9) |
 | T3: én integrasjonstest-binær per crate. | agenten | forslag, måles først |
 | LU: rene UI-funksjoner testes med Vitest uten nettleser. | agenten | forslag |
 | Lag, merkelapper, budsjetter og prosessen under. | agenten | forslag |

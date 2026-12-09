@@ -1,6 +1,6 @@
 # Gap-analyse: SkoleCAS mot studiene og læreplanen
 
-Dato: 2026-12-03, statusene oppdatert mot koden 2026-12-08. Kilder: `docs/study/classic6.md`, `docs/study/calculator-suite.md`, `docs/*.md`,
+Dato: 2026-12-03, statusene oppdatert mot koden 2026-12-08 og rettet for én flate 2026-12-09 (Graf, Geometri og Utforsk er fjernet, se [en-flate.md](en-flate.md); delappene er nå `cas`, `threeD`, `sheet`, `python`, `probability`, `calculator`). Åpne punkter fra denne analysen står også i [gjenstar.md](gjenstar.md). Kilder: `docs/study/classic6.md`, `docs/study/calculator-suite.md`, `docs/*.md`,
 `crates/skolecas-cas/LIMITATIONS.md`, kommandoregisteret `crates/skolecas-expr/src/commands.rs` (`COMMANDS`), hjelperegisteret
 `crates/skolecas-api/src/commands_help/registry.rs`, `ui/src/layout.ts`, `ui/src/tools.ts`, `ui/e2e/*.test.mjs`. Ingen kode er endret, ingen tester er kjørt.
 
@@ -14,7 +14,7 @@ kunnskap)» er ikke verifisert mot appen; de er vurdert ut fra det de beskriver.
 
 | Funksjon | Status | Bevis |
 |---|---|---|
-| **Må ha:** sammenkoblede visninger (algebra ↔ grafikk ↔ CAS/regneark) | Finnes | `ui/src/layout.ts` (PRESETS); ARCHITECTURE «Én objektmodell»; e2e `sheet.test.mjs`: «lar celler følge glidere, og objekter følge celler» |
+| **Må ha:** sammenkoblede visninger (CAS-logg ↔ grafikk ↔ regneark; algebrapanelet Utforsk er fjernet) | Finnes | `ui/src/layout.ts` (PRESETS); ARCHITECTURE «Én objektmodell»; e2e `sheet.test.mjs`: «lar celler følge glidere, og objekter følge celler» |
 | **Må ha:** inntasting med kommandoer, norske navn + engelske aliaser | Finnes | `registry.rs`, f.eks. `&["Løs", "Solve"]`; e2e `autocomplete.test.mjs` |
 | **Må ha:** verktøylinje med geometriverktøy og hjelpelinje | Finnes | `layout.ts` (grupper per delapp); `tools.ts`; 54 `hint.*`-nøkler i `i18n/nb.json` |
 | **Må ha:** CAS-rader, eksakt/numerisk, `$n`-referanser, substitusjon | Finnes | e2e `cas.test.mjs`: «regner ut CAS-rader, og $1 følger raden over»; `Substituer`, `Numerisk`; `CasSubstituteDialog.tsx` |
@@ -26,7 +26,7 @@ kunnskap)» er ikke verifisert mot appen; de er vurdert ut fra det de beskriver.
 | **Bør ha:** sannsynlighetspanel med fordelingsvisning | Finnes | `ProbabilityDistribution.tsx`; e2e `probability.test.mjs` |
 | **Bør ha:** egenskapsdialog med faner | Delvis | `SettingsProperties.tsx`: fire faner (Grunnleggende, Farge, Stil, Avansert). Ingen egen Algebra-fane |
 | **Bør ha:** lag (nivåer) | Finnes | `props.layer` 0–9 i `SettingsProperties.tsx`; `geo/style.rs` (`layer: u8`) |
-| **Bør ha:** perspektiver som kan lagres og byttes | Finnes | Paneloppsett lagres med dokumentet (e2e «lagrer utsnitt og paneler med dokumentet»). Navngitte perspektiver: `PerspectiveMenu.tsx`, `skolecas-api/src/perspectives.rs` |
+| **Bør ha:** perspektiver som kan lagres og byttes | Delvis | Delapp og om grafikken vises lagres med dokumentet (`restoreLayout` i `layout.ts`; e2e «lagrer utsnitt og paneler med dokumentet»). Navngitte perspektiver finnes bare i motoren (`skolecas-api/src/perspectives.rs`, `perspectiveApi` i `ui/src/dynamicsApi.ts`); ingen UI bruker dem (`PerspectiveMenu.tsx` er borte) |
 | **Bør ha:** innstillinger for avrunding, vinkelenhet, språk | Finnes | e2e: «avrunder verdiene som vises», «sin(30) = 0,5 i gradmodus», «husker språk og skriftstørrelse» |
 | **Kan ha:** 3D med kamera og flater | Finnes | `docs/kjeglesnitt-og-3d.md`; `ui/e2e/space.test.mjs` |
 | **Kan ha:** Grafikk 2 | Finnes | `layout.ts` (`graphics2`); `Workspace.tsx` rendrer `GraphicsView view="graphics2"` |
@@ -39,8 +39,8 @@ kunnskap)» er ikke verifisert mot appen; de er vurdert ut fra det de beskriver.
 
 | Funksjon | Status | Bevis |
 |---|---|---|
-| Delapper: Grafikk, Geometri, 3D, CAS, Regneark, Sannsynlighet | Finnes | `APPS` i `ui/src/generated/contract.ts` (cas, graph, geometry, threeD, probability, calculator, python) og `PANELS` i `layout.ts` |
-| Perspektiver med flere paneler samtidig, dra/dokke | Delvis | `layout.ts` `togglePanel`, `weight`; ingen dokking, bare sidestilling og størrelse |
+| Delapper: CAS (med grafikk og planverktøy), 3D, Regneark, Sannsynlighet, Kalkulator, Python | Finnes | `APPS` i `ui/src/generated/contract.ts` (cas, threeD, sheet, python, probability, calculator), `SubApp` i `crates/skolecas-doc/src/model.rs` og `PANELS` i `layout.ts`. Graf og Geometri finnes ikke som egne delapper; gamle filer åpnes i CAS |
+| Perspektiver med flere paneler samtidig, dra/dokke | Delvis | Hver delapp har faste paneler (`PRESETS` i `layout.ts`); grafikken kan skjules og bredden dras (`widthOf`). Ingen dokking, og `togglePanel`/`weight` finnes ikke lenger |
 | Verktøy: Flytt, Punkt, Linje, Vinkelrett/parallell | Finnes | `layout.ts` (`perpendicular`, `parallel`) |
 | Median i trekant, aksedeling | Finnes | `median` og `angleBisector` i `layout.ts` (gruppen `group.triangle`) |
 | Mangekant og regulær mangekant | Finnes | `polygon`, `regularPolygon` i `layout.ts` |
@@ -65,10 +65,10 @@ kunnskap)» er ikke verifisert mot appen; de er vurdert ut fra det de beskriver.
 | Funksjon | Status | Bevis |
 |---|---|---|
 | 1. Tydelig app-velger i headeren | Finnes | `layout.ts` `APPS`; `Header.tsx` |
-| 2. Sidebar med få ikoner for paneler | Fjernet | Ingen sidebar; panelene følger delappen (`PRESETS` i `layout.ts`), og CAS-flaten har verktøykolonnen i grafikken |
+| 2. Sidebar med få ikoner for paneler | Fjernet | Ingen sidebar (ingen treff på «sidebar» i `ui/src/components` eller `layout.ts`); panelene følger delappen (`PRESETS` i `layout.ts`), og CAS-flaten har verktøykolonnen i grafikken |
 | 3. Ulagrede data-varsel (Lagre / Ikke lagre / Avbryt) | Finnes | `CloseDialog.tsx`; e2e «lagrer fra spørsmålet når vinduet lukkes» |
-| 4. Algebrapanel med forslag og spesielle punkter | Delvis | Forslag finnes (`CompletionLayer.tsx`, e2e «foreslår Løs»). Forslag for nullpunkt, skjæring, topp/bunn er ikke verifisert |
-| 4b. Eksakt/desimal-veksling | Finnes | `AlgebraRow.tsx` (`o.exact`, `decimalValue`) |
+| 4. Algebrapanel med forslag og spesielle punkter | Delvis | Algebrapanelet (Utforsk) er fjernet; CAS-loggen har tatt over. Forslag finnes (`CompletionLayer.tsx`, e2e «foreslår Løs»). Forslag for nullpunkt, skjæring, topp/bunn er ikke verifisert |
+| 4b. Eksakt/desimal-veksling | Ikke verifisert | `AlgebraRow.tsx` er borte. Svarformen velges i innstillinger (`prefs.answerForm`, `SettingsPreferences.tsx:243`) og i kalkulatoren (`CalculatorPanel.tsx:341`); en veksling per CAS-rad er ikke funnet i `CasRow.tsx` |
 | 5. Glidere for parametre | Finnes | Lages bare eksplisitt: feilen «a, b er ikke definert.» har knappen «Lag glidere a, b» (`InputError.tsx`); e2e «avviser navn som ikke er definert, og lager glidere bare med knappen» |
 | 6. Angre/gjør om og zoom i hjørnene | Finnes | `GraphicsView.tsx` (`ZOOM_STEP`); `graphics.zoomIn` / `graphics.zoomOut` i i18n |
 | 7. Matematisk tastatur med faner | Finnes | `MathKeyboard.tsx` |
@@ -92,7 +92,7 @@ Verifisert mot `commands.rs` (`COMMANDS`), `registry.rs` og UI-nøkler.
 | Geometrisk sted (`GeometriskSted`, `Locus`) | Finnes | `skolecas-geo/src/locus.rs`; verktøyet `locus` |
 | Spor | Finnes | `skolecas-api/src/trace.rs`; `TraceControls.tsx`. Egenskap ved objektet, ikke en kommando |
 | Konstruksjonsforklaring | Finnes | `skolecas-api/src/protocol.rs`; `ProtocolPanel.tsx` |
-| Egendefinerte verktøy (makroer) | Finnes | `skolecas-api/src/custom_tools.rs`; `skolecas-geo/src/macros.rs`; `CustomToolsSection.tsx`; filformat `toolfile.rs` i `skolecas-doc` |
+| Egendefinerte verktøy (makroer) | Finnes | `skolecas-api/src/custom_tools.rs`; `skolecas-geo/src/macros.rs`; `CustomToolDialogs.tsx`; filformat `toolfile.rs` i `skolecas-doc` |
 | Grafikk 2 | Finnes | Panel, ikke kommando |
 | Dynamiske farger | Finnes | `Farge` med kanaler, `ColorRule` |
 | Animasjonseksport | Finnes | GIF og PNG-bilder i zip: `skolecas-api/src/animate.rs`; `AnimationExportDialog.tsx` |
@@ -133,15 +133,13 @@ fordelingen, geometri gir linjen), og hjelpen viser begge (`commands_help/tests.
 | S2 | Normal, binomisk, konfidensintervall, hypotesetest | Finnes (e2e `probability.test.mjs`, t-test og intervall) |
 | Del 2 på eksamen | Eksamensmodus, utskrift, eksport | Finnes |
 
-## 4. Top 15 anbefalinger for neste bølge
-
-Størrelse: S = én implementer-økt, M = en til to økter over flere lag, L = flere økter med avhengigheter.
-
 ## 4. Gjenstående mangler
 
-Resten av den opprinnelige listen over anbefalinger (liste- og regresjonskommandoer, prosent, matriser,
-Taylor, ODE, sted, spor, konstruksjonsforklaring, dynamisk farge, manglende verktøy, makroer,
-perspektiver, animasjonseksport) er bygget. Størrelse: S = én implementer-økt, M = en til to økter, L = flere.
+Den opprinnelige listen «Top 15 anbefalinger for neste bølge» er erstattet av denne. Resten av den
+(liste- og regresjonskommandoer, prosent, matriser, Taylor, ODE, sted, spor, konstruksjonsforklaring,
+dynamisk farge, manglende verktøy, makroer, animasjonseksport) er bygget. Punktene under er agentens forslag, ikke vedtatt av
+brukeren; de står også under «Senere» i [gjenstar.md](gjenstar.md). Kommandonavnene 1–6 er sjekket mot `commands.rs`
+2026-12-09: ingen finnes (`Zip`, `Kryssprodukt`, `Konjugert`, `Histogram`, `ZoomInn`, polynomdivisjon). Størrelse: S = én implementer-økt, M = en til to økter, L = flere.
 
 | # | Tiltak | Størrelse |
 |---|---|---|
