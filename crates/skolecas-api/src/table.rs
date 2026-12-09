@@ -184,9 +184,18 @@ impl Session {
             }
             points.push(Expr::Tuple(vec![field(c, x)?, field(c, y)?]));
         }
+        if let Some(id) = existing.filter(|_| points.is_empty()) {
+            // Raden som eier listen går med (M13), som når raden slettes.
+            let rows = crate::document::rows(self.construction());
+            let owner = rows.iter().position(|r| r.graphics == Some(ObjectId(id)));
+            let gone = match owner {
+                Some(i) => self.cas_delete(i + 1),
+                None => self.construction_mut().delete(ObjectId(id)).is_ok(),
+            };
+            return if gone { Ok(None) } else { Err(msg!("notFound").into()) };
+        }
         let c = self.construction_mut();
         let result = match existing.map(ObjectId) {
-            Some(id) if points.is_empty() => c.delete(id).map(|_| None),
             Some(id) => c.edit_input(id, Expr::List(points)).map(|()| Some(id.0)),
             None if points.is_empty() => Ok(None),
             None => c.input(Expr::List(points)).map(|ids| ids.first().map(|id| id.0)),

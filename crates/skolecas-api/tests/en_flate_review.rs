@@ -290,3 +290,21 @@ fn m12_inserting_rows_above_moves_references_but_not_dollar_signs_in_quoted_text
     assert_eq!(rows[2], "\"Pris $1\"");
     assert_eq!(rows[3], "$2(2)");
 }
+
+#[test]
+fn m13_removing_the_last_table_point_takes_the_row_that_owns_the_list() {
+    use serde_json::json;
+    use skolecas_api::Host;
+    let mut host = Host::new(None);
+    let made = skolecas_api::rpc::call(
+        &mut host,
+        "table_manual_set",
+        json!({ "id": null, "rows": [["1", "2"]] }),
+    )
+    .unwrap();
+    assert_eq!(inputs(&host.session).len(), 1, "{:?}", inputs(&host.session));
+    skolecas_api::rpc::call(&mut host, "table_manual_set", json!({ "id": made["id"], "rows": [] }))
+        .unwrap();
+    assert!(names(&host.session).is_empty(), "{:?}", names(&host.session));
+    assert!(inputs(&host.session).is_empty(), "{:?}", inputs(&host.session));
+}
