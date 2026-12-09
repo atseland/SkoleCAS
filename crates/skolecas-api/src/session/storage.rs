@@ -60,6 +60,7 @@ impl Session {
         frame.objects.clear();
         frame.cas_rows.clear();
         self.construction = construction;
+        self.give_loaded_rows();
         self.draw_cache.get_mut().clear();
         *self.row_memo.get_mut() = cas_rows::Memo::default();
         self.read_dynamics(&frame);
@@ -73,6 +74,20 @@ impl Session {
         self.active.clear();
         self.gesture = None;
         Ok(())
+    }
+
+    /// Objekter ingen rad eier (laget i Utforsk i en eldre fil), får hver sin rad slik et objekt
+    /// fra Python eller regnearket gjør, så loggen eier alt. Det er en del av innlastingen, ikke
+    /// et angresteg.
+    fn give_loaded_rows(&mut self) {
+        let rows = document::rows(&self.construction);
+        let all: Vec<ObjectId> = self.construction.objects().map(|o| o.id).collect();
+        let mut given = rows.clone();
+        cas_rows::give_rows(&self.construction, &mut given, &all);
+        if given.len() != rows.len() {
+            self.construction.set_rows(given.iter().map(document::text_row).collect());
+            self.construction.clear_history();
+        }
     }
 
     /// Merk innholdet som ulagret, f.eks. etter gjenoppretting.

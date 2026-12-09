@@ -11,8 +11,8 @@ describe("3D", () => {
     await t.reset();
     await t.app("3D");
     await t.page.locator(".space[data-quality]").waitFor();
-    // 3D åpner med verktøyene; testene skriver i Utforsk.
-    await t.show("Utforsk");
+    // 3D har CAS-loggen ved siden av rommet; testene skriver i den.
+    await t.show("CAS");
   });
   afterEach(async () => {
     await t.idle();
@@ -163,6 +163,16 @@ describe("3D", () => {
     const [x, y, z] = await at("B");
     assert.ok(Math.abs(x - 3) < 0.1 && Math.abs(y + 2) < 0.1 && z === 0, `(${x}, ${y}, ${z})`);
     await drawn(1);
+    // Verktøyet gir én CAS-rad som eleven ser, slik verktøyene i planet gjør; punktene hører til den.
+    const plane = (await t.objects()).find((o) => o.kind === "plane");
+    const rows = await t.casRows();
+    assert.deepEqual(
+      rows.map((r) => [r.defines, r.shown, !!r.error]),
+      [[plane.name, true, false]],
+      JSON.stringify(rows.map((r) => r.input)),
+    );
+    assert.match(rows[0].input, /Plan\(A, B, C\)/);
+    await t.page.locator("#panel-cas .cas-row").first().waitFor();
   });
 
   it("lar en glider styre en flate", async () => {
@@ -270,6 +280,12 @@ describe("3D", () => {
       "volumet",
     );
     assert.ok(Math.abs(Number(number.decimalValue.text) - 16) < 0.5, number.decimalValue.text);
+    // Én rad for pyramiden og én for volumet.
+    const solid = (await t.objects()).find((o) => o.kind === "solid");
+    assert.deepEqual(
+      (await t.casRows()).map((r) => r.defines),
+      [solid.name, number.name],
+    );
   });
 
   it("finner skjæringer, og lagrer og åpner 3D-objekter", async () => {
@@ -303,11 +319,11 @@ describe("3D", () => {
   it("virker med egenskapsdialogen og utskriften", async () => {
     await t.type("M = (1, 0, 0)");
     await t.type("k = Kule(M, 2)");
-    const { text, id } = await t.named("k");
-    await t.page.getByRole("button", { name: `Meny for ${text}` }).click();
-    await t.page.getByRole("menuitem", { name: "Egenskaper …" }).click();
-    const box = t.properties();
-    await box.waitFor();
+    const { id } = await t.named("k");
+    // Egenskapene åpnes fra CAS-raden som eier kula, i dialogen som i planet.
+    const row = (await t.casRows()).findIndex((r) => r.defines === "k") + 1;
+    assert.ok(row > 0, "raden til k");
+    const box = await t.casProperties(row);
     await t.page.keyboard.press("Escape");
     await box.waitFor({ state: "detached" });
     await t.page.getByRole("button", { name: "Arkiv" }).click();

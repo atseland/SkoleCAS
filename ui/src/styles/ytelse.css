@@ -1,4 +1,0 @@
-/* Verdier som venter på at en dra- eller gliderbevegelse skal slippes. */
-.row.pending .result {
-  opacity: 0.55;
-}

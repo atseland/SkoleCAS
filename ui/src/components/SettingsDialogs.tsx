@@ -1,7 +1,6 @@
 // Dialogene for innstillinger, egenskaper, eksport, utskrift og eksamensmodus.
 import { Match, Show, Switch } from "solid-js";
 import { dialog, setDialog } from "../commands";
-import { panels } from "../layout";
 import { closeProperties, propertiesFor, renaming, setRenaming } from "../selection";
 import RenameDialog from "./RenameDialog";
 import { ExamEndDialog, ExamStartDialog, ExamSummaryDialog } from "./ExamDialogs";
@@ -32,8 +31,7 @@ export default function SettingsDialogs() {
           <ExamEndDialog onClose={close} />
         </Match>
       </Switch>
-      {/* Med Utforsk i oppsettet (bare 3D) vises egenskapene der (Workspace); ellers i en dialog. */}
-      <Show when={!panels().includes("algebra") && propertiesFor()} keyed>
+      <Show when={propertiesFor()} keyed>
         {(ids) => (
           <Dialog title={propertiesTitle(ids)} onCancel={closeProperties}>
             <SettingsProperties ids={ids} onClose={closeProperties} />

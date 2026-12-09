@@ -335,20 +335,27 @@ function visualTests() {
     });
   }
 
-  it("skiller objekter med form og mønster som standard, og kan slås av", async () => {
-    // Fargeprikken med form står i Utforsk, som bare finnes i 3D; CAS-raden har ingen prikk.
-    await t.app("3D");
-    await t.type("f(x) = x");
-    await t.type("g(x) = -x");
-    assert.equal(await t.page.locator(".dot[data-shape]").count(), 2);
-    const shapes = await t.page.locator(".dot").evaluateAll((all) => all.map((e) => e.dataset.shape));
-    assert.notEqual(shapes[0], shapes[1]);
-    await t.menu("Innstillinger …");
-    const box = t.dialog("Innstillinger");
-    await box.getByRole("tab", { name: "Lesing og syn" }).click();
-    await box.getByRole("switch", { name: "Skill objekter med mønster og form" }).click();
+  it("skiller objekter med mønster som standard, og kan slås av", async () => {
+    // Fargeprikken med form sto i Utforsk, som er borte (CAS-raden har ingen formprikk). Valget
+    // står igjen og styrer mønstrene i grafikken (`patterned`): på som standard, og husket avslått.
+    // Det synlige i grafikken sjekkes ikke her: motoren gir alt funksjon nr. 2 stiplet strek, og
+    // punkter har ikke palettfarge, så valget endrer sjelden tegningen (meldt til orkestratoren).
+    const choice = async () => {
+      await t.menu("Innstillinger …");
+      const box = t.dialog("Innstillinger");
+      await box.getByRole("tab", { name: "Lesing og syn" }).click();
+      return { box, toggle: box.getByRole("switch", { name: "Skill objekter med mønster og form" }) };
+    };
+    let { box, toggle } = await choice();
+    assert.equal(await toggle.getAttribute("aria-checked"), "true");
+    await toggle.click();
     await box.getByRole("button", { name: "Bruk", exact: true }).click();
-    await t.until(async () => (await t.page.locator(".dot[data-shape]").count()) === 0, "uten former");
+    await t.closed(box);
+    await t.reload();
+    ({ box, toggle } = await choice());
+    assert.equal(await toggle.getAttribute("aria-checked"), "false");
+    await box.getByRole("button", { name: "Avbryt", exact: true }).click();
+    await t.closed(box);
   });
 
   it("animerer i rolige hopp når mindre bevegelse er ønsket", async () => {

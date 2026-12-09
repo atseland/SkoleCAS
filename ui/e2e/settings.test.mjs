@@ -108,13 +108,16 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await t.tabs().getByRole("tab", { name: "Regneark", exact: true }).waitFor();
   });
 
-  // I 3D; samme lagring fra Egenskaper-dialogen utenfor 3D står i document-state.test.mjs.
+  // I 3D, der Egenskaper før var en visning i Utforsk; nå er det dialogen fra CAS-raden, som i planet.
+  // Ctrl+S rett fra dialogen testes i document-state.test.mjs; her lukkes den med «Ferdig» først.
   it("bildetekst skrevet i Egenskaper kommer med når dokumentet lagres", async () => {
     await t.app("3D");
     await t.type("A = (1, 2, 3)");
-    const box = await properties3d("A");
+    const box = await properties("A");
     await box.getByRole("textbox", { name: "Bildetekst" }).fill("skrevet, ikke forlatt");
-    // Feltet beholder fokus; lagring skal likevel ta med teksten.
+    // Feltet har ikke mistet fokus før «Ferdig»; teksten skal likevel med.
+    await box.getByRole("button", { name: "Ferdig" }).click();
+    await t.closed(box);
     await t.rpc("test_set_dialog_path", { name: "bildetekst.skcas" });
     await t.page.keyboard.press("Control+s");
     await t.until(async () => (await t.page.title()) === "bildetekst – SkoleCAS", "lagringen");
@@ -122,28 +125,17 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     assert.equal(a.caption, "skrevet, ikke forlatt");
   });
 
-  /**
-   * Egenskaper inne i Utforsk, som bare finnes i 3D. Utenfor 3D åpnes Egenskaper i en dialog uten
-   * tilbakeknapp.
-   */
-  async function properties3d(name) {
-    await t.idle();
-    const { text } = await t.named(name);
-    await t.page.getByRole("button", { name: `Meny for ${text}` }).click();
-    await t.page.getByRole("menuitem", { name: "Egenskaper …" }).click();
-    const box = t.properties();
-    await box.waitFor();
-    await t.idle();
-    return box;
-  }
-
-  it("Esc på tilbakeknappen lukker Egenskaper", async () => {
+  // Dialogen har ingen tilbakeknapp (den hørte til visningen i Utforsk); Escape lukker den og tar
+  // med det som er skrevet.
+  it("Esc lukker Egenskaper og beholder det som er skrevet", async () => {
     await t.app("3D");
     await t.type("A = (1, 2, 3)");
-    const box = await properties3d("A");
-    await t.page.getByRole("button", { name: "Tilbake til Utforsk" }).first().focus();
+    const box = await properties("A");
+    await box.getByRole("textbox", { name: "Bildetekst" }).fill("med Esc");
     await t.page.keyboard.press("Escape");
-    await box.waitFor({ state: "detached" });
+    await t.closed(box);
+    const [a] = await t.rpc("object_props", { ids: [(await t.named("A")).id] });
+    assert.equal(a.caption, "med Esc");
   });
 
   it("skjules arbeidsområdet som er framme, går visningen til første synlige fane", async () => {

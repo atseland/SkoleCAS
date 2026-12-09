@@ -7,7 +7,6 @@ export { APPS, type AppId };
 
 export const PANELS = [
   "cas",
-  "algebra",
   "table",
   "sheet",
   "graphics",
@@ -22,9 +21,9 @@ export type PanelId = (typeof PANELS)[number];
 
 /**
  * Det som kan åpnes i stedet for innholdet i det første panelet, med tilbakepil i panelhodet:
- * Verditabell og Steg for steg i CAS og i Utforsk (3D), Egenskaper bare i Utforsk.
+ * Verditabell og Steg for steg i CAS-loggen (også i 3D).
  */
-export type Drill = "table" | "protocol" | "properties";
+export type Drill = "table" | "protocol";
 
 export interface ToolGroup {
   title: Key;
@@ -63,8 +62,9 @@ export const PRESETS: Record<AppId, Preset> = {
     ],
   },
   threeD: {
-    // Verktøyene åpnes fra «Verktøy» i korthodet (se AllTools).
-    panels: ["algebra", "graphics3d"],
+    // CAS-loggen eier objektene også her: romverktøyene gir rader. Verktøyene åpnes fra «Verktøy»
+    // i korthodet (se AllTools).
+    panels: ["cas", "graphics3d"],
     tools: [
       MOVE,
       { title: "group.points", tools: ["point", "intersect"] },
@@ -87,7 +87,7 @@ export const [tool, setTool] = createSignal("move");
 /** Delappene der grafikken kan skjules; i de andre er den alltid framme (eller finnes ikke). */
 export const HIDEABLE_GRAPHICS: readonly AppId[] = ["cas", "sheet"];
 const [hiddenGraphics, setHiddenGraphics] = createSignal<Partial<Record<AppId, boolean>>>({});
-/** Verditabell, Steg for steg eller Egenskaper, åpnet i det første panelet (se `Drill`). */
+/** Verditabell eller Steg for steg, åpnet i CAS-loggen (se `Drill`). */
 export const [drill, setDrill] = createSignal<Drill>();
 
 /** Panelene som vises, fra venstre mot høyre. Oppsettet er fast for hver delapp. */
@@ -96,14 +96,15 @@ export const panels = (): PanelId[] =>
 
 /** Standardbredden i piksler; paneler uten bredde deler resten av plassen. */
 const WIDTHS: Partial<Record<AppId, Partial<Record<PanelId, number>>>> = {
-  threeD: { algebra: 440 },
+  // Smalere enn i planet, så 3D-visningen beholder plassen den hadde ved siden av Utforsk.
+  threeD: { cas: 440 },
   cas: { cas: 580 },
   sheet: { sheet: 680 },
 };
 /** Steg for steg trenger plass til tabellen, så panelet er bredere mens den er åpen. */
 const PROTOCOL_WIDTH = 640;
 /** Panelene som kan vise en `Drill` i stedet for innholdet sitt. */
-const DRILL_HOSTS: readonly PanelId[] = ["cas", "algebra"];
+const DRILL_HOSTS: readonly PanelId[] = ["cas"];
 /** Panelet i denne delappen som viser Verditabell og Steg for steg, om den har et. */
 const drillHost = (on: AppId = app()): PanelId | undefined =>
   PRESETS[on].panels.find((p) => DRILL_HOSTS.includes(p));
@@ -164,13 +165,12 @@ export function showPanel(panel: PanelId) {
     if (hiddenGraphics()[app()]) toggleGraphics();
     return;
   }
-  // Verditabell og Steg for steg åpnes i CAS, eller i Utforsk i 3D.
+  // Verditabell og Steg for steg åpnes i CAS-loggen.
   if (panel === "table" || panel === "protocol") {
     if (!drillHost()) setApp(DEFAULT_APP);
     setDrill(panel);
     return;
   }
-  if (panel === "algebra" && drill()) setDrill(undefined);
   if (panels().includes(panel)) return;
   const home = APPS.find((a) => PRESETS[a].panels.includes(panel));
   if (home) setApp(home);
@@ -186,14 +186,16 @@ export const layoutState = () => ({
 /** Eldre filer kan ha perspektiver og andre paneler; her brukes bare delappen og om grafikken vises. */
 export function restoreLayout(state: { app: string; perspective: boolean; panels: { id: string; size: number }[] }) {
   const next = APPS.find((a) => a === state.app);
-  const known = state.panels.filter((p) => (PANELS as readonly string[]).includes(p.id));
+  // Utforsk (`algebra`) i en eldre 3D-fil er CAS-loggen nå, og beholder bredden eleven ga den.
+  const panelsOf = state.panels.map((p) => (p.id === "algebra" ? { ...p, id: "cas" } : p));
+  const known = panelsOf.filter((p) => (PANELS as readonly string[]).includes(p.id));
   if (!next) return;
-  // Dokumentets visningstilstand starter blank: ingen åpen Egenskaper og ingen skjult grafikk fra før.
+  // Dokumentets visningstilstand starter blank: ingen åpen Verditabell og ingen skjult grafikk fra før.
   setApp(next);
   setHiddenGraphics({});
   // Bredden gjelder bare det første panelet; størrelse 1 (eldre filer) betyr standardbredden.
   setCustom({});
-  const wide = state.panels.find((p) => p.id === PRESETS[next].panels[0])?.size;
+  const wide = panelsOf.find((p) => p.id === PRESETS[next].panels[0])?.size;
   if (wide !== undefined && WIDTHS[next]?.[PRESETS[next].panels[0]] !== undefined && wide >= PANEL_MIN) {
     setCustom({ [next]: clampWidth(wide) });
   }

@@ -149,11 +149,13 @@ funksjon (`Wording`, `ui/src/wording.ts`), ikke som en ferdig streng.
   oppstart, «Nytt», eksamen) får `DEFAULT_APP` (`showDefaultApp` i `loadView`, `ui/src/prefs.ts`).
   `Layout::sub_app` er `Cas` når feltet mangler, og en fil lagret i Graf eller Geometri åpnes i CAS
   (`skolecas-doc`, `lenient`); ellers er filformatet uendret.
-- **Algebra heter «Utforsk»** (en: «Explore») overalt brukeren ser det. Utforsk finnes bare i 3D,
-  til 3D får CAS-panelet (bølge 3 i [en-flate.md](en-flate.md)). Utenfor 3D åpnes Egenskaper i en
-  dialog. Panel-id `algebra`, i18n-nøklene `algebra.*`, filformatet og perspektivene beholder det
-  interne navnet. Kommandokategorien «Algebra» er faget, ikke flaten, og står.
-- Paneler (`PANELS` i `ui/src/layout.ts`): CAS, Utforsk (panel-id `algebra`), Verktøy (`tools`), Verditabell,
+- **Utforsk (panel-id `algebra`) er fjernet** (bølge 3 i [en-flate.md](en-flate.md)). 3D har
+  CAS-panelet ved siden av rommet, og romverktøyene gir én CAS-rad per handling (`as_cas_row`).
+  Egenskaper åpnes alltid i en dialog (agentens forslag 2026-12-09: «nærmest planet»). En fil lagret med panelet `algebra` åpnes med CAS i stedet
+  (`restoreLayout`), og objekter uten rad får en rad når filen åpnes (`give_loaded_rows`).
+  `Field::Algebra` i kommandohjelpen og i18n-nøklene `algebra.list`/`algebra.makeSlider*` beholder
+  det interne navnet. Kommandokategorien «Algebra» er faget, ikke flaten, og står.
+- Paneler (`PANELS` i `ui/src/layout.ts`): CAS, Verktøy (`tools`), Verditabell,
   Regneark, Grafikk, Grafikk 2, 3D, Sannsynlighet, Kalkulator, Forklaring (`protocol`) og Python.
 - **Python-delappen** (`python`, sist i delapp-raden) er en Python-editor med Pyodide i en Web
   Worker, lagret i dokumentet (`python/` i `.skcas`) og med «Send til grafikk» som lager punktlister

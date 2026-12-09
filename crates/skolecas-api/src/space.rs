@@ -125,10 +125,17 @@ impl Session {
         }
         let round = rounding(units_per_px);
         self.continue_gesture(gesture.map(|g| (id, g)));
-        self.construction.drag_point3(ObjectId(id), [round(x), round(y), round(z)]).is_ok()
+        let moved =
+            self.construction.drag_point3(ObjectId(id), [round(x), round(y), round(z)]).is_ok();
+        // Raden som viser punktet, får de nye koordinatene.
+        if moved {
+            self.follow_points();
+        }
+        moved
     }
 
-    /// Et klikk i 3D-visningen med et verktøy valgt.
+    /// Et klikk i 3D-visningen med et verktøy valgt. 3D har CAS-loggen ved siden av, så det
+    /// verktøyet lager, blir en rad, som i planet.
     pub fn space_tool_click(&mut self, click: &SpaceToolClick) -> ToolResult {
         self.end_gesture();
         let valid = click.units_per_px.is_finite()
@@ -138,29 +145,36 @@ impl Session {
             self.active.clear();
             return self.tool_result(Ok(ToolOutcome::Ignored));
         };
+        let decimals = pixel_decimals(click.units_per_px);
+        self.cas_tool = Some(decimals);
         let round = rounding(click.units_per_px);
-        let outcome = self.active.resume_space(tool).click(
-            &mut self.construction,
-            SpaceClick {
-                target: click.object.map(ObjectId),
-                ground: click.ground.map(|g| g.map(&round)),
-                tolerance: CLOSE_PX * click.units_per_px,
-            },
-        );
-        self.tool_result(outcome)
+        self.as_cas_row(decimals, false, |s| {
+            let outcome = s.active.resume_space(tool).click(
+                &mut s.construction,
+                SpaceClick {
+                    target: click.object.map(ObjectId),
+                    ground: click.ground.map(|g| g.map(&round)),
+                    tolerance: CLOSE_PX * click.units_per_px,
+                },
+            );
+            s.tool_result(outcome)
+        })
     }
 
     /// Tallet et 3D-verktøy venter på. `None` når ingen av dem venter.
     pub(crate) fn space_tool_value(&mut self, text: &str) -> Option<ToolResult> {
         self.active.space().filter(|t| t.awaiting_value())?;
         self.end_gesture();
-        let parsed = self.construction.parse(text);
-        let session = self.active.space_mut()?;
-        let outcome = match parsed {
-            Ok(expr) => session.provide_value(&mut self.construction, expr),
-            Err(e) => Err(skolecas_geo::GeoError::InvalidExpression(e.message)),
-        };
-        Some(self.tool_result(outcome))
+        let decimals = self.cas_tool.unwrap_or(2);
+        Some(self.as_cas_row(decimals, false, |s| {
+            let parsed = s.construction.parse(text);
+            let outcome = match (s.active.space_mut(), parsed) {
+                (Some(session), Ok(expr)) => session.provide_value(&mut s.construction, expr),
+                (None, _) => Err(skolecas_geo::GeoError::NoPendingValue),
+                (_, Err(e)) => Err(skolecas_geo::GeoError::InvalidExpression(e.message)),
+            };
+            s.tool_result(outcome)
+        }))
     }
 }
 

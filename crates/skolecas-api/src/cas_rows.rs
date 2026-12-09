@@ -1751,8 +1751,10 @@ pub(crate) fn rename_rows(c: &Construction, rows: &mut [Row], id: ObjectId, old:
     changed
 }
 
+/// Et fritt punkt i planet eller i rommet (`(1, 2, 3)`, laget med punktverktøyet i 3D).
 fn is_free_point(c: &Construction, id: ObjectId) -> bool {
     c.get(id).is_some_and(|o| matches!(o.definition, Built::FreePoint { .. }))
+        || c.is_free_point3(id)
 }
 
 /// De frie punktene objektet er laget av.
@@ -1869,7 +1871,7 @@ pub(crate) fn adopt(
     let mut kept = Vec::new();
     for &id in created {
         let Some(object) = c.get(id) else { continue };
-        let free = matches!(object.definition, Built::FreePoint { .. });
+        let free = is_free_point(c, id);
         let key = (object.kind, format!("{:?}", object.value));
         // Sidene verktøyet tegnet, er de teksten lager; teksten ser dem som tegnet fra før.
         if free || id == main || side_of(c, id) == Some(main) {
@@ -1902,6 +1904,12 @@ pub(crate) fn follow_points(c: &Construction, rows: &mut [Row]) -> bool {
         let name = object.name.as_str();
         let now = match object.definition {
             Built::FreePoint { x, y } => vec![x, y],
+            _ if c.is_free_point3(object.id) => match &object.value {
+                skolecas_geo::GeoValue::Space(skolecas_geo::SpaceValue::Point(p)) => {
+                    vec![p.x, p.y, p.z]
+                }
+                _ => continue,
+            },
             _ if object.slider.is_some() => match object.value.as_number() {
                 Some(v) => vec![v],
                 None => continue,

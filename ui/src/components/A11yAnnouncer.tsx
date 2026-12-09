@@ -12,7 +12,6 @@ export default function A11yAnnouncer() {
 
 /** Feltene brukeren oftest vil til, i den rekkefølgen de foretrekkes. */
 const TARGETS = [
-  ".panel-algebra .inntasting input",
   ".panel-cas .inntasting input",
   ".panel-calculator input[type=text]",
   ".sheet-formula",
