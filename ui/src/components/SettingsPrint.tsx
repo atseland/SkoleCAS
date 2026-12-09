@@ -100,6 +100,10 @@ export default function SettingsPrint(props: { onClose: () => void }) {
                   <Show when={row.fromFigure}>
                     {(figure) => <Note class="cas-figure" note={figure()} />}
                   </Show>
+                  {/* Punktene raden laget uten egen rad, som under raden på skjermen. */}
+                  <Show when={row.newPoints}>
+                    {(points) => <Note class="cas-new-points" note={points()} />}
+                  </Show>
                   <Show when={row.note}>{(note) => <Note note={note()} />}</Show>
                 </li>
               )}
