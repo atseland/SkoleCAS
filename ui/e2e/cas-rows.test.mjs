@@ -1,0 +1,135 @@
+// Radfunksjonene i CAS-flaten (spor 1R): det eleven kunne gjøre med et objekt i Utforsk, gjøres fra
+// raden som eier objektet: glider, egenskaper, nytt navn, dupliser, analyse og verditabell.
+import assert from "node:assert/strict";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
+import { start } from "./harness.mjs";
+
+let t;
+
+describe("CAS-radene eier objektene sine", () => {
+  before(async () => (t = await start()), { timeout: 600_000 });
+  after(() => t?.stop());
+  beforeEach(() => t.reset());
+  afterEach(async () => {
+    await t.idle();
+    assert.deepEqual(t.errors, [], "feil i konsollen");
+  });
+
+  const outputs = async () => (await t.casRows()).map((r) => r.output?.text);
+  const expect = (wanted, what) =>
+    t.until(async () => JSON.stringify(await outputs()) === JSON.stringify(wanted), what);
+  const functions = async () => (await t.objects()).filter((o) => o.kind === "function").map((o) => o.name);
+
+  it("viser glideren under raden som definerer den, og glideren styrer objektet", async () => {
+    const row = await t.casType("a := 2");
+    // Uten objekt i grafikken er det ingen glider.
+    assert.equal(await t.casLine(row).getByRole("slider").count(), 0);
+    await t.casShow(row);
+    const slider = t.casLine(row).getByRole("slider", { name: "Glider a" });
+    await slider.waitFor();
+    // Glideren gir raden én lav linje (32 px) i tillegg til inntasting og svar.
+    const box = await t.casLine(row).boundingBox();
+    assert.ok(box.height <= 110, `raden med glider er ${box.height} px høy`);
+    await slider.fill("3");
+    await t.until(async () => (await t.named("a")).text === "a = 3", "objektet følger glideren");
+  });
+
+  it(
+    "regner radene som bruker glideren på nytt når den dras",
+    { todo: "set_slider oppdaterer ikke CAS-radene (motoren, meldt til 0M)" },
+    async () => {
+      const row = await t.casType("a := 2");
+      await t.casShow(row);
+      const slider = t.casLine(row).getByRole("slider", { name: "Glider a" });
+      await slider.waitFor();
+      await t.casType("a^2");
+      await expect(["a = 2", "4"], "før glideren dras");
+      await slider.fill("3");
+      await expect(["a = 3", "9"], "etter glideren");
+    },
+  );
+
+  it("åpner egenskapene til objektet fra raden og endrer strektykkelsen", async () => {
+    const row = await t.casType("f(x) = x^2");
+    await t.until(async () => (await t.casRows())[row - 1]?.shown, "funksjonen vises");
+    // Rader uten objekt har ingen egenskaper.
+    const plain = await t.casType("1 + 1");
+    assert.equal(await t.casLine(plain).getByRole("button", { name: /^Egenskaper/ }).count(), 0);
+    const box = await t.casProperties(row);
+    assert.match(await box.getAttribute("aria-label"), /^Egenskaper for f/);
+    await box.getByRole("tab", { name: "Utseende" }).click();
+    const width = box.getByRole("slider", { name: "Strektykkelse" });
+    await width.fill("6");
+    await box.getByRole("button", { name: "Ferdig", exact: true }).click();
+    await box.waitFor({ state: "detached" });
+    await t.until(async () => (await t.named("f")).lineWidth === 6, "strektykkelsen");
+  });
+
+  it("gir objektet nytt navn og dupliserer det fra radens meny", async () => {
+    const row = await t.casType("f(x) = x^2");
+    await t.until(async () => (await t.casRows())[row - 1]?.shown, "funksjonen vises");
+    await t.casMenuItem(row, "Dupliser");
+    await t.until(async () => (await functions()).length === 2, "kopien");
+    await t.casMenuItem(row, "Gi nytt navn …");
+    const dialog = t.page.getByRole("dialog", { name: "Gi f nytt navn" });
+    await dialog.getByRole("textbox", { name: "Nytt navn" }).fill("p");
+    await dialog.getByRole("button", { name: "Gi nytt navn", exact: true }).click();
+    await t.closed(dialog);
+    await t.until(async () => (await functions()).includes("p"), "det nye navnet");
+  });
+
+  it("finner topp- og bunnpunkt fra radens meny", async () => {
+    const row = await t.casType("f(x) = x^2 - 2x");
+    await t.until(async () => (await t.casRows())[row - 1]?.shown, "funksjonen vises");
+    await t.casAnalyse(row, "Topp- og bunnpunkt");
+    await t.until(
+      async () => (await t.objects()).some((o) => o.kind === "point" && o.extremum === "min"),
+      "bunnpunktet",
+    );
+    // Regnevalgene står fortsatt i menyen på en funksjonsrad.
+    const menu = await t.casMenu(row);
+    await menu.getByRole("menuitem", { name: "Deriver", exact: true }).waitFor();
+    await t.page.keyboard.press("Escape");
+  });
+
+  it("sier fra når søket bare var numerisk i et intervall", async () => {
+    const row = await t.casType("g(x) = sin(x) + x/1000");
+    await t.until(async () => (await t.casRows())[row - 1]?.shown, "funksjonen vises");
+    await t.casAnalyse(row, "Nullpunkter");
+    await t.page.getByText(/Søkte numerisk fra x = -?[\d.]+ til x = [\d.]+/).waitFor();
+  });
+
+  it("viser verditabellen under funksjonsraden og lukker den igjen", async () => {
+    await t.casType("f(x) = 2x + 1");
+    const line = await t.casView("Verditabell");
+    const table = line.getByRole("table", { name: "Verditabell" });
+    await table.waitFor();
+    assert.equal(await table.getByRole("columnheader").nth(1).textContent(), "f(x)");
+    // Bare funksjonen i raden, uten valg av funksjoner.
+    assert.equal(await line.getByRole("checkbox").count(), 0);
+    await line.getByRole("button", { name: "Lukk verditabellen for f" }).click();
+    await table.waitFor({ state: "detached" });
+  });
+
+  it("en figurrad har egenskaper og en meny med bare objektvalgene", async () => {
+    const row = await t.casConstruct("Sirkel", [0, 0], [2, 0]);
+    await t.until(async () => (await t.casRows())[row - 1]?.shown, "sirkelen vises");
+    await t.casLine(row).getByRole("button", { name: `Egenskaper for rad ${row}` }).waitFor();
+    const menu = await t.casMenu(row);
+    const items = await menu.getByRole("menuitem").allTextContents();
+    assert.ok(items.includes("Egenskaper …"), items.join(", "));
+    assert.ok(!items.includes("Eksakt =") && !items.includes("Deriver"), items.join(", "));
+    // Under raden står bare «Flere»; Løs og Faktoriser gir ikke mening for en sirkel.
+    const steps = t.page.getByRole("group", { name: `Neste steg for rad ${row}`, exact: true });
+    assert.deepEqual(await steps.getByRole("button").allTextContents(), ["Flere"]);
+    await t.page.keyboard.press("Escape");
+  });
+
+  it("CAS-hjelperne finner raden etter inntastingen", async () => {
+    await t.casType("f(x) = x^2");
+    const line = await t.casRowFor("f(x) = x^2");
+    await line.getByRole("button", { name: "Egenskaper for rad 1" }).waitFor();
+    const box = await t.casProperties("f(x) = x^2");
+    await box.getByRole("button", { name: "Ferdig", exact: true }).click();
+  });
+});

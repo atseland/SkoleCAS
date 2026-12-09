@@ -234,7 +234,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
           </Show>
           <CasRowBelow ctx={ctx} row={row} slot={slot} />
           <Show when={current() === row && slot().status === "ok"}>
-            <NextSteps ctx={ctx} row={row} saved />
+            <NextSteps ctx={ctx} row={row} saved figure={slot().figure} />
           </Show>
         </Show>
       </div>

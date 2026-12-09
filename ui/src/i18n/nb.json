@@ -1178,6 +1178,8 @@
   "cas.next.solve": "Løs = 0",
   "cas.more": "Flere",
   "cas.flip": "Bytt mellom eksakt og desimal (rad {row})",
+  "cas.properties": "Egenskaper for rad {row}",
+  "cas.table.close": "Lukk verditabellen for {name}",
   "props.tab.look": "Utseende",
   "props.immediate": "Endringer vises med en gang.",
   "props.done": "Ferdig",

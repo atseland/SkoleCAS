@@ -30,13 +30,15 @@ const FIELDS: { key: "start" | "end" | "step"; label: Key }[] = [
   { key: "step", label: "table.step" },
 ];
 
-function Values() {
+/** Funksjonsverdiene. Med `only` vises bare den funksjonen, uten valg av funksjoner (CAS-raden). */
+function Values(props: { only?: number }) {
   // `undefined` til de er hentet, så den tomme tilstanden ikke blinker.
   // Lik liste regnes som uendret, så verdiene ikke hentes to ganger per endring.
   const [loaded, setFunctions] = createSignal<FunctionColumn[] | undefined>(undefined, {
     equals: (a, b) => JSON.stringify(a) === JSON.stringify(b),
   });
-  const functions = () => loaded() ?? [];
+  const functions = () =>
+    (loaded() ?? []).filter((f) => props.only === undefined || f.id === props.only);
   const [table, setTable] = createSignal<Table>();
   const [problem, setProblem] = createWording();
 
@@ -50,7 +52,7 @@ function Values() {
     revision();
     const ids = functions()
       .map((f) => f.id)
-      .filter((id) => !leftOut().has(id));
+      .filter((id) => props.only !== undefined || !leftOut().has(id));
     const { start, end, step } = tableInterval();
     const current = ask();
     tableApi
@@ -95,6 +97,7 @@ function Values() {
         </Show>
       }
     >
+      <Show when={props.only === undefined}>
         <fieldset class="table-functions">
           <legend class="visually-hidden">{t("table.functions")}</legend>
           <For each={functions()}>
@@ -113,6 +116,7 @@ function Values() {
             )}
           </For>
         </fieldset>
+      </Show>
         <div class="table-interval">
           <For each={FIELDS}>
             {(field) => (
@@ -330,6 +334,15 @@ function Points() {
         </table>
       </div>
     </>
+  );
+}
+
+/** Verditabellen for én funksjon, under CAS-raden som eier den. Intervallet deles med panelet. */
+export function FunctionTable(props: { id: number }) {
+  return (
+    <div class="table-panel cas-table">
+      <Values only={props.id} />
+    </div>
   );
 }
 
