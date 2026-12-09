@@ -304,6 +304,42 @@ fn graphics_settings_shape_the_grid() {
 }
 
 #[test]
+fn axis_names_follow_the_settings_and_are_saved_with_the_file() {
+    let names = |s: &Session| -> Vec<(crate::dto::AxisId, String)> {
+        s.draw_list("graphics", &viewport())
+            .items
+            .into_iter()
+            .filter_map(|i| match i {
+                DrawItem::Text { axis: Some(axis), text, .. } => Some((axis, text)),
+                _ => None,
+            })
+            .collect()
+    };
+    let mut s = session();
+    let x = crate::dto::AxisId::X;
+    let y = crate::dto::AxisId::Y;
+    assert_eq!(names(&s), [(x, "x".to_owned()), (y, "y".to_owned())]);
+    change(&mut s, |c| c.graphics.x_label = "tid (s)".into());
+    assert_eq!(names(&s), [(x, "tid (s)".to_owned()), (y, "y".to_owned())]);
+    assert!(s.dirty());
+    // Navnet hører til visningen: den andre grafikken har sine egne.
+    assert_eq!(
+        s.draw_list("graphics2", &viewport())
+            .items
+            .iter()
+            .filter(|i| {
+                matches!(i, DrawItem::Text { axis: Some(_), text, .. } if text == "tid (s)")
+            })
+            .count(),
+        0
+    );
+    assert_eq!(names(&reload(&s)), names(&s));
+    // Tomt navn gir standardnavnet igjen.
+    change(&mut s, |c| c.graphics.x_label.clear());
+    assert_eq!(names(&s)[0], (x, "x".to_owned()));
+}
+
+#[test]
 fn the_view_is_stored_with_the_document() {
     let mut s = session();
     let view = s.view_state();

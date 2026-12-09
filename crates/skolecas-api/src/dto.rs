@@ -35,6 +35,14 @@ pub struct Style {
     pub point_size: f32,
 }
 
+/// Hvilken akse et aksenavn hører til.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AxisId {
+    X,
+    Y,
+}
+
 /// Ett primitivt tegneelement i verdenskoordinater.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
@@ -53,8 +61,15 @@ pub enum DrawItem {
         /// Kan punktet dras med pekeren?
         draggable: bool,
     },
-    /// `pos` er venstre ende av grunnlinjen.
-    Text { pos: [f64; 2], text: String, style: Style },
+    /// `pos` er venstre ende av grunnlinjen. `axis` er satt for navnet på en akse; grensesnittet
+    /// tegner det som en boks eleven kan redigere (eksporter tegner det som vanlig tekst).
+    Text {
+        pos: [f64; 2],
+        text: String,
+        style: Style,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        axis: Option<AxisId>,
+    },
     /// Lukket flate; fylles med `style.fill_opacity`.
     Polygon { points: Vec<[f64; 2]>, style: Style, object: Option<u64> },
     /// `radius` er i verdensenheter.

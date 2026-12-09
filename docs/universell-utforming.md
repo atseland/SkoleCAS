@@ -87,6 +87,7 @@ en glider eller rotasjon i 3D, går den i hopp, ett i sekundet. Zoom skjer allti
 | CAS | Pil opp/ned | Mellom radene |
 | Konstruksjonsforklaring (tabellen) | Pil opp/ned, Home, End | Forrige / neste steg, start, slutt |
 | Kalkulator | Pil opp/ned | Tidligere regnestykker |
+| Aksenavn i 2D-grafikken | Tab, Enter, Escape | Boksen nås med Tab; Enter redigerer og lagrer, Escape avbryter |
 | Regneark | Piltaster, Home, End, Page Up/Down (Skift merker) | Flytt i rutenettet |
 | Regneark | F2 / Enter / Tab | Rediger / ned / til høyre |
 | Regneark | Alt + piltast venstre/høyre | Kolonnebredde |

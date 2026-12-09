@@ -86,7 +86,10 @@ sier):
   funksjonsform (`Maks(x^2, x, 0, 2)`) avvises av `looks_like_function_form` (docs/inntasting.md).
   `Lengde` er bare geometrisk lengde.
 - `DrawList` – liste av primitiver (`DrawItem`: polylinje, punkt, tekst, polygon, sirkel, markør,
-  tekstboks) i verdenskoordinater med stil; frontend transformerer til skjerm.
+  tekstboks) i verdenskoordinater med stil; frontend transformerer til skjerm. Aksenavnene er
+  `DrawItem::Text` med feltet `axis`; lerretet hopper over dem, og UI tegner dem som redigerbare
+  bokser (`ui/src/components/AxisNames.tsx`). Eksport (SVG, PNG, GIF) tegner dem som vanlig tekst.
+  Tomt aksenavn i `GraphicsView` betyr standardnavnet x eller y.
 
 Delansvar i `Session` og `Host` som har egne invarianter, ligger bak egne typer med private felt:
 klikkverktøyet som er i bruk (`session/active.rs`: høyst ett, og alle valg i planet går gjennom

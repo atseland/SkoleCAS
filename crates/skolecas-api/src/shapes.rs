@@ -168,7 +168,7 @@ pub(crate) trait Surface {
             DrawItem::Marker { pos, shape, style, label, object, .. } => {
                 self.point(*shape, *pos, style, label.as_deref(), *object);
             }
-            DrawItem::Text { pos, text, style }
+            DrawItem::Text { pos, text, style, .. }
             | DrawItem::TextBox { pos, plain: text, style, .. } => {
                 let at = pixel(self.viewport(), *pos);
                 self.text(at, text, f64::from(style.point_size), &style.color);

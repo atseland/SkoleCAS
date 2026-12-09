@@ -357,7 +357,7 @@ mod tests {
                     style: style.clone(),
                     object: None,
                 },
-                DrawItem::Text { pos: [-1.0, 0.7], text: "Æ π".to_owned(), style },
+                DrawItem::Text { pos: [-1.0, 0.7], text: "Æ π".to_owned(), style, axis: None },
             ],
         };
         let image = Rasterizer::new().render(&list, &vp, 2.0).expect("bilde");

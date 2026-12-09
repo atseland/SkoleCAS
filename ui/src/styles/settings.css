@@ -101,6 +101,54 @@ dialog:has(.wide-form) {
   transform: translateY(-75%);
 }
 
+/* Aksenavnene: boksene ligger over lerretet og tar bare imot pekeren når «Flytt» er valgt, så de
+   andre verktøyene kan klikke gjennom. Tastaturet når dem alltid. */
+.axis-names {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.axis-name {
+  position: absolute;
+  display: flex;
+}
+
+.axis-name button,
+.axis-name input {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--axis-label);
+  font: 12px/1 var(--font-mono);
+  text-align: center;
+}
+
+.axis-name button {
+  pointer-events: none;
+}
+
+.axis-names.clickable .axis-name button {
+  pointer-events: auto;
+  cursor: text;
+}
+
+.axis-names.clickable .axis-name button:hover {
+  border-color: var(--primar);
+  color: var(--blekk);
+}
+
+.axis-name input {
+  pointer-events: auto;
+  border-color: var(--primar);
+  color: var(--blekk);
+  text-align: left;
+}
+
 .print-view {
   position: fixed;
   inset: 0;
