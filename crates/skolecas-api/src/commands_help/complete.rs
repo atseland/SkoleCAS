@@ -407,7 +407,8 @@ fn suggestions(
     }
 
     for entry in registry::ENTRIES {
-        if entry.contexts() & field.bit() == 0 {
+        let forms = entry.forms_in(field);
+        if forms.is_empty() {
             continue;
         }
         let preferred = entry.preferred(context.language);
@@ -434,8 +435,7 @@ fn suggestions(
         };
         let home = if at_home(entry, field) { 3 } else { 0 };
         let total = points + home + recency(context, entry.name());
-        let forms = entry.forms.iter().filter(|f| f.contexts & field.bit() != 0);
-        for (i, form) in forms.enumerate() {
+        for (i, form) in forms.into_iter().enumerate() {
             let (insert, placeholders, caret) =
                 insertion(name, form, entry.kind, called, context.language);
             let label = signature(name, form, entry.kind, context.language).0;
@@ -567,7 +567,7 @@ fn open_brackets(text: &str, at: usize) -> Vec<Open> {
 
 /// Oppføringene navnet kan stå for i feltet.
 fn called_entries(name: &str, field: Field) -> Vec<&'static Entry> {
-    let in_field = |e: &&Entry| e.contexts() & field.bit() != 0;
+    let in_field = |e: &&Entry| !e.forms_in(field).is_empty();
     find(name).into_iter().filter(in_field).collect()
 }
 
@@ -626,8 +626,8 @@ fn hint(
     let (name, active, entries) = found?;
     let forms: Vec<(&Entry, &Form)> = entries
         .iter()
-        .flat_map(|e| e.forms.iter().map(move |f| (*e, f)))
-        .filter(|(_, f)| f.contexts & context.field.bit() != 0 && !f.params.is_empty())
+        .flat_map(|e| e.forms_in(context.field).into_iter().map(move |f| (*e, f)))
+        .filter(|(_, f)| !f.params.is_empty())
         .collect();
     // Den første formen med plass til argumentet; ellers den lengste.
     let fits = |f: &Form| f.variadic() || f.named().len() > active;

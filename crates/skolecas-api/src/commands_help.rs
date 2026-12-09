@@ -195,8 +195,21 @@ impl Entry {
         if text.is_empty() { self.text[0] } else { text }
     }
 
+    #[cfg(test)]
     fn contexts(&self) -> u8 {
         self.forms.iter().fold(0, |mask, f| mask | f.contexts)
+    }
+
+    /// Skrivemåtene som foreslås og forklares i `field`. CAS-feltet er den eneste inntastingen i
+    /// planet etter at Utforsk er fjernet (docs/en-flate.md), så en kommando uten egen CAS-form
+    /// (`Sirkel`, `Midtpunkt`) foreslås der med formene fra algebrafeltet. Har kommandoen en
+    /// CAS-form, gjelder bare den, som før.
+    fn forms_in(&self, field: Field) -> Vec<&Form> {
+        let own: Vec<&Form> = self.forms.iter().filter(|f| f.contexts & field.bit() != 0).collect();
+        if !own.is_empty() || field != Field::Cas {
+            return own;
+        }
+        self.forms.iter().filter(|f| f.contexts & ALGEBRA != 0).collect()
     }
 
     fn all_names(&self) -> impl Iterator<Item = &'static str> {

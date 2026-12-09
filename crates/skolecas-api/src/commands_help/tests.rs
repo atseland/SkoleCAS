@@ -388,7 +388,11 @@ fn names_defined_in_cas_rows_are_suggested_there() {
 #[test]
 fn context_decides_what_is_offered() {
     let s = session();
-    assert!(at_end(&s, "Midt", &context(Field::Cas)).suggestions.is_empty());
+    // CAS-feltet er den eneste inntastingen i planet (Utforsk er fjernet): geometrikommandoer
+    // foreslås og forklares der med formene fra algebrafeltet (E2).
+    let cas = context(Field::Cas);
+    assert_eq!(at_end(&s, "Midt", &cas).suggestions[0].id, "Midtpunkt");
+    assert!(at_end(&s, "Sirkel(", &cas).signature.is_some());
     assert!(at_end(&s, "AntallH", &context(Field::Algebra)).suggestions.is_empty());
     // Regnearket gir forslag bare i formler.
     assert!(at_end(&s, "Snit", &context(Field::Sheet)).suggestions.is_empty());
