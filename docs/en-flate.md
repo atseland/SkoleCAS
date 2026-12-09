@@ -50,7 +50,24 @@ Fra to målinger mot motoren 2026-12-09 (grenene `t3/spike-cas-planverktoy-adopt
 Spikene er nå regresjonstester: `cas_input_parity.rs` (CAS mot Utforsk) og `cas_all_tools.rs`
 (hvert verktøy gir én rad som leses inn igjen til det samme og slettes med alt den laget).
 
-### Fra 0M (agentens forslag, ikke vedtatt)
+### Valg etter bølge 0 og 1
+
+Brukerens valg 2026-12-09:
+- **Glidere ved Enter (Å4):** lages ikke automatisk. Raden spør eleven med «Lag glidere», fordi
+  automatiske glidere gjør `Løs(f(1) = 3, f(2) = 9; a, b)` umulig. Erstatter «Vis ved Enter» for
+  glidere over.
+- **Glider-raden** får være høyere enn 75 px (106 px), så glideren kan dras presist.
+
+Orkestratorens valg:
+- **Mangekanter:** `Mangekant` og `RegulærMangekant` lager selv sider og hjørner, både skrevet og
+  med verktøy, og raden eier dem (0R, R5).
+- **`Nullpunkt`, `Ekstremalpunkt`, `Skjæring`, `Tangent` i CAS:** svaret står, og raden tegner også
+  punktene eller linjen (0R, R6).
+- **Spor M etter 0R:** kjeglesnitt i generell form/standardform (M1), merke flere objekter med
+  Ctrl/Cmd-klikk (M2), Derivert/Integral i radens Analyser-meny (N2), Ctrl+D og F2 på valgt rad
+  (N3). Eksempelknappene i tom Utforsk (N4) tas ikke med.
+
+### Fra 0M (agentens forslag; Å4 og mangekanter er avgjort over)
 - **Å4 venter på et valg.** En glider radene regner med, gjør parametere til tall:
   `f(x) := a x^2 + b` og så `Løs(f(1) = 3, f(2) = 9; a, b)` feiler. En glider laget ved Enter kan
   ikke skilles fra en eleven laget uten et nytt felt i filen. Til valget er tatt, står en rad med
