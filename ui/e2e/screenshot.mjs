@@ -10,7 +10,7 @@ const target = process.argv[2] ?? resolve(here, "../../docs/screenshots/app-fina
 const t = await start();
 try {
   await t.reset();
-  await t.app("Geometri");
+  await t.show("Verktøy");
   await t.tool("Mangekant");
   for (const [x, y] of [[-5, -2], [-1, -2], [-4, 2], [-5, -2]]) await t.click(x, y);
   await t.until(async () => (await t.objects()).length === 7, "trekanten");
@@ -18,7 +18,7 @@ try {
   for (const [x, y] of [[-5, -2], [-1, -2], [-4, 2]]) await t.click(x, y);
   await t.tool("Midtpunkt");
   const circle = (await t.until(async () => (await t.objects()).find((o) => o.kind === "circle"), "sirkelen")).name;
-  await t.app("Graf");
+  await t.show("CAS");
   await t.type(`M = Sentrum(${circle})`);
   await t.type("α = Vinkel(B, A, C)");
   await t.typeWithSliders("f(x) = k (x - 3)^2 - 2");

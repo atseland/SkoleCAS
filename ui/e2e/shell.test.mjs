@@ -30,26 +30,25 @@ describe("skallet", () => {
   }
 
   it("melder fra om en panic i motoren og arbeider videre", async () => {
-    await t.type("a = 1");
+    // I CAS blir rene tall ikke objekter, så testen bruker punkter.
+    await t.type("A = (1, 1)");
     for (const during of ["transaction", "gesture"]) {
-      await panicOnNext("eval_input", during);
-      const field = t.page.getByRole("combobox", { name: "Inntasting" });
-      await field.fill("b = 2");
-      await t.idle();
-      await field.press("Enter");
+      await panicOnNext("cas_eval", during);
+      const field = t.casField(2);
+      await t.casEnter(2, "B = (2, 2)");
       const alert = t.page.getByRole("alert").filter({ hasText: "Noe gikk galt i SkoleCAS" });
       await alert.waitFor();
       await t.idle();
       // Inntastingen står igjen, og ingenting halvferdig er blitt til.
-      assert.equal(await field.inputValue(), "b = 2");
+      assert.equal(await field.inputValue(), "B = (2, 2)");
       assert.deepEqual(
         (await t.objects()).map((o) => o.name),
-        ["a"],
+        ["A"],
       );
       await t.page.unroute("**/rpc");
       await alert.getByRole("button", { name: "Lukk" }).click();
     }
-    await t.type("c = a + 1");
+    await t.type("C = A + (1, 0)");
     assert.equal((await t.objects()).length, 2);
     assert.deepEqual(t.errors, []);
   });

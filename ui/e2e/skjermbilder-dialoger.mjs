@@ -26,7 +26,7 @@ try {
   await t.reset();
   await t.page.setViewportSize({ width: 1440, height: 900 });
   await t.emulateMedia({ colorScheme: "light" });
-  await t.app("Graf");
+  await t.show("CAS");
   await t.type("f(x) = x^2 - 2");
   await t.type("g(x) = sin(x)");
   await t.type("A = (1, 2)");
@@ -73,7 +73,7 @@ try {
 
   // Matematisk tastatur i Graf og Kalkulator.
   if (want("TastaturGraf") || want("TastaturKalkulator")) {
-    await t.app("Graf");
+    await t.show("CAS");
     await t.page.getByRole("button", { name: /Matematisk tastatur/ }).first().click();
     await shot("TastaturGraf");
     await t.page.getByRole("button", { name: /Matematisk tastatur/ }).first().click();
@@ -85,7 +85,7 @@ try {
 
   // Arkiv-menyen.
   if (want("Arkiv")) {
-    await t.app("Graf");
+    await t.show("CAS");
     await t.page.getByRole("button", { name: /^(Arkiv|File):/ }).click();
     await shot("Arkiv");
     await t.page.keyboard.press("Escape");
@@ -102,13 +102,13 @@ try {
 
   // Lag nytt verktøy og Lagre endringene.
   if (want("LagVerktoy")) {
-    await t.app("Geometri");
+    await t.show("Verktøy");
     await t.menu("Lag nytt verktøy …").catch(() => {});
     await shot("LagVerktoy");
     await t.page.keyboard.press("Escape");
   }
   if (want("LagreEndringene")) {
-    await t.app("Graf");
+    await t.show("CAS");
     await t.page.getByRole("button", { name: /Arkiv/ }).click();
     await t.page.getByRole("menuitem", { name: "Ny", exact: true }).click();
     await shot("LagreEndringene");

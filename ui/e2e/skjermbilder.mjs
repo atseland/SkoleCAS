@@ -28,7 +28,7 @@ try {
   const names = (await t.tabs().getByRole("tab").allInnerTexts()).map((s) => s.trim()).filter(Boolean);
 
   // Eksempelinnhold.
-  await t.app("Graf");
+  await t.show("CAS");
   await t.type("f(x) = x^2 - 2");
   await t.type("g(x) = sin(x)");
   if (names.includes("CAS")) {
@@ -64,7 +64,7 @@ try {
   }
   // Visning-menyen åpen over Graf.
   await t.emulateMedia({ colorScheme: "light" });
-  await t.app("Graf");
+  await t.show("CAS");
   await t.press(t.page.getByRole("button", { name: "Visning", exact: true }));
   await t.page.mouse.move(0, 0);
   await t.page.screenshot({ path: resolve(dir, "visning-lys.png") });
@@ -82,7 +82,7 @@ try {
     await shot("cas-aktiv-lys");
   }
   // Analyser-menyen og Verditabell på en funksjon i Graf.
-  await t.app("Graf");
+  await t.show("CAS");
   const row = t.page.getByRole("listitem", { name: /^Objekt f\(x\)/ });
   await row.click({ position: { x: 5, y: 5 } });
   await t.press(row.locator("[data-analyze]"));
@@ -99,7 +99,7 @@ try {
 
   // Geometri: trekant med omsirkel, aktivt verktøy, variantmeny, Alle verktøy og Steg for steg.
   await t.reset();
-  await t.app("Geometri");
+  await t.show("Verktøy");
   await t.typeAll(
     "A = (-5, -2)",
     "B = (-1, -2)",

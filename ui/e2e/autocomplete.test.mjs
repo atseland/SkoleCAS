@@ -15,7 +15,8 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
   });
 
   const combo = (name) => t.page.getByRole("combobox", { name, exact: true });
-  const input = () => combo("Inntasting");
+  /** Inntastingen nederst i CAS-loggen. */
+  const input = () => t.field();
   const list = () => t.page.getByRole("listbox", { name: "Forslag" });
   const options = () => list().getByRole("option");
   const activeParam = () => t.page.locator("[data-active-param]");
@@ -148,7 +149,6 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     await calc.press("Enter");
     await t.page.locator('.calc-row output[data-exact="4"]').waitFor();
 
-    await t.app("Graf");
     await t.show("Regneark");
     const formula = combo("Formellinje");
     await formula.click();

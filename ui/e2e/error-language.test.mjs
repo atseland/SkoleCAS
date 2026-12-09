@@ -6,8 +6,6 @@ import { start } from "./harness.mjs";
 
 let t;
 
-const NAMES = { nb: "Inntasting", nn: "Inntasting", en: "Input" };
-
 describe("Feil på valgt språk", () => {
   before(async () => (t = await start()), { timeout: 600_000 });
   after(() => t?.stop());
@@ -18,19 +16,19 @@ describe("Feil på valgt språk", () => {
 
   /** Skriv noe motoren avviser, og vent på forklaringen. */
   async function refused(text) {
-    const field = t.page.getByRole("combobox", { name: NAMES.nb });
+    const field = t.field();
     await t.idle();
     await field.fill(text);
     await t.idle();
     await field.press("Enter");
-    await t.page.locator("#algebra-error p").waitFor();
+    await t.inputError().locator("p").first().waitFor();
   }
 
   /** Forklaringen på hvert språk, uten å skrive noe på nytt. */
   async function inEveryLanguage(expected) {
     for (const [id, text] of Object.entries(expected)) {
       await language(id);
-      await t.page.locator("#algebra-error p").getByText(text, { exact: true }).waitFor();
+      await t.inputError().locator("p").getByText(text, { exact: true }).waitFor();
     }
   }
 
@@ -65,7 +63,7 @@ describe("Feil på valgt språk", () => {
   it("viser plassholderne i autoforslagene på grensesnittets språk", async () => {
     await language("en");
     await t.idle();
-    await t.page.getByRole("combobox", { name: NAMES.en }).pressSequentially("Solv");
+    await t.field().pressSequentially("Solv");
     const first = t.page.getByRole("listbox").getByRole("option").first();
     await first.waitFor();
     assert.match(await first.textContent(), /Solve\( <Equation>; <Variable> \)/);

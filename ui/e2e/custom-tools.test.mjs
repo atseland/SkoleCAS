@@ -109,7 +109,7 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
 
   it("lager et verktøy, bruker det på nye punkter og som kommando", { skip: CUSTOM_TOOLS_SKIP }, async () => {
     await createTool({ audit: true });
-    await t.app("Geometri");
+    await t.show("Verktøy");
     await t.tool("MinNormal");
     const before = (await t.objects()).length;
     await t.click(-3, -2);
@@ -123,10 +123,10 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
     await standsAt(made.name, 0);
 
     // Som kommando, med autoforslag og parameterhint.
-    await t.app("Graf");
+    await t.show("CAS");
     await t.type("C = (-4, 1)");
     await t.type("D = (-2, 1)");
-    const field = t.page.getByRole("combobox", { name: "Inntasting" });
+    const field = t.field();
     await field.fill("");
     await field.pressSequentially("MinNo");
     await t.page.getByRole("option", { name: /MinNormal\(A, B\)/ }).waitFor();
@@ -149,7 +149,7 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
     assert.equal((await t.rpc("customtool_list")).document.length, 0);
     await t.rpc("open", {});
     await t.reload();
-    await t.page.getByRole("combobox", { name: "Inntasting" }).waitFor();
+    await t.field().waitFor();
     assert.equal((await t.rpc("customtool_list")).document[0].signature, "MinNormal(A, B)");
     await t.type("C = (2, 2)");
     await t.type("k = MinNormal(A, C)");
@@ -187,7 +187,7 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
   it("gir verktøyet objekter fra objektlisten med tastaturet", { skip: CUSTOM_TOOLS_SKIP }, async () => {
     await createTool();
     await t.type("C = (4, 2)");
-    await t.app("Geometri");
+    await t.show("Verktøy");
     await t.tool("MinNormal");
     await t.canvas().focus();
     await t.page.keyboard.press("Enter");

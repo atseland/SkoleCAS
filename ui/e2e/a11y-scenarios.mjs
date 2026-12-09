@@ -105,7 +105,7 @@ export async function seed(lines = SEED) {
 
 async function reload() {
   await t.reload();
-  await t.page.getByRole("combobox", { name: "Inntasting" }).waitFor();
+  await t.field().waitFor();
 }
 
 /** En tast sendes først når grensesnittet er ledig; ellers kan den treffe det forrige bildet. */
@@ -132,7 +132,7 @@ export const SCENARIOS = {
     await seed();
     await t.page.locator("[data-row]").nth(2).focus();
     await check(name);
-    const field = t.page.getByRole("combobox", { name: "Inntasting" });
+    const field = t.field();
     await field.fill("h(x) = Q(x)");
     await submit(field);
     await t.page.getByRole("alert").first().waitFor();
@@ -140,7 +140,7 @@ export const SCENARIOS = {
   },
   Geometri: async (name) => {
     await seed();
-    await t.app("Geometri");
+    await t.show("Verktøy");
     await t.tool("Linjestykke");
     await check(name);
   },
@@ -214,7 +214,7 @@ export const SCENARIOS = {
     await check(name);
   },
   Verktøypanel: async (name) => {
-    await t.app("Geometri");
+    await t.show("Verktøy");
     await check(name);
   },
   "Meny, forslag og fullføring": async (name) => {
@@ -226,7 +226,7 @@ export const SCENARIOS = {
     await t.page.getByRole("button", { name: /^Meny for/ }).first().click();
     await check(`${name}: radmeny`);
     await t.page.keyboard.press("Escape");
-    const field = t.page.getByRole("combobox", { name: "Inntasting" });
+    const field = t.field();
     await field.pressSequentially("Sk");
     await t.page.getByRole("listbox").waitFor();
     await check(`${name}: fullføring`);
@@ -332,7 +332,7 @@ export const SCENARIOS = {
     await check(`${name}: ugyldig parameter, tabell`);
   },
   "Dialog verktøyverdi": async (name) => {
-    await t.app("Geometri");
+    await t.show("Verktøy");
     await t.tool("Sirkel med radius");
     await t.click(1, 1);
     await t.page.getByRole("dialog").waitFor();

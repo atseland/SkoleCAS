@@ -24,7 +24,7 @@ describe("Layout og navigasjon", () => {
     await t.press(t.page.getByRole("button", { name: /^Arkiv:/ }));
     await t.press(t.page.getByRole("menuitem", { name: item, exact: true }));
   };
-  const input = () => t.page.getByRole("combobox", { name: "Inntasting" });
+  const input = () => t.field();
   const keyboard = () => t.page.getByRole("region", { name: "Matematisk tastatur" });
 
   /** Det som ligger oppå hverandre, stikker utenfor eller ikke kan treffes i topplinjen. */
@@ -107,7 +107,7 @@ describe("Layout og navigasjon", () => {
   it("viser hjelpepillen for valgt verktøy i grafikkfeltet", async () => {
     for (const [width, height] of [[800, 600], [1280, 800]]) {
       await size(width, height);
-      await t.app("Geometri");
+      await t.show("Verktøy");
       // Området for opplesing står klart før verktøyet velges.
       const region = t.page.locator(".graphics .tool-guide [role=status]");
       assert.equal(await region.innerText(), "");
@@ -136,7 +136,7 @@ describe("Layout og navigasjon", () => {
 
   it("sier i hjelpepillen hva som er valgt og hva som er neste steg", async () => {
     await size(1280, 800);
-    await t.app("Geometri");
+    await t.show("Verktøy");
     await t.tool("Punkt");
     await t.click(0, 0);
     await t.click(3, 2);
@@ -191,7 +191,7 @@ describe("Layout og navigasjon", () => {
     const guide = t.page.locator(".graphics .tool-guide");
     const surface = () => t.canvas().boundingBox();
     await size(800, 600);
-    await t.app("Geometri");
+    await t.show("Verktøy");
     const whole = await surface();
     await t.tool("Mangekant");
     const chosen = await surface();

@@ -24,7 +24,7 @@ describe("Tall og vinkler i alle delapper", () => {
     await field.press("Enter");
     await t.idle();
   };
-  const algebra = () => t.page.getByRole("combobox", { name: "Inntasting" });
+  const algebra = () => t.field();
   const cas = (row) => t.page.getByRole("combobox", { name: `CAS-inntasting for rad ${row}` });
   const calculator = () => t.page.getByRole("combobox", { name: "Regnestykke" });
   const probability = () => t.page.getByRole("region", { name: "Sannsynlighet", exact: true });
@@ -56,7 +56,7 @@ describe("Tall og vinkler i alle delapper", () => {
     await enter(probability().getByRole("textbox", { name: "p", exact: true }), "0,3");
     await probability().getByRole("alert").getByText(HELP("0.3")).waitFor();
 
-    await t.app("Graf");
+    await t.show("CAS");
     await sheet();
     await enter(t.page.getByRole("combobox", { name: "Formellinje" }), "2,5");
     await t.page.getByText(HELP("2.5")).waitFor();

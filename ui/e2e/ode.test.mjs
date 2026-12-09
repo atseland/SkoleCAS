@@ -43,7 +43,7 @@ describe("Differensiallikninger og matriser", () => {
     assert.equal((await t.named("d")).decimalValue.text, "-2");
     await t.type("B = A^(-1)");
     assert.equal((await t.named("B")).decimalValue.text, "[[-2, 1], [1.5, -0.5]]");
-    const row = t.page.locator('[data-row][aria-label^="Objekt A "]');
+    const row = await t.casRowFor("A = [[1, 2], [3, 4]]");
     await row.locator("math").first().waitFor();
     assert.match(await row.locator("math").first().textContent(), /1/);
   });

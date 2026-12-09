@@ -232,7 +232,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     // Et bytte av appens valg i et urørt dokument må ikke stoppe lagringen av utsnittet.
     await t.chooseTheme("Mørkt");
     await t.until(async () => (await t.rpc("app_settings")).theme !== null, "appens valg");
-    await t.app("Geometri");
+    await t.show("Verktøy");
     await t.page.getByRole("button", { name: "Punkt", exact: true }).waitFor();
     const centre = async () => {
       const bounds = (await t.rpc("view_state")).graphics;
@@ -255,7 +255,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
       const at = await centre();
       return at && Math.abs(at[0]) < 1e-6 && Math.abs(at[1]) < 1e-6;
     }, "utgangsutsnittet");
-    await t.app("Graf");
+    await t.show("CAS");
 
     await t.page.keyboard.press("Control+o");
     await t.until(async () => (await t.objects()).length === 1, "åpningen");
@@ -387,7 +387,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     assert.equal((await t.objects()).length, 0);
     // Eksamen starter i CAS, også når dokumentet før lå i Graf.
     await t.tabs().getByRole("tab", { name: "CAS", exact: true, selected: true }).waitFor();
-    await t.app("Graf");
+    await t.show("CAS");
 
     // Eksisterende filer kan verken velges i menyen eller åpnes gjennom motoren.
     await t.page.getByRole("button", { name: /^Arkiv:/ }).click();
@@ -408,7 +408,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
 
     // Bare tekst kopiert inne i appen kan limes inn.
     const paste = (text) =>
-      t.page.getByRole("combobox", { name: "Inntasting" }).evaluate((field, text) => {
+      t.field().evaluate((field, text) => {
         const data = new DataTransfer();
         data.setData("text/plain", text);
         const event = new ClipboardEvent("paste", {
@@ -420,7 +420,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
         return event.defaultPrevented;
       }, text);
     assert.equal(await paste("fra et annet program"), true);
-    await t.page.getByRole("combobox", { name: "Inntasting" }).evaluate((field) => {
+    await t.field().evaluate((field) => {
       field.value = "sin(x)";
       field.focus();
       field.select();

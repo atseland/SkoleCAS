@@ -26,7 +26,7 @@ async function newFile(name, text) {
 
 /** Bytt til en annen delapp og tilbake: panelet bygges opp på nytt, filene hentes fra dokumentet. */
 async function remount() {
-  await app.app("Graf");
+  await app.show("CAS");
   await app.app("Python");
   await app.ready();
 }

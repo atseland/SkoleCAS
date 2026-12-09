@@ -104,7 +104,7 @@ function keyboardTests() {
 
   it("bruker verktøy med objekter fra listen og punkter skrevet med koordinater", async () => {
     await seed(["A = (0, 0)", "B = (2, 1)"]);
-    await t.app("Geometri");
+    await t.show("Verktøy");
     await t.tool("Linjestykke");
     await openList();
     await focusIs(/^Punkt A/, "første punkt");

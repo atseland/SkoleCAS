@@ -348,6 +348,10 @@ export async function start({ args = [] } = {}) {
 
   /** Står Utforsk framme? Den finnes bare i 3D (til 3D får CAS-panelet, bølge 3 i docs/en-flate.md). */
   const explore = async () => (await page.locator(".panel-algebra").count()) > 0;
+  /** Inntastingen nederst: i CAS-loggen, eller i Utforsk i 3D (de står aldri framme samtidig). */
+  const field = () => page.locator("#cas-ny, #panel-algebra .komponist input");
+  /** Feilen under inntastingen nederst (CAS eller Utforsk). */
+  const inputError = () => page.locator('#panel-cas .komponist [id^="cas-error-"], #algebra-error');
 
   /**
    * Skriv en inntasting og vent til den er godtatt: i Utforsk i 3D, ellers som en ny rad i
@@ -824,6 +828,8 @@ export async function start({ args = [] } = {}) {
     type,
     typeWithSliders,
     typeAll,
+    field,
+    inputError,
     casRows,
     casField,
     casLine,

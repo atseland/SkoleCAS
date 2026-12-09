@@ -86,7 +86,7 @@ describe("Lister, regresjon og vektorer", () => {
     assert.deepEqual(arrow.find((i) => i.type === "polyline").points, [[0, 0], [3, 3]]);
 
     assert.equal((await t.named("p")).boolean, false);
-    await t.rowFor("p = ErVinkelrett(u, v)").getByText("usann").first().waitFor();
+    await (await t.casRowFor("p = ErVinkelrett(u, v)")).getByText("usann").first().waitFor();
     const { id } = await t.named("p");
     const [said] = await t.rpc("a11y_describe", { ids: [id], language: "nb" });
     assert.match(said, /^Påstanden p: .* er usann$/);
@@ -119,7 +119,7 @@ describe("Lister, regresjon og vektorer", () => {
     await t.type("q = Normalfordeling(0, 1, 0)");
     assert.equal(await value("q"), "0.5");
 
-    const field = t.page.getByRole("combobox", { name: "Inntasting" });
+    const field = t.field();
     await field.fill("Normal(1, 2)");
     await field.press("Enter");
     await t.page.getByRole("alert").getByText(/Normalfordeling\(μ, σ, x\)/).waitFor();

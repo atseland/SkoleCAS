@@ -19,9 +19,9 @@ describe("Dynamisk geometri", () => {
 
   const dots = async () =>
     (await t.drawList()).filter((i) => i.type === "dots").reduce((n, i) => n + i.points.length, 0);
-  /** Slå sporet til raden `input` av eller på i egenskapene (Spor står der i CAS). */
-  const setTrace = async (input, on) => {
-    const box = await t.casProperties(input);
+  /** Slå sporet til objektet på rad `row` av eller på i egenskapene (Spor står der i CAS). */
+  const setTrace = async (row, on) => {
+    const box = await t.casProperties(row);
     const check = box.getByRole("checkbox", { name: "Spor", exact: true });
     if (on) await check.check();
     else await check.uncheck();
@@ -76,9 +76,10 @@ describe("Dynamisk geometri", () => {
   });
 
   it("samler opp sporet mens et punkt dras, og tømmer det", async () => {
-    await t.typeAll("A = (0, 0)");
-    // I CAS slås sporet på i egenskapene til raden (radmenyen har det ikke).
-    await setTrace("A = (0, 0)", true);
+    // I CAS slås sporet på i egenskapene til raden (radmenyen har det ikke). Raden får ny tekst
+    // når punktet dras, så den følges med nummeret.
+    const row = await t.casType("A = (0, 0)");
+    await setTrace(row, true);
     await t.until(async () => (await t.named("A")).trace, "sporet slått på");
     // Sporet får ett merke for hvert sted motoren får.
     await t.drag([0, 0], [3, 1], { every: true });
@@ -93,7 +94,7 @@ describe("Dynamisk geometri", () => {
     await t.page.getByRole("button", { name: "Tøm spor" }).click();
     await t.until(async () => (await dots()) === 0, "tomt spor");
     await t.page.getByRole("button", { name: "Tøm spor" }).waitFor({ state: "detached" });
-    await setTrace("A = (0, 0)", false);
+    await setTrace(row, false);
     await t.until(async () => !(await t.named("A")).trace, "sporet slått av");
   });
 

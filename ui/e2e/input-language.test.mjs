@@ -19,7 +19,7 @@ describe("Inntastingsspråket", () => {
     const k = await t.named("k");
     assert.equal(k.kind, "conic");
     assert.equal(k.text, "k: x^2/16 + y^2/4 = 1");
-    await t.rowFor("k: x^2/16 + y^2/4 = 1").waitFor();
+    await t.casRowFor("k: x^2/16 + y^2/4 = 1");
 
     await t.type("Skjæring(k, y = x/2 + 1)");
     const found = await points();
@@ -34,7 +34,7 @@ describe("Inntastingsspråket", () => {
   });
 
   it("forklarer kolon når likningen navngis med likhetstegn", async () => {
-    const field = t.page.getByRole("combobox", { name: "Inntasting" });
+    const field = t.field();
     await field.fill("k = x^2/16 + y^2/4 = 1");
     await field.press("Enter");
     await t.page.getByRole("alert").getByText("Skriv «k: …»").waitFor();
@@ -75,7 +75,7 @@ describe("Inntastingsspråket", () => {
 
   it("sier hva en kommando venter når argumentet har feil type", async () => {
     await t.type("a = 3");
-    const field = t.page.getByRole("combobox", { name: "Inntasting" });
+    const field = t.field();
     await field.fill("Skjæring(a, y = x)");
     await field.press("Enter");
     await t.page

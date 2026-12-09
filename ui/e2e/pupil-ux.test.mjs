@@ -119,7 +119,7 @@ describe("Elev- og lærerflyt", () => {
     await t.page.locator(".cas-keys").getByText("«Løs» løser en likning").waitFor({ state: "attached" });
     assert.deepEqual(await violations(), []);
 
-    await t.app("Graf");
+    await t.show("CAS");
     await t.type("Løs(x^2 = -4)");
     await t.page.locator("[data-row]").getByText("Ingen reelle løsninger.", { exact: false }).waitFor();
 
@@ -244,7 +244,7 @@ describe("Elev- og lærerflyt", () => {
 
   it("verktøynavn, CAS-feltet og fokusrammen får plass", async () => {
     await size(1440, 900);
-    await t.app("Geometri");
+    await t.show("Verktøy");
     for (const name of ["Linjestykke", "Mangekant"]) {
       const label = t.page.locator(".verktoykolonne").getByRole("button", { name, exact: true }).locator(".navn");
       const lines = await label.evaluate((span) => {
@@ -262,7 +262,7 @@ describe("Elev- og lærerflyt", () => {
     const cas = await t.page.locator(".workspace > .panel-cas").boundingBox();
     assert.ok(cas.width >= 300, `CAS er hovedfeltet i CAS (${cas.width} px)`);
 
-    await t.app("Graf");
+    await t.show("CAS");
     await t.type("f(x) = x^2");
     const row = t.page.locator(".row").first();
     await row.focus();

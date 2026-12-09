@@ -76,7 +76,7 @@ describe("Kjeglesnitt og 3D", () => {
   });
 
   it("lager kjeglesnittet gjennom fem punkter, også med verktøyet", async () => {
-    await t.app("Geometri");
+    await t.show("Verktøy");
     await t.tool("Ellipse");
     for (const at of [[-2, 0], [2, 0], [0, 2]]) await t.click(...at);
     const made = await t.until(

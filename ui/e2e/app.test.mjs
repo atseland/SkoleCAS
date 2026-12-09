@@ -36,7 +36,7 @@ describe("SkoleCAS i nettleseren", () => {
     for (const o of all) assert.ok((await t.drawn(o.id)).length > 0, o.text);
     assert.equal(await t.page.locator("[data-row]").count(), 4);
 
-    const field = t.page.getByRole("combobox", { name: "Inntasting" });
+    const field = t.field();
     await field.fill("g(x) = Q(x)");
     await field.press("Enter");
     await t.page.getByRole("alert").getByText("Ukjent funksjon «Q».").waitFor();
@@ -56,7 +56,7 @@ describe("SkoleCAS i nettleseren", () => {
   });
 
   it("avviser navn som ikke er definert, og lager glidere bare når eleven ber om det", async () => {
-    const field = t.page.getByRole("combobox", { name: "Inntasting" });
+    const field = t.field();
     await field.fill("f(x) = a x^2 + b");
     await t.idle();
     // Uten feil gjør Skift+Enter det Enter gjør: inntastingen avvises, ingenting lages.
@@ -86,7 +86,7 @@ describe("SkoleCAS i nettleseren", () => {
   // WebKit på macOS hopper over knapper med Tab som standard (som Safari); der er hurtigtasten
   // veien til glidere, og her sjekkes bare at knappen kan nås der Tab tar knapper.
   it("når knappen i feilen med Skift+Tab, og lager glidere med Enter", { skip: BROWSER === "webkit" }, async () => {
-    const field = t.page.getByRole("combobox", { name: "Inntasting" });
+    const field = t.field();
     await field.fill("f(x) = a x^2 + b");
     await t.idle();
     await field.press("Enter");
@@ -101,7 +101,7 @@ describe("SkoleCAS i nettleseren", () => {
   });
 
   it("Skift+Enter virker ikke etter at teksten er endret, og gjelder den nye feilen", async () => {
-    const field = t.page.getByRole("combobox", { name: "Inntasting" });
+    const field = t.field();
     await field.fill("f(x) = a x");
     await t.idle();
     await field.press("Enter");
@@ -119,7 +119,7 @@ describe("SkoleCAS i nettleseren", () => {
   });
 
   it("lager glidere med knappen også i Geometri", async () => {
-    await t.app("Geometri");
+    await t.show("Verktøy");
     // Utforsk står alltid framme i Geometri.
     const label = await t.typeWithSliders("g(x) = c x + d");
     assert.equal(label, "Lag glidere c, d");
@@ -162,7 +162,7 @@ describe("SkoleCAS i nettleseren", () => {
   });
 
   it("bygger en trekant med verktøyene", async () => {
-    await t.app("Geometri");
+    await t.show("Verktøy");
     await t.tool("Mangekant");
     for (const [x, y] of [[0, 0], [3, 0], [0, 2]]) await t.click(x, y);
     assert.equal((await t.objects()).length, 0, "klikkene venter");
@@ -195,7 +195,7 @@ describe("SkoleCAS i nettleseren", () => {
   });
 
   it("spør om tallet et verktøy trenger", async () => {
-    await t.app("Geometri");
+    await t.show("Verktøy");
     await t.tool("Sirkel med radius");
     await t.click(1, 1);
     const dialog = t.page.getByRole("dialog", { name: "Sirkel med radius" });
@@ -252,11 +252,11 @@ describe("SkoleCAS i nettleseren", () => {
   });
 
   it("lagrer, lukker og åpner et dokument uten å miste noe", async () => {
-    await t.app("Geometri");
+    await t.show("Verktøy");
     await t.tool("Mangekant");
     for (const [x, y] of [[0, 0], [3, 0], [0, 2], [0, 0]]) await t.click(x, y);
     await t.until(async () => (await t.objects()).length === 7, "trekanten");
-    await t.app("Graf");
+    await t.show("CAS");
     await t.type("f(x) = a x^2 + y(C)");
     await t.type("L = {(1, 1), (2, a)}");
     const before = await summary();
@@ -360,7 +360,7 @@ describe("SkoleCAS i nettleseren", () => {
       await newDocument();
       await t.until(async () => (await current()) === "CAS", "CAS etter «Nytt»");
       // «Nytt» gjelder også fra de andre delappene.
-      await t.app("Geometri");
+      await t.show("Verktøy");
       await newDocument();
       await t.until(async () => (await current()) === "CAS", "CAS etter «Nytt» fra Geometri");
       await t.page.keyboard.press("Control+o");

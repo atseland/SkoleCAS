@@ -139,7 +139,7 @@ describe("ytelse: bevegelser i nettleseren", () => {
     assert.ok(!sent.includes("suggestions"), `bevegelsen henter ikke forslag: ${sent}`);
     // En endring ved siden av animasjonen skal vises mens den går.
     const asked = next("suggestions");
-    const field = t.page.getByRole("combobox", { name: "Inntasting" });
+    const field = t.field();
     await field.fill("B = (2, 2)");
     await field.press("Enter");
     await asked;

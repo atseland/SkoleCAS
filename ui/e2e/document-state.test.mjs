@@ -19,7 +19,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
     assert.deepEqual(alerts, [], "uventet feilmelding");
   });
 
-  const input = () => t.page.getByRole("combobox", { name: "Inntasting" });
+  const input = () => t.field();
   const casField = (row) =>
     t.page.getByRole("combobox", { name: `CAS-inntasting for rad ${row}` });
   const calcField = () => t.page.getByRole("combobox", { name: "Regnestykke" });
@@ -153,7 +153,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await casField(1).fill("123 + 4");
     await newDocument();
     assert.equal(await casField(1).inputValue(), "");
-    await t.app("Graf");
+    await t.show("CAS");
     await input().fill("f(x) = ");
     await newDocument();
     assert.equal(await input().inputValue(), "");
@@ -263,7 +263,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
     const entries = t.page.locator(".calc-row");
     await t.until(async () => (await entries.count()) === 1, "svaret");
     // Historikken hentes én gang, og hver utregning er ett kall.
-    await t.app("Graf");
+    await t.show("CAS");
     await t.app("Kalkulator");
     await t.idle();
     assert.deepEqual(sent, ["calc_history", "calc_run"]);
@@ -363,7 +363,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await t.until(async () => (await eye.getAttribute("aria-pressed")) === "true", "at p vises");
     await eye.click();
     await t.until(async () => (await eye.getAttribute("aria-pressed")) === "false", "at p er skjult");
-    await t.app("Graf");
+    await t.show("CAS");
     const note = t.page.locator(".cas-only");
     await note.getByText("p", { exact: true }).waitFor();
     await t.press(note.getByRole("button", { name: "Vis p i grafikk" }));
@@ -506,7 +506,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
   });
 
   it("lar flere feil stå under hverandre til de lukkes", async () => {
-    const field = t.page.getByRole("combobox", { name: "Inntasting" });
+    const field = t.field();
     const alerts = t.page.locator(".toasts [role=alert]");
     for (const reason of ["den første", "den andre"]) {
       await failing("eval_input", reason);
