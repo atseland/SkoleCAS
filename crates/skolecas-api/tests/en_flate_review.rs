@@ -349,3 +349,96 @@ fn m14_a_document_tool_typed_in_cas_works_and_gets_rows() {
     // Raden som ble skrevet, er ikke igjen som tekst.
     assert!(!inputs(&host.session).iter().any(|t| t.contains("Normalen")));
 }
+
+fn answer(s: &Session, row: usize) -> f64 {
+    let rows = s.cas_rows();
+    let line =
+        rows[row - 1].result.first().unwrap_or_else(|| panic!("rad {row}: {:?}", rows[row - 1]));
+    line.value.text.trim().parse().unwrap_or_else(|_| panic!("rad {row}: {line:?}"))
+}
+
+fn graph_of_g(s: &Session, x: f64) -> f64 {
+    let g = skolecas_geo::ObjectId(id(s, "g"));
+    s.construction().eval_function(g, &[x]).expect("g er en funksjon")
+}
+
+fn m2_drag_setup() -> Session {
+    let mut s = Session::new();
+    eval(&mut s, 1, "a := 2");
+    eval(&mut s, 2, "a^2");
+    eval(&mut s, 3, "g(x) := $2*x");
+    eval(&mut s, 4, "g(2)");
+    assert!(matches!(show(&mut s, 1), CasResult::Ok { .. }));
+    assert!(matches!(show(&mut s, 3), CasResult::Ok { .. }));
+    s
+}
+
+fn m2_assert_in_step(s: &Session, a: f64) {
+    assert_eq!(value(s, "a"), a);
+    assert_eq!(inputs(s)[0], format!("a := {a}"));
+    assert_eq!(answer(s, 2), a * a, "{:?}", s.cas_rows()[1]);
+    assert_eq!(answer(s, 4), 2.0 * a * a, "{:?}", s.cas_rows()[3]);
+    assert_eq!(graph_of_g(s, 2.0), answer(s, 4), "grafen og svaret skal være like");
+}
+
+#[test]
+fn m2_drag_slider_without_gesture_keeps_dollar_rows_and_graph_equal() {
+    let mut s = m2_drag_setup();
+    m2_assert_in_step(&s, 2.0);
+    assert!(s.set_slider(id(&s, "a"), 3.0, None));
+    m2_assert_in_step(&s, 3.0);
+    assert!(s.undo());
+    m2_assert_in_step(&s, 2.0);
+}
+
+#[test]
+fn m2_drag_slider_with_gesture_keeps_dollar_rows_and_graph_equal() {
+    let mut s = m2_drag_setup();
+    let a = id(&s, "a");
+    for v in [2.5, 3.0, 4.0] {
+        assert!(s.set_slider(a, v, Some(7)));
+        m2_assert_in_step(&s, v);
+    }
+    // Hele draget er ett angresteg.
+    assert!(s.undo());
+    m2_assert_in_step(&s, 2.0);
+}
+
+#[test]
+fn m9_one_property_change_is_one_undo_step_for_object_and_row() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "a := 2");
+    assert!(matches!(show(&mut s, 1), CasResult::Ok { .. }));
+    let a = id(&s, "a");
+    let result = s.update_objects(&[a], &patch(|p| p.slider_min = Some(4.0)));
+    assert!(matches!(result, skolecas_api::InputResult::Ok { .. }), "{result:?}");
+    assert_eq!((value(&s, "a"), inputs(&s)[0].as_str()), (4.0, "a := 4"));
+    assert!(s.undo());
+    assert_eq!((value(&s, "a"), inputs(&s)[0].as_str()), (2.0, "a := 2"));
+    assert_eq!(names(&s), ["a"]);
+    assert_eq!(inputs(&s).len(), 1);
+}
+
+#[test]
+fn m13_removing_the_last_table_point_is_one_undo_step() {
+    use serde_json::json;
+    use skolecas_api::Host;
+    let mut host = Host::new(None);
+    let made = skolecas_api::rpc::call(
+        &mut host,
+        "table_manual_set",
+        json!({ "id": null, "rows": [["1", "2"], ["3", "4"]] }),
+    )
+    .unwrap();
+    let rows_before = inputs(&host.session);
+    let names_before = names(&host.session);
+    assert_eq!(rows_before.len(), 1);
+    skolecas_api::rpc::call(&mut host, "table_manual_set", json!({ "id": made["id"], "rows": [] }))
+        .unwrap();
+    assert!(inputs(&host.session).is_empty());
+    assert!(host.session.undo());
+    assert_eq!(inputs(&host.session), rows_before);
+    assert_eq!(names(&host.session), names_before);
+    let list = host.session.construction().objects().next().expect("listen").id.0;
+    assert_eq!(Some(list), made["id"].as_u64());
+}
