@@ -166,6 +166,16 @@ impl Session {
     /// Endre definisjon, utseende eller innstillinger for objektene, som ett angresteg. Ved feil
     /// endres ingenting. Svaret har med det første objektet.
     pub fn update_objects(&mut self, ids: &[u64], patch: &ObjectPatch) -> InputResult {
+        // Radene som viser objektene, følger en ny definisjon, og glidere som lages får rader
+        // (`with_rows`). En verdi som flyttes, for eksempel av en ny min, står også i raden (M9).
+        self.with_rows(|s| {
+            let result = s.update_objects_inner(ids, patch);
+            s.follow_points();
+            result
+        })
+    }
+
+    fn update_objects_inner(&mut self, ids: &[u64], patch: &ObjectPatch) -> InputResult {
         self.end_gesture();
         let first = ids.first().map(|&id| ObjectId(id));
         let known = |id: &u64| self.construction.get(ObjectId(*id)).is_some();

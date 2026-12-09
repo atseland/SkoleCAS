@@ -192,3 +192,37 @@ fn m5_editing_a_row_with_two_solutions_updates_both_points() {
     assert!(s.cas_delete(4));
     assert_eq!(names(&s), ["c", "l", "m"]);
 }
+
+fn patch(f: impl FnOnce(&mut skolecas_api::ObjectPatch)) -> skolecas_api::ObjectPatch {
+    let mut patch = skolecas_api::ObjectPatch::default();
+    f(&mut patch);
+    patch
+}
+
+#[test]
+fn m9_properties_that_change_the_value_or_definition_update_the_row() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "a := 2");
+    assert!(matches!(show(&mut s, 1), CasResult::Ok { .. }));
+    let a = id(&s, "a");
+    let result = s.update_objects(&[a], &patch(|p| p.slider_min = Some(4.0)));
+    assert!(matches!(result, skolecas_api::InputResult::Ok { .. }), "{result:?}");
+    assert_eq!(value(&s, "a"), 4.0);
+    assert_eq!(inputs(&s), ["a := 4"]);
+}
+
+#[test]
+fn m9_a_new_definition_in_the_properties_rewrites_the_row() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "a := 2");
+    eval(&mut s, 2, "b := 3");
+    assert!(matches!(show(&mut s, 2), CasResult::Ok { .. }));
+    let b = id(&s, "b");
+    let result = s.update_objects(&[b], &patch(|p| p.definition = Some("b = 7".into())));
+    assert!(matches!(result, skolecas_api::InputResult::Ok { .. }), "{result:?}");
+    assert_eq!(inputs(&s)[1], "b := 7");
+    // Ett angre tar tilbake både objektet og raden.
+    assert!(s.undo());
+    assert_eq!(inputs(&s)[1], "b := 3");
+    assert_eq!(value(&s, "b"), 3.0);
+}
