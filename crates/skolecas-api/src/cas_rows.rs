@@ -914,7 +914,7 @@ fn compute(
             Err(e) => (String::new(), false, Outcome::failed(e.error)),
         };
         let shown = saved.object(c).is_some();
-        let undefined_names = match outcome.error.is_none() && !shown {
+        let undefined_names = match outcome.error.is_none() {
             true => wanted_sliders(c, rows, row, &locals, &mut trial),
             false => Vec::new(),
         };
@@ -982,8 +982,9 @@ fn compute(
     (out, results)
 }
 
-/// Navnene som må bli glidere før rad `row` kan vises. Glidere lages ikke ved Enter (brukerens
-/// valg S1, `SLIDERS_ON_ENTER`), så raden spør med «Lag glidere». Visningen prøves på en kopi av
+/// Navnene som må bli glidere før rad `row` kan vises, eller før objektet til en vist rad som er
+/// skrevet om (`f(x) = a x^2`), kan følge teksten. Glidere lages ikke ved Enter (brukerens valg
+/// S1, `SLIDERS_ON_ENTER`), så raden spør med «Lag glidere». Visningen prøves på en kopi av
 /// konstruksjonen (`trial`, laget første gang den trengs), og bare når raden har et navn som
 /// ikke er definert.
 fn wanted_sliders(
@@ -1011,7 +1012,14 @@ fn wanted_sliders(
     let copy = trial.get_or_insert_with(|| c.clone());
     let mut rows = rows.to_vec();
     let tried = copy.transaction(|copy| {
-        set_shown(copy, &mut rows, row, true, Sliders::Reject)?;
+        match rows[row - 1].object(copy).map(|o| o.id) {
+            // En vist rad som er skrevet om: prøv å gjøre objektet til det raden sier.
+            Some(id) => {
+                let expr = graphics_source(&rows, row, copy)?;
+                copy.edit_input_with(id, expr, Sliders::Reject)?;
+            }
+            None => set_shown(copy, &mut rows, row, true, Sliders::Reject)?,
+        }
         // Alt prøves bare; kopien rulles tilbake.
         Err::<(), _>(GeoError::Symbolic(msg!("row.noObject")))
     });
@@ -1412,6 +1420,15 @@ pub(crate) fn set_shown(
     };
     let current = saved.object(c).map(|o| o.id);
     match (on, current) {
+        // En vist rad som er skrevet om med navn som ikke er definert, har fortsatt det gamle
+        // objektet (`sync` avviser navnene). «Lag glidere» gjør objektet til det raden sier.
+        (true, Some(id)) if matches!(sliders, Sliders::Create) => {
+            let expr = graphics_source(rows, row, c)?;
+            let sides = companions(c, rows, id);
+            c.edit_input_with(id, expr, Sliders::Create)?;
+            drop_old_sides(c, &sides);
+            Ok(())
+        }
         (true, Some(_)) => Ok(()),
         (false, None) => {
             rows[row - 1].graphics = None;

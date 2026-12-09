@@ -19,9 +19,6 @@ describe("SkoleCAS i nettleseren", () => {
     assert.deepEqual(t.errors, [], "feil i konsollen");
   });
 
-  /** Feilkortet under CAS-inntastingen nederst (der knappen som lager glidere står). */
-  const composerError = () => t.page.locator('#panel-cas .komponist [id^="cas-error-"]');
-
   const summary = async () =>
     (await t.objects()).map((o) => [o.name, o.kind, o.text, o.decimalValue?.text, o.visible]);
 
@@ -55,28 +52,28 @@ describe("SkoleCAS i nettleseren", () => {
     assert.ok(Math.abs(y - (2 * x + 1)) < 1e-9);
   });
 
-  // Strider mot S1 (docs/en-flate.md): CAS godtar `f(x) = a x^2 + b`, og raden spør med «Lag
-  // glidere» uten egen tast (dekket i cas.test.mjs). Feilen i feltet med Skift+Enter fantes bare i
-  // Utforsk. Denne og de fire neste står som todo til orkestratoren avgjør om de skrives om eller
-  // fjernes.
-  it("avviser navn som ikke er definert, og lager glidere bare når eleven ber om det", { todo: true }, async () => {
+  // Glidere lages ikke ved Enter (S1, docs/en-flate.md): CAS lagrer raden, og raden spør med «Lag
+  // glidere». Skift+Enter trykker knappen fra raden eller fra det tomme feltet under, som feilen i
+  // Utforsk gjorde.
+  /** Knappen «Lag glider(e) …» på rad `row`. */
+  const makeSliders = (row, name) => t.casLine(row).getByRole("button", { name, exact: true });
+
+  it("lager glidere for navn som ikke er definert bare når eleven ber om det", async () => {
     const field = t.field();
     await field.fill("f(x) = a x^2 + b");
     await t.idle();
-    // Uten feil gjør Skift+Enter det Enter gjør: inntastingen avvises, ingenting lages.
+    // Uten en rad som spør, gjør Skift+Enter det Enter gjør: raden lagres, ingenting tegnes.
     await field.press("Shift+Enter");
-    const alert = composerError();
-    await alert.getByText("a, b er ikke definert.").waitFor();
-    // Teksten blir stående, og ingenting er laget.
-    assert.equal(await field.inputValue(), "f(x) = a x^2 + b");
+    const button = makeSliders(1, "Lag glidere a, b");
+    await button.waitFor();
+    assert.equal(await field.inputValue(), "");
     assert.equal((await t.objects()).length, 0);
-    // Tasten står i feilen, og knappen forteller om den.
-    await alert.getByText("eller trykk Skift+Enter i feltet").waitFor();
-    const button = alert.getByRole("button", { name: "Lag glidere a, b" });
+    // Tasten står ved knappen, og knappen forteller om den.
+    await t.casLine(1).getByText("eller trykk Skift+Enter i feltet").waitFor();
     assert.equal(await button.getAttribute("aria-keyshortcuts"), "Shift+Enter");
-    // Skift+Enter i feltet lager gliderne uten at markøren forlater det.
+    // Skift+Enter i det tomme feltet under lager gliderne uten at markøren forlater det.
     await field.press("Shift+Enter");
-    await t.until(async () => (await field.inputValue()) === "", "tasten sendte inntastingen");
+    await t.until(async () => (await t.objects()).length === 3, "tasten laget gliderne");
     assert.equal(await field.evaluate((el) => el === document.activeElement), true);
     assert.deepEqual(
       (await t.objects()).map((o) => o.text),
@@ -89,36 +86,35 @@ describe("SkoleCAS i nettleseren", () => {
 
   // WebKit på macOS hopper over knapper med Tab som standard (som Safari); der er hurtigtasten
   // veien til glidere, og her sjekkes bare at knappen kan nås der Tab tar knapper.
-  // Strider mot S1, som testen over.
-  it("når knappen i feilen med Skift+Tab, og lager glidere med Enter", { skip: BROWSER === "webkit", todo: true }, async () => {
+  it("når knappen på raden med Tab fra raden, og lager glidere med Enter", { skip: BROWSER === "webkit" }, async () => {
     const field = t.field();
     await field.fill("f(x) = a x^2 + b");
     await t.idle();
     await field.press("Enter");
-    const alert = composerError();
-    await alert.getByText("a, b er ikke definert.").waitFor();
-    await field.press("Shift+Tab");
-    const button = alert.getByRole("button", { name: "Lag glidere a, b" });
+    const button = makeSliders(1, "Lag glidere a, b");
+    await button.waitFor();
+    // Pil opp går til raden, og knappen er det neste Tab når.
+    await field.press("ArrowUp");
+    await t.until(() => t.casField(1).evaluate((el) => el === document.activeElement), "raden");
+    await t.page.keyboard.press("Tab");
     assert.equal(await button.evaluate((el) => el === document.activeElement), true);
     await t.page.keyboard.press("Enter");
-    await t.until(async () => (await field.inputValue()) === "", "knappen sendte inntastingen");
-    assert.equal((await t.objects()).length, 3);
+    await t.until(async () => (await t.objects()).length === 3, "knappen laget gliderne");
   });
 
-  // Strider mot S1, som testene over.
-  it("Skift+Enter virker ikke etter at teksten er endret, og gjelder den nye feilen", { todo: true }, async () => {
+  it("Skift+Enter virker ikke etter at teksten er endret, og gjelder den nye raden", async () => {
     const field = t.field();
     await field.fill("f(x) = a x");
     await t.idle();
     await field.press("Enter");
-    const alert = composerError();
-    await alert.getByText("a er ikke definert.").waitFor();
-    // Feilen gjaldt teksten slik den stod; endres den, er knappen borte, og tasten er vanlig Enter.
-    await field.fill("f(x) = a x + b");
-    await alert.waitFor({ state: "detached" });
+    await makeSliders(1, "Lag glider a").waitFor();
+    // Knappen gjaldt raden slik den stod; endres den, er knappen borte, og tasten er vanlig Enter.
+    const edit = t.casField(1);
+    await edit.fill("f(x) = a x + b");
+    await makeSliders(1, "Lag glider a").waitFor({ state: "detached" });
     await t.idle();
-    await field.press("Shift+Enter");
-    await alert.getByText("a, b er ikke definert.").waitFor();
+    await edit.press("Shift+Enter");
+    await makeSliders(1, "Lag glidere a, b").waitFor();
     assert.equal((await t.objects()).length, 0);
     await field.press("Shift+Enter");
     await t.until(async () => (await t.objects()).length === 3, "begge gliderne");
@@ -131,14 +127,16 @@ describe("SkoleCAS i nettleseren", () => {
     assert.deepEqual((await t.objects()).map((o) => o.name), ["g", "c", "d"]);
   });
 
-  // Strider mot S1: en redigert rad som trenger glidere, godtas i CAS og spør med «Lag glidere».
-  it("avviser en redefinisjon som trenger glidere, og lar raden stå", { todo: true }, async () => {
+  // En redigert rad som trenger glidere, lagres og spør med «Lag glider»; objektet står til eleven
+  // ber om gliderne.
+  it("spør før en redefinisjon som trenger glidere, og lar objektet stå", async () => {
     await t.type("f(x) = x^2");
     // I CAS redigeres raden i sitt eget felt.
     const edit = t.casField(1);
     await edit.fill("f(x) = a x^2");
+    await t.idle();
     await edit.press("Enter");
-    const button = t.page.getByRole("button", { name: "Lag glider a" });
+    const button = makeSliders(1, "Lag glider a");
     await button.waitFor();
     assert.deepEqual((await t.objects()).map((o) => o.text), ["f(x) = x^2"]);
     await button.click();
@@ -148,14 +146,14 @@ describe("SkoleCAS i nettleseren", () => {
     );
   });
 
-  // Strider mot S1, som testen over.
-  it("lager glidere med Skift+Enter når en rad redigeres", { todo: true }, async () => {
+  it("lager glidere med Skift+Enter når en rad redigeres", async () => {
     await t.type("f(x) = x^2");
     const edit = t.casField(1);
     await edit.fill("f(x) = a x^2 + b");
-    // Uten feil er Skift+Enter vanlig Enter.
+    await t.idle();
+    // Uten en rad som spør, er Skift+Enter vanlig Enter.
     await edit.press("Shift+Enter");
-    await t.page.getByText("eller trykk Skift+Enter i feltet").waitFor();
+    await t.casLine(1).getByText("eller trykk Skift+Enter i feltet").waitFor();
     assert.deepEqual((await t.objects()).map((o) => o.text), ["f(x) = x^2"]);
     await edit.press("Shift+Enter");
     await t.until(

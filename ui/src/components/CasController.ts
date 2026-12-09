@@ -210,9 +210,27 @@ export function createCasController(): CasCtx {
     }
   }
 
+  /**
+   * Raden som spør med «Lag glidere» og som Skift+Enter i felt `row` svarer på: raden selv når
+   * den er lagret og uendret, eller raden over når feltet nederst er tomt (som knappene der).
+   */
+  function askingSliders(row: number): number | undefined {
+    const asks = (n: number) => (casRows()[n - 1]?.undefinedNames ?? []).length > 0;
+    if (row <= count() && !changed(row) && asks(row)) return row;
+    if (row === count() + 1 && text(row).trim() === "" && asks(row - 1)) return row - 1;
+    return undefined;
+  }
+
   function keys(event: KeyboardEvent, row: number) {
     if (event.isComposing) return;
     if (createSlidersKey(event, error()?.row === row ? error() : undefined, () => void show(row, true, true))) {
+      return;
+    }
+    const asking = askingSliders(row);
+    const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
+    if (event.key === "Enter" && event.shiftKey && plain && asking !== undefined) {
+      event.preventDefault();
+      void show(asking, true, true);
       return;
     }
     if (event.key === "Enter") {
