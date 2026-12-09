@@ -44,3 +44,29 @@ gjennomgang. Funnene som ble rettet, står i `crates/skolecas-api/tests/en_flate
 ## Ikke sett i appen
 Ingen har prøvd dette for hånd: «Lag glidere» som setter rader over, «Gå til rad n»,
 slettemeldingen med angre, 3D med CAS-panelet, og størrelsen på mønstermerket ved øyet.
+Disse er siden sett i skjermbilder fra den ekte appen (`ui/e2e-app/gjennomgang.test.mjs`), ikke for hånd.
+
+## Fra gjennomgangen i den ekte appen (A1–A5), ikke rettet
+- F3: lappen «Likning» på påstandsrader er borte med Q13 (påstander finnes ikke lenger med `=`).
+- F4: angremeldingen etter sletting dekker sendeknappen og «Alle verktøy» mens den vises.
+- F5: i 3D-panelet (440 px) bryter «Likning i z» ned på egen linje under «Mente du:».
+- F6: strek-merket for f(x) er bare ca. 1,75 px tykt i en 24×14-boks.
+
+## Fra Codex-review av Q11/Q13 før push, utsatt eller avvist (orkestratorens vurdering)
+- Utsatt: `B = A` der A er et punkt spør «Mente du», fordi `Locals` bare vet om et navn er en
+  funksjon, ikke verditypen. Det samme gjelder `L := {1,2}` og `a = L`.
+- Utsatt: skriver eleven i raden mens «Sjekk i stedet» venter på svar, kan det nye utkastet slettes
+  (`CasController.check`); vinduet er svært kort.
+- Utsatt: `(a == 3)` i parentes som hele raden blir lest som en definisjon av a.
+- Avvist: en lagret Likning-rad `a = 3` under `a := b + 1` nektes nå. Det følger brukerens regel om at
+  et navn definert over ikke kan stå på venstresiden med `=`.
+- Avvist: et brukernavn som begynner med `Zref` kan bli lest som en radreferanse (`$n`); prefikset er
+  internt og treffes ikke i vanlig bruk.
+- Avvist: `2 = Hvis(1 = 1, 2, ":=")` svarer sann fordi `:=` i en tekst slår av regelen; ikke vanlig bruk.
+
+## Fra Codex-review av e2e-webdriver før push (orkestratorens vurdering)
+- Rettet i `8f3c913`: egen testbinær (`skolecas-app-e2e`), opprydding før appstart, strammere vaktunntak.
+- Avvist: `compile_error!` stopper ikke et bevisst `--debug`-bygg med featuren som pakkes og deles ut,
+  eller `--all-features`. Ingen skript i repoet gjør det.
+- Avvist: porten kan i teorien tas av en annen testkjøring mellom valg og binding; da møtes bare to
+  testapper med midlertidige data.
