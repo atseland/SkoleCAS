@@ -2337,18 +2337,47 @@ pub(crate) fn removal(c: &Construction, rows: &[Row], row: usize) -> Removal {
             dependents: Vec::new(),
         };
     };
-    let group: Vec<ObjectId> = std::iter::once(id).chain(companions(c, rows, id)).collect();
-    let gone = c.deletion_set(&group);
-    let owned: BTreeSet<ObjectId> = owned_with(c, rows, id).into_iter().collect();
+    let mut group: Vec<ObjectId> = std::iter::once(id).chain(companions(c, rows, id)).collect();
+    let mut gone = c.deletion_set(&group);
+    // Radene som går med, tar det de selv eier (sidene i en mangekant) med seg, også det som ikke
+    // bygger på det som slettes (M4). Det kan igjen få flere rader til å gå, så det gjentas.
+    loop {
+        let doomed_objects: Vec<ObjectId> = (1..=rows.len())
+            .filter(|&r| r == row || rows[r - 1].graphics.is_some_and(|g| gone.contains(&g)))
+            .filter_map(|r| rows[r - 1].graphics)
+            .collect();
+        let more: Vec<ObjectId> = doomed_objects
+            .iter()
+            .flat_map(|g| companions(c, rows, *g))
+            .filter(|o| !group.contains(o))
+            .collect();
+        if more.is_empty() {
+            break;
+        }
+        group.extend(more);
+        gone = c.deletion_set(&group);
+    }
+    let doomed: Vec<usize> = (1..=rows.len())
+        .filter(|&r| r == row || rows[r - 1].graphics.is_some_and(|g| gone.contains(&g)))
+        .collect();
+    // Meldingen nevner objektene som gikk fordi de bygde på det som ble slettet, ikke det raden
+    // selv eier (sider, hjørner, nye punkter). Objektet til en rad som går med, nevnes.
+    let owned: BTreeSet<ObjectId> = owned_with(c, rows, id)
+        .into_iter()
+        .chain(
+            doomed
+                .iter()
+                .filter_map(|&r| rows[r - 1].graphics)
+                .filter(|g| *g != id)
+                .flat_map(|g| owned_with(c, rows, g).into_iter().skip(1)),
+        )
+        .collect();
     let dependents = gone
         .iter()
         .filter(|o| !owned.contains(o))
         .filter_map(|o| c.get(*o))
         .filter(|o| !o.auxiliary)
         .map(|o| o.name.clone())
-        .collect();
-    let doomed: Vec<usize> = (1..=rows.len())
-        .filter(|&r| r == row || rows[r - 1].graphics.is_some_and(|g| gone.contains(&g)))
         .collect();
     let mut points: Vec<ObjectId> = Vec::new();
     for p in doomed.iter().filter_map(|&r| rows[r - 1].graphics).flat_map(|g| free_points_of(c, g))

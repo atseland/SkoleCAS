@@ -149,3 +149,22 @@ fn m7_fixed_length_segment_row_represents_the_segment() {
     assert_eq!(shown.kind, skolecas_geo::ObjectKind::Segment, "{:?}", inputs(&s));
     assert!(inputs(&s)[0].contains("Linjestykke"), "{:?}", inputs(&s));
 }
+
+#[test]
+fn m4_deleting_a_point_row_takes_what_the_dependent_rows_own() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "A := (0, 0)");
+    eval(&mut s, 2, "B := (4, 0)");
+    eval(&mut s, 3, "C := (1, 3)");
+    eval(&mut s, 4, "t := Mangekant(A, B, C)");
+    assert_eq!(names(&s).len(), 7, "{:?}", names(&s));
+    let report = s.cas_delete_reporting(1).expect("raden finnes");
+    assert_eq!(report.dependents, ["t"]);
+    // Mangekanten og sidene den eier går med; ingen side blir stående uten eier.
+    assert_eq!(names(&s), ["B", "C"], "{:?}", inputs(&s));
+    assert_eq!(inputs(&s), ["B := (4, 0)", "C := (1, 3)"]);
+    // Angre gir alt tilbake.
+    assert!(s.undo());
+    assert_eq!(names(&s).len(), 7);
+    assert_eq!(inputs(&s).len(), 4);
+}
