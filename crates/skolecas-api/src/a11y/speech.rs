@@ -507,6 +507,20 @@ impl Speaker {
             }
             return said;
         }
+        // `Hvis(b1, v1, …, ellers)`: «v1 hvis b1, ellers …», som klammen eleven ser.
+        if name == "If" && args.len() >= 2 {
+            let when = self.t("hvis", "viss", "if");
+            let (pairs, rest) = args.as_chunks::<2>();
+            let mut parts: Vec<String> = pairs
+                .iter()
+                .map(|[b, v]| format!("{} {when} {}", self.say(v, false), self.say(b, false)))
+                .collect();
+            if let [otherwise] = rest {
+                let word = self.t("ellers", "elles", "otherwise");
+                parts.push(format!("{word} {}", self.say(otherwise, tail)));
+            }
+            return parts.join(", ");
+        }
         // `Alle(x, y)`: alle verdier av de ukjente er løsning.
         if name == skolecas_cas::ALL {
             let names: Vec<String> = args.iter().map(|a| self.say(a, false)).collect();
@@ -962,6 +976,14 @@ mod tests {
         ] {
             assert_eq!(said(text, Language::Nb), spoken, "{text}");
         }
+    }
+
+    #[test]
+    fn hvis_leses_pa_spraket() {
+        let text = "g(x) = If(x > 1, x, 2)";
+        assert_eq!(said(text, Language::Nb), "g av x er lik x hvis x er større enn 1, ellers 2");
+        assert_eq!(said(text, Language::Nn), "g av x er lik x viss x er større enn 1, elles 2");
+        assert_eq!(said(text, Language::En), "g of x equals x if x is greater than 1, otherwise 2");
     }
 
     #[test]

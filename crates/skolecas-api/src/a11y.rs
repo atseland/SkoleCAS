@@ -513,14 +513,16 @@ impl Session {
         A11yView { summary, step, objects }
     }
 
-    /// Gi et verktøy objektet `id`, som om det ble klikket på.
-    pub fn a11y_tool_pick(&mut self, tool: &str, id: u64, vp: &Viewport) -> ToolResult {
+    /// Gi et verktøy objektet `id`, som om det ble klikket på i delappen `app`. I CAS gir det
+    /// samme rad som et klikk.
+    pub fn a11y_tool_pick(&mut self, app: &str, tool: &str, id: u64, vp: &Viewport) -> ToolResult {
         let id = ObjectId(id);
         let pointed = self.construction.get(id).map(|o| Pointed::Object {
             id,
             at: anchor(&self.construction, o, (vp.xmin, vp.xmax, vp.ymin, vp.ymax)),
         });
-        self.plane_pick(tool, pointed, Some([vp.xmin, vp.xmax]))
+        let units_per_px = (vp.xmax - vp.xmin) / vp.width_px;
+        self.pick_in(app, tool, pointed, Some([vp.xmin, vp.xmax]), units_per_px)
     }
 }
 
@@ -562,6 +564,9 @@ struct Look {
 
 #[derive(Deserialize)]
 struct Pick {
+    /// Delappen valget gjøres i; uten er det ingen rad.
+    #[serde(default)]
+    app: String,
     tool: String,
     id: u64,
     viewport: Viewport,
@@ -588,7 +593,7 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<V
         }
         "a11y_tool_pick" => {
             let a: Pick = arguments(args)?;
-            reply(session.a11y_tool_pick(&a.tool, a.id, &a.viewport))
+            reply(session.a11y_tool_pick(&a.app, &a.tool, a.id, &a.viewport))
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }
@@ -686,8 +691,8 @@ mod tests {
     fn verktoy_kan_fa_objekter_fra_listen() {
         let mut s = session(&["A = (0, 0)", "B = (3, 4)"]);
         let ids: Vec<u64> = s.objects().iter().map(|o| o.id).collect();
-        s.a11y_tool_pick("segment", ids[0], &VIEW);
-        let made = s.a11y_tool_pick("segment", ids[1], &VIEW);
+        s.a11y_tool_pick("", "segment", ids[0], &VIEW);
+        let made = s.a11y_tool_pick("", "segment", ids[1], &VIEW);
         assert_eq!(made.created.len(), 1);
         assert!(s.a11y_describe(&made.created, Language::Nb)[0].contains("fra A til B"));
     }

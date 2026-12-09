@@ -251,6 +251,22 @@ export interface CasRow {
    * likningen sin, og de linjene vises.
    */
   figure?: boolean;
+  /**
+   * Id-en til objektet raden eier og viser i grafikken; `None` når raden ikke vises. Alle
+   * radfunksjonene (glider, egenskaper, nytt navn, meny) finner objektet med den, også når
+   * raden ikke har noe navn (`x^2 + y^2 = 9`).
+   */
+  object?: number;
+  /**
+   * Gliderne raden bruker uten å eie dem (`a` i `f(x) := a x^2` etter «Lag glidere»). Hver
+   * glider eies av sin egen rad, der den vises.
+   */
+  sliders?: number[];
+  /**
+   * Navnene som må bli glidere før raden kan vises (`a` i `f(x) := a x^2` uten `a`). Raden
+   * spør eleven med «Lag glidere» i stedet for å lage dem ved Enter (brukerens valg S1).
+   */
+  undefinedNames?: string[];
 }
 
 /** Svaret fra `cas_eval`. */

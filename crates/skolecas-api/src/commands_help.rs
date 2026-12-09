@@ -19,6 +19,7 @@ mod registry;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use complete::rename as rename_words;
 pub use complete::{
     CommandAt, Completion, CompletionContext, SignatureHint, Suggestion, SuggestionKind,
 };

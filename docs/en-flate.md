@@ -70,13 +70,20 @@ Orkestratorens valg:
 ### Fra 0M (agentens forslag; Å4 og mangekanter er avgjort over)
 - **Å4 venter på et valg.** En glider radene regner med, gjør parametere til tall:
   `f(x) := a x^2 + b` og så `Løs(f(1) = 3, f(2) = 9; a, b)` feiler. En glider laget ved Enter kan
-  ikke skilles fra en eleven laget uten et nytt felt i filen. Til valget er tatt, står en rad med
-  udefinerte navn uvist, som på main (`SLIDERS_ON_ENTER` i `cas_rows.rs`).
-- **Raden lager det samme som teksten, ikke mer.** Skrevet `Mangekant(A, B, C)` lager ikke sidene,
-  og `RegulærMangekant` lager ikke hjørnene, så verktøyet beholder dem heller ikke (avvik fra
-  parentesen over). Skjæringspunkt nr. 2 og hjørnene til et bilde beholdes og går med raden.
-- **CAS-kommandoer tegner ikke:** `Nullpunkt(f)`, `Ekstremalpunkt(f)` og `Tangent(1, x^2)` svarer
-  med løsningene og lager ingen punkter ved Enter, selv om Utforsk gjorde det.
+  ikke skilles fra en eleven laget uten et nytt felt i filen. En rad med udefinerte navn står
+  uvist (`SLIDERS_ON_ENTER` i `cas_rows.rs`), og etter valget over spør raden med «Lag glidere»
+  (`CasRowDto::undefined_names`, 0R R7).
+- **Raden lager det samme som teksten, ikke mer.** Skrevet `Mangekant(A, B, C)` lager sidene, og
+  `RegulærMangekant` lager hjørnene, som verktøyet (orkestratorens valg i 0R, R5; geo
+  `add_with_companions`). Raden eier sidene, hjørnene, skjæringspunkt nr. 2 og hjørnene til et
+  bilde, og de går med raden. Skrives raden om til andre hjørner, går sidene ingen mangekant har
+  lenger, og de nye lages. Skjæringspunkt nr. 2 eies bare når raden er skrevet uten indeksen.
+- **Et eget verktøy i CAS beholder alle utdata** (agentens forslag i 0R, R1): hovedobjektet får
+  raden fra verktøyet, og hvert annet utdata sin egen rad. Ingenting eleven har valgt som utdata,
+  slettes. Innebygde verktøy følger fortsatt «det samme som teksten».
+- **CAS-kommandoer svarer og tegner** (orkestratorens valg i 0R, R6): `Nullpunkt(f)`,
+  `Ekstremalpunkt(f)`, `Skjæring(f, g)` og `Tangent(1, f)` svarer med løsningene og tegner punktene
+  eller linja ved Enter. Raden eier alle punktene.
 - **Rader holder objektets id** i minnet; filen bruker fortsatt navn (`CasRow.graphics`).
 
 ## Bølger

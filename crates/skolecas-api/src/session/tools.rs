@@ -68,39 +68,53 @@ impl Session {
             position: Point2::new(click.x, click.y),
             tolerance: HIT_PX * click.units_per_px,
         });
-        if click.app != CAS_APP {
-            self.cas_tool = None;
-            return self.plane_pick(&click.tool, pointed, click.x_range);
-        }
-        let decimals = pixel_decimals(click.units_per_px);
-        self.cas_tool = Some(decimals);
-        self.as_cas_row(decimals, |s| s.plane_pick(&click.tool, pointed, click.x_range))
+        self.pick_in(&click.app, &click.tool, pointed, click.x_range, click.units_per_px)
     }
 
-    /// I CAS blir det verktøyet lager, en rad, og handlingen og raden er ett angresteg.
+    /// Et valg i delappen `app`, med pekeren eller fra tastaturet. I CAS blir det verktøyet lager,
+    /// en rad; `units_per_px` gir desimalene nye punkter rundes til.
+    pub(crate) fn pick_in(
+        &mut self,
+        app: &str,
+        tool: &str,
+        pointed: Option<Pointed>,
+        view: Option<[f64; 2]>,
+        units_per_px: f64,
+    ) -> ToolResult {
+        if app != CAS_APP {
+            self.cas_tool = None;
+            return self.plane_pick(tool, pointed, view);
+        }
+        let decimals = pixel_decimals(units_per_px);
+        self.cas_tool = Some(decimals);
+        // Hvert utdata fra et eget verktøy er noe eleven har valgt; ingenting av det slettes.
+        let keep_all = tool.starts_with(crate::custom_tools::PREFIX);
+        self.as_cas_row(decimals, keep_all, |s| s.plane_pick(tool, pointed, view))
+    }
+
+    /// I CAS blir det verktøyet lager, en rad, og handlingen og raden er ett angresteg. Med
+    /// `keep_all` står det raden ikke lager, igjen med egne rader.
     fn as_cas_row(
         &mut self,
         decimals: u8,
+        keep_all: bool,
         act: impl FnOnce(&mut Self) -> ToolResult,
     ) -> ToolResult {
-        self.end_gesture();
-        self.construction.begin_group();
-        // Nye objekter får ikke navn som en CAS-rad alt gir en verdi.
-        let rows = crate::document::rows(&self.construction);
-        self.construction.reserve_names(crate::cas_rows::defined_names(&rows));
+        let before = self.begin_rows();
         let mut result = act(self);
-        self.construction.reserve_names(Default::default());
         if result.status == ToolStatus::Created {
             let created: Vec<ObjectId> = result.created.iter().map(|id| ObjectId(*id)).collect();
-            match self.adopt(&created, decimals) {
+            match self.adopt(&created, decimals, keep_all) {
                 Ok(kept) => result.created = kept.iter().map(|id| id.0).collect(),
                 Err(e) => {
+                    self.construction.reserve_names(Default::default());
                     self.construction.cancel_group();
                     return self.tool_result(Err(e));
                 }
             }
         }
-        self.construction.end_group();
+        // Det verktøyet laget som raden ikke eier, får egne rader.
+        self.end_rows(before);
         result
     }
 
@@ -159,7 +173,7 @@ impl Session {
             return result;
         }
         match self.cas_tool {
-            Some(decimals) => self.as_cas_row(decimals, |s| s.plane_value(text)),
+            Some(decimals) => self.as_cas_row(decimals, false, |s| s.plane_value(text)),
             None => self.plane_value(text),
         }
     }

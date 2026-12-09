@@ -423,6 +423,19 @@ pub struct CasRowDto {
     /// likningen sin, og de linjene vises.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub figure: bool,
+    /// Id-en til objektet raden eier og viser i grafikken; `None` når raden ikke vises. Alle
+    /// radfunksjonene (glider, egenskaper, nytt navn, meny) finner objektet med den, også når
+    /// raden ikke har noe navn (`x^2 + y^2 = 9`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub object: Option<u64>,
+    /// Gliderne raden bruker uten å eie dem (`a` i `f(x) := a x^2` etter «Lag glidere»). Hver
+    /// glider eies av sin egen rad, der den vises.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sliders: Vec<u64>,
+    /// Navnene som må bli glidere før raden kan vises (`a` i `f(x) := a x^2` uten `a`). Raden
+    /// spør eleven med «Lag glidere» i stedet for å lage dem ved Enter (brukerens valg S1).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub undefined_names: Vec<String>,
 }
 
 /// Hvordan en rad som både kan være en definisjon og en likning, leses.

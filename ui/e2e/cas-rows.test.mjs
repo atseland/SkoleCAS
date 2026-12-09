@@ -66,12 +66,17 @@ describe("CAS-radene eier objektene sine", () => {
     await t.until(async () => (await t.casRows())[row - 1]?.shown, "funksjonen vises");
     await t.casMenuItem(row, "Dupliser");
     await t.until(async () => (await functions()).length === 2, "kopien");
+    // Kopien står som en egen rad (0R R1), synlig i listen.
+    await t.page.locator(".cas-row").nth(row).waitFor();
+    assert.equal((await t.casRows())[row]?.shown, true);
     await t.casMenuItem(row, "Gi nytt navn …");
     const dialog = t.page.getByRole("dialog", { name: "Gi f nytt navn" });
     await dialog.getByRole("textbox", { name: "Nytt navn" }).fill("p");
     await dialog.getByRole("button", { name: "Gi nytt navn", exact: true }).click();
     await t.closed(dialog);
     await t.until(async () => (await functions()).includes("p"), "det nye navnet");
+    // Raden skrives om med det nye navnet (0R R4).
+    await t.until(async () => (await t.casRows())[row - 1]?.input.startsWith("p(x)"), "raden får navnet");
   });
 
   it("finner topp- og bunnpunkt fra radens meny", async () => {

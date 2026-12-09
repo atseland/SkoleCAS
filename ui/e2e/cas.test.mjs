@@ -178,15 +178,29 @@ describe("CAS og kalkulator i nettleseren", () => {
     );
   });
 
+  it("en rad med navn som mangler, spør med «Lag glidere» uten at øyet trykkes (S1)", async () => {
+    await t.app("CAS");
+    await enter(1, "q(x) := a x^2 + b");
+    await expect(["q(x) = a*x^2 + b"], "definisjonen");
+    assert.equal((await t.objects()).length, 0);
+    await line(1).getByRole("button", { name: "Lag glidere a, b" }).click();
+    await t.until(
+      async () => (await t.objects()).map((o) => o.name).join(",") === "q,a,b",
+      "funksjonen og gliderne",
+    );
+    await t.until(async () => (await line(1).getByRole("button", { name: /Lag glidere/ }).count()) === 0, "knappen er borte");
+  });
+
   it("hjelperne for CAS-flaten: glidere fra øyet, og en avvist inntasting", async () => {
     assert.equal(await t.casTypeWithSliders("q(x) := a x^2 + b"), "Lag glidere a, b");
     await t.until(
       async () => (await t.objects()).map((o) => o.name).join(",") === "q,a,b",
       "funksjonen og gliderne",
     );
-    assert.equal(await t.casType("1 +", { rejected: true }), 2);
-    await t.casError(2).waitFor();
-    assert.equal((await rows()).length, 1);
+    // Hver glider har sin egen rad (0R, R1), så neste rad er 4.
+    assert.equal(await t.casType("1 +", { rejected: true }), 4);
+    await t.casError(4).waitFor();
+    assert.equal((await rows()).length, 3);
   });
 
   it("lager glidere av en CAS-rad med Skift+Enter, fra avkrysningsboksen og fra feltet", async () => {

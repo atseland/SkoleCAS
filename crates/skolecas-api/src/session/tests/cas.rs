@@ -174,7 +174,13 @@ fn rows_and_symbolic_objects_survive_saving() {
     let document = s.to_document().unwrap();
     let mut loaded = session();
     loaded.load_document(&document).unwrap();
-    assert_eq!(loaded.cas_rows(), s.cas_rows());
+    // Filen har navnet; id-en regnes ut på nytt ved åpning.
+    let without_ids = |s: &Session| {
+        let mut rows = s.cas_rows();
+        rows.iter_mut().for_each(|r| r.object = r.object.map(|_| 0));
+        rows
+    };
+    assert_eq!(without_ids(&loaded), without_ids(&s));
     let texts =
         |s: &Session| s.objects().into_iter().map(|o| (o.text, o.exact_value)).collect::<Vec<_>>();
     assert_eq!(texts(&loaded), texts(&s));

@@ -396,10 +396,10 @@ mod tests {
         let a = input(&mut s, "A = (0, 0)");
         let b = input(&mut s, "B = (4, 2)");
         s.set_protocol_step(Some(1));
-        assert_eq!(s.a11y_tool_pick("segment", a, &VIEW).status, crate::ToolStatus::Pending);
+        assert_eq!(s.a11y_tool_pick("", "segment", a, &VIEW).status, crate::ToolStatus::Pending);
         assert_eq!(s.protocol().current, None);
         assert_eq!(drawn(&s), BTreeSet::from([a, b]));
-        assert_eq!(s.a11y_tool_pick("segment", b, &VIEW).status, crate::ToolStatus::Created);
+        assert_eq!(s.a11y_tool_pick("", "segment", b, &VIEW).status, crate::ToolStatus::Created);
     }
 
     #[test]

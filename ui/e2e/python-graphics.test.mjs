@@ -62,6 +62,13 @@ test("send lager punktlister og polylinje, utsnittet følger plottet, ett angre 
   assert.ok(Math.abs(view.xmin - 0) < 1e-6 && Math.abs(view.xmax - 6) < 1e-6, JSON.stringify(view));
   assert.ok(Math.abs((view.ymin + view.ymax) / 2 - 5.5) < 1e-6, JSON.stringify(view));
 
+  // Hver serie står som en rad i CAS (0R R1), og radene vises i delappen.
+  await app.app("CAS");
+  await app.page.locator(".cas-row").nth(2).waitFor();
+  const inputs = (await app.rpc("cas_rows")).map((r) => r.input);
+  assert.deepEqual(inputs.map((i) => i.split(" :=")[0]), ["måling", "målingLinje", "data1"]);
+  await app.app("Graf");
+
   // Ett angresteg fjerner alt Python laget (utsnittet blir stående), og gjentak får det tilbake.
   await app.rpc("undo");
   await app.idle();
@@ -100,15 +107,17 @@ test("ny sending av samme navn oppdaterer listen, og dialogen sier det", async (
 
 test("avkryssing og utsnittsvalget følger med til motoren", async () => {
   await app.fresh();
+  const before = (await app.rpc("view_state")).graphics;
   await openDialog(PLOT);
   await dialog().getByRole("checkbox", { name: /data1/ }).uncheck();
   await dialog().getByRole("checkbox", { name: /utsnitt/ }).uncheck();
   await dialog().getByRole("button", { name: "Send", exact: true }).click();
   await dialog().waitFor({ state: "detached" });
   assert.deepEqual((await names()).filter(Boolean).sort(), ["måling", "målingLinje"].sort());
-  // Uten valget står utsnittet slik det var (ikke plottets 0 til 6).
+  // Uten valget står utsnittet slik det var, ikke plottets 0 til 6. Standardutsnittet kan selv
+  // gå til omtrent 6, så det sammenlignes med utsnittet før sendingen.
   const view = (await app.rpc("view_state")).graphics;
-  assert.ok(!view || Math.abs(view.xmax - 6) > 0.5, JSON.stringify(view));
+  assert.deepEqual(view, before);
 });
 
 test("over 5 000 punkter gir beskjed om uttynning", async () => {

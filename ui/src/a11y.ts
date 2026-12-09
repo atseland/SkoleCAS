@@ -18,8 +18,9 @@ export const a11yApi = {
     call<A11yView>("a11y_view", { view, viewport, language: language() }),
   describe: (ids: number[]) => call<string[]>("a11y_describe", { ids, language: language() }),
   speech: (texts: string[]) => call<string[]>("a11y_speech", { texts, language: language() }),
-  toolPick: <T>(tool: string, id: number, viewport: Viewport) =>
-    call<T>("a11y_tool_pick", { tool, id, viewport }),
+  /** Valg fra tastaturet; `app` er delappen, så valget i CAS gir samme rad som et klikk. */
+  toolPick: <T>(app: string, tool: string, id: number, viewport: Viewport) =>
+    call<T>("a11y_tool_pick", { app, tool, id, viewport }),
 };
 
 // Kunngjøringer.
