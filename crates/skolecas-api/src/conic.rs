@@ -538,6 +538,33 @@ mod tests {
         assert!(!s.conic_form(a.id, true));
     }
 
+    /// CAS-raden som eier kjeglesnittet, viser formen valgt i radmenyen (spor M1). En figurrad
+    /// svarer alltid med likningen.
+    #[test]
+    fn cas_rows_follow_the_form() {
+        use crate::{CasMode, CasResult};
+        let mut s = Session::new();
+        for (row, text) in
+            ["x^2/9 + y^2/4 = 1", "F := (-2, 0)", "G := (2, 0)", "P := (0, 2)", "k := Ellipse(F, G, P)"]
+                .iter()
+                .enumerate()
+        {
+            assert!(matches!(s.cas_eval(row + 1, text, CasMode::Exact), CasResult::Ok { .. }));
+        }
+        let output = |s: &Session, row: usize| s.cas_rows()[row - 1].output.clone().unwrap().text;
+        assert_eq!(output(&s, 1), "x^2/9 + y^2/4 = 1");
+        assert_eq!(output(&s, 5), "x^2/8 + y^2/4 = 1");
+        let id = |s: &Session, row: usize| s.cas_rows()[row - 1].object.unwrap();
+        assert!(s.conic_form(id(&s, 1), true));
+        assert!(s.conic_form(id(&s, 5), true));
+        assert_eq!(output(&s, 1), "4x^2 + 9y^2 - 36 = 0");
+        assert_eq!(output(&s, 5), "x^2 + 2y^2 - 8 = 0");
+        assert!(s.undo());
+        assert_eq!(output(&s, 5), "x^2/8 + y^2/4 = 1");
+        assert!(s.conic_form(id(&s, 1), false));
+        assert_eq!(output(&s, 1), "x^2/9 + y^2/4 = 1");
+    }
+
     #[test]
     fn drawn_exactly() {
         let mut s = Session::new();

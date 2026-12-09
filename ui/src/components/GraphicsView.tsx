@@ -16,6 +16,7 @@ import { render, type Camera, type Size } from "../render";
 import { change, newGesture, objects } from "../state";
 import { colors } from "../theme";
 import { click, picked, pickObject } from "../tools";
+import { marked } from "../selection";
 import {
   cameraFor,
   cameras,
@@ -76,7 +77,8 @@ export default function GraphicsView(props: { view: ViewId }) {
     const current = list();
     const preview = sketch.preview();
     docSettings();
-    const highlight = new Set(picked());
+    // Merkede objekter (Ctrl/Cmd-klikk) vises med glorie, som det valgte.
+    const highlight = new Set([...picked(), ...marked()]);
     for (const id of [hover()?.object, selected()]) if (id != null) highlight.add(id);
     colors();
     const { ctx, ratio } = fitCanvas(canvas, s.width, s.height, true);

@@ -890,8 +890,12 @@ fn compute(
                     && skolecas_expr::eval_f64(r, &skolecas_expr::EmptyEnv).is_ok()
             });
         results.push(outcome.result);
+        let conic = match outcome.error {
+            None => conic_answer(saved, c, is_figure),
+            Some(_) => None,
+        };
         // Motoren har regnet eksakt; svarformen avgjør bare hvilke linjer som vises.
-        let alternate = outcome.decimal.is_some();
+        let alternate = outcome.decimal.is_some() && conic.is_none();
         let mut lines = outcome.lines;
         let mut output = outcome.output;
         if let Some(decimal) = outcome.decimal
@@ -901,6 +905,11 @@ fn compute(
             // bruker fortsatt det eksakte uttrykket (`result`).
             output = decimal.first().map(|l| l.value.clone()).or(output);
             lines = decimal;
+        }
+        if let Some((equation, sign)) = conic {
+            // Bare det som vises; `$n` bruker fortsatt det motoren regnet (`result`).
+            lines = vec![result::line(sign, equation.clone())];
+            output = Some(equation);
         }
         let from_figure = figure_message(c, cas, &figure);
         marks.push(figure);
@@ -2059,6 +2068,22 @@ fn figure_outcome(
         outcome.output = Some(value);
     }
     outcome
+}
+
+/// Likningen til kjeglesnittet raden eier, på formen eleven har valgt i radmenyen
+/// (`conic_form`, spor M1). En figurrad (`k := Ellipse(F, G, P)`) svarer alltid med likningen,
+/// som en sirkel gjør; en likningsrad (`x^2/9 + y^2/4 = 1`) står med motorens svar til eleven
+/// velger generell form.
+fn conic_answer(saved: &Row, c: &Construction, is_figure: bool) -> Option<(ValueDto, ResultSign)> {
+    let object = saved.object(c)?;
+    let skolecas_geo::GeoValue::Conic(conic) = &object.value else { return None };
+    if !is_figure && !object.style.look.general_form {
+        return None;
+    }
+    match crate::conic::exact(object) {
+        Some(equation) => Some((equation, ResultSign::Gives)),
+        None => crate::conic::decimal(object, conic).map(|e| (e, ResultSign::Approx)),
+    }
 }
 
 /// `true` når tallene `value` viser, er koordinatene i figuren, uten avrunding.

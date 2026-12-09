@@ -13,7 +13,7 @@ import { type MenuItem } from "./ContextMenu";
 import { type SourcedFailure } from "./InputError";
 import { serial } from "../queue";
 import { createSlidersKey } from "../sliders";
-import { casRowMenuItems } from "./CasRowExtras";
+import { casRowKeys, casRowMenuItems } from "./CasRowExtras";
 
 /** Knappene som står framme under en rad; resten ligger under «Flere». */
 export const PRIMARY: CasMode[] = ["solve", "factor", "integral"];
@@ -64,6 +64,10 @@ export interface CasCtx {
   setDraft: (row: number, value: string | undefined) => void;
   run: (row: number, mode: CasMode, advance: boolean) => void;
   next: (from: number, mode: CasMode) => void;
+  /** Regn ut `source` i en ny rad nederst; et uferdig utkast i komponisten blir stående. */
+  append: (source: string, mode: CasMode) => void;
+  /** Sett `text` i inntastingen nederst og markøren etter den. */
+  fillComposer: (text: string) => void;
   keys: (event: KeyboardEvent, row: number) => void;
   reference: (row: number, copy: boolean) => void;
   remove: (row: number) => Promise<void>;
@@ -127,13 +131,17 @@ export function createCasController(): CasCtx {
     ).catch(fail);
   }
 
-  /**
-   * Neste steg på en rad: svaret føres videre i en ny rad (`$n`), og den blir den aktive. Et uferdig
-   * utkast i komponisten flyttes ett hakk ned, så det ikke havner på den nye raden.
-   */
+  /** Neste steg på en rad: svaret føres videre i en ny rad (`$n`). */
   function next(from: number, mode: CasMode) {
+    append(mode === "solve" ? `$${from} = 0` : `$${from}`, mode);
+  }
+
+  /**
+   * Regn ut `source` i en ny rad nederst, som blir den aktive. Et uferdig utkast i komponisten
+   * flyttes ett hakk ned, så det ikke havner på den nye raden.
+   */
+  function append(source: string, mode: CasMode) {
     const row = count() + 1;
-    const source = mode === "solve" ? `$${from} = 0` : `$${from}`;
     const pending = drafts()[row];
     const held = pending !== undefined && pending.trim() !== "";
     if (held) {
@@ -197,7 +205,7 @@ export function createCasController(): CasCtx {
     } else if (event.key === "ArrowUp") focusRow(row - 1);
     else if (event.key === "ArrowDown") focusRow(row + 1);
     else if (event.key === "Escape" && casRows()[row - 1] && changed(row)) discard(row);
-    else return;
+    else if (!casRowKeys(event, row)) return;
     event.preventDefault();
   }
 
@@ -271,6 +279,14 @@ export function createCasController(): CasCtx {
     }, fail);
   }
 
+  function fillComposer(value: string) {
+    const row = count() + 1;
+    setDraft(row, value);
+    focusRow(row);
+    const field = list?.parentElement?.querySelector<HTMLInputElement>(`[data-cas-row="${row}"]`);
+    field?.setSelectionRange(value.length, value.length);
+  }
+
   const composer = () => count() + 1;
   const composerFailure = () => (error()?.row === composer() ? error() : undefined);
   const modeLabel = (mode: CasMode) => t(`cas.mode.${mode}` as Key);
@@ -302,6 +318,8 @@ export function createCasController(): CasCtx {
     setDraft,
     run,
     next,
+    append,
+    fillComposer,
     keys,
     reference,
     remove,
