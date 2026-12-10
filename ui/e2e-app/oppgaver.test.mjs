@@ -94,12 +94,16 @@ describe("oppgavefaner i den ekte appen", () => {
     assert.equal(await program(), "print(2)", "Python i oppgave 2");
     // Tekstfeltene har sin egen angring; hurtigtasten angrer i dokumentet når ingen felt har fokus.
     await b.execute(() => document.activeElement?.blur?.());
+    // Regnearkcellen er det siste steget og angres først; Python er ikke et angresteg.
+    await b.keys([MOD, "z"]);
+    await until("angret regnearket i oppgave 2", async () => (await sheetA1()) === "");
     await b.keys([MOD, "z"]);
     await until("angringen i oppgave 2", async () => (await first()) === "");
 
     await (await tab("Oppgave 1")).click();
     await selected("Oppgave 1");
     await until("oppgave 1 er urørt", async () => /x\s*\^\s*2/.test(await first()));
+    assert.equal(await sheetA1(), "1", "regnearket i oppgave 1 etter angringen i oppgave 2");
   });
 
   // Den innebygde driveren lager ikke `dblclick` av `doubleClick()` (målt), så hendelsen sendes
