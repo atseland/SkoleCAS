@@ -464,7 +464,7 @@ impl Construction {
         // Det som hører til det andre rommet, nektes først, med navnet (`A = (2, 1)`) og alt: en
         // plankommando i rommet blir ellers lest som en konstruksjonskommando, og et tallpar til
         // et fritt punkt, uten at uttrykket sjekkes.
-        crate::space::gate(&self.state, expr)?;
+        crate::space::gate_row(&self.state, expr)?;
         let value = match expr {
             Expr::Assign { params: None, pieces, .. } => &pieces[0].value,
             other => other,

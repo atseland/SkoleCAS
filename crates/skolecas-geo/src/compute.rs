@@ -81,19 +81,20 @@ fn radians(state: &State, angle: f64) -> f64 {
     if state.degrees { angle.to_radians() } else { angle }
 }
 
-/// Sjekk at definisjonen viser til objekter av riktig type.
+/// Sjekk at definisjonen viser til objekter av riktig type, og at typen den gir hører til rommet
+/// konstruksjonen tolker i. Alt som lager eller endrer et objekt, går gjennom denne: inntasting,
+/// verktøy, omdefinering og innlesing.
 pub(crate) fn analyze(state: &State, def: &Definition) -> Result<Analysis, GeoError> {
+    let analysis = analyze_kind(state, def)?;
+    crate::space::room(state, analysis.kind)?;
+    Ok(analysis)
+}
+
+fn analyze_kind(state: &State, def: &Definition) -> Result<Analysis, GeoError> {
     use Definition as D;
     use ObjectKind as K;
 
     let kind = match def {
-        // Et tallpar skrevet rett ut er blitt et fritt punkt; i rommet mangler det z.
-        D::FreePoint { x, y } if state.dimension == crate::Dimension::Space => {
-            use skolecas_expr::Expr;
-            let at = crate::construction::literal;
-            let fixed = Expr::Tuple(vec![at(*x)?, at(*y)?, Expr::int(0)]);
-            return Err(crate::space::plane_point(&fixed));
-        }
         D::FreePoint { x, y } => points::free_kind(*x, *y)?,
         D::PointOnObject { object, param } => points::on_object_kind(state, *object, *param)?,
         D::Intersection { a, b, index } => points::intersection_kind(state, *a, *b, *index)?,

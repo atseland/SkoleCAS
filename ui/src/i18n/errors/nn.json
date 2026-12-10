@@ -467,6 +467,7 @@
   "error.plane.spaceVector": "Ein vektor med tre koordinatar høyrer til 3D.",
   "error.space.planePoint": "Eit punkt i rommet har tre koordinatar.",
   "error.space.planeOnly": "{command} finst berre i 2D.",
+  "error.space.planeObject": "Dette er eit 2D-objekt. Det finst ikkje i 3D.",
   "error.geo.noPoints": "fann ingen punkt",
   "error.geo.actionNamed": "kommandoen endrar objekt og lagar ikkje noko som kan få eit namn",
   "error.geo.actionDefinition": "kommandoen endrar objekt og kan ikkje vere definisjonen til eit objekt",

@@ -39,6 +39,7 @@ mod scan;
 mod sequence;
 mod state;
 
+pub(crate) use families::calls_engine;
 pub use families::contains;
 pub(crate) use families::is_solution;
 pub(crate) use kinds::{check, derivative_name, derive, result_parameter, takes_over};

@@ -355,6 +355,13 @@ impl Construction {
         c
     }
 
+    /// En konstruksjon å prøve en inntasting i uten å røre den ekte: kladden til `state`, med
+    /// id-er som ikke kolliderer med objektene der.
+    pub(crate) fn trial(state: &State) -> Self {
+        let next_id = state.objects.keys().map(|id| id.0).max().map_or(0, |id| id + 1);
+        Self { state: state.draft(), next_id, ..Self::default() }
+    }
+
     /// Rommet konstruksjonen tolker i.
     pub fn dimension(&self) -> Dimension {
         self.state.dimension

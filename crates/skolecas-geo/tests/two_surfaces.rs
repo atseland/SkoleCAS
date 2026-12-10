@@ -175,10 +175,12 @@ fn shared_and_measuring_names_are_not_plane_only() {
         "Midtpunkt((0, 0, 0), (2, 2, 2))",
         "Linje((0, 0, 0), (1, 1, 1))",
         "Nullpunkt(x^2 - 1)",
-        "Tangent(1, x^2)",
     ] {
         assert!(row(Space, text).is_ok(), "{text}: {:?}", row(Space, text));
     }
+    // `Tangent` er ikke bare for planet, men tangenten til en graf er en linje i planet, og den
+    // nektes på typen den gir (AF6).
+    assert_eq!(code(Space, "Tangent(1, x^2)"), "space.planeObject");
 }
 
 /// Det som bare regner, virker likt i begge rom.
@@ -262,6 +264,135 @@ fn a_saved_construction_is_read_in_its_own_room() {
         assert_eq!((&x.name, x.kind, &x.value), (&y.name, y.kind, &y.value));
     }
     // Leses de som 2D, er de romuttrykk.
+    let e = Construction::import(&records, Vec::new()).unwrap_err();
+    assert_eq!(e.reason.code, "plane.spaceValue");
+}
+
+// Rettingsrunde 1 (Codex-review): ett funn per test.
+
+/// AF1: en bundet variabel i et vilkår er ikke en romlikning.
+#[test]
+fn a_bound_variable_in_a_condition_is_not_a_space_equation() {
+    for text in [
+        "f(z) = If(z == 0, 1, z)",
+        "g(z) = If(z > 0 && z == 3, 1, 0)",
+        "h(z) = z^2",
+        // Likningen den symbolske motoren løser, er ikke en form i rommet.
+        "Løs(x^2 = z; z)",
+    ] {
+        assert!(row(Plane, text).is_ok(), "{text}: {:?}", row(Plane, text));
+    }
+    // Skillet består: en likning i `z` som ikke er et vilkår eller bundet, er rom.
+    assert_eq!(code(Plane, "z = x + y"), "plane.spaceValue");
+}
+
+/// AF2: symbolske ledd i et uttrykk slipper ikke romuttrykkene ved siden av gjennom.
+#[test]
+fn a_symbolic_term_does_not_hide_a_space_vector() {
+    let mut c = Construction::new();
+    in_row(&mut c, "f(x) = x^2").unwrap();
+    for (text, expected) in [
+        ("f'(1) + Skalarprodukt((1, 2, 3), (4, 5, 6))", "plane.spaceVector"),
+        ("Løs(x^2 = 4) + (1, 2, 3)", "plane.spaceVector"),
+        ("f'(1) + Kule((0, 0, 0), 2)", "plane.spaceValue"),
+    ] {
+        let e = in_row(&mut c, text).unwrap_err();
+        assert_eq!(e.message().code, expected, "{text}");
+    }
+    // Det som bare regner, går fortsatt gjennom.
+    assert!(in_row(&mut c, "f'(1) + 2").is_ok());
+}
+
+/// AF3: skrevne likninger i argumentene til en romkommando leses i rommet.
+#[test]
+fn equations_written_as_arguments_are_read_in_space() {
+    assert_eq!(kinds(Space, "Skjæring(x = 1, y = 2)"), [K::Line3]);
+    let mut named = Construction::new_space();
+    for text in ["a: x = 1", "b: y = 2", "l = Skjæring(a, b)", "m = Skjæring(x = 1, y = 2)"] {
+        in_row(&mut named, text).unwrap();
+    }
+    let value = |name: &str| named.get(named.find(name).unwrap()).unwrap().value.clone();
+    assert_eq!(value("l"), value("m"));
+    // Et plan skrevet rett inn virker også sammen med andre objekter.
+    let mut c = Construction::new_space();
+    in_row(&mut c, "S = Kule((0, 0, 0), 2)").unwrap();
+    assert_eq!(in_row(&mut c, "Skjæring(z = 1, S)").unwrap(), [K::Circle3]);
+    // Det som ikke er et plan, er ikke en kommando for et plan.
+    assert_eq!(code(Space, "Skjæring(x = 1, x^2 + y^2 = 4)"), "geo.invalidDefinition");
+    // I 2D er det fortsatt linjer.
+    assert_eq!(kinds(Plane, "Skjæring(x = 1, y = 2)"), [K::Point]);
+}
+
+/// AF4: forslaget er en rad som virker; er koordinatene vektorer i planet, blir de det.
+#[test]
+fn the_rewrite_keeps_the_vector_type_where_it_is_needed() {
+    let text = "Vinkel((1, 0), (0, 1))";
+    assert_eq!(kinds(Plane, text), [K::Angle]);
+    let rewrite = rewrite_of(Space, text).expect("et forslag");
+    assert_eq!(rewrite, "Vinkel(Vektor((1, 0, 0)), Vektor((0, 1, 0)))");
+    assert_eq!(kinds(Space, &rewrite), [K::Angle]);
+}
+
+/// AF5: forslaget er hele raden, ikke bare punktene i den.
+#[test]
+fn the_rewrite_is_the_whole_row() {
+    for (text, expected) in [
+        ("2 + Avstand((0, 0), (3, 4))", "2 + Avstand((0, 0, 0), (3, 4, 0))"),
+        ("d = 2 Avstand((0, 0), (3, 4)) + 1", "d = 2*Avstand((0, 0, 0), (3, 4, 0)) + 1"),
+    ] {
+        let rewrite = rewrite_of(Space, text).expect("et forslag");
+        assert_eq!(rewrite, expected);
+        assert_eq!(kinds(Space, &rewrite), [K::Number]);
+    }
+}
+
+/// Gir omskrivingen ikke en gyldig rad, er det ikke noe forslag: bedre ingen enn en feil.
+#[test]
+fn no_rewrite_is_better_than_one_that_does_not_work() {
+    for text in ["(1, 2) + (3, 4)", "Vektor((1, 2)) * 2", "{(1, 2), (3, 4)}"] {
+        let Err(GeoError::InvalidExpression(m)) = row(Space, text) else { panic!("{text}") };
+        assert_eq!(m.code, "space.planePoint", "{text}");
+        assert!(m.params.is_empty(), "{text}: {:?}", m.params);
+    }
+}
+
+fn rewrite_of(dimension: Dimension, text: &str) -> Option<String> {
+    let Err(GeoError::InvalidExpression(m)) = row(dimension, text) else { panic!("{text}") };
+    assert_eq!(m.code, "space.planePoint", "{text}");
+    match m.params.get("rewrite") {
+        Some(Param::Text(rewrite)) => Some(rewrite.clone()),
+        _ => None,
+    }
+}
+
+/// AF6: rommet håndheves på den ferdige definisjonen, så ingen vei går utenom inntastingen.
+#[test]
+fn the_room_is_enforced_on_the_finished_definition() {
+    // Et nullpunkt av en funksjon er et punkt i planet.
+    let mut c = Construction::new_space();
+    in_row(&mut c, "f(x) = x^2 - 1").unwrap();
+    in_row(&mut c, "h(x) = x - 1").unwrap();
+    let before = c.len();
+    let e = in_row(&mut c, "A = Nullpunkt(h)").unwrap_err();
+    assert_eq!(e.message().code, "space.planePoint", "{e:?}");
+    assert_eq!(c.len(), before);
+    // Heller ikke omdefinering av et punkt i rommet slipper gjennom.
+    in_row(&mut c, "g(x) = x - 1").unwrap();
+    let id = in_row_id(&mut c, "P = (1, 2, 3)");
+    let expr = c.parse("P = Nullpunkt(g)").unwrap();
+    let e = c.edit_input(id, expr).unwrap_err();
+    assert_eq!(e.message().code, "space.planePoint", "{e:?}");
+    assert_eq!(c.get(id).unwrap().kind, K::Point3);
+    // Innlesing av en 2D-konstruksjon i rommet gir samme feil.
+    let mut plane = Construction::new();
+    in_row(&mut plane, "A = (1, 2)").unwrap();
+    let records = plane.export().unwrap();
+    let e = Construction::import_in(Space, &records, Vec::new(), false).unwrap_err();
+    assert_eq!(e.reason.code, "space.planePoint");
+    // Og omvendt: et plan (`z = x + y`) i en 2D-konstruksjon.
+    let mut space = Construction::new_space();
+    in_row(&mut space, "p: z = x + y").unwrap();
+    let records = space.export().unwrap();
     let e = Construction::import(&records, Vec::new()).unwrap_err();
     assert_eq!(e.reason.code, "plane.spaceValue");
 }

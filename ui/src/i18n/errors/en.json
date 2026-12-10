@@ -467,6 +467,7 @@
   "error.plane.spaceVector": "A vector with three coordinates belongs in 3D.",
   "error.space.planePoint": "A point in space has three coordinates.",
   "error.space.planeOnly": "{command} exists only in 2D.",
+  "error.space.planeObject": "This is a 2D object. It does not exist in 3D.",
   "error.geo.noPoints": "no points found",
   "error.geo.actionNamed": "the command changes objects and creates nothing that can be named",
   "error.geo.actionDefinition": "the command changes objects and cannot define an object",

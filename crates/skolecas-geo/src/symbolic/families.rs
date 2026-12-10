@@ -179,7 +179,13 @@ pub fn contains(expr: &Expr, lookup: &dyn Lookup) -> bool {
     if crate::ode::is_call(expr) {
         return false;
     }
-    let own = match expr {
+    calls_engine(expr, lookup) || expr.children().into_iter().any(|c| contains(c, lookup))
+}
+
+/// Er dette uttrykket selv, uten hensyn til deluttrykkene, noe den symbolske motoren regner ut:
+/// en kommando (`Løs(...)`), en avledet funksjon (`f'(1)`) eller en matrise?
+pub(crate) fn calls_engine(expr: &Expr, lookup: &dyn Lookup) -> bool {
+    match expr {
         Expr::Call { name, args } => {
             is_command_call(name, args, lookup) || derived_function(name, lookup).is_some()
         }
@@ -187,8 +193,7 @@ pub fn contains(expr: &Expr, lookup: &dyn Lookup) -> bool {
             derived_function(name, lookup).is_some() || crate::matrices::involves(expr, lookup)
         }
         _ => crate::matrices::involves(expr, lookup),
-    };
-    own || expr.children().into_iter().any(|c| contains(c, lookup))
+    }
 }
 
 pub(super) fn symbols_in(e: &Expr) -> Vec<String> {

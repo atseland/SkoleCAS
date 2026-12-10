@@ -29,7 +29,7 @@ use crate::polynomial;
 use crate::symbolic;
 use crate::{Construction, Definition, Dimension, GeoError, ObjectId, ObjectKind};
 
-pub(crate) use gate::{check as gate, plane_point};
+pub(crate) use gate::{check as gate, check_row as gate_row, room};
 pub(crate) use measure::{accepts, apply, involves_space};
 pub(crate) use nested::{check as check_nested, value as nested_value};
 pub use tools::{SpaceClick, SpaceTool, SpaceToolSession};

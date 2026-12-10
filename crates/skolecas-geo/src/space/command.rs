@@ -139,6 +139,11 @@ fn type_of(state: &State, arg: &Expr) -> Ty {
             Err(_) => Ty::Number,
         },
         Expr::Tuple(items) if (2..=3).contains(&items.len()) => Ty::Point,
+        // En skrevet likning er en form i rommet: `x = 1` er et plan.
+        Expr::Equation { .. } => match super::shaped_kind(state, arg) {
+            Some(kind) => ty_of_kind(kind),
+            None => Ty::Number,
+        },
         Expr::Call { .. } => inner(state, arg).map_or(Ty::Number, |(.., kind)| ty_of_kind(kind)),
         _ => Ty::Number,
     }
@@ -237,11 +242,13 @@ pub(super) fn check(state: &State, cmd: Cmd, args: &[Expr]) -> Result<Checked, G
     let tys = types(state, args);
     let mut parents = BTreeSet::new();
     for (arg, ty) in args.iter().zip(&tys) {
-        // Det indre kallet sjekkes for seg, og foreldrene hans blir våre.
+        // Det indre kallet sjekkes for seg, og foreldrene hans blir våre. Det samme gjelder en
+        // skrevet likning, som leses i rommet.
         if let Some(nested) = match arg {
             Expr::Call { name, args } => inner(state, arg)
                 .map(|(cmd, args, _)| check(state, cmd, args))
                 .or_else(|| find(state, name, args).map(|cmd| check(state, cmd, args))),
+            Expr::Equation { .. } => super::check(state, arg),
             _ => None,
         } {
             parents.extend(nested?.parents);
@@ -280,7 +287,7 @@ impl Args<'_> {
     fn object(&self, i: usize) -> Option<&GeoValue> {
         match self.args.get(i)? {
             Expr::Symbol(name) => self.state.by_name(name).ok().map(|o| &o.value),
-            Expr::Call { .. } => self.nested.get(i)?.as_ref(),
+            Expr::Call { .. } | Expr::Equation { .. } => self.nested.get(i)?.as_ref(),
             _ => None,
         }
     }
@@ -420,9 +427,14 @@ pub(super) fn evaluate(state: &State, cmd: Cmd, args: &[Expr]) -> Option<SpaceVa
     signature(cmd, &tys)?;
     let nested = args
         .iter()
-        .map(|a| {
-            let (cmd, args, _) = inner(state, a)?;
-            evaluate(state, cmd, args).map(GeoValue::Space)
+        .map(|a| match a {
+            Expr::Equation { .. } => {
+                super::evaluate(state, ObjectKind::Plane, a).map(GeoValue::Space)
+            }
+            _ => {
+                let (cmd, args, _) = inner(state, a)?;
+                evaluate(state, cmd, args).map(GeoValue::Space)
+            }
         })
         .collect();
     let a = Args { state, args, nested };
