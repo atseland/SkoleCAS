@@ -34,8 +34,8 @@ denne fila sier hvordan delappen henger sammen med resten av SkoleCAS.
   har skrevet, er med i fila. Visningsvalgene er `AppSettings.python` (`pythonSettings.ts` leser og
   skriver dem gjennom `prefsApi.setAppSettings`, samlet). Ingenting havner i `localStorage`; kode og
   filer bor bare i dokumentet. Rust sjekker filnavn og størrelse; panelet leser opp feilen.
-- **Programmet heter `main.py`** i fanen og i dokumentet (SkolePy kalte det `program.py`); andre
-  filer kan ikke hete `main.py`.
+- **Programmet heter `main.py`** i panelhodet og ved eksport (SkolePy kalte det `program.py`). Hver
+  oppgave har ett program; det finnes ingen filfaner.
 - **Delappen Python viser Python-panelet alene.** Panelet har to felter (kode og resultat) og
   stables over hverandre når det er smalt. Grafikk og andre paneler legges til i perspektivmodus
   (sjekket: Python + Utforsk + Grafikk i 1280 px). «Send til grafikk» kan gjøre Grafikk til en del av
@@ -90,20 +90,15 @@ Typene står i `ui/src/generated/dto.ts` og
 
 ### Filformat (`skolecas-doc`)
 
-- `Document::python: Option<PythonProgram>`; `PythonProgram { files: Vec<PythonFile { name, text }> }`.
-  `None` når dokumentet ikke har Python; gamle filer har ingen `python`-felt og åpnes som før.
-- I `.skcas` (zip) ligger hver fil som en egen oppføring under `python/`: programmet er
-  `python/main.py`, de andre filene `python/<navn>` (flat mappe). `document.json` har bare navnene
-  og rekkefølgen: `"python": { "files": ["main.py", "data.csv"] }`. En fil i listen uten oppføring i
-  arkivet (lagret av en eldre app som ikke kjente `python/`) går ut av listen ved åpning.
-- Navn: høyst 40 tegn (bokstaver, sifre, `_`, `-`, mellomrom) før punktumet, så en av `.py`, `.csv`,
-  `.txt`, `.tsv`, `.json`, `.dat` (som SkolePy). Dermed ingen `/`, `\` eller `..`. Ikke to navn som
-  er like uavhengig av store og små bokstaver.
-- Grenser (`limits.rs`): høyst 20 filer, hver høyst 1 MiB UTF-8. Samme sjekk ved lagring, åpning og
-  redigering. Feilkoder: `file.tooManyPythonFiles`, `file.pythonBadName`, `file.pythonDuplicate`,
-  `file.pythonNotText` og `file.entryTooLarge`.
-- Formatversjonen er **1.1** (var 1.0): en eldre app som åpner filen får meldingen om nyere
-  underversjon i stedet for å lagre og stille miste `python/`-oppføringene.
+- Ett program per oppgave (format 3.0, B9 fase 1; filfanene er fjernet): `Task::python:
+  Option<PythonProgram>`, `PythonProgram { text }` (pluss ukjente felt fra nyere versjoner).
+  `None` når oppgaven ikke har Python.
+- I `.skcas` (zip) ligger programmet til oppgave *n* (fra 1) som `python/<n>/main.py`, så eleven
+  kan pakke ut fila og finne programmene som vanlige filer. `document.json` har bare
+  `"python": {}` i oppgaven.
+- Grense (`limits.rs`): høyst 1 MiB UTF-8 per program, samme sjekk ved lagring, åpning og
+  redigering. Feilkoder: `file.pythonNotText` og `file.entryTooLarge`.
+- Filer i format 2.x leses ikke lenger (`file.formatTooOld`); se `docs/besvarelse.md` (P2).
 - `SubApp::Python` (serde-navn `python`, app-id `python`) i `Layout::sub_app`. En app som ikke
   kjenner varianten, leser den som standard (Graf) (`lenient` i `model.rs`); den feiler ikke.
 
@@ -111,22 +106,25 @@ Typene står i `ui/src/generated/dto.ts` og
 
 | Kommando | Type | Inn | Ut |
 | --- | --- | --- | --- |
-| `python_files` | les | – | `PythonFiles { files: PythonFile[] }`, `PythonFile { name, text }` (tom liste uten Python) |
-| `python_set_files` | skriv | `{ files: PythonFile[] }` | `{}` |
-| `python_open_file` | fil, leser | `{ purpose: "program" \| "data" }` | `PythonOpened { cancelled, name, text }` |
+| `python_code` | les | – | `PythonCode { text }` (tom tekst uten Python) |
+| `python_set_code` | skriv | `{ text }` | `{}` |
+| `python_open_file` | fil, leser | – | `PythonOpened { cancelled, name, text }` |
 | `python_export_file` | fil, skriver | `{ name, text }` | `Done { done }` |
 | `python_save_bytes` | fil, skriver | `{ name, base64 }` | `Done { done }` |
 | `python_to_graphics` | skriv | `PythonSeries` (under) | `PythonSent` |
 
-- `python_set_files` er ikke en redigering i angreloggen, men gjør dokumentet ulagret og kommer med
-  i sikkerhetskopien. Grensesnittet sender hele settet, samlet med `coalescing`. Et sett som bare er
-  `main.py` uten tekst regnes som ingen Python og gjør ikke dokumentet ulagret. Ved feil
-  (`file.*`-koden over) endres ingenting.
-- `python_files` hentes på nytt når dokumentet byttes (`onNewDocument`). «Nytt» og eksamensstart gir
-  et dokument uten Python.
-- `python_open_file`: `purpose: "data"` krever et navn som kan brukes i dokumentet; `"program"` tar
-  teksten uansett navn (grensesnittet legger den inn som `main.py`). Filer over 1 MiB eller som ikke
-  er UTF-8 avvises; et byte-order-merke fjernes. Avbrutt velger gir `cancelled: true`.
+- Programmet hører til oppgaven som er valgt (`host.session`); de andre oppgavene har sitt eget.
+- `python_set_code` er ikke en redigering i angreloggen, men gjør dokumentet ulagret og kommer med
+  i sikkerhetskopien. Grensesnittet sender teksten samlet med `coalescing`. Tom tekst er ingen
+  Python og gjør ikke dokumentet ulagret. Over 1 MiB avvises, og ingenting endres.
+- `python_code` hentes på nytt når dokumentet eller oppgaven byttes (`onNewDocument`). «Nytt» og
+  eksamensstart gir et dokument uten Python.
+- `python_open_file` gir teksten i en `.py`-fil; grensesnittet erstatter programmet med den.
+  Filer over 1 MiB eller som ikke er UTF-8 avvises; et byte-order-merke fjernes. Avbrutt velger
+  gir `cancelled: true`.
+- Programmet kan ikke lese datafiler fra dokumentet. Filer det skriver, vises i utskriften med
+  «Last ned» (`python_save_bytes`). Runneren og workeren har fortsatt en `files`-parameter, men den
+  er alltid tom.
 - `python_export_file`: navnet er forslaget i lagredialogen og må være et gyldig Python-filnavn.
 - `python_save_bytes`: navnet er et vanlig filnavn (ingen mappe, ikke skjult, høyst 100 tegn),
   innholdet høyst 32 MiB; filtypen i dialogen følger endelsen (`png`, `svg`, `gif` …).

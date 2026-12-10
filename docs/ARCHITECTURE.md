@@ -121,6 +121,19 @@ sier):
   bokser (`ui/src/components/AxisNames.tsx`). Eksport (SVG, PNG, GIF) tegner dem som vanlig tekst.
   Tomt aksenavn i `GraphicsView` betyr standardnavnet x eller y.
 
+**Oppgaver (B9 fase 1, filformat 3.0).** Et dokument har én eller flere oppgaver
+(`skolecas_doc::Task`), vist som faner under toppfeltet (`ui/src/components/TaskTabs.tsx`). Hver
+oppgave er det et dokument var før: 2D og 3D med CAS-logg og angring, regneark, Python-programmet,
+sannsynlighet, dynamikk, egne verktøy og layout. `Host` eier listen (`skolecas-api/src/tasks.rs`,
+`Tasks`): den valgte oppgaven er `host.session`, de andre ligger parkert som egne `Session`-er.
+Felles for hele dokumentet er toppteksten (`Header`), innstillingene (`set_settings` går til alle
+øktene; de lagres fra den valgte), appvalg, verktøybibliotek, perspektiver, kalkulatorhistorikk,
+utklippet (følger med ved bytte) og sikkerhetskopien. Hver økt har sitt eget
+`document_generation`, så et oppgavebytte bygger arbeidsflaten på nytt som ved «Åpne»; lagring,
+ulagret-status og «Lagre som» gjelder hele dokumentet (`Host::dirty`, `document_revision`,
+`whole_document`). Den sist slettede oppgaven kan gis tilbake med `task_restore` til dokumentet
+byttes ut; den siste oppgaven kan ikke slettes. Filer i format 2.x avvises (`file.formatTooOld`).
+
 Delansvar i `Session` og `Host` som har egne invarianter, ligger bak egne typer med private felt:
 klikkverktøyet som er i bruk (`session/active.rs`: høyst ett, og alle valg i planet går gjennom
 `Session::plane_pick`), filen dokumentet hører til og hva som er lagret (`FileStatus` i
