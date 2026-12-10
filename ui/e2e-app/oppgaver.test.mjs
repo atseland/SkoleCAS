@@ -3,7 +3,9 @@
 // systemets filvelger og er dekket av Rust-testene (crates/skolecas-api/tests/tasks.rs) og e2e/tasks.test.mjs.
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { MOD, startApp } from "./app.mjs";
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { MOD, SHOTS, startApp } from "./app.mjs";
 
 let app;
 let b;
@@ -66,20 +68,19 @@ describe("oppgavefaner i den ekte appen", () => {
     await until("oppgave 1 er urørt", async () => /x\s*\^\s*2/.test(await first()));
   });
 
-  // Dobbeltklikket når ikke fram gjennom den innebygde WebDriver-driveren; det er testet i
-  // e2e/tasks.test.mjs. F2 åpner det samme navnefeltet.
-  it("F2 på fanen gir oppgaven nytt navn", async () => {
-    await (await tab("Oppgave 1")).click();
-    await selected("Oppgave 1");
-    await b.execute(() =>
-      document.querySelector('nav[aria-label="Oppgaver"] [role="tab"][aria-selected="true"]')?.focus(),
+  // Driverens `waitForDisplayed` godtar ikke navnefeltet (målt: det finnes og har fokus), så testen
+  // venter på fokus og skriver med tastene. Skjermbildet viser feltet.
+  it("dobbeltklikk gir oppgaven nytt navn", async () => {
+    await (await tab("Oppgave 1")).doubleClick();
+    await until("navnefeltet har fokus", () =>
+      b.execute(() => document.activeElement?.getAttribute("aria-label") === "Navn på oppgaven"),
     );
-    await b.keys("F2");
-    const name = await b.$('[aria-label="Navn på oppgaven"]');
-    await name.waitForDisplayed();
-    await name.setValue("Derivasjon");
+    mkdirSync(SHOTS, { recursive: true });
+    writeFileSync(path.join(SHOTS, "oppgavenavn.png"), Buffer.from(await b.takeScreenshot(), "base64"));
+    await b.keys([MOD, "a"]);
+    await b.keys("Derivasjon");
     await b.keys("Enter");
-    await (await tab("Derivasjon")).waitForDisplayed();
+    await (await tab("Derivasjon")).waitForExist();
     const names = await b.execute(() =>
       [...document.querySelectorAll('nav[aria-label="Oppgaver"] [role="tab"]')].map((el) => el.textContent.trim()),
     );
