@@ -24,7 +24,6 @@ ord: eleven skal få det de trenger for å svare, ikke et system de må vedlikeh
 Agentens forslag K8–K13 og A3, godkjent samlet av brukeren.
 - **Merket (K2, K13).** `b)` alene på en rad starter deloppgave b, og alt til neste merke hører
   til den. <kbd>Alt</kbd>+<kbd>D</kbd> setter inn neste merke.
-- **Svarteksten hører til merket (`b)`), ikke til en rad.** Da trengs ingen fast id per CAS-rad.
 - **Figuren viser objektene radene i deloppgaven lager, og det de bygger på fra radene over.**
 - **●/○ per rad (K8).** Tar en rad inn i eller ut av besvarelsen. Rader med feil er ute fra start.
 - **«Mangler svar» (K9).** Oppgaven viser hvilke deloppgaver som mangler tekstsvar, og fanen får en
@@ -45,13 +44,63 @@ Agentens forslag K8–K13 og A3, godkjent samlet av brukeren.
 - Presentasjon hører til «Å kunne skrive»: «beskrive og forklare … ved hjelp av hensiktsmessige
   representasjoner», og kjerneelementet Representasjon og kommunikasjon. Elevens forklaring og valg
   av representasjon vurderes; derfor A3.
-- Norsk tillater stavekontroll på eksamen, også i sikker nettleser fra 2027, selv om skriving er
-  selve faget ([NOR01-08](https://www.udir.no/lk20/nor01-08/om-faget/grunnleggende-ferdigheter?lang=nob)).
+- I norsk er skriving selve faget, med oppbygging og rettskriving
+  ([NOR01-08](https://www.udir.no/lk20/nor01-08/om-faget/grunnleggende-ferdigheter?lang=nob)). Likevel
+  får elevene stavekontroll på eksamen; for grunnskolen gjelder det også i sikker nettleser fra
+  våren 2027 (nyhet fra Statsforvalteren i Agder, oktober 2026, lenke ikke lagret).
   Grensen på eksamen går ved KI som lager innhold i svaret.
 - Følger: automatisk oppsett er greit; svarteksten er elevens egen (ingen forslag, ingen KI, Q7);
   besvarelsen viser det CAS faktisk gjorde, og loggen kan legges ved (Q8).
 - Ikke lest: vurderingskriteriene i eksamensveiledningen og hjelpemiddelmodellen for matematikk i
   2027. Den siste avgjør om SkoleCAS er tillatt på eksamen, og er den største risikoen.
+
+## Forslag fra agenten, ikke vedtatt (2026-12-10)
+Bygger på en kartlegging av koden (lest, ikke kjørt).
+- **P1 Én `Session` per oppgave.** `Host` får en liste med `Session` og hvilken som er aktiv. Hver
+  oppgave er det et dokument er i dag: 2D og 3D med CAS-logg og angrehistorikk, regneark, Python,
+  sannsynlighet og dynamikk, og egne navn. Angrehistorikken ligger i `Construction` per flate, så
+  bytte med `load_document` ville mistet den; en liste beholder alt. Felles for alle oppgaver blir
+  det `Host` har i dag (kalkulatorhistorikk, appvalg, verktøybibliotek, perspektiver) og toppteksten.
+  `customTools` og `layout` følger oppgaven i første omgang, fordi de ligger i dokumentet i dag.
+- **P2 Filformat 3.0.** `document.json` får topptekst og en liste med oppgaver. En 2.x-fil åpnes som
+  «Oppgave 1». Ny major gjør at et eldre bygg avviser filen med beskjed (`NewerVersion`); med ny
+  minor ville det åpnet bare første oppgave og latt resten ligge usynlig. Det finnes ingen
+  migrering i dag og bare én testfil (`auto_sliders.skcas` i testene); dine egne 2.0-filer er ikke
+  sjekket.
+- **P3 Merket er en rad med bare `b)`.** Den tolkes ikke som uttrykk (i dag gir den feilen
+  `parse.unmatched`) og lagres som vanlig inndata, så merket trenger ikke noe nytt felt. Rader før
+  første merke står øverst uten bokstav. Samme bokstav i 2D og 3D er samme deloppgave: 2D-radene
+  først, så 3D-radene merket «3D» (K12). Samme bokstav to ganger i samme logg gir en melding på
+  den andre raden, og radene samles under deloppgaven i rekkefølge.
+- **P4 Svarteksten hører til bokstaven, ikke til en rad.** Lagres per oppgave som `answers` (bokstav
+  til tekst). Den slettes aldri av seg selv: forsvinner merket, vises teksten som «Svar uten
+  deloppgave (b)» til eleven sletter den. Å miste elevens tekst på eksamen er den verste feilen her.
+- **P5 Lagring av elevens valg (A3).** ●/○ blir et felt på CAS-raden: tomt betyr automatisk (feil
+  er ute, resten inne), ellers elevens valg. Utsnittet per deloppgave lagres per oppgave (bokstav
+  til utsnitt); tomt betyr tilpasset objektene.
+- **P6 <kbd>Alt</kbd>+<kbd>D</kbd> (K13)** matches på `event.code` (`KeyD`), siden ⌥D gir `∂` som
+  `event.key` på Mac. Ingen endring fra det du valgte.
+
+## Faser (forslag)
+Fase 1–4 rører de samme filene (`host.rs`, `session/`, `model.rs`, `file.rs`, `cas_rows.rs`, `dto.rs`)
+og tas etter hverandre med én implementer. Bare fase 0 kan gå samtidig. Hver fase: kontrakten skrives
+på nytt der DTO-ene endres, de berørte e2e-filene kjøres, Codex-review før fletting, og «ferdig» er
+sjekket i den ekte appen.
+- **Fase 0: PDF-sjekk.** Én side med en CAS-rad i matteskrift, én SVG-figur og æøå, lagret som PDF
+  uten utskriftsdialogen, på macOS og Windows (hermes-VM-en). Hva Tauri 2.13 og webviewene tilbyr
+  (eller PDF laget i Rust) slås opp i dokumentasjonen, ikke fra hukommelsen. Ferdig når filen ser
+  riktig ut på begge. Avgjør hvordan fase 4 bygges.
+- **Fase 1: Oppgavefaner (P1, P2).** Ferdig når to oppgaver i appen har hver sin `f`, sitt regneark,
+  sin Python og sin angrehistorikk; lagre og åpne gir det samme tilbake; en 2.0-fil åpnes som
+  «Oppgave 1»; sikkerhetskopien tar med alle oppgavene.
+- **Fase 2: Merker (P3, P6).** `b)` vises som overskrift i CAS-loggen, <kbd>Alt</kbd>+<kbd>D</kbd> setter
+  inn neste, og dobbelt merke gir melding.
+- **Fase 3: Besvarelsespanelet (K3–K5, K8–K10, K12, A3, P4, P5).** Nytt panel ved siden av CAS.
+  Rader per deloppgave, ●/○, svarfelt, «Mangler svar» og prikk på fanen. Figuren per deloppgave
+  bruker avhengighetene i geometrimotoren (`lineage`, i dag `pub(crate)`) og `export_svg` med
+  utsnitt; eleven kan flytte og zoome utsnittet.
+- **Fase 4: PDF (K6, K7, K11).** Forhåndsvisning, eksport, topptekst og CAS-loggen som valgfritt
+  vedlegg. Eksporten føres som skrivende filkommando i `files.rs`.
 
 ## Åpent
 - Hvordan PDF-en lages: utskrift fra webviewen eller i Rust. Avgjøres etter en sjekk av hva Tauri
