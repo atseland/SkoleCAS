@@ -41,7 +41,8 @@ function parts(table: string): Part[] {
   // Overskriftsraden og skillelinjen først.
   return rows.slice(2).map(([name, , license, file]) => {
     const text = texts[file.replace(/^lisenser\//, "")];
-    if (text === undefined) throw new Error(`Lisensfilen ${file} finnes ikke i docs/lisenser/`);
+    // Tabellen viser til en lisensfil som mangler: en feil i repoet, ikke noe brukeren kan rette.
+    if (text === undefined) throw new Error(`docs/${file}`);
     return { name, license, text };
   });
 }
