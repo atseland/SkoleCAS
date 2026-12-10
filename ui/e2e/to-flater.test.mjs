@@ -157,6 +157,83 @@ describe("To flater: 2D og 3D", () => {
     assert.equal(await t.casField(1).inputValue(), "M = (1, 0, 0)");
   });
 
+  /**
+   * Hold svaret på første kall av `command` tilbake til `release()`. Motoren har da utført kallet, og
+   * grensesnittet venter på svaret (kallene fra siden går i kø, så ingenting sendes forbi det).
+   */
+  async function holdReply(command) {
+    let release;
+    let arrive;
+    const released = new Promise((done) => (release = done));
+    const arrived = new Promise((done) => (arrive = done));
+    let held = false;
+    await t.page.route("**/rpc", async (route) => {
+      if (held || route.request().postDataJSON()?.command !== command) return route.fallback();
+      held = true;
+      const response = await route.fetch();
+      arrive();
+      await released;
+      await route.fulfill({ response });
+    });
+    return { arrived, release };
+  }
+
+  it("et sent svar fra 2D rører ikke utkastene i 3D, og utkastet som ble skrevet videre følger raden", async () => {
+    // Utkast i 3D på rad 1.
+    await go("3D");
+    await t.casField(1).fill("M = (1");
+    await go("2D");
+    // Send inn 2D-raden og skriv videre mens svaret er underveis; så bytt flate før svaret kommer.
+    await t.casField(1).fill("A = (1, 2)");
+    await t.idle();
+    const hold = await holdReply("cas_eval");
+    await t.casField(1).press("Enter");
+    await hold.arrived;
+    await t.casField(1).fill("A = (1, 2) + 1");
+    await tab("3D").click();
+    hold.release();
+    await t.page.locator(".space[data-quality]").waitFor();
+    await t.page.unroute("**/rpc");
+    await t.idle();
+    assert.equal(await t.casField(1).inputValue(), "M = (1", "3D-utkastet står på rad 1");
+    assert.equal(await t.casField(2).count(), 0, "2D-utkastet ble ikke flyttet til rad 2 i 3D");
+    await go("2D");
+    assert.deepEqual(await inputs(), ["A = (1, 2)"]);
+    assert.equal(await t.casField(1).inputValue(), "A = (1, 2)", "utkastet ligger ikke over den lagrede raden");
+    assert.equal(await t.casField(2).inputValue(), "A = (1, 2) + 1", "det som ble skrevet videre, står i feltet nederst");
+  });
+
+  it("Verditabell finnes bare i 2D", async () => {
+    const table = () => t.page.locator("#panel-cas .panelhode").getByRole("button", { name: "Verditabell", exact: true });
+    assert.equal(await table().count(), 1, "2D");
+    await go("3D");
+    assert.equal(await table().count(), 0, "3D");
+    await go("2D");
+    assert.equal(await table().count(), 1, "2D igjen");
+  });
+
+  it("feiler byttet av flate, går fanen tilbake og arbeidsflaten blir ikke tom", async () => {
+    await t.casType("A = (1, 2)");
+    await t.page.route("**/rpc", (route) =>
+      route.request().postDataJSON()?.command === "set_surface"
+        ? route.fulfill({ status: 500, body: "feil" })
+        : route.fallback(),
+    );
+    await tab("3D").click();
+    await t.until(async () => (await tab("2D").getAttribute("aria-selected")) === "true", "fanen går tilbake til 2D");
+    await t.page.unroute("**/rpc");
+    await t.page.locator("#panel-graphics").waitFor();
+    await t.idle();
+    assert.equal(await surface(), "plane");
+    assert.deepEqual(await inputs(), ["A = (1, 2)"]);
+    assert.equal(await t.casField(1).inputValue(), "A = (1, 2)");
+    // Feilen er meldt til brukeren og er ventet her.
+    t.errors.length = 0;
+    // Byttet virker igjen etterpå.
+    await go("3D");
+    assert.equal(await surface(), "space");
+  });
+
   it("lagre og åpne bevarer begge flatene", async () => {
     await t.casType("A = (1, 2)");
     await go("3D");

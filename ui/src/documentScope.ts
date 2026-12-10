@@ -44,11 +44,16 @@ export async function flushEdits() {
 export const settleEdits = () => Promise.all([...queues].map((settled) => settled()));
 
 const [epoch, setEpoch] = createSignal(1);
-/**
- * Øker hver gang dokumentet eller flaten (2D/3D) byttes. Et svar bestilt før det, gjelder ikke
- * lenger, og arbeidsflaten bygges opp på nytt.
- */
+/** Øker hver gang dokumentet byttes. Et svar bestilt før det, gjelder ikke lenger. */
 export { epoch as documentEpoch };
+
+const [surfaces, setSurfaces] = createSignal(1);
+/**
+ * Øker hver gang flaten som vises (2D/3D) byttes, og arbeidsflaten bygges opp på nytt. Et svar som
+ * kommer etter det, hører fortsatt til dokumentet og skal brukes på flaten kallet gjaldt; bare det
+ * som styrer visningen (fokus, feilkort), hører til flaten som vises nå.
+ */
+export { surfaces as surfaceEpoch };
 
 let current: number | undefined;
 
@@ -69,5 +74,5 @@ export function enterSurface(surface: string) {
   currentSurface = surface;
   if (previous === undefined || previous === surface) return;
   surfaceResets.forEach((reset) => reset());
-  setEpoch((n) => n + 1);
+  setSurfaces((n) => n + 1);
 }

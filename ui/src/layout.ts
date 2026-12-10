@@ -4,7 +4,7 @@ import { api, type SurfaceKind } from "./api";
 import { APPS, type AppId, type ToolId } from "./generated/contract";
 import type { Key } from "./i18n";
 import { newest, serial } from "./queue";
-import { change, documentState, refresh } from "./state";
+import { change, documentState, refresh, revision } from "./state";
 
 export { APPS, type AppId };
 
@@ -179,12 +179,25 @@ function syncSurface(on: AppId, cancelTool = false) {
     if (cancelTool) await api.toolCancel();
     return api.setSurface(surfaceOf(on));
   });
-  void change(call).then(async (done) => {
-    if (done !== undefined || !current()) return;
-    // Motoren byttet ikke: fanen får gå tilbake til flaten som vises, ellers blir arbeidsflaten tom.
+  void change(call).then(() => confirmSurface(current));
+}
+
+/**
+ * Står innholdet som vises, fortsatt på feil flate etter at byttet er forsøkt (byttet eller hentingen
+ * feilet), hentes det på nytt, én gang til hvis hentingen feilet. Går det ikke, går fanen tilbake til
+ * flaten som sist ble bekreftet, ellers blir arbeidsflaten stående tom. Siste fanevalg avgjør: et nytt
+ * valg underveis overstyrer alt dette.
+ */
+async function confirmSurface(current: () => boolean) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (!current() || surfaceReady()) return;
+    const before = revision();
     await refresh();
-    if (!surfaceReady()) setAppSignal(documentState().surface === "space" ? "threeD" : DEFAULT_APP);
-  });
+    // Hver vellykket henting øker `revision`; uten det feilet hentingen.
+    if (revision() !== before) break;
+  }
+  if (!current() || surfaceReady()) return;
+  setAppSignal(documentState().surface === "space" ? "threeD" : DEFAULT_APP);
 }
 
 export function setApp(next: AppId) {

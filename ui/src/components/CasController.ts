@@ -1,7 +1,7 @@
 // Tilstanden og handlingene i CAS-flaten: utkast, aktiv rad, feil, menyer og utregning. Komponentene
 // (CasLog, CasRow, CasComposer, CasNextSteps) leser og kaller bare gjennom `CasCtx`. Alt regnes ut i
 // Rust; her styres bare hva som vises og sendes.
-import { createEffect, createRoot, createSignal, on, onCleanup, type Accessor, type Setter } from "solid-js";
+import { createEffect, createRoot, createSignal, on, onCleanup, untrack, type Accessor, type Setter } from "solid-js";
 import { api, type CasMode, type CasRow, type Interpretation, type SurfaceKind } from "../api";
 import { documentEpoch, onNewDocument, onSurfaceChange } from "../documentScope";
 import { errorText, t, type Key } from "../i18n";
@@ -35,13 +35,13 @@ export type MenuAt = {
 // Uferdige inntastinger overlever bytte av delapp, og står per flate: 2D og 3D har hver sin logg, så
 // utkastet til rad 3 i 2D skal ikke dukke opp som rad 3 i 3D. Flaten som gjelder, er den som vises.
 const [allDrafts, setAllDrafts] = createSignal<Partial<Record<SurfaceKind, Record<number, string>>>>({});
-const drafts = (): Record<number, string> => allDrafts()[documentState().surface] ?? {};
-const setDrafts = ((update: Record<number, string> | ((all: Record<number, string>) => Record<number, string>)) => {
-  const surface = documentState().surface;
-  const next = typeof update === "function" ? update(allDrafts()[surface] ?? {}) : update;
-  setAllDrafts((all) => ({ ...all, [surface]: next }));
+type Drafts = Record<number, string>;
+const draftsOf = (on: SurfaceKind): Drafts => allDrafts()[on] ?? {};
+function updateDrafts(on: SurfaceKind, update: Drafts | ((all: Drafts) => Drafts)): Drafts {
+  const next = typeof update === "function" ? update(draftsOf(on)) : update;
+  setAllDrafts((all) => ({ ...all, [on]: next }));
   return next;
-}) as Setter<Record<number, string>>;
+}
 // Utkastene viser til radene i dokumentet.
 onNewDocument(() => setAllDrafts({}));
 
@@ -94,7 +94,7 @@ createRoot(() =>
       listed = rows;
       if (!shift || evaluating > 0) return;
       // Utkastene følger raden de hører til.
-      setDrafts((all) => {
+      updateDrafts(documentState().surface, (all) => {
         const next: Record<number, string> = {};
         for (const [key, text] of Object.entries(all)) {
           const moved = movedRow(Number(key), shift);
@@ -194,12 +194,22 @@ export function createCasController(): CasCtx {
     return evaluations(() => task(() => op.row)).finally(() => waiting.delete(op));
   }
 
+  // Panelet hører til flaten det ble laget på, og et svar som kommer etter et flatebytte, gjelder
+  // fortsatt den. Utkastene det rører, er derfor alltid denne flatens; bare det som styrer visningen
+  // (fokus, feilkort, opplesing), krever at flaten fortsatt vises (`shown`), for loggen og radene
+  // (`casRows`) er da den andre flatens.
+  const home = untrack(() => documentState().surface);
+  const onScreen = () => documentState().surface === home;
+  const drafts = () => draftsOf(home);
+  const setDrafts = ((update: Drafts | ((all: Drafts) => Drafts)) => updateDrafts(home, update)) as Setter<Drafts>;
+  const savedInput = (row: number) => (onScreen() ? casRows()[row - 1]?.input : undefined);
+
   const count = () => casRows().length;
   const current = () => Math.min(active() ?? count() + 1, count() + 1);
-  const text = (row: number) => drafts()[row] ?? casRows()[row - 1]?.input ?? "";
+  const text = (row: number) => drafts()[row] ?? savedInput(row) ?? "";
   const changed = (row: number) => {
     const draft = drafts()[row];
-    return draft !== undefined && draft !== (casRows()[row - 1]?.input ?? "");
+    return draft !== undefined && draft !== (savedInput(row) ?? "");
   };
 
   function focusRow(row: number) {
@@ -229,9 +239,10 @@ export function createCasController(): CasCtx {
     if (source.trim() === "" && !advance && row > 1 && row === count() + 1) source = `$${row - 1}`;
     if (source.trim() === "") return focusRow(row);
     const born = documentEpoch();
-    // En utregning som venter i køen, skal ikke havne i et nytt dokument.
+    // En utregning som venter i køen, skal ikke havne i et nytt dokument, eller på en annen flate
+    // enn den raden står på (motoren regner på flaten som er valgt).
     void queue(row, (at) =>
-      born === documentEpoch() ? evaluate(at(), source, mode, advance) : undefined,
+      born === documentEpoch() && onScreen() ? evaluate(at(), source, mode, advance) : undefined,
     ).catch(fail);
   }
 
@@ -258,11 +269,11 @@ export function createCasController(): CasCtx {
     setActive(row);
     const born = documentEpoch();
     void queue(row, async (at) => {
-      if (born !== documentEpoch()) return;
-      await evaluate(at(), source, mode, false);
-      // Feilet raden, får utkastet plassen tilbake, og feilen sies i en beskjed.
+      if (born !== documentEpoch() || !onScreen()) return;
+      const status = await evaluate(at(), source, mode, false);
+      // Feilet raden, får utkastet plassen tilbake (på flaten det hører til), og feilen sies i en beskjed.
       const now = at();
-      if (born !== documentEpoch() || !held || count() >= now) return;
+      if (born !== documentEpoch() || !held || status === "ok") return;
       const failed = error();
       setError(undefined);
       setDrafts((all) => {
@@ -270,22 +281,29 @@ export function createCasController(): CasCtx {
         delete rest[now + 1];
         return rest;
       });
-      if (failed) inform(() => errorText(failed), "error");
+      if (failed && onScreen()) inform(() => errorText(failed), "error");
     }).catch(fail);
   }
 
+  /**
+   * Regn ut raden. Svaret brukes på flaten kallet gjaldt, også når en annen flate vises nå; da rører
+   * det bare utkastene. Gir statusen, eller `undefined` når kallet feilet eller dokumentet er byttet.
+   */
   async function evaluate(row: number, source: string, mode: CasMode, advance: boolean) {
     const born = documentEpoch();
     const fromComposer = row === count() + 1;
     evaluating++;
     const result = await change(api.casEval(row, source, mode)).finally(() => evaluating--);
-    if (!result || born !== documentEpoch()) return;
+    if (!result || born !== documentEpoch()) return undefined;
+    const here = onScreen();
     // Har brukeren gått videre i mellomtiden, blir markøren stående.
-    const stayed = current() === row;
+    const stayed = here && current() === row;
+    // Raden slik den står nå: utkastet, ellers den lagrede (som svaret er, når flaten ikke vises).
+    const now = () => drafts()[row] ?? (result.status === "ok" ? (savedInput(row) ?? result.row.input) : undefined);
     if (result.status === "error") {
       setDraft(row, source);
-      setError({ ...result, source, row });
-    } else if (text(row) === source || text(row) === result.row.input) {
+      if (here) setError({ ...result, source, row });
+    } else if (now() === source || now() === result.row.input) {
       // Er raden skrevet videre på, beholdes det nye utkastet.
       setDraft(row, undefined);
     } else if (fromComposer) {
@@ -300,13 +318,14 @@ export function createCasController(): CasCtx {
     }
     if (stayed) focusRow(advance && result.status === "ok" ? row + 1 : row);
     // Svaret leses opp; feil har sin egen varsling.
-    if (result.status === "ok") {
+    if (here && result.status === "ok") {
       const { output, error, fromFigure } = result.row;
       // Navnene fra figuren leses opp sammen med svaret; ellers høres bare tallet.
       const explained = fromFigure ? `. ${errorText(fromFigure)}` : "";
       if (output) announce(`${t("a11y.row", { row })}: ${await speak(output.text)}${explained}`);
       else if (error) announce(`${t("a11y.row", { row })}: ${errorText(error)}`);
     }
+    return result.status;
   }
 
   /**
@@ -370,6 +389,8 @@ export function createCasController(): CasCtx {
     setError(undefined);
     const report = await change(api.casDelete(row));
     // Forsvant det mer enn raden eier, sies det hva, med angre (som Utforsk gjorde).
+    // Er en annen flate kommet fram i mellomtiden, er angre-meldingen og fokuset ikke hennes.
+    if (!onScreen()) return;
     const others = report?.dependents ?? [];
     if (report && others.length > 0) {
       const key = others.length === 1 ? "flow.deletedOne" : "flow.deletedMany";
@@ -385,6 +406,8 @@ export function createCasController(): CasCtx {
    */
   async function show(row: number, shown: boolean, createSliders = false) {
     await queue(row, async (at) => {
+      // Motoren virker på flaten som er valgt, så en rad fra en flate som er forlatt, vises ikke her.
+      if (!onScreen()) return;
       const result = await change(api.casShow(at(), shown, createSliders));
       const now = at();
       if (result?.status === "error") setError({ ...result, source: text(now), row: now });
@@ -432,7 +455,7 @@ export function createCasController(): CasCtx {
     setSubstituting(undefined);
     const born = documentEpoch();
     api.casSubstitution(row, text(row), variable, value).then((found) => {
-      if (born !== documentEpoch()) return;
+      if (born !== documentEpoch() || !onScreen()) return;
       if (!found) return focusRow(row);
       setDraft(found.row, found.source);
       run(found.row, "exact", false);

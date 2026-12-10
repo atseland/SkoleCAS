@@ -13,7 +13,7 @@ import { inform } from "../toast";
 import { ANALYSIS_ICONS, applySuggestion, duplicateObject } from "../objectActions";
 import { announce } from "../a11y";
 import { marked, openProperties, setRenaming, toggleMark } from "../selection";
-import { calmRevision, casRows, change, fail } from "../state";
+import { calmRevision, casRows, change, documentState, fail } from "../state";
 import { type CasCtx } from "./CasController";
 import { type MenuItem } from "./ContextMenu";
 import CasRowSlider from "./CasRowSlider";
@@ -41,6 +41,8 @@ function toggleTable(id: number) {
 
 const isFunction = (slot: CasRowDto | undefined) => {
   const object = rowObject(slot);
+  // Verditabellen regnes ut i planet (`table_*` går alltid dit), så den hører til 2D.
+  if (documentState().surface !== "plane") return undefined;
   return object?.kind === "function" && !!object.name ? object : undefined;
 };
 

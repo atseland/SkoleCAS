@@ -19,7 +19,7 @@ import RecoveryDialog from "./components/RecoveryDialog";
 import Toasts from "./components/Toasts";
 import ToolValueDialog from "./components/ToolValueDialog";
 import Workspace from "./components/Workspace";
-import { documentEpoch } from "./documentScope";
+import { documentEpoch, surfaceEpoch } from "./documentScope";
 import { fileCommand } from "./files";
 import type { MenuAction } from "./generated/contract";
 import { language, t } from "./i18n";
@@ -149,7 +149,7 @@ export default function App() {
         <div class="content">
           {/* Et nytt dokument og en annen flate (2D/3D) får en ny arbeidsflate. Mellom fanebyttet og
               svaret fra motoren står den tom: innholdet er ennå den forrige flatens. */}
-          <Show when={surfaceReady() && documentEpoch()} keyed>
+          <Show when={surfaceReady() && `${documentEpoch()}.${surfaceEpoch()}`} keyed>
             {(_) => <Workspace />}
           </Show>
         </div>

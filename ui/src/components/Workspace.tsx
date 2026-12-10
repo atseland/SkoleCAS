@@ -4,6 +4,7 @@ import { t } from "../i18n";
 import { ANALYSIS_ICONS } from "../objectActions";
 import { keyboardOpen } from "../keyboard";
 import { setPropertiesFor } from "../selection";
+import { documentState } from "../state";
 import {
   app,
   drill,
@@ -102,10 +103,13 @@ function Header(props: { panel: PanelId }) {
       </Show>
       {/* Hele verditabellen (flere funksjoner og Punkter) og Steg for steg vises i stedet for loggen. */}
       <Show when={!opened() && cas()}>
-        <button type="button" class="tekstknapp" aria-pressed="false" onClick={() => setDrill("table")}>
-          <Glyph d={ICON.table} />
-          {t("panel.table")}
-        </button>
+        {/* Verditabellen regnes ut i planet (`table_*`), så den hører til 2D. */}
+        <Show when={documentState().surface === "plane"}>
+          <button type="button" class="tekstknapp" aria-pressed="false" onClick={() => setDrill("table")}>
+            <Glyph d={ICON.table} />
+            {t("panel.table")}
+          </button>
+        </Show>
         <button
           type="button"
           class="tekstknapp"
