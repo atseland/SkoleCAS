@@ -243,12 +243,14 @@ fn check_task(host: &Host, command: &str, args: &mut Value) -> Result<(), Messag
     let id = arguments::<u64>(found)?;
     // Eksamen og appvalgene gjelder hele appen; en eksamenshendelse (f.eks. at vinduet ble forlatt)
     // skal loggføres selv om den kommer midt i et bytte.
-    // Besvarelsen (topptekst, vedlegg og PDF) gjelder også hele dokumentet.
+    // Besvarelsen (topptekst, vedlegg og PDF) gjelder hele dokumentet, men bare det som er åpent:
+    // et kall fra alle oppgavene i det godtas, et fra et dokument som er byttet ut, ikke.
+    if crate::delivery::handles(command) || command == "export_pdf" {
+        return if host.is_task_of_document(id) { Ok(()) } else { Err(msg!("task.notActive")) };
+    }
     let whole_document = crate::tasks::handles(command)
-        || crate::delivery::handles(command)
         || command.starts_with("exam_")
         || [
-            "export_pdf",
             "ui_snapshot",
             "new_document",
             "recover",

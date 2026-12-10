@@ -234,6 +234,13 @@ impl Host {
         id != self.tasks.list[self.tasks.active].id
     }
 
+    /// Hører oppgaven `id` til dokumentet som er åpent (også den sist slettede)? Id-er brukes aldri
+    /// om igjen, så en id fra et dokument som er byttet ut, gir nei.
+    pub(crate) fn is_task_of_document(&self, id: u64) -> bool {
+        self.tasks.list.iter().any(|slot| slot.id == id)
+            || self.tasks.deleted.as_ref().is_some_and(|deleted| deleted.slot.id == id)
+    }
+
     pub fn task_list(&self) -> TaskList {
         let tasks = self.tasks.list.iter().map(|slot| {
             let session = slot.session.as_ref().unwrap_or(&self.session);

@@ -168,11 +168,7 @@ impl FileChooser for Dialogs<'_> {
     /// Webviewen skriver ut til en midlertidig fil, som leses og fjernes.
     fn print_pdf(&self) -> Result<Vec<u8>, skolecas_api::Message> {
         let window = self.0.get_webview_window(MAIN_WINDOW).ok_or(msg!("export.pdfUnavailable"))?;
-        let temp = pdf::temp_path();
-        let printed = pdf::print(&window, &temp)
-            .and_then(|()| std::fs::read(&temp).map_err(|e| e.to_string()));
-        let _ = std::fs::remove_file(&temp);
-        printed.map_err(|text| msg!("export.pdfFailed", text = text))
+        pdf::print(&window)
     }
 }
 

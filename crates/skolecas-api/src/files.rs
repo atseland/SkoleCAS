@@ -151,6 +151,8 @@ fn open(
 struct Pdf {
     /// Revisjonen i besvarelsen grensesnittet viser (`delivery_view`).
     revision: String,
+    /// Sidene grensesnittet delte besvarelsen i; PDF-en må ha like mange.
+    pages: usize,
 }
 
 /// Er dokumentet det samme som da visningen med `revision` ble laget? Webviewen skriver ut det den
@@ -163,9 +165,10 @@ fn same_delivery(host: &Mutex<Host>, revision: &str) -> Result<(), Message> {
     }
 }
 
-/// Besvarelsen som PDF (docs/besvarelse.md, fase 4). Webviewen skriver ut til en midlertidig fil
-/// (`FileChooser::print_pdf`); filen skrives her, så en utskrift som feiler, ikke ødelegger en fil
-/// som fantes. Låsen holdes ikke mens filvelgeren og utskriften pågår.
+/// Besvarelsen som PDF (docs/besvarelse.md, fase 4). Webviewen skriver ut
+/// (`FileChooser::print_pdf`); filen skrives her, og bare når utskriften har sidene grensesnittet
+/// delte i og tekst på hver av dem (`check_pdf`), så en tom eller feilet utskrift aldri erstatter en
+/// fil som fantes. Låsen holdes ikke mens filvelgeren og utskriften pågår.
 fn export_pdf(
     host: &Mutex<Host>,
     _: &str,
@@ -174,19 +177,68 @@ fn export_pdf(
 ) -> Result<Value, Message> {
     let a: Pdf = arguments(args)?;
     same_delivery(host, &a.revision)?;
-    let name = {
+    let (name, document) = {
         let host = lock(host);
-        host.document_state().name.unwrap_or_else(|| host.untitled())
+        let name = host.document_state().name.unwrap_or_else(|| host.untitled());
+        (name, host.path().map(PathBuf::from))
     };
     let Some(path) = chooser.save_path(&format!("{name}.pdf")) else {
         return done(false);
     };
+    let path = pdf_target(path, document.as_deref())?;
     same_delivery(host, &a.revision)?;
-    let bytes = chooser.print_pdf()?;
-    same_delivery(host, &a.revision)?;
-    if !bytes.starts_with(b"%PDF-") {
-        return Err(msg!("export.pdfFailed", text = "%PDF-"));
-    }
+    // Den første utskriften i en økt ble tom i WKWebView (docs/besvarelse.md, fase 4); en utskrift
+    // som ikke består sjekken, kastes og tas én gang til.
+    let mut retried = false;
+    let bytes = loop {
+        let bytes = chooser.print_pdf()?;
+        same_delivery(host, &a.revision)?;
+        match check_pdf(&bytes, a.pages) {
+            Ok(()) => break bytes,
+            Err(_) if !retried => retried = true,
+            Err(e) => return Err(e),
+        }
+    };
     crate::appdata::write(&path, &bytes)?;
     done(true)
+}
+
+/// Stien PDF-en skrives til: med endelsen `.pdf` lagt til når den mangler. En annen endelse, eller
+/// dokumentet som er åpent, avvises (velgeren i Windows håndhever ikke filtypen).
+fn pdf_target(path: PathBuf, document: Option<&std::path::Path>) -> Result<PathBuf, Message> {
+    let path = match path.extension() {
+        None => path.with_extension("pdf"),
+        Some(ext) if ext.eq_ignore_ascii_case("pdf") => path,
+        Some(_) => return Err(msg!("export.pdfNotPdfPath")),
+    };
+    let same = |a: &std::path::Path, b: &std::path::Path| match (a.canonicalize(), b.canonicalize())
+    {
+        (Ok(a), Ok(b)) => a == b,
+        _ => a == b,
+    };
+    if document.is_some_and(|document| same(&path, document)) {
+        return Err(msg!("export.pdfOverDocument"));
+    }
+    Ok(path)
+}
+
+/// Er `bytes` en PDF med `pages` sider og skrift på hver side? Toppteksten står på hver side, så en
+/// side uten skrift er tom (det WKWebView ga første gang).
+pub(crate) fn check_pdf(bytes: &[u8], pages: usize) -> Result<(), Message> {
+    let doc = lopdf::Document::load_mem(bytes)
+        .map_err(|e| msg!("export.pdfFailed", text = e.to_string()))?;
+    let printed = doc.get_pages();
+    let empty = printed
+        .values()
+        .filter(|&&page| doc.get_page_fonts(page).map_or(true, |fonts| fonts.is_empty()))
+        .count();
+    if printed.len() != pages || empty > 0 {
+        return Err(msg!(
+            "export.pdfIncomplete",
+            pages = pages,
+            printed = printed.len(),
+            empty = empty
+        ));
+    }
+    Ok(())
 }

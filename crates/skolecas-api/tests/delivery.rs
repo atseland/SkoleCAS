@@ -196,12 +196,59 @@ fn a_header_that_is_too_long_is_refused_when_written_and_when_read() {
     // Lesing og lagring av en fil med for lang topptekst: crates/skolecas-doc/tests/format.rs.
 }
 
-/// Filvelger og utskrift som svarer det testen ber om.
+/// En PDF med `pages` sider. Med `text` har hver side en skrift, som toppteksten gir; uten er
+/// sidene tomme, som den første utskriften i WKWebView.
+fn pdf(pages: usize, text: bool) -> Vec<u8> {
+    use lopdf::{Document, Object, Stream, dictionary};
+    let mut doc = Document::with_version("1.4");
+    let pages_id = doc.new_object_id();
+    let font = doc.add_object(dictionary! {
+        "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica",
+    });
+    let resources = if text {
+        doc.add_object(dictionary! { "Font" => dictionary! { "F1" => font } })
+    } else {
+        doc.add_object(dictionary! {})
+    };
+    let kids: Vec<Object> = (0..pages)
+        .map(|_| {
+            let content = doc.add_object(Stream::new(dictionary! {}, Vec::new()));
+            doc.add_object(dictionary! {
+                "Type" => "Page",
+                "Parent" => pages_id,
+                "Contents" => content,
+                "Resources" => resources,
+                "MediaBox" => vec![0.into(), 0.into(), 595.into(), 842.into()],
+            })
+            .into()
+        })
+        .collect();
+    let count = i64::try_from(pages).unwrap();
+    doc.objects.insert(
+        pages_id,
+        Object::Dictionary(dictionary! { "Type" => "Pages", "Kids" => kids, "Count" => count }),
+    );
+    let catalog = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
+    doc.trailer.set("Root", catalog);
+    let mut out = Vec::new();
+    doc.save_to(&mut out).unwrap();
+    out
+}
+
+/// Filvelger og utskrift som svarer det testen ber om. Utskriftene gis i rekkefølge; den siste
+/// gjentas.
 struct Printer {
     path: Option<PathBuf>,
-    pdf: Vec<u8>,
+    pdfs: Mutex<Vec<Vec<u8>>>,
+    printed: AtomicU64,
     /// Kjøres midt i utskriften, som en endring som kommer mens webviewen skriver ut.
     during: Option<Box<dyn Fn() + Sync>>,
+}
+
+impl Printer {
+    fn new(path: Option<PathBuf>, pdfs: Vec<Vec<u8>>) -> Self {
+        Printer { path, pdfs: Mutex::new(pdfs), printed: AtomicU64::new(0), during: None }
+    }
 }
 
 impl FileChooser for Printer {
@@ -218,12 +265,20 @@ impl FileChooser for Printer {
         if let Some(during) = &self.during {
             during();
         }
-        Ok(self.pdf.clone())
+        self.printed.fetch_add(1, Ordering::Relaxed);
+        let mut pdfs = self.pdfs.lock().unwrap();
+        Ok(if pdfs.len() > 1 { pdfs.remove(0) } else { pdfs[0].clone() })
     }
 }
 
-fn export(host: &Mutex<Host>, revision: &str, printer: &Printer) -> Result<Value, String> {
-    call_file(host, "export_pdf", json!({ "revision": revision }), printer).map_err(|e| e.code)
+fn export(
+    host: &Mutex<Host>,
+    revision: &str,
+    pages: usize,
+    printer: &Printer,
+) -> Result<Value, String> {
+    call_file(host, "export_pdf", json!({ "revision": revision, "pages": pages }), printer)
+        .map_err(|e| e.code)
 }
 
 #[test]
@@ -232,41 +287,121 @@ fn export_pdf_writes_what_the_webview_printed() {
     let path = dir.join("besvarelse.pdf");
     let host = Mutex::new(Host::new(None));
     let revision = host.lock().unwrap().delivery_view().unwrap().revision;
-    let printer =
-        Printer { path: Some(path.clone()), pdf: b"%PDF-1.7 test".to_vec(), during: None };
-    assert_eq!(export(&host, &revision, &printer), Ok(json!({ "done": true })));
-    assert_eq!(fs::read(&path).unwrap(), b"%PDF-1.7 test");
+    let printer = Printer::new(Some(path.clone()), vec![pdf(2, true)]);
+    assert_eq!(export(&host, &revision, 2, &printer), Ok(json!({ "done": true })));
+    assert_eq!(fs::read(&path).unwrap(), pdf(2, true));
+    assert_eq!(printer.printed.load(Ordering::Relaxed), 1);
     assert!(!host.lock().unwrap().dirty(), "eksporten endrer ikke dokumentet");
 
-    let cancel = Printer { path: None, pdf: Vec::new(), during: None };
-    assert_eq!(export(&host, &revision, &cancel), Ok(json!({ "done": false })));
+    let cancel = Printer::new(None, vec![Vec::new()]);
+    assert_eq!(export(&host, &revision, 2, &cancel), Ok(json!({ "done": false })));
 }
 
 #[test]
-fn export_pdf_refuses_an_old_view_and_what_is_not_a_pdf() {
+fn a_blank_print_is_printed_again_and_never_replaces_a_file() {
+    let dir = TempDir::new();
+    let path = dir.join("besvarelse.pdf");
+    let host = Mutex::new(Host::new(None));
+    let revision = host.lock().unwrap().delivery_view().unwrap().revision;
+
+    // Den første er tom (som i WKWebView), den andre har teksten: den andre skrives.
+    let second = Printer::new(Some(path.clone()), vec![pdf(2, false), pdf(2, true)]);
+    assert_eq!(export(&host, &revision, 2, &second), Ok(json!({ "done": true })));
+    assert_eq!(second.printed.load(Ordering::Relaxed), 2);
+    assert_eq!(fs::read(&path).unwrap(), pdf(2, true));
+
+    // To tomme utskrifter, feil antall sider eller noe som ikke er en PDF: fila står som før.
+    fs::write(&path, b"fra for").unwrap();
+    let blank = Printer::new(Some(path.clone()), vec![pdf(2, false)]);
+    assert_eq!(export(&host, &revision, 2, &blank), Err("export.pdfIncomplete".into()));
+    assert_eq!(blank.printed.load(Ordering::Relaxed), 2, "ett nytt forsøk, ikke flere");
+    let short = Printer::new(Some(path.clone()), vec![pdf(1, true)]);
+    assert_eq!(export(&host, &revision, 2, &short), Err("export.pdfIncomplete".into()));
+    // Bare `%PDF-` først er ikke nok.
+    let fake = Printer::new(Some(path.clone()), vec![b"%PDF-1.7 test".to_vec()]);
+    assert_eq!(export(&host, &revision, 1, &fake), Err("export.pdfFailed".into()));
+    let not_pdf = Printer::new(Some(path.clone()), vec![b"<html>".to_vec()]);
+    assert_eq!(export(&host, &revision, 1, &not_pdf), Err("export.pdfFailed".into()));
+    assert_eq!(fs::read(&path).unwrap(), b"fra for");
+}
+
+#[test]
+fn export_pdf_writes_only_to_a_pdf_and_never_over_the_open_document() {
+    let dir = TempDir::new();
+    let host = Mutex::new(Host::new(None));
+    let revision = host.lock().unwrap().delivery_view().unwrap().revision;
+
+    // Uten endelse får fila `.pdf`.
+    let bare = Printer::new(Some(dir.join("besvarelse")), vec![pdf(1, true)]);
+    assert_eq!(export(&host, &revision, 1, &bare), Ok(json!({ "done": true })));
+    assert!(dir.join("besvarelse.pdf").exists());
+    assert!(!dir.join("besvarelse").exists());
+    let upper = Printer::new(Some(dir.join("store.PDF")), vec![pdf(1, true)]);
+    assert_eq!(export(&host, &revision, 1, &upper), Ok(json!({ "done": true })));
+
+    // En annen endelse (velgeren i Windows håndhever ikke filtypen) avvises før utskriften.
+    let document = dir.join("prøve.skcas");
+    fs::write(&document, b"dokumentet").unwrap();
+    let skcas = Printer::new(Some(document.clone()), vec![pdf(1, true)]);
+    assert_eq!(export(&host, &revision, 1, &skcas), Err("export.pdfNotPdfPath".into()));
+    assert_eq!(skcas.printed.load(Ordering::Relaxed), 0);
+    assert_eq!(fs::read(&document).unwrap(), b"dokumentet");
+
+    // Dokumentet som er åpent, skrives ikke over, heller ikke når det heter `.pdf`.
+    let open = dir.join("dokument.pdf");
+    host.lock().unwrap().save_to(open.clone()).unwrap();
+    let saved = fs::read(&open).unwrap();
+    let revision = host.lock().unwrap().delivery_view().unwrap().revision;
+    let over = Printer::new(Some(open.clone()), vec![pdf(1, true)]);
+    assert_eq!(export(&host, &revision, 1, &over), Err("export.pdfOverDocument".into()));
+    assert_eq!(fs::read(&open).unwrap(), saved);
+}
+
+#[test]
+fn export_pdf_refuses_an_old_view() {
     let dir = TempDir::new();
     let path = dir.join("besvarelse.pdf");
     fs::write(&path, b"fra for").unwrap();
     let host = Mutex::new(Host::new(None));
     let revision = host.lock().unwrap().delivery_view().unwrap().revision;
 
-    let not_pdf = Printer { path: Some(path.clone()), pdf: b"<html>".to_vec(), during: None };
-    assert_eq!(export(&host, &revision, &not_pdf), Err("export.pdfFailed".into()));
-    assert_eq!(fs::read(&path).unwrap(), b"fra for", "en feilet utskrift rører ikke filen");
-
-    let old = Printer { path: Some(path.clone()), pdf: b"%PDF-1.7".to_vec(), during: None };
-    assert_eq!(export(&host, "0000000000000000", &old), Err("export.pdfOutdated".into()));
+    let old = Printer::new(Some(path.clone()), vec![pdf(1, true)]);
+    assert_eq!(export(&host, "0000000000000000", 1, &old), Err("export.pdfOutdated".into()));
 
     // En endring mens webviewen skriver ut: PDF-en viser ikke lenger dokumentet.
     let host = std::sync::Arc::new(host);
     let changing = std::sync::Arc::clone(&host);
-    let during = Printer {
-        path: Some(path.clone()),
-        pdf: b"%PDF-1.7".to_vec(),
-        during: Some(Box::new(move || {
-            changing.lock().unwrap().delivery_set_log(true);
-        })),
-    };
-    assert_eq!(export(&host, &revision, &during), Err("export.pdfOutdated".into()));
+    let mut during = Printer::new(Some(path.clone()), vec![pdf(1, true)]);
+    during.during = Some(Box::new(move || {
+        changing.lock().unwrap().delivery_set_log(true);
+    }));
+    assert_eq!(export(&host, &revision, 1, &during), Err("export.pdfOutdated".into()));
     assert_eq!(fs::read(&path).unwrap(), b"fra for");
+}
+
+#[test]
+fn the_delivery_takes_calls_from_every_task_of_the_document_but_not_from_a_replaced_one() {
+    let mut host = Host::new(None);
+    two_tasks(&mut host);
+    let list = host.task_list();
+    let (first, second) = (list.tasks[0].id, list.tasks[1].id);
+    assert_eq!(list.active, second);
+    // Toppteksten gjelder hele dokumentet: også et kall fra oppgaven som ikke er valgt.
+    let mut args = header("1", "", "");
+    args["task"] = json!(first);
+    rpc(&mut host, "delivery_set_header", args);
+    let mut args = json!({ "attached": true });
+    args["task"] = json!(second);
+    rpc(&mut host, "delivery_set_log", args);
+
+    // Et kall som var underveis da dokumentet ble byttet, treffer ikke det nye.
+    rpc(&mut host, "new_document", json!({}));
+    let mut args = header("2", "", "");
+    args["task"] = json!(first);
+    assert_eq!(refused(&mut host, "delivery_set_header", args), "task.notActive");
+    let mut args = json!({ "attached": false });
+    args["task"] = json!(second);
+    assert_eq!(refused(&mut host, "delivery_set_log", args), "task.notActive");
+    let v = view(&mut host);
+    assert_eq!((v.header.candidate.as_str(), v.cas_log_attached), ("", false));
 }
