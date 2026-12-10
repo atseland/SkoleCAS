@@ -135,10 +135,13 @@ ulagret-status og «Lagre som» gjelder hele dokumentet (`Host::dirty`, `documen
 byttes ut; den siste oppgaven kan ikke slettes. Filer i format 2.x avvises (`file.formatTooOld`).
 Oppgave-id-ene brukes aldri på nytt mens appen kjører. Grensesnittet sender id-en til oppgaven som
 vises, med hvert kall som `task` (`ui/src/transport.ts`, holdt fast gjennom køene som `surface`), og
-`rpc::check_task` avviser et kall fra en annen oppgave i dokumentet (`task.notActive`): et kall som
-var underveis da oppgaven ble byttet, treffer ikke den nye. Grensesnittet bytter én oppgave om
-gangen, med arbeidsflaten `inert` til den nye vises (`ui/src/tasks.ts`), og CAS-utkastene står per
-oppgave og flate.
+`rpc::check_task` avviser et kall med en annen id enn den valgte oppgavens (`task.notActive`), også
+en fra et dokument som er byttet ut: et kall som var underveis da oppgaven eller dokumentet ble
+byttet, treffer ikke det nye. Etter nytt, åpne, gjenoppretting og eksamensstart henter grensesnittet
+derfor den nye id-en (`followTasks` i `ui/src/state.ts`) før det sender noe annet. Grensesnittet
+bytter én oppgave om gangen, med arbeidsflaten `inert` til den nye vises (`ui/src/tasks.ts`), og
+CAS-utkastene står per oppgave og flate. Felt utenfor arbeidsflaten (besvarelsen) tar ikke imot
+tekst mens et bytte pågår (`whileLeaving` i `ui/src/documentScope.ts`).
 
 **Deloppgavemerker (B9 fase 2).** En CAS-rad med bare `b)` er et merke (`skolecas-api/src/subtasks.rs`
 eier regelen, grupperingen og neste bokstav). Merket er vanlig inndata: `cas_rows::compute` tolker

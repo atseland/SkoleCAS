@@ -135,16 +135,23 @@ sjekket i den ekte appen.
   - Rader uten bokstav står først uten overskrift og uten svarfelt (oppdraget; skissen har
     overskriften «Før første deloppgave»). De får figur som de andre.
   - ●/○: et klikk som gir det regelen ville gitt, lagrer «ingen valg», så regelen gjelder igjen.
-    Valget står når raden skrives om. Det angres på radens flate: et valg på en 3D-rad angres i 3D.
+    Valget står når raden skrives om, og når raden flyttes til 3D. Det angres på radens flate: et
+    valg på en 3D-rad angres i 3D, også når panelet står i 2D (orkestratorens valg etter review,
+    som angre per flate ellers i appen).
   - Figuren tar bare med 2D-rader som er med (●), og objekter som vises i grafikken og kan tegnes
     (ikke tall og glidere). 3D-rader får ingen figur: det finnes ingen SVG-vei for 3D.
-  - Det tilpassede utsnittet rammer inn punktene, endene og hjørnene til objektene med 15 % luft
-    (minst 4 enheter). Grafer og linjer har ingen ende, så en deloppgave med bare dem får utsnittet
+  - Det tilpassede utsnittet rammer inn punktene, endene og hjørnene til objektene, ellipser og
+    buer helt, med 15 % luft (minst 4 enheter). Et lagret utsnitt som ikke kan tegnes, gir det
+    tilpassede. Grafer og linjer har ingen ende, så en deloppgave med bare dem får utsnittet
     fra grafikken, og en graf med nullpunkter kan få bunnpunktet utenfor; «Juster» retter det.
   - «Juster» er en dialog med figuren forstørret: dra, rull, piltaster, −/+, «Tilpass», «Avbryt»
     og «Ferdig». «Tilpass» lagrer «ingen valg».
   - Om panelet er åpent, huskes i nettleseren (`choices.ts`), ikke i dokumentet.
   - Prikken på fanen har teksten «Mangler svar: …» som beskrivelse, så fanens navn er uendret.
+  - Etter review: en fil med et svar under noe annet enn en bokstav a–z, eller et svar over
+    grensen, avvises ved åpning med melding (teksten kuttes eller kastes ikke). Et utsnitt under
+    en ugyldig nøkkel droppes. Svarfeltet tar ikke imot tekst mens et bytte av oppgave eller
+    dokument pågår. «Angre» etter «Slett» trekkes når noe nytt er skrevet for bokstaven.
 - **Fase 4: PDF (K6, K7, K11).** Forhåndsvisning, eksport, topptekst og CAS-loggen som valgfritt
   vedlegg. Eksporten ligger i skallet (`src-tauri`), ikke i `files.rs` (se fase 0).
 
