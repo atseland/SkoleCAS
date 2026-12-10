@@ -152,6 +152,18 @@ når den skrives tilbake til samme navn. `Session::subtasks` grupperer radene i 
 `cas_add_subtask`: motoren velger bokstaven og legger merket nederst, og grensesnittet sender ikke
 noe radnummer.
 
+**Besvarelsen (B9 fase 3, filformat 3.1).** `skolecas-api/src/answers.rs` eier visningen
+(`answer_view`: grupperingen fra `subtasks` med radene slik CAS viser dem), svarene per bokstav
+(`Task::answers`, utenfor angreloggen som Python), «mangler svar» (`TaskDto::missing`, regnet for
+alle oppgaver, også parkerte) og figuren per deloppgave (`answer_figure`: objektene radene som er med
+lager i 2D, utvidet med `Construction::lineage`, tegnet med eget `DrawCache` i et utsnitt tilpasset
+objektene eller lagret i `Task::figures`). ●/○ er `CasRow::included` (tomt: regelen
+`included_by_rule`, rader med feil er ute) og lagres i radens tagg som `*1`/`*0`, så det angres
+som en radendring (`cas_include`). I grensesnittet eier `ui/src/answers.ts` utkastene: de sendes
+etter en kort pause og alltid før dokumentet byttes (`onPendingEdits`), og et avvist utkast
+stopper byttet. Panelet (`components/AnswerPanel.tsx`) står ved siden av `.content` i alle
+arbeidsområder og bygges på nytt med dokumentet.
+
 Delansvar i `Session` og `Host` som har egne invarianter, ligger bak egne typer med private felt:
 klikkverktøyet som er i bruk (`session/active.rs`: høyst ett, og alle valg i planet går gjennom
 `Session::plane_pick`), filen dokumentet hører til og hva som er lagret (`FileStatus` i
