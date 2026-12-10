@@ -1,18 +1,18 @@
 # Testregime for SkoleCAS
 
-**Status (oppdatert 2026-12-09):** delvis innført; resten er forslag. Gjeldende regler for testkjøring står i `CLAUDE.md` under «Tester», og de går foran dette dokumentet der de er uenige. Åpne punkter står også i [gjenstar.md](gjenstar.md) (V3, V4, B6).
+**Status (oppdatert 2026-12-10):** delvis innført; resten er forslag. Gjeldende regler for testkjøring står i `CLAUDE.md` under «Tester», og de går foran dette dokumentet der de er uenige. Åpne punkter står også i [gjenstar.md](gjenstar.md) (V3, V4, B6).
 
 **Innført og sjekket i repoet 2026-12-09:**
-- e2e-sperren i `.claude/hooks/agent-guard.sh` (samme fil nektes på nytt på samme kode, hele suiten krever `# godkjent-av-bruker`).
+- e2e-vakta i `.claude/hooks/agent-guard.sh`: hele suiten og `--på-nytt` krever `# godkjent-av-bruker`, og e2e startet direkte med `node` nektes. Sperren mot samme fil på samme kode (2026-12-08) er erstattet av køens lagrede resultat (2026-12-09).
 - `cargo nextest run -p <crate>` og `cargo test --doc -p <crate>` for berørt crate (brukerens valg 2026-12-08, `CLAUDE.md`).
 - T2: fem e2e-filer samtidig, og testserveren bygges én gang per kjøring (`ui/e2e/global-setup.mjs`, brukerens valg 2026-12-08). Full kjøring er ikke målt på nytt.
 - Køen og det lagrede resultatet: `pnpm e2e`-skriptene går gjennom `maskin/bin/testkjor.py`; samme kode og kommando gir det lagrede resultatet (brukerens valg 2026-12-09).
 - Trace ved feil i `ui/e2e/harness.mjs`, og `a11y` delt i `a11y` og `a11y-axe`.
-- `pnpm -C ui e2e:app`: røyktest mot den ekte Tauri-appen (WKWebView) i `ui/e2e-app/smoke.test.mjs`, med featuren `e2e-webdriver` (bare debug-bygg). Dette erstatter ikke røyktesten som er foreslått under L4, og tar bare macOS.
+- `pnpm -C ui e2e:app`: røyktest mot den ekte Tauri-appen (WKWebView) i `ui/e2e-app/smoke.test.mjs`, med featuren `e2e-webdriver` (bare debug-bygg). Dette erstatter ikke røyktesten som er foreslått under L4. `ui/e2e-app` kjøres også i en Windows 11-VM på hermes ([windows-test.md](windows-test.md)).
 
-**Fortsatt forslag, ikke bygget:** G3-hooken (bestemt av brukeren, ikke bygget), fasitfilene (Q4 utsatt), den vanlige røyktesten per område i Chromium og WebKit, T1 (tabell fra sti til e2e-filer), T3 (én testbinær per crate), LU (Vitest), FLYTT NED-gjennomgangen og Windows-kjøringen (`python-selftest.yml` er aldri kjørt). Tallene i avsnitt 6 er målt før T2 og e2e:app, bortsett fra det som er merket «Målt 2026-12-08».
+**Fortsatt forslag, ikke bygget:** G3-hooken (bestemt av brukeren, ikke bygget), fasitfilene (Q4 utsatt), den vanlige røyktesten per område i Chromium og WebKit, T1 (tabell fra sti til e2e-filer), T3 (én testbinær per crate), LU (Vitest) og FLYTT NED-gjennomgangen. Tallene i avsnitt 6 er målt før T2 og e2e:app, bortsett fra det som er merket «Målt 2026-12-08».
 
-Bygget tidligere: e2e-sperren (2026-12-08). Forslaget er gjennomgått mot koden av to andre modeller samme dag (GPT-6.2 Astra og Gemini 4 Neon), og funnene er ført inn.
+Forslaget er gjennomgått mot koden av to andre modeller samme dag (GPT-6.2 Astra og Gemini 4 Neon), og funnene er ført inn.
 
 Dokumentet er skrevet for agenter som skal gå gjennom testene som finnes, og for agenter som skriver nye.
 
@@ -22,12 +22,12 @@ Dokumentet er skrevet for agenter som skal gå gjennom testene som finnes, og fo
 |---|---|---|
 | Full e2e kjøres bare når brukeren ber om det. Ingen nattlig kjøring. | brukeren | bestemt |
 | Agentene kjører bare testene som er berørt av endringen. | brukeren | bestemt (`CLAUDE.md`) |
-| Samme e2e-fil nektes på nytt på samme kode, og hele suiten krever `# godkjent-av-bruker`. | brukeren (2026-12-08) | bestemt, bygget (`agent-guard.sh`) |
+| Samme kode og kommando gir det lagrede resultatet fra køen; hele suiten og `--på-nytt` krever `# godkjent-av-bruker`. | brukeren (2026-12-08, endret 2026-12-09) | bestemt, bygget (`agent-guard.sh`, `testkjor.py`) |
 | GIAC eller SymPy kan brukes som fasit for matematisk riktighet. GIAC er antatt raskest. | brukeren | bestemt |
 | G3 (før push) håndheves med en hook. | brukeren | bestemt, ikke bygget |
 | Appen skal støtte Windows og macOS ved lansering (Q7). | brukeren | bestemt |
 | Tester på Windows/WebView2 mangler og er et hull (H4). | brukeren | bestemt |
-| Windows-appen testes i GitHub Actions hvis kjøringen kommer i gang med en gang, ellers finnes en annen løsning (Q8). | brukeren | bestemt, tid ikke målt |
+| Windows-appen testes i GitHub Actions hvis kjøringen kommer i gang med en gang, ellers finnes en annen løsning (Q8). | brukeren | bestemt, bygget: Actions bygger appen, VM-en på hermes kjører `ui/e2e-app` ([windows-test.md](windows-test.md)) |
 | Røyktesten kjøres i både Chromium (WebView2) og WebKit (WKWebView) lokalt. | agenten | forslag |
 | Om fasitsvarene lagres som filer eller GIAC kjøres i testene (Q4). | brukeren | utsatt. Agentens forslag står under L2. |
 | Måling av faktiske tider før regimet innføres. | brukeren | ikke nå. e2e-tid per fil er likevel målt utenom Python, se avsnitt 6. |
@@ -86,18 +86,18 @@ En tredjedel av e2e-filene gjelder Python. Logikk i Python-delen skal testes ute
 
 ### L4 e2e
 - Én test per brukerflyt. Den viser at motor og UI henger sammen, ikke at matematikken er riktig.
-- **Slik er den bygget i dag:** 44 filer med ca. 370 testkall i `ui/e2e/` (`a11y` ble delt i `a11y` og `a11y-axe` 2026-12-08). Noen av dem ligger i løkker, så antall testtilfeller er høyere. Playwright brukes som bibliotek under `node --test`. 41 av filene starter sin egen testserver på en ledig port, sin egen arbeidsmappe og sin egen nettleser, og hver test får en ny nettleserkontekst (`ui/e2e/harness.mjs`). Python-filene gjenbruker til dels konteksten (`python-harness.mjs`). Oppsettet venter på tilstand, ikke på tid. Unntak som skal rettes: faste ventinger i `python-ui`, `python-members`, `python-view`, `python-sandbox` og `python-packages` (opptil 4 s), og én pause på 50 ms i `a11y`.
+- **Slik er den bygget i dag:** 55 filer i `ui/e2e/` (2026-12-10). Playwright brukes som bibliotek under `node --test`. De fleste filene starter sin egen testserver på en ledig port, sin egen arbeidsmappe og sin egen nettleser, og hver test får en ny nettleserkontekst (`ui/e2e/harness.mjs`). Python-filene gjenbruker til dels konteksten (`python-harness.mjs`). Oppsettet venter på tilstand, ikke på tid. Unntak som skal rettes: faste ventinger i `python-ui`, `python-members`, `python-view`, `python-sandbox` og `python-packages` (opptil 4 s), og én pause på 50 ms i `a11y`.
 - **Røyktest:** én kort test per område (cas, numbers, geometry, sheet, probability, python, settings, files). Hele settet bør ta under 2 min.
 - **Faste e2e-tester som alltid er med i røyktesten:**
   - eksamensmodus: så lenge den er avskrudd (brukerens valg 2026-12-07, `EXAM_MODE_ENABLED` i `crates/skolecas-api/src/contract.rs`), brukes testen i `shell.test.mjs` som sjekker at menyvalget er borte og at motoren avviser start. Testen av aktiv eksamen i `settings.test.mjs` hoppes over nå og teller ikke. Når modusen slås på, byttes den inn igjen.
   - a11y-sjekkene for skjermene som endres
   - En røyktest som hoppes over, regnes som feilet. Røykkjøringen skal vise at hver obligatorisk test faktisk besto.
-- **T2, flere filer samtidig (innført 2026-12-08, brukerens valg):** `pnpm e2e` og `pnpm e2e:files <filer>` kjører fem filer samtidig (`--test-concurrency=5`; `E2E_CONCURRENCY` overstyrer i `shard.mjs`, CI bruker 2; WebKit og stress går fortsatt én om gangen). Før: én om gangen. Serverne har egen port og arbeidsmappe. Målt på 10 filer (82 tester): 452 s én om gangen, 177 s med 3 samtidig, 114 s med 5 samtidig, alle bestått, og tiden per fil var uendret. Taket er den lengste fila. Én kjøring med parallelle filer teller som én e2e-kjøring (brukerens valg, `CLAUDE.md`). Hver fil kjører i dag `cargo build` av testserveren (3,3 s selv når ingenting er endret); bygg den én gang per kjøring (`E2E_SERVER_BIN` eller `--test-global-setup`). Stabilitet under last er bare prøvd én gang per nivå.
+- **T2, flere filer samtidig (innført 2026-12-08, brukerens valg):** `pnpm e2e` og `pnpm e2e:files <filer>` kjører fem filer samtidig (`--test-concurrency=5`; `E2E_CONCURRENCY` overstyrer i `shard.mjs`, CI bruker 2; WebKit og stress går fortsatt én om gangen). Før: én om gangen. Serverne har egen port og arbeidsmappe. Målt på 10 filer (82 tester): 452 s én om gangen, 177 s med 3 samtidig, 114 s med 5 samtidig, alle bestått, og tiden per fil var uendret. Taket er den lengste fila. Én kjøring med parallelle filer teller som én e2e-kjøring (brukerens valg, `CLAUDE.md`). Testserveren bygges én gang per kjøring (`ui/e2e/global-setup.mjs` setter `E2E_SERVER_BIN`). Stabilitet under last er bare prøvd én gang per nivå.
   - **Trace ved feil (2026-12-08, oppgave godkjent av brukeren; standard på er agentens valg etter målingen):** `harness.mjs` tar opp hver test med Playwrights tracing (skjermbilder og DOM-øyeblikksbilder) og lagrer opptaket bare når testen feiler, i `ui/e2e-traces/<fil>-<testnavn>.zip` (ikke i git). Stien skrives i testutdataene (`trace: …`). Åpne det med `pnpm -C ui exec playwright-core show-trace <zip>`. `E2E_TRACE=0` slår det av. Ekstra tid: se «Målt 2026-12-08» i avsnitt 6.
-  - **Må rettes først (review 2026-12-08):** `cas.test.mjs` skriver fire skjermbilder til faste navn i `/tmp`, og hver fil kaller `cargo build` mot samme `target` (`buildServer()` i `harness.mjs`). Serveren bør bygges én gang per kjøring, slik `stress.mjs` gjør, og bildene legges i testens arbeidsmappe. Reviewen peker også på at to kalde bygg kan ødelegge hverandres Pyodide-cache (`ui/scripts/fetch-pyodide.mjs`). Det er ikke kontrollert.
+  - **Fra review 2026-12-08:** skjermbildene i `/tmp` og byggingen av testserveren per fil er rettet (sjekket 2026-12-10: `cas.test.mjs` skriver ikke til `/tmp`, serveren bygges i `global-setup.mjs`). Ikke kontrollert: om to kalde bygg kan ødelegge hverandres Pyodide-cache (`ui/scripts/fetch-pyodide.mjs`).
 - **Plattform (H4):** appen skal støtte Windows og macOS. e2e starter motoren bak en testserver og kjører grensesnittet i en hodeløs nettleser, ikke i Tauri. Standard er Chromium, samme motor som WebView2 på Windows. `E2E_BROWSER=webkit` gir WebKit, nærmest WKWebView på macOS (`ui/e2e/harness.mjs`). Begge kan kjøres lokalt på macen.
   - **Forslag:** røyktesten kjøres i både Chromium og WebKit. Det dekker begge nettlesermotorene uten ventetid.
-  - **Det dette ikke dekker:** selve Windows-appen, altså Tauri-skallet, WebView2-isolering (COOP/COEP), filstier og dialoger, skrifter og skalering, og Python i appen. Det testes i den ekte appen på `windows-latest` i GitHub Actions, startet for hånd. `python-selftest.yml` gjør dette for Python allerede, men er aldri kjørt. Forslag: kjøres før release og når noe plattformavhengig endres.
+  - **Det dette ikke dekker:** selve Windows-appen, altså Tauri-skallet, WebView2-isolering (COOP/COEP), filstier og dialoger, skrifter og skalering, og Python i appen. `python-selftest.yml` bygger Windows-appen og kjører Python-selvtesten på `windows-latest` (startes for hånd), og `ui/e2e-app` kjøres mot appen i en Windows 11-VM på hermes ([windows-test.md](windows-test.md)). Filvelger, skalering og en ekte PC er ikke prøvd (B5 i [gjenstar.md](gjenstar.md)).
   - **Alternativ hvis Actions er for tregt:** en Windows 11 ARM-VM på macen, eventuelt som self-hosted runner. Raskere å starte, men trenger 4–8 GB av macens 24 GB og må vedlikeholdes.
 
 ## 3. Gates
@@ -105,7 +105,7 @@ En tredjedel av e2e-filene gjelder Python. Logikk i Python-delen skal testes ute
 | Gate | Når | Innhold | Håndheving |
 |---|---|---|---|
 | G1 | commit | `cargo fmt --all`, `cargo check` | forslag: hook |
-| G2 | agenten melder ferdig | `cargo nextest run` og `cargo test --doc` for berørt crate, clippy, kontrakt, `pnpm -C ui build`, berørte e2e-filer | agentens ansvar. Gjentatt e2e på samme kode nektes av `agent-guard.sh`. |
+| G2 | agenten melder ferdig | `cargo nextest run` og `cargo test --doc` for berørt crate, clippy, kontrakt, `pnpm -C ui build`, berørte e2e-filer | agentens ansvar. Samme kode gir det lagrede resultatet fra køen (`testkjor.py`). |
 | G3 | før push av `main` | alle Rust-tester (L1–L3), LP, LU og røyktesten | hook (bestemt av brukeren, ikke bygget) |
 | Full | når brukeren ber om det | alle e2e-filer | `agent-guard.sh` krever `# godkjent-av-bruker` |
 
@@ -234,7 +234,7 @@ Kald bygging i en ny worktree kommer i tillegg og er trolig det som koster mest.
 | H1 Python mangler et lag uten UI | kritisk | LP |
 | H2 Eksamensmodus er ikke en fast gate | kritisk | røyktesten |
 | H3 Gamle lagrede filer testes ikke systematisk | kritisk | L1 |
-| H4 Den ekte Windows-appen testes ikke (nettlesermotoren dekkes av Chromium) | kritisk (brukeren) | Actions eller VM, se L4 |
+| H4 Den ekte Windows-appen: `ui/e2e-app` kjøres i VM-en på hermes; filvelger, skalering og ekte PC mangler | kritisk (brukeren) | delvis dekket, se L4 og B5 i gjenstar.md |
 | H5 Heng og ytelse | middels | L1 |
 | H6 Visuell gjengivelse (MathML, grafer) testes av ingen lag | middels | skjermbildeliste ved release (forslag) |
 | H7 Universell utforming er ikke en gate | middels | røyktesten |
@@ -244,7 +244,7 @@ Kald bygging i en ny worktree kommer i tillegg og er trolig det som koster mest.
 ## 8. Åpne spørsmål
 
 - **Q4:** Lagres fasitsvarene som filer, eller kjøres GIAC i testene? Utsatt av brukeren. Agentens forslag: filer laget på forhånd (L2).
-- **Q8:** Kommer Windows-kjøringen i Actions raskt nok i gang? Avgjøres ved å kjøre `python-selftest.yml` én gang og måle.
+- **Q8:** Besvart 2026-12-10: Actions bygger Windows-appen, og testene kjøres i VM-en på hermes ([windows-test.md](windows-test.md)).
 - **Q9:** Tåler e2e to filer samtidig uten ustabile tester (T2)? Avgjøres ved neste fulle kjøring.
 - **Q10:** Er lenking en stor del av `cargo test`-tiden (T3)? Avgjøres med én `--timings`-kjøring.
 
@@ -257,8 +257,8 @@ Vurdert av agenten etter et forslag fra ChatGPT og et søk på nett. Ingenting h
 | Vitest uten jsdom | foreslått (LU), når gjennomgangen viser behovet | leser `.tsx` og importer uten filendelse, som `node --test` ikke gjør |
 | Tabell fra sti til e2e-filer | foreslått (T1) | ingen verktøy velger e2e-filer fra en endring |
 | Én testbinær per crate | foreslått etter måling (T3) | Cargos egne tester ble ca. 3 ganger raskere å bygge slik (matklad, «Delete Cargo Integration Tests») |
-| `cargo-nextest` | ikke nå | kjører tester parallelt, men kutter ikke bygge- og lenketid. Kjører ikke doctester. Vurderes på nytt etter T3. Installeres i så fall med `mise`. |
-| Overgang til `@playwright/test` | nei | 43 filer må skrives om, og dagens oppsett har allerede én nettleser per fil og ny kontekst per test |
+| `cargo-nextest` | i bruk (brukerens valg 2026-12-08) | kjører tester parallelt, men kutter ikke bygge- og lenketid. Kjører ikke doctester, så `cargo test --doc` kjøres i tillegg. Installert med `mise`. |
+| Overgang til `@playwright/test` | nei | 55 filer må skrives om, og dagens oppsett har allerede én nettleser per fil og ny kontekst per test |
 | Gjenbruk av en kjørende utviklingsserver i e2e | nei | testene trenger Rust-testserveren, og en gjenbrukt server kan komme fra feil worktree |
 | `vitest --changed`, Playwright `--only-changed` | nei for e2e | følger importer eller endrede testfiler, og e2e-filene importerer ikke kildekoden |
 | `cargo-difftests` | nei | krever nightly og er lite brukt |

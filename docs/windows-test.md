@@ -26,6 +26,11 @@ En Windows 11-VM på hermes, for å teste SkoleCAS i WebView2 på ekte x64-Windo
    ned appen én gang, legger jobben i Shared, venter på svaret og henter skjermbildene til
    `ui/e2e-app/skjermbilder/windows/`. Jobbkøen har ingen frist: henger en jobb, stopp den i VM-en.
 
+For hånd (uten WebDriver): samme kjøring lagrer debug-appen som `skolecas-app-windows-debug`. Last ned
+med `gh run download <run-id>`, kopier med `scp` til `hermes:~/.local/share/windows-test/shared` og
+start den fra Shared i VM-en. Artefaktene ligger i 14 dager (debug) og 7 dager (e2e) og kan lastes ned av alle, siden repoet er
+offentlig; de er bare debug-bygg.
+
 Delene: `ui/e2e-app/windows/kjor.sh` (macen), `runner.ps1` og `kjor-jobber.cmd` (jobbkøen i VM-en),
 `e2e.ps1` (én jobb).
 

@@ -1,6 +1,7 @@
 # SkoleCAS
 
-Desktop-app for matematikk i skolen: graftegner, geometri, 3D, CAS, regneark, sannsynlighet og Python.
+Desktop-app for matematikk i skolen: CAS med grafikk og geometri i én flate, 3D, regneark,
+sannsynlighet og Python, med oppgaver, besvarelse og PDF-eksport.
 Backend i Rust (Tauri 2), grensesnitt i SolidJS. Se [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Forutsetninger
@@ -24,7 +25,7 @@ I utviklingsbygg kan dokumentet fylles ved oppstart, med inntastinger skilt med 
 SKOLECAS_SEED='f(x)=a x^2+b;A=(2,0)' cargo tauri dev
 ```
 
-![SkoleCAS med Utforsk og grafikkfelt](docs/screenshots/app-final.png)
+![SkoleCAS (eldre skjermbilde, fra før én flate)](docs/screenshots/app-final.png)
 
 `pnpm -C ui dev` viser grensesnittet i en vanlig nettleser, men uten motoren (alle kommandoer
 feiler, siden de går gjennom Tauri).
@@ -34,13 +35,16 @@ feiler, siden de går gjennom Tauri).
 ```sh
 cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace   # eller `cargo test -p <crate>` for de berørte cratene
+cargo nextest run -p <crate> && cargo test --doc -p <crate>   # de berørte cratene
 pnpm -C ui build       # typesjekk og produksjonsbygg
-pnpm -C ui e2e         # nettlesertester mot den ekte motoren
+pnpm -C ui e2e:files e2e/<område>.test.mjs   # nettlesertester mot den ekte motoren
+pnpm -C ui e2e:app     # den ekte appen (WKWebView) med WebDriver, bare debug-bygg
 ```
 
-`pnpm -C ui e2e` bygger grensesnittet og testserveren (`crates/skolecas-api/examples/e2e_server.rs`)
-og kjører `ui/e2e/` i en hodeløs Chromium. Nettleseren installeres én gang med
+E2e-skriptene bygger grensesnittet og testserveren (`crates/skolecas-api/examples/e2e_server.rs`)
+og kjører filene i `ui/e2e/` i en hodeløs Chromium, fem om gangen, gjennom en kø for hele maskinen
+(`pnpm -C ui e2e` kjører alle). Hvilke tester som kjøres når: [CLAUDE.md](CLAUDE.md) og
+[docs/TESTING.md](docs/TESTING.md). Nettleseren installeres én gang med
 `pnpm -C ui exec playwright-core install chromium` (eller pek `CHROME_PATH` på en). Testene sender
 aldri inndata til skrivebordet. `node ui/e2e/screenshot.mjs` lager et nytt skjermbilde til samme fil
 som det over.
