@@ -46,11 +46,11 @@ const nextPath = (file) => b.execute((path) => window.__TAURI_INTERNALS__.invoke
  * den ekte.
  */
 const file = (command, args = {}) =>
-  b.executeAsync(
-    (command, args, done) =>
+  b.execute(
+    (command, args) =>
       window.__TAURI_INTERNALS__.invoke("file", { command, args }).then(
-        (ok) => done({ ok }),
-        (error) => done({ refused: JSON.stringify(error) }),
+        (ok) => ({ ok }),
+        (error) => ({ refused: JSON.stringify(error) }),
       ),
     command,
     args,
