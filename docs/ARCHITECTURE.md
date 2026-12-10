@@ -3,8 +3,9 @@
 Mål: én desktop-app for matematikk i skolen som tar det beste fra to referanseapper
 (GeoGebra Classic 6 og GeoGebra Calculator Suite), med **backend i Rust**.
 
-- Fra *Calculator Suite*: moderne, enkel UI, app-velger (Graf, Geometri, 3D, CAS, Sannsynlighet,
-  Kalkulator), forslag i Utforsk, matematisk tastatur, verditabell, eksamensmodus.
+- Fra *Calculator Suite*: moderne, enkel UI, app-velger, matematisk tastatur, verditabell,
+  eksamensmodus. Delappene i dag er CAS (med grafikk og geometri i én flate), 3D, Regneark, Python,
+  Sannsynlighet og Kalkulator (`APPS` i `crates/skolecas-api/src/settings.rs`).
 - Fra *Classic 6*: kraften – flere visninger samtidig (perspektiver), regneark, CAS-visning med
   rader, full verktøylinje for konstruksjon, inntastingsfelt med kommandoer, Grafikk 2, egenskapsdialog.
 
@@ -21,6 +22,8 @@ Kommandospråket er vårt eget (norsk + engelske aliaser), men skal være kjent 
   Canvas 2D fra ferdige primitive tegnelister som backend leverer; 3D via WebGL (three.js).
   Matte-visning med KaTeX (LaTeX produseres av Rust).
 - Kommunikasjon: Tauri-kommandoer (`invoke`) med serde-JSON-typer definert i `skolecas-api`.
+- Lisens: Apache-2.0 med `NOTICE` (kreditering og navnet). Om-dialogen (`ui/src/components/AboutDialog.tsx`)
+  viser `NOTICE`, `LICENSE` og tredjepartslisensene i `docs/lisenser-*.md` og `docs/lisenser/`.
 
 ## Cargo-workspace
 
@@ -48,7 +51,8 @@ crates/
                     filinnhold, sikker skriving og listen over nylige filer.
   skolecas-api      Serde-DTO-er, fasaden `Session`, appverten `Host` og kommandotolken `rpc`.
                     Lager tegnelistene og eksportene (SVG, PNG, GIF, Markdown, CSV).
-src-tauri/          Tauri-appen: motortråd, vindu, filvelgere og meny rundt `skolecas_api::rpc`.
+src-tauri/          Tauri-appen: motortråd, vindu, filvelgere og meny rundt `skolecas_api::rpc`,
+                    PDF-utskrift (`pdf.rs`), eksamenspolicy og Python-selvtesten.
 ui/                 Frontend.
 ```
 
@@ -245,9 +249,9 @@ funksjon (`Wording`, `ui/src/wording.ts`), ikke som en ferdig streng.
   (`restoreLayout`), og objekter uten rad får en rad når filen åpnes (`give_loaded_rows`).
   `Field::Algebra` i kommandohjelpen og i18n-nøklene `algebra.list`/`algebra.makeSlider*` beholder
   det interne navnet. Kommandokategorien «Algebra» er faget, ikke flaten, og står.
-- Paneler (`PANELS` i `ui/src/layout.ts`): CAS, Verktøy (`tools`), Verditabell,
+- Paneler (`PANELS` i `ui/src/layout.ts`): CAS, Verditabell,
   Regneark, Grafikk, Grafikk 2, 3D, Sannsynlighet, Kalkulator, Forklaring (`protocol`) og Python.
-- **Python-delappen** (`python`, sist i delapp-raden) er en Python-editor med Pyodide i en Web
+- **Python-delappen** (`python`) er en Python-editor med Pyodide i en Web
   Worker, lagret i dokumentet (`python/` i `.skcas`) og med «Send til grafikk» som lager punktlister
   og `Polylinje`. Den krever at vinduet er cross-origin-isolert (COOP/COEP i `tauri.conf.json`,
   Vite og e2e-serveren). Se [python.md](python.md), [python-kjoring.md](python-kjoring.md) og
@@ -267,11 +271,13 @@ men er deaktivert på GitHub, og lokalt kjøres bare de berørte testene. `ci.ym
 i CLAUDE.md på macOS og Linux, og e2e delt i tre samtidige biter per nettleser: Chromium på Linux og
 WebKit på macOS, ved push til `main` (ikke for endringer bare i `docs/` og `*.md`). `slow-tests.yml`
 kjører de ignorerte og tidsfølsomme testene i release hver mandag og på bestilling. `python-selftest.yml`
-er aktiv og startes bare manuelt ([python-selvtest.md](python-selvtest.md)).
+er aktiv og startes bare manuelt ([python-selvtest.md](python-selvtest.md)); den bygger også
+Windows-appen som `ui/e2e-app` kjøres mot i en VM på hermes ([windows-test.md](windows-test.md)).
+Hvilke tester som kjøres når, står i CLAUDE.md («Tester»); testregimet i [TESTING.md](TESTING.md).
 
 ## Kvalitetskrav
 
-`cargo fmt`, `cargo clippy --workspace --all-targets -D warnings` og `cargo test` for de berørte cratene grønt. CAS har omfattende
+`cargo fmt`, `cargo clippy --workspace --all-targets -D warnings`, `cargo nextest run` og `cargo test --doc` for de berørte cratene grønt. CAS har omfattende
 enhetstester (tabelldrevne). Frontend: `pnpm -C ui build` og typecheck grønt.
 
 ## Faste regler
@@ -294,19 +300,12 @@ enhetstester (tabelldrevne). Frontend: `pnpm -C ui build` og typecheck grønt.
   et kall, mens `x(x+1)` og `x(a)` forblir multiplikasjon.
 - Filer skrives kun til en sti brukeren har valgt, eller til appens datamappe (autolagring, nylige filer).
 - Ingen sender syntetisk input til brukerens skrivebord. Grensesnittet verifiseres i headless
-  nettleser mot ekte `Session`: `pnpm -C ui e2e` (Chromium) og `pnpm -C ui e2e:webkit`.
+  nettleser mot ekte `Session` (`ui/e2e`, Chromium og WebKit), og i den ekte appen med WebDriver
+  (`ui/e2e-app`, `pnpm -C ui e2e:app`). Featuren `e2e-webdriver` er bare for debug-bygg og skal aldri
+  med i et bygg som sendes ut.
 
-- **Utforske og regne er to ting.** Utforsk (panel-id `algebra`) er for utforskning (levende objekter, glidere,
-  dra); CAS-visningen er en nummerert logg der eleven viser veien til svaret. Det som går mellom
-  dem, skal være synlig.
-  > Merknad (2026-12-09): Prinsippet var en arbeidshypotese og er erstattet. **Brukerens valg
-  > 2026-12-09:** Utforsk, Graf og Geometri fjernes, og alt gjøres i én flate der CAS-loggen eier
-  > objektene. Første steg (verktøy i CAS-fanen gir rader, eksakt måling) ligger på main
-  > (`8ce8cf7`). Resten bygges på grenen `integrasjon/en-flate` etter [en-flate.md](en-flate.md).
-  > Der er Graf, Geometri og Utforsk utenom 3D fjernet (spor 2F). Til den er flettet inn,
-  > beskriver reglene under det som finnes på main.
-
-  Reglene under gjelder til noe annet er besluttet:
+- **Én flate** (brukerens valg 2026-12-09, [en-flate.md](en-flate.md)): CAS-loggen eier objektene, og
+  Utforsk, Graf og Geometri er fjernet. Det som går mellom figuren og radene, skal være synlig:
   - Glidere lages bare eksplisitt. `Construction::input`/`edit_input` avviser navn som ikke er
     definert med `GeoError::UndefinedNames` (`geo.undefinedName(s)`, med navnene som liste), og
     `input_with`/`edit_input_with` med `Sliders::Create` lager dem i samme angresteg. Feilen er en
@@ -483,7 +482,15 @@ så lagring, angring og navnebytte følger med.
   felles evaluatoren. Utregnede vektorer tegnes fra origo. Inne i en funksjon (`f(x) = …`) må
   vektorregningen stå i en kommando (`Skalarprodukt(u, v)`), ikke som `u·v`.
 - **Regresjon** (`fit`) regnes ut av den symbolske motoren; svaret er funksjonen tilpasset punktene slik
-  de står nå.
+  de står nå. Modellene ligger i `skolecas-num/src/regression/` (`linear_model`, `lm`, `sine`), koblingen
+  til uttrykk og egen modell (`RegModell`, lineær i konstantene) i `skolecas-geo/src/fit.rs`.
+  `regression/nonlinear.rs` (ekte minste kvadrater, Q14) er skyggekode med tester, ikke koblet inn.
+  Kommandonavnene står i `COMMANDS` (`Op::Regression`).
+- **Regresjonsvisningen** i CAS-panelet (`Drill` `regression`): x/y-tabell, modelliste med R²,
+  stiplet forhåndsvisning og «Bruk modellen». Motorsiden er `skolecas-api/src/regression.rs`
+  (`regression_*`), som prøver modellene i en kopi av konstruksjonen; grensesnittet er
+  `ui/src/components/RegressionPanel.tsx` og `ui/src/regression.ts`. Valg og det som er åpent:
+  [regresjon.md](regresjon.md).
 - **Ja/nei-svar** (`ErParallell`, `ErVinkelrett`) er tallet 1 eller 0, vist som sann/usann.
 - **`Normal`** står i registeret to ganger og tolkes etter argumentene: med tall er det
   `Normalfordeling`, med geometri `Vinkelrett`. Slike dobbeltnavn må stå i `DISPATCHED` i
@@ -592,6 +599,10 @@ så lagring, angring og navnebytte følger med.
 
 ## Filer, grenser og appdata
 
+- **Gjeldende filformat er 3.2** (`FormatVersion::CURRENT` i `skolecas-doc/src/model.rs`): oppgaver
+  (3.0), svar, figurutsnitt og ●/○ per deloppgave (3.1) og valget om CAS-loggen legges ved PDF-en
+  (3.2). Filer i 2.x avvises med en lesbar melding.
+
 - **Alt som kan lagres, skal kunne åpnes.** Det brukeren skriver tolkes med `parse`/`parse_with`; tekst
   fra filer med `parse_stored`, som har romsligere grenser (lengde, tegnenheter, nøsting og høyden på
   syntakstreet; lange lister gjør treet bredt, ikke dypt). Før et dokument lagres til fil, tolkes
@@ -692,7 +703,7 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   grensesnittet er tekstfelt som leses av motoren (`number_fields`, `DecimalInput.tsx`).
   Regnearket lagrer tall med komma som tekst og melder fra (`sheet_use_points` gjør dem om).
 - **Én formateringsmodul**, `skolecas_expr::format`: avrunding, tierpotens (utenfor
-  `10^-7 ≤ |v| < 10^15`), `?` og `∞`. Utforsk, regneark, tabeller, statistikk, sannsynlighet,
+  `10^-7 ≤ |v| < 10^15`), `?` og `∞`. CAS-rader, regneark, tabeller, statistikk, sannsynlighet,
   eksport og opplesning går gjennom den. Ikke formater tall i TypeScript.
 - **Resultatlinjer**: `ObjectDto`, `CasRowDto` og `CalcDto` har `result: Vec<ResultLine>` med
   tegnet (`=`, `≈`, `→`, `✓`) og verdien. Eksakt er standard. Regelen for når `≈` står i tillegg
@@ -709,7 +720,8 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   svaret ikke skrives med desimaler, står det eksakte svaret. Eksponentialfunksjoner med store
   eksponenttall (`e^(-0.368t)`, `e^(-60k)`) er én generator i `mpoly` (`Gens::unit`), ikke et
   polynom av grad 46 eller 60.
-- **Regresjon**: dialogen, objektet i grafikken og forklaringen bruker samme avrundede formel
+- **Regresjon**: statistikkdialogen i regnearket, regresjonsvisningen i CAS, objektet i grafikken og
+  forklaringen bruker samme avrundede formel
   (minst fem gjeldende siffer, flere når modellen ellers slutter å passe).
 - **Én vinkelenhet per dokument** (`DocSettings::angle_unit`) for CAS med grafikken, 3D,
   Kalkulator, tabeller og regneark. `standard` regner i radianer og viser målte vinkler i grader;

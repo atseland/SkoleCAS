@@ -8,8 +8,8 @@ Endres kommandoer eller DTO-er: skriv `ui/src/generated/` på nytt med `UPDATE_T
 Endres grensesnittet eller det motoren svarer: kjør e2e-filene som dekker det du endret (se «Tester» under), ikke hele suiten.
 
 ## Tester: hva kjøres når
-Foreslått nytt testregime (ikke innført ennå): `docs/TESTING.md`. Til det er vedtatt, gjelder reglene under.
-Full e2e tok ca. 15 min med én fil om gangen og ble kjørt 130–160 ganger på to døgn, ofte to til fire ganger på samme kode. Det er for mye. Nå kjøres fem filer samtidig og testserveren bygges én gang per kjøring (`ui/e2e/global-setup.mjs`, brukerens valg 2026-12-08); full kjøring er ikke målt på nytt.
+Testregimet i `docs/TESTING.md` er delvis innført (se «Status» øverst der); resten er forslag. Reglene under gjelder.
+E2e kjører fem filer samtidig, og testserveren bygges én gang per kjøring (`ui/e2e/global-setup.mjs`, brukerens valg 2026-12-08). Før det tok full e2e ca. 15 min og ble kjørt altfor ofte på samme kode.
 **CI er slått av til lansering** (2026-12-06): `ci.yml` og `slow-tests.yml` ligger i `.github/workflows/`, men er deaktivert på GitHub. `python-selftest.yml` er aktiv, men startes bare for hånd. Lokalt kjøres bare de berørte testene. Full e2e kjøres bare når brukeren ber om det.
 - **Agenten i worktreen:** `cargo nextest run -p <crate>` og `cargo test --doc -p <crate>` for det berørte cratet, `cargo check --workspace --all-targets` og clippy før den melder ferdig (ikke hele workspacet), og de berørte e2e-filene i én kommando, i forgrunnen og med Bash-timeout 600000: `pnpm -C ui e2e:files e2e/<område>.test.mjs e2e/<annet>.test.mjs` (bygger ui, kjører fem filer samtidig). Kommandoen skriver bare et sammendrag med feilene; hele loggen og sammendraget ligger i `<git-common-dir>/testkjor/` (`maskin/bin/testkjor.py`). Velg filene etter område (`cas`, `numbers`, `geometry-dynamics`, `sheet`, `probability`, `settings` osv. i `ui/e2e/`). Endringer bare i CSS, tekst eller dokumentasjon trenger ingen e2e.
 - **Den ekte appen (WKWebView):** `pnpm -C ui e2e:app` bygger en debug-app med featuren `e2e-webdriver` og kjører `ui/e2e-app/smoke.test.mjs` mot den gjennom køen (ca. 10 s varm). Kjør den når endringen gjelder Tauri-laget (`src-tauri/`), 3D/WebGL eller noe som kan oppføre seg annerledes i WKWebView enn i den hodeløse nettleseren. Vakta regner den ikke som hele suiten (brukerens valg 2026-12-09). Featuren er bare for debug-bygg og må aldri med i et bygg som sendes ut (eksamensmodus).
@@ -26,10 +26,12 @@ Full e2e tok ca. 15 min med én fil om gangen og ble kjørt 130–160 ganger på
 ## Diskplass
 Mange worktrees bygger parallelt. Unngå `--release` med mindre oppgaven krever det, og kjør
 `cargo clean` i worktreen når arbeidet er committet og ferdig. Orkestratoren kjører maks 3
-byggende agenter samtidig og fjerner worktrees etter merge.
+byggende agenter samtidig (vakta teller worktrees, maks 3). Worktrees slettes ikke for hånd:
+`~/ATSeland/maskin/bin/rydd-worktrees.sh` fjerner dem som er merget, rene og urørte i 24 timer, hver
+natt (`--tørr` viser hva den ville gjort).
 
 ## Arbeidsmåte for orkestrator og agenter
-Fra review av agentenes arbeid 2026-12-04. `.claude/hooks/agent-guard.sh` håndhever disk, antall worktrees, `pkill`, globale installasjoner og e2e: samme e2e-fil nektes på nytt på samme kode når forrige kjøring gikk ferdig i forgrunnen (en avbrutt eller bakgrunnskjøring sperrer bare i 3 min; tekst i anførselstegn, som i grep og sed, telles ikke), og hele suiten krever `# godkjent-av-bruker` (brukerens valg 2026-12-08).
+Fra review av agentenes arbeid 2026-12-04. `.claude/hooks/agent-guard.sh` håndhever disk, antall worktrees, `pkill`, globale installasjoner og e2e. For e2e nekter vakta hele suiten og `--på-nytt` uten `# godkjent-av-bruker`, og e2e startet direkte med `node`, utenom køen (tekst i anførselstegn, som i grep og sed, telles ikke). Samme kode og kommando gir det lagrede resultatet fra køen (brukerens valg 2026-12-09).
 - **Felles kontrakter før parallelle bølger.** Delte filer (register, tabeller, felles typer) har én eier per bølge, eller endres i serie. Ingen «merkede blokker» i delte filer. Etter hver bølge: kort review for duplisering (samme ting løst flere steder), før neste bølge starter.
 - **En ustabil test stopper flettingen.** En e2e-feil som ikke kan gjenskapes stopper nye flettinger til den er rettet eller lagt i karantene med begrunnelse. «Kjent ustabil» er ikke en gyldig merge-status.
 - **Flettekø.** Agenten fletter inn `main` før den melder ferdig. Ikke start agenter som endrer de samme filene samtidig. Hvilke tester som kjøres når, står under «Tester».

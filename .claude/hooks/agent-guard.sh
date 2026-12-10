@@ -53,12 +53,12 @@ worktree_gate() {
   local free n merged
   free=$(free_gb)
   if [ -n "$free" ] && [ "$free" -lt "$MIN_FREE_GB" ]; then
-    deny "Bare ${free} GB ledig disk (grense ${MIN_FREE_GB} GB). Ikke start nye worktrees eller byggende agenter nå. Fjern merget worktrees (git worktree remove), kjør cargo clean i ferdige worktrees, og si fra til brukeren hvis det ikke holder."
+    deny "Bare ${free} GB ledig disk (grense ${MIN_FREE_GB} GB). Ikke start nye worktrees eller byggende agenter nå. Kjør cargo clean i ferdige worktrees og si fra til brukeren hvis det ikke holder. Worktrees slettes ikke for hånd; ~/ATSeland/maskin/bin/rydd-worktrees.sh fjerner merget worktrees hver natt."
   fi
   n=$(worktrees | wc -l | tr -d ' ')
   if [ "$n" -ge "$MAX_WORKTREES" ]; then
     merged=$(worktrees | awk '$3=="merget"{print "  " $1 " (" $2 ")"}')
-    deny "Det finnes allerede ${n} worktrees (maks ${MAX_WORKTREES}). Flett inn og fjern ferdige worktrees før du starter flere.${merged:+ Merget og klare til fjerning (sjekk git status først):
+    deny "Det finnes allerede ${n} worktrees (maks ${MAX_WORKTREES}). Flett inn ferdige grener og vent på at ~/ATSeland/maskin/bin/rydd-worktrees.sh fjerner dem (hver natt, merget, rene og urørte i 24 t); slett dem ikke for hånd. Si fra til brukeren hvis det blokkerer.${merged:+ Merget (fjernes av skriptet):
 $merged}"
   fi
 }
@@ -163,7 +163,7 @@ SessionStart)
   n=$(printf '%s' "$list" | grep -c . || true)
   echo "Agentstatus: ${free:-?} GB ledig disk; ${n} worktrees (maks ${MAX_WORKTREES})."
   if [ "${free:-999}" -lt "$MIN_FREE_GB" ]; then echo "ADVARSEL: under ${MIN_FREE_GB} GB ledig. Rydd før nytt arbeid."; fi
-  printf '%s\n' "$list" | awk '$3=="merget"{print "Merget worktree som bør fjernes: " $1 " (" $2 ")"}'
+  printf '%s\n' "$list" | awk '$3=="merget"{print "Merget worktree (fjernes av rydd-worktrees.sh i natt): " $1 " (" $2 ")"}'
   if git -C "$dir" remote | grep -q .; then
     ahead=$(git -C "$dir" rev-list --count origin/main..main 2>/dev/null || echo "?")
     [ "$ahead" != "0" ] && echo "main er ${ahead} commits foran origin/main (ikke sikkerhetskopiert)."
@@ -204,7 +204,7 @@ Bash)
   if grep -Eq '\b(cargo (build|test|clippy|run|check)|npm (ci|install|i)|pnpm (install|i|build|e2e)|next build|tauri build)\b' <<<"$cmd"; then
     free=$(free_gb)
     if [ -n "$free" ] && [ "$free" -lt "$HARD_FREE_GB" ]; then
-      deny "Bare ${free} GB ledig disk. Ikke bygg nå: rydd merget worktrees og byggemapper, og si fra til brukeren."
+      deny "Bare ${free} GB ledig disk. Ikke bygg nå: kjør cargo clean i ferdige worktrees og si fra til brukeren (worktrees slettes ikke for hånd)."
     fi
   fi
 
