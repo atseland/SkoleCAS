@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use skolecas_doc::{Document, MAX_TOOL_BYTES, TOOL_EXTENSION};
+use skolecas_doc::{MAX_TOOL_BYTES, TOOL_EXTENSION, Task};
 use skolecas_geo::{CustomTool, ObjectId};
 
 use crate::appdata::AppData;
@@ -322,12 +322,12 @@ impl Session {
         }
     }
 
-    pub(crate) fn read_custom_tools(&mut self, document: &Document) {
+    pub(crate) fn read_custom_tools(&mut self, document: &Task) {
         self.tools.document = Shelf::read(document.custom_tools.as_ref());
         self.drop_custom_tools();
     }
 
-    pub(crate) fn write_custom_tools(&self, document: &mut Document) -> Result<(), Message> {
+    pub(crate) fn write_custom_tools(&self, document: &mut Task) -> Result<(), Message> {
         document.custom_tools = self.tools.document.write()?;
         Ok(())
     }
@@ -359,8 +359,11 @@ impl Host {
     pub(crate) fn sync_library(&mut self) {
         let tools =
             if self.exam_hides_stored_text() { Vec::new() } else { self.library.tools.clone() };
-        self.session.tools.library = Arc::new(tools);
-        self.session.drop_custom_tools();
+        let tools = Arc::new(tools);
+        self.each_session(|session| {
+            session.tools.library = tools.clone();
+            session.drop_custom_tools();
+        });
     }
 
     pub fn custom_tools(&self) -> ToolShelves {

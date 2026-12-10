@@ -153,7 +153,7 @@ fn a_renamed_object_stays_the_rows_and_the_row_takes_the_new_name() {
     assert!(matches!(s.cas_eval(2, "1 + 1", CasMode::Exact), CasResult::Ok { .. }));
     assert_eq!(point_at(&s, "P"), Some((1.0, 1.0)));
     let document = s.to_document().unwrap();
-    assert_eq!(document.plane.cas_rows[0].graphics.as_deref(), Some("P"));
+    assert_eq!(document.tasks[0].plane.cas_rows[0].graphics.as_deref(), Some("P"));
     assert!(s.cas_delete(1));
     assert!(names(&s).is_empty(), "{:?}", names(&s));
 }
@@ -340,9 +340,9 @@ fn tool_rows_survive_saving_and_opening() {
     let dir = std::env::temp_dir().join(format!("skolecas-test-{}-tool-rows", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("rader.skcas");
-    s.save_to(path.clone()).unwrap();
+    skolecas_doc::save(&s.to_document().unwrap(), &path).unwrap();
     let mut loaded = Session::new();
-    loaded.open(path).unwrap();
+    loaded.load_document(&skolecas_doc::load(&path).unwrap()).unwrap();
     assert_eq!(inputs(&loaded), ["c := Sirkel(A, B)", "C := (2, 2)"]);
     assert_eq!(names(&loaded), names(&s));
     assert!(loaded.cas_rows().iter().all(|r| r.shown));

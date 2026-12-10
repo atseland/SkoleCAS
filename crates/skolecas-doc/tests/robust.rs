@@ -83,7 +83,10 @@ fn small_files_that_expand_to_much_memory_are_refused() {
     );
     refused("mange celler", &packed(&sheet));
     let tasks = vec!["{}"; MAX_TASKS + 1].join(",");
-    refused("mange oppgaver", &packed(&format!(r#"{{"format":{{"major": 3}},"tasks":[{tasks}]}}"#)));
+    refused(
+        "mange oppgaver",
+        &packed(&format!(r#"{{"format":{{"major": 3}},"tasks":[{tasks}]}}"#)),
+    );
 }
 
 #[test]

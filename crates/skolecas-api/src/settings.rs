@@ -8,8 +8,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::{Deserialize, Serialize};
 use skolecas_doc::{
-    AngleUnit, AnswerForm, Document, GraphicsView, Labeling, Language, Panel, Rounding,
-    RoundingMode, SubApp, ViewportBounds,
+    AngleUnit, AnswerForm, GraphicsView, Labeling, Language, Panel, Rounding, RoundingMode, SubApp,
+    Task, ViewportBounds,
 };
 use skolecas_geo::Construction;
 
@@ -82,7 +82,7 @@ impl DocSettings {
         self
     }
 
-    pub(crate) fn of(document: &Document) -> Self {
+    pub(crate) fn of(document: &Task) -> Self {
         DocSettings {
             rounding: document.settings.rounding,
             answer_form: document.settings.answer_form,
@@ -94,7 +94,7 @@ impl DocSettings {
     }
 
     /// Skriv valgene inn i dokumentet. Utsnittene beholdes.
-    pub(crate) fn write(&self, document: &mut Document) {
+    pub(crate) fn write(&self, document: &mut Task) {
         document.settings.rounding = self.rounding;
         document.settings.answer_form = self.answer_form;
         document.settings.angle_unit = self.angle_unit;
@@ -127,9 +127,9 @@ pub(crate) fn next_generation() -> u64 {
     NEXT.fetch_add(1, Ordering::Relaxed)
 }
 
-/// Et tomt dokument med appens standardvalg.
-pub(crate) fn fresh_document(defaults: &DocSettings) -> Document {
-    let mut document = Document::new("");
+/// En tom oppgave med appens standardvalg.
+pub(crate) fn fresh_document(defaults: &DocSettings) -> Task {
+    let mut document = Task::default();
     defaults.write(&mut document);
     document
 }

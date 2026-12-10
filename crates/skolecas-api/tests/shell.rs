@@ -95,7 +95,7 @@ fn no_file_command_that_reads_runs_during_an_exam() {
         let args = match command {
             "sheet_import_csv" => json!({ "cell": "A1" }),
             "customtool_import" => json!({ "scope": "document" }),
-            "python_open_file" => json!({ "purpose": "program" }),
+            "python_open_file" => json!({}),
             "python_export_file" => json!({ "name": "main.py", "text": "" }),
             "python_save_bytes" => json!({ "name": "a.png", "base64": "" }),
             "customtool_export" => json!({ "scope": "document", "names": [] }),

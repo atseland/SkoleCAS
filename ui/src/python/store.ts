@@ -1,44 +1,36 @@
-// Alt Python-delappen lagrer eller henter utenfra: elevens filer (som hører til dokumentet i Rust),
-// filvelgere og eksport (Rust åpner systemets dialoger), og bildekopiering. Panelet bruker bare
-// denne modulen; visningsvalgene ligger i `AppSettings.python` (se components/pythonSettings.ts).
-// Ingenting havner i `localStorage`: kode og filer bor bare i dokumentet, så eksamensmodus og
-// «Ny» virker som for resten av appen.
+// Alt Python-delappen lagrer eller henter utenfra: programmet i den valgte oppgaven (som hører til
+// dokumentet i Rust; ett per oppgave), filvelgere og eksport (Rust åpner systemets dialoger), og
+// bildekopiering. Panelet bruker bare denne modulen; visningsvalgene ligger i
+// `AppSettings.python` (se components/pythonSettings.ts). Ingenting havner i `localStorage`: koden
+// bor bare i dokumentet, så eksamensmodus og «Ny» virker som for resten av appen.
 import { onNewDocument, onPendingEdits } from "../documentScope";
-import type { Done, PythonFile, PythonFiles, PythonOpened } from "../generated/dto";
+import type { Done, PythonCode, PythonOpened } from "../generated/dto";
 import { coalescing } from "../queue";
 import { refresh } from "../state";
 import { call, logError } from "../transport";
-import type { UserFile } from "./runner";
 
-/** Programmet ligger i filen med dette navnet, de andre filene ved siden av. */
+/** Navnet programmet har når det eksporteres. */
 export const MAIN_FILE = "main.py";
 
-/** Programmet og de andre filene, slik de lagres med dokumentet. */
-export interface PythonProgram {
-  /** `null` når dokumentet ikke har noe program ennå. */
-  main: string | null;
-  files: UserFile[];
-}
-
 const api = {
-  files: () => call<PythonFiles>("python_files"),
-  setFiles: (files: PythonFile[]) => call<Record<string, never>>("python_set_files", { files }),
-  open: (purpose: "program" | "data") => call<PythonOpened>("python_open_file", { purpose }),
+  code: () => call<PythonCode>("python_code"),
+  setCode: (text: string) => call<Record<string, never>>("python_set_code", { text }),
+  open: () => call<PythonOpened>("python_open_file"),
   exportFile: (name: string, text: string) => call<Done>("python_export_file", { name, text }),
   saveBytes: (name: string, base64: string) => call<Done>("python_save_bytes", { name, base64 }),
 };
 
-// -- Filene ------------------------------------------------------------------------------------
+// -- Programmet ---------------------------------------------------------------------------------
 
-/** Settet Rust avviste sist (og avvisningen), til et nyere sett er lagret. Programmet i panelet er
+/** Programmet Rust avviste sist (og avvisningen), til et nyere er lagret. Programmet i panelet er
  * da nyere enn dokumentet: det ligger her så det ikke går tapt om panelet bygges opp på nytt. */
-let rejected: { files: PythonFile[]; reason: unknown } | null = null;
+let rejected: { text: string; reason: unknown } | null = null;
 
-/** Programmet og filene i dokumentet. Tomt når dokumentet ikke har Python. Et avvist utkast går foran. */
-export async function loadPython(): Promise<PythonProgram> {
-  const files = rejected?.files ?? (await api.files()).files;
-  const main = files.find((f) => f.name === MAIN_FILE);
-  return { main: main?.text ?? null, files: files.filter((f) => f.name !== MAIN_FILE) };
+/** Programmet i oppgaven; `null` når den ikke har Python ennå. Et avvist utkast går foran. */
+export async function loadPython(): Promise<string | null> {
+  if (rejected) return rejected.text;
+  const text = (await api.code()).text;
+  return text === "" ? null : text;
 }
 
 /** Er det et utkast Rust har avvist, som ikke er lagret i dokumentet? */
@@ -65,12 +57,12 @@ export function checkBeforeClosing() {
   );
 }
 
-const send = coalescing(async (files: PythonFile[]) => {
+const send = coalescing(async (text: string) => {
   try {
-    await api.setFiles(files);
+    await api.setCode(text);
   } catch (reason) {
     // Utkastet beholdes; feilen leveres til den som ba om lagringen og til alle som venter på den.
-    rejected = { files, reason };
+    rejected = { text, reason };
     return;
   }
   rejected = null;
@@ -78,10 +70,10 @@ const send = coalescing(async (files: PythonFile[]) => {
   await refresh();
 });
 
-/** Lagre hele settet. Samles, så bare det nyeste sendes når flere kommer tett. Feiler med Rusts
- * melding når settet avvises (for mange filer, for stor fil). */
-export async function savePython(program: { main: string; files: UserFile[] }): Promise<void> {
-  await send([{ name: MAIN_FILE, text: program.main }, ...program.files.map((f) => ({ ...f }))]);
+/** Lagre programmet. Samles, så bare det nyeste sendes når flere kommer tett. Feiler med Rusts
+ * melding når programmet avvises (for stort). */
+export async function savePython(text: string): Promise<void> {
+  await send(text);
   if (rejected) throw rejected.reason;
 }
 
@@ -105,14 +97,14 @@ export interface OpenedFile {
   text: string;
 }
 
-/** Be eleven velge en fil i systemets dialog. `null` når valget avbrytes. Feiler med en melding
- * når fila ikke kan brukes (navn, størrelse, ikke tekst). */
-export async function openFile(purpose: "program" | "data"): Promise<OpenedFile | null> {
-  const opened = await api.open(purpose);
+/** Be eleven velge et program i systemets dialog. `null` når valget avbrytes. Feiler med en
+ * melding når fila ikke kan brukes (størrelse, ikke tekst). */
+export async function openFile(): Promise<OpenedFile | null> {
+  const opened = await api.open();
   return opened.cancelled ? null : { name: opened.name, text: opened.text };
 }
 
-/** Lagre en tekstfil (programmet eller en av filene) der eleven velger. */
+/** Lagre programmet som tekstfil der eleven velger. */
 export async function exportFile(name: string, text: string): Promise<boolean> {
   return (await api.exportFile(name, text)).done;
 }

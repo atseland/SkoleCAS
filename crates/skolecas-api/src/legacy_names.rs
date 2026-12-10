@@ -4,7 +4,7 @@
 use std::borrow::Cow;
 
 use serde_json::Value;
-use skolecas_doc::{Document, SurfaceContent};
+use skolecas_doc::{SurfaceContent, Task};
 use skolecas_geo::{NameRepairs, ObjectKind};
 
 fn plan(surface: &SurfaceContent) -> NameRepairs {
@@ -44,7 +44,7 @@ fn repair_surface(surface: &mut SurfaceContent, repairs: &NameRepairs) {
 }
 
 /// Dokumentet slik det skal leses. Regnearket og sporene hører til planet.
-pub(crate) fn repaired(document: &Document) -> Cow<'_, Document> {
+pub(crate) fn repaired(document: &Task) -> Cow<'_, Task> {
     let (repairs, space_repairs) = (plan(&document.plane), plan(&document.space));
     if repairs.is_empty() && space_repairs.is_empty() {
         return Cow::Borrowed(document);
@@ -86,7 +86,7 @@ mod tests {
         let result = s.cas_eval(100, "qa + Snitt(l)", CasMode::Exact);
         assert!(matches!(result, CasResult::Ok { .. }), "{result:?}");
         s.sheet_set("A1", "=2*qa").unwrap();
-        let mut document = s.to_document().unwrap();
+        let mut document = s.to_task().unwrap();
         let p = document.plane.objects.iter_mut().find(|o| o.name == "P").unwrap();
         p.style.condition = Some("qa > 0".to_owned());
         let old = |text: &str| text.replace("qa", "Snitt");
@@ -106,7 +106,7 @@ mod tests {
         }
 
         let mut s = Session::new();
-        s.load_document(&document).expect("gamle filer kan åpnes");
+        s.load_task(&document).expect("gamle filer kan åpnes");
         let objects = s.objects();
         let named = |name: &str| {
             objects.iter().find(|o| o.name.as_deref() == Some(name)).unwrap_or_else(|| {
@@ -134,14 +134,14 @@ mod tests {
         for (cell, input) in [("R1", "1"), ("R2", "5"), ("A1", "=R2*2"), ("A2", "=sum(R1:R2)")] {
             s.sheet_set(cell, input).unwrap();
         }
-        let mut document = s.to_document().unwrap();
+        let mut document = s.to_task().unwrap();
         for object in &mut document.plane.objects {
             object.name = object.name.replace("qa", "R2");
             object.definition = object.definition.replace("qa", "R2");
         }
 
         let mut s = Session::new();
-        s.load_document(&document).expect("gamle filer kan åpnes");
+        s.load_task(&document).expect("gamle filer kan åpnes");
         let objects = s.objects();
         let value = |name: &str| {
             let found = objects.iter().find(|o| o.name.as_deref() == Some(name));

@@ -225,7 +225,9 @@ fn full_task() -> Task {
         probability: Some(serde_json::json!({ "distribution": "normal" })),
         dynamics: Some(serde_json::json!({ "perspectives": [] })),
         custom_tools: Some(serde_json::json!([{ "name": "Passer" }])),
-        python: Some(PythonProgram { text: "print('hei æøå')\n".into(), unknown: later("python") }),
+        python: Some(PythonProgram {
+            text: "print('hei æøå')\n".into(), unknown: later("python")
+        }),
         unknown: later("oppgave"),
     }
 }

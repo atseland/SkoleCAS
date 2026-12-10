@@ -163,7 +163,7 @@ impl AppData {
 impl Session {
     /// Formatet til det åpne dokumentet, når det er nyere enn appens.
     pub(crate) fn newer_format(&self) -> Option<FormatVersion> {
-        Some(self.frame.format).filter(|f| f.minor_is_newer())
+        Some(self.format).filter(|f| f.minor_is_newer())
     }
 }
 

@@ -4,8 +4,8 @@ use crate::errors::Reason;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use skolecas_doc::{
-    AngleUnit, CasOutput, CasRow, Document, Interpretation, LabelMode, LineDash, ObjectRecord,
-    PointStyle as DocPoint, Style as DocStyle, SurfaceContent, UnknownFields,
+    AngleUnit, CasOutput, CasRow, Interpretation, LabelMode, LineDash, ObjectRecord,
+    PointStyle as DocPoint, Style as DocStyle, SurfaceContent, Task, UnknownFields,
 };
 use skolecas_expr::Message;
 use skolecas_expr::msg;
@@ -301,14 +301,14 @@ fn object_record(record: Record) -> ObjectRecord {
 }
 
 /// Innholdet til flaten `kind` i dokumentet.
-pub(crate) fn content(document: &Document, kind: SurfaceKind) -> &SurfaceContent {
+pub(crate) fn content(document: &Task, kind: SurfaceKind) -> &SurfaceContent {
     match kind {
         SurfaceKind::Plane => &document.plane,
         SurfaceKind::Space => &document.space,
     }
 }
 
-pub(crate) fn content_mut(document: &mut Document, kind: SurfaceKind) -> &mut SurfaceContent {
+pub(crate) fn content_mut(document: &mut Task, kind: SurfaceKind) -> &mut SurfaceContent {
     match kind {
         SurfaceKind::Plane => &mut document.plane,
         SurfaceKind::Space => &mut document.space,
@@ -344,7 +344,7 @@ pub(crate) fn write(
 }
 
 /// Regnearket og sannsynlighetspanelet, som hører til planet.
-pub(crate) fn write_panels(plane: &Construction, document: &mut Document) -> Result<(), Message> {
+pub(crate) fn write_panels(plane: &Construction, document: &mut Task) -> Result<(), Message> {
     crate::sheet::write(plane, document)?;
     document.probability =
         plane.panel_state(crate::probability::PANEL).and_then(|s| serde_json::from_str(s).ok());
@@ -414,9 +414,13 @@ fn check_looks(c: &Construction, records: &[Record]) -> Result<(), Message> {
     Ok(())
 }
 
-/// Gjenskap konstruksjonen til flaten `kind` i et dokument.
-pub(crate) fn read(document: &Document, kind: SurfaceKind) -> Result<Construction, Message> {
-    read_content(document, kind).map_err(|reason| match document.format {
+/// Gjenskap konstruksjonen til flaten `kind` i en oppgave lest fra en fil i `format`.
+pub(crate) fn read(
+    document: &Task,
+    kind: SurfaceKind,
+    format: skolecas_doc::FormatVersion,
+) -> Result<Construction, Message> {
+    read_content(document, kind).map_err(|reason| match format {
         newer if newer.minor_is_newer() => {
             msg!("file.newerContent", format = newer.to_string(), reason = reason)
         }
@@ -424,7 +428,7 @@ pub(crate) fn read(document: &Document, kind: SurfaceKind) -> Result<Constructio
     })
 }
 
-fn read_content(document: &Document, kind: SurfaceKind) -> Result<Construction, Message> {
+fn read_content(document: &Task, kind: SurfaceKind) -> Result<Construction, Message> {
     let surface = content(document, kind);
     let records = surface.objects.iter().map(record).collect::<Result<Vec<_>, _>>()?;
     let rows = surface
@@ -472,8 +476,6 @@ mod tests {
     use skolecas_expr::{BinaryOp, Expr, Number};
     use skolecas_geo::Definition;
 
-    use crate::Session;
-
     // Et tre som er dypere enn det som kan leses igjen, kan ikke tastes inn, men lages direkte.
     #[test]
     fn what_cannot_be_read_back_is_not_saved_to_a_file() {
@@ -482,17 +484,17 @@ mod tests {
 
     fn refused() {
         let path = std::env::temp_dir().join(format!("skolecas-dyp-{}.skcas", std::process::id()));
-        let mut session = Session::new();
-        session.save_to(path.clone()).unwrap();
+        let mut host = crate::Host::new(None);
+        host.save_to(path.clone()).unwrap();
         let before = fs::read(&path).unwrap();
         let one = || Expr::Number(Number::from(1));
         let deep = (0..1600).fold(one(), |sum, _| Expr::binary(BinaryOp::Add, sum, one()));
-        session.surface.construction.add_named("a", Definition::Expression(deep)).unwrap();
-        let error = session.save_to(path.clone()).unwrap_err().to_string();
+        host.session.surface.construction.add_named("a", Definition::Expression(deep)).unwrap();
+        let error = host.save_to(path.clone()).unwrap_err().to_string();
         assert!(error.contains("ikke lagret") && error.contains("«a»"), "{error}");
         assert_eq!(fs::read(&path).unwrap(), before);
         // Sikkerhetskopien skrives likevel, så innholdet finnes på disk.
-        assert_eq!(session.to_document().unwrap().plane.objects.len(), 1);
+        assert_eq!(host.to_document().unwrap().tasks[0].plane.objects.len(), 1);
         let _ = fs::remove_file(path);
     }
 }

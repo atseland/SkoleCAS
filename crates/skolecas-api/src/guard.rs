@@ -73,8 +73,8 @@ impl Host {
         self.session.recover_after_panic();
         self.animation.clear();
         // Prøv at dokumentet kan skrives ut. Går ikke det, beholdes den forrige sikkerhetskopien.
-        let revision = self.session.document_revision();
-        let writable = panic::catch_unwind(AssertUnwindSafe(|| self.session.to_document().is_ok()));
+        let revision = self.document_revision();
+        let writable = panic::catch_unwind(AssertUnwindSafe(|| self.to_document().is_ok()));
         self.suspect = (!writable.unwrap_or(false)).then_some(revision);
     }
 }
@@ -124,8 +124,8 @@ mod tests {
     fn seen(host: &Mutex<Host>) -> (Value, u64, bool, bool) {
         let mut host = lock(host);
         let objects = rpc::call(&mut host, "objects", json!({})).unwrap();
-        let state = host.session.document_state();
-        (objects, host.session.document_revision(), state.dirty, state.can_undo)
+        let state = host.document_state();
+        (objects, host.document_revision(), state.dirty, state.can_undo)
     }
 
     #[test]
@@ -189,7 +189,7 @@ mod tests {
         call_guarded(&host, "eval_input", json!({ "text": "b = 2" })).unwrap();
         {
             let mut host = lock(&host);
-            host.suspect = Some(host.session.document_revision());
+            host.suspect = Some(host.document_revision());
             host.autosave().unwrap();
         }
         assert_eq!(fs::read(&backup).unwrap(), good);

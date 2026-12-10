@@ -192,11 +192,14 @@ fn old_documents_with_decimal_commas_open_with_the_same_values() {
     let dir = std::env::temp_dir().join(format!("skolecas-numbers-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("gammel.skcas");
-    let mut document = skolecas_doc::Document::new("gammel");
-    document.spreadsheet.insert("A1".to_owned(), "2,5".to_owned());
-    document.spreadsheet.insert("B1".to_owned(), "=A1*2".to_owned());
-    document.spreadsheet.insert("C1".to_owned(), "'1,5".to_owned());
-    document.probability = Some(json!({
+    let mut document = skolecas_doc::Document {
+        tasks: vec![skolecas_doc::Task::default()],
+        ..skolecas_doc::Document::new("gammel")
+    };
+    document.tasks[0].spreadsheet.insert("A1".to_owned(), "2,5".to_owned());
+    document.tasks[0].spreadsheet.insert("B1".to_owned(), "=A1*2".to_owned());
+    document.tasks[0].spreadsheet.insert("C1".to_owned(), "'1,5".to_owned());
+    document.tasks[0].probability = Some(json!({
         "distribution": "binomial",
         "params": { "binomial": { "n": "10", "p": "0,5" } },
         "test": { "kind": "tMean", "alpha": "0,01", "fields": { "data": "1,5 2,5; 3" } },

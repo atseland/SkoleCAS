@@ -141,9 +141,9 @@ fn the_form_and_flipped_rows_survive_a_file() {
     let dir = std::env::temp_dir().join(format!("skolecas-answer-form-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("svar.skcas");
-    s.save_to(path.clone()).unwrap();
+    skolecas_doc::save(&s.to_document().unwrap(), &path).unwrap();
     let mut t = Session::new();
-    t.open(path).unwrap();
+    t.load_document(&skolecas_doc::load(&path).unwrap()).unwrap();
     assert_eq!(t.settings().answer_form, AnswerForm::Decimal);
     let rows = t.cas_rows();
     assert_eq!(rows[0].result[0].value.text, "1.414");

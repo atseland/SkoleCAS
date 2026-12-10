@@ -104,8 +104,8 @@ fn save(
     let a: Save = arguments(args)?;
     let (known, suggested, document) = {
         let host = lock(host);
-        let known = host.session.path().map(PathBuf::from);
-        (known, host.suggested_file_name(), host.document())
+        let known = host.path().map(PathBuf::from);
+        (known, host.suggested_file_name(), host.whole_document())
     };
     let path = match known.filter(|_| !a.save_as) {
         Some(path) => path,
@@ -115,7 +115,7 @@ fn save(
         },
     };
     let mut host = lock(host);
-    host.same_document(document)?;
+    host.same_whole_document(document)?;
     host.save_to(path)?;
     done(true)
 }

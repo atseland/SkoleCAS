@@ -251,10 +251,10 @@ fn saved_and_reopened_keeps_lists_polylines_and_view() {
         json!({ "series": [plot("kurve", json!([[0, 0], [1, 1], [4, 2]]))], "view": view }),
     )
     .unwrap();
-    host.session.save_to(path.clone()).unwrap();
+    host.save_to(path.clone()).unwrap();
 
     let mut other = Host::new(None);
-    other.session.open(path).unwrap();
+    other.open(path).unwrap();
     assert_eq!(list_len(&other, "kurve"), 3);
     assert!(kind(&other, "kurveLinje").is_some());
     let state = call(&mut other, "view_state", json!({})).unwrap();

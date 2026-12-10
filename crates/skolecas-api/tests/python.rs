@@ -1,4 +1,4 @@
-//! Python-delappen: filene lagres med dokumentet, og filkommandoene følger eksamensreglene.
+//! Python-delappen: programmet lagres med oppgaven, og filkommandoene følger eksamensreglene.
 
 use std::fs;
 use std::path::PathBuf;
@@ -45,82 +45,69 @@ impl FileChooser for Chooses {
     }
 }
 
-fn files(host: &mut Host) -> Value {
-    call(host, "python_files", json!({})).unwrap()["files"].clone()
+fn code(host: &mut Host) -> Value {
+    call(host, "python_code", json!({})).unwrap()["text"].clone()
 }
 
-fn set(host: &mut Host, files: Value) -> Result<Value, String> {
-    call(host, "python_set_files", json!({ "files": files })).map_err(|e| e.code)
+fn set(host: &mut Host, text: &str) -> Result<Value, String> {
+    call(host, "python_set_code", json!({ "text": text })).map_err(|e| e.code)
 }
 
-fn two() -> Value {
-    json!([{ "name": "main.py", "text": "print('hei')\n" }, { "name": "data.csv", "text": "1;2\n" }])
-}
+const PROGRAM: &str = "print('hei')\n";
 
 #[test]
-fn files_are_empty_until_set_and_setting_makes_the_document_unsaved() {
+fn the_program_is_empty_until_set_and_setting_makes_the_document_unsaved() {
     let mut host = Host::new(None);
-    assert_eq!(files(&mut host), json!([]));
-    assert!(!host.session.dirty());
+    assert_eq!(code(&mut host), "");
+    assert!(!host.dirty());
     // Å åpne delappen uten å skrive noe gjør ikke dokumentet ulagret.
-    set(&mut host, json!([{ "name": "main.py", "text": "" }])).unwrap();
-    assert!(!host.session.dirty());
-    assert_eq!(files(&mut host), json!([]));
-    set(&mut host, two()).unwrap();
-    assert!(host.session.dirty());
-    assert_eq!(files(&mut host), two());
-    // Det samme settet en gang til er ingen endring.
+    set(&mut host, "").unwrap();
+    assert!(!host.dirty());
+    set(&mut host, PROGRAM).unwrap();
+    assert!(host.dirty());
+    assert_eq!(code(&mut host), PROGRAM);
+    // Det samme programmet en gang til er ingen endring.
     let revision = host.session.revision();
-    set(&mut host, two()).unwrap();
+    set(&mut host, PROGRAM).unwrap();
     assert_eq!(host.session.revision(), revision);
 }
 
 #[test]
-fn bad_sets_are_refused_and_change_nothing() {
+fn a_too_large_program_is_refused_and_changes_nothing() {
     let mut host = Host::new(None);
-    set(&mut host, two()).unwrap();
+    set(&mut host, PROGRAM).unwrap();
     let revision = host.session.revision();
     let big = "x".repeat((1 << 20) + 1);
-    let many: Vec<Value> =
-        (0..21).map(|n| json!({ "name": format!("f{n}.py"), "text": "" })).collect();
-    for bad in [
-        json!([{ "name": "../x.py", "text": "" }]),
-        json!([{ "name": "x.exe", "text": "" }]),
-        json!([{ "name": "A.py", "text": "" }, { "name": "a.py", "text": "" }]),
-        json!([{ "name": "main.py", "text": big }]),
-        json!(many),
-    ] {
-        assert!(set(&mut host, bad).is_err());
-    }
-    assert_eq!(files(&mut host), two());
+    assert_eq!(set(&mut host, &big).unwrap_err(), "file.entryTooLarge");
+    assert_eq!(code(&mut host), PROGRAM);
     assert_eq!(host.session.revision(), revision);
 }
 
 #[test]
-fn files_survive_save_open_backup_and_new_document() {
+fn the_program_survives_save_open_backup_and_new_document() {
     let dir = TempDir::new();
     let data = dir.join("data");
     let mut host = Host::new(Some(data.clone()));
-    set(&mut host, two()).unwrap();
-    // Sikkerhetskopien tar dem med.
+    set(&mut host, PROGRAM).unwrap();
+    // Sikkerhetskopien tar det med.
     host.autosave().unwrap();
     let mut again = Host::new(Some(data.clone()));
     assert!(again.recoverable().is_some());
     again.recover(true).unwrap();
-    assert_eq!(files(&mut again), two());
-    assert!(again.session.dirty());
+    assert_eq!(code(&mut again), PROGRAM);
+    assert!(again.dirty());
     // Lagring og åpning.
     let path = dir.join("a.skcas");
     host.save_to(path.clone()).unwrap();
-    assert!(!host.session.dirty());
+    assert!(!host.dirty());
     let mut other = Host::new(None);
     other.open(path).unwrap();
-    assert_eq!(files(&mut other), two());
-    assert!(!other.session.dirty());
+    assert_eq!(code(&mut other), PROGRAM);
+    assert!(!other.dirty());
     // «Nytt» gir et dokument uten Python.
     other.new_document().unwrap();
-    assert_eq!(files(&mut other), json!([]));
-    assert_eq!(other.session.to_document().unwrap().python, None);
+    assert_eq!(code(&mut other), "");
+    assert_eq!(other.to_document().unwrap().tasks[0].python, None);
 }
 
 #[test]
@@ -130,42 +117,32 @@ fn a_document_saved_without_python_opens_as_before() {
     let path = dir.join("uten.skcas");
     host.save_to(path.clone()).unwrap();
     let saved = skolecas_doc::load(&path).unwrap();
-    assert_eq!(saved.python, None);
+    assert_eq!(saved.tasks[0].python, None);
     let mut other = Host::new(None);
     other.open(path).unwrap();
-    assert_eq!(files(&mut other), json!([]));
-    let document = other.session.to_document().unwrap();
-    assert_eq!(document.python, None);
+    assert_eq!(code(&mut other), "");
+    assert_eq!(other.to_document().unwrap().tasks[0].python, None);
 }
 
 #[test]
-fn open_file_reads_text_and_checks_names_and_size() {
+fn open_file_reads_text_and_checks_size() {
     let dir = TempDir::new();
     let host = Mutex::new(Host::new(None));
-    let open = |name: &str, purpose: &str| {
-        call_file(
-            &host,
-            "python_open_file",
-            json!({ "purpose": purpose }),
-            &Chooses(Some(dir.join(name))),
-        )
+    let open = |name: &str| {
+        call_file(&host, "python_open_file", json!({}), &Chooses(Some(dir.join(name))))
     };
-    fs::write(dir.join("tall.csv"), "\u{feff}1;2\n").unwrap();
-    let reply = open("tall.csv", "data").unwrap();
-    assert_eq!(reply, json!({ "cancelled": false, "name": "tall.csv", "text": "1;2\n" }));
-    // Navnet må kunne brukes i dokumentet bare for datafiler.
-    fs::write(dir.join("a b.exe"), "x").unwrap();
-    assert_eq!(open("a b.exe", "data").unwrap_err().code, "file.pythonBadName");
-    fs::write(dir.join("prog.exe"), "x").unwrap();
-    assert!(open("prog.exe", "program").is_ok());
+    fs::write(dir.join("prog.py"), "\u{feff}print(1)\n").unwrap();
+    let reply = open("prog.py").unwrap();
+    assert_eq!(reply, json!({ "cancelled": false, "name": "prog.py", "text": "print(1)\n" }));
+    // Navnet er bare til informasjon: innholdet erstatter programmet.
+    fs::write(dir.join("a b.txt"), "x").unwrap();
+    assert!(open("a b.txt").is_ok());
     fs::write(dir.join("stor.py"), "x".repeat((1 << 20) + 1)).unwrap();
-    assert_eq!(open("stor.py", "program").unwrap_err().code, "file.entryTooLarge");
+    assert_eq!(open("stor.py").unwrap_err().code, "file.entryTooLarge");
     fs::write(dir.join("rar.py"), [0xff, 0xfe, 0x00]).unwrap();
-    assert_eq!(open("rar.py", "program").unwrap_err().code, "file.pythonNotText");
-    let cancelled =
-        call_file(&host, "python_open_file", json!({ "purpose": "data" }), &Chooses(None));
+    assert_eq!(open("rar.py").unwrap_err().code, "file.pythonNotText");
+    let cancelled = call_file(&host, "python_open_file", json!({}), &Chooses(None));
     assert_eq!(cancelled.unwrap(), json!({ "cancelled": true, "name": "", "text": "" }));
-    assert!(call_file(&host, "python_open_file", json!({}), &Chooses(None)).is_err());
 }
 
 #[test]
@@ -201,9 +178,9 @@ fn export_and_save_bytes_write_where_the_user_chose() {
 fn an_exam_allows_export_and_starts_without_python() {
     let dir = TempDir::new();
     let mut host = Host::with_exam(None, true);
-    set(&mut host, two()).unwrap();
+    set(&mut host, PROGRAM).unwrap();
     host.start_exam(false, 0).unwrap();
-    assert_eq!(files(&mut host), json!([]), "eksamen starter uten Python");
+    assert_eq!(code(&mut host), "", "eksamen starter uten Python");
     let host = Mutex::new(host);
     let args = json!({ "name": "main.py", "text": "print(2)" });
     call_file(&host, "python_export_file", args, &Chooses(Some(dir.join("ut.py")))).unwrap();

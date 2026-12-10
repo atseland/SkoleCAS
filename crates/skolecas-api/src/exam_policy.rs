@@ -195,8 +195,11 @@ impl Host {
     /// Gi økten valgene nye dokumenter skal få.
     pub(crate) fn apply_defaults(&mut self) {
         let defaults = self.visible_settings().defaults;
-        self.session.set_defaults(defaults);
-        self.session.set_language(self.language());
+        let language = self.language();
+        self.each_session(|session| {
+            session.set_defaults(defaults.clone());
+            session.set_language(language);
+        });
     }
 
     /// Dokumentet kan ikke lukkes under eksamen; forsøket loggføres.

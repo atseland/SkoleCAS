@@ -27,7 +27,7 @@ use std::collections::HashMap;
 
 use serde::Deserialize;
 use serde_json::{Map, Value};
-use skolecas_doc::{CasMode, CasRow, Document, ObjectRecord, UnknownFields};
+use skolecas_doc::{CasMode, CasRow, ObjectRecord, Task, UnknownFields};
 use skolecas_geo::spreadsheet::CellFormat;
 use skolecas_geo::{Construction, ObjectId};
 
@@ -132,7 +132,7 @@ impl KeptRow {
 
 impl Preserved {
     /// Husk det ukjente i `source`, som flatene i `constructions` (2D, så 3D) er laget av.
-    pub(crate) fn of(source: &Document, constructions: [&Construction; 2]) -> Preserved {
+    pub(crate) fn of(source: &Task, constructions: [&Construction; 2]) -> Preserved {
         let mut kept = Preserved::default();
         for (n, kind) in SurfaceKind::ALL.into_iter().enumerate() {
             let content = document::content(source, kind);
@@ -153,12 +153,7 @@ impl Preserved {
 
     /// Legg det ukjente tilbake i `out`, som er skrevet av `constructions`. `loaded` er
     /// dokumentet økten holder på, med regnearket slik det ble lastet.
-    pub(crate) fn restore(
-        &self,
-        loaded: &Document,
-        constructions: [&Construction; 2],
-        out: &mut Document,
-    ) {
+    pub(crate) fn restore(&self, loaded: &Task, constructions: [&Construction; 2], out: &mut Task) {
         for (n, kind) in SurfaceKind::ALL.into_iter().enumerate() {
             let content = document::content_mut(out, kind);
             for (name, value) in &self.surfaces[n] {
@@ -213,7 +208,7 @@ fn recognised(format: Option<&Value>) -> CellFormat {
 
 /// Ukjente felt i `spreadsheetLayout`: ved siden av formateringen og bredden, og i formateringen
 /// av hver celle.
-fn restore_layout(loaded: &Document, out: &mut Document) {
+fn restore_layout(loaded: &Task, out: &mut Task) {
     let Some(Value::Object(before)) = &loaded.spreadsheet_layout else { return };
     let mut layout = match out.spreadsheet_layout.take() {
         Some(Value::Object(layout)) => layout,
