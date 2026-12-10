@@ -1,0 +1,74 @@
+/* Oppgavefanene under toppfeltet (components/TaskTabs.tsx). Fanene er designsystemets .fane. */
+.task-row {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 12px 0 16px;
+  border-bottom: 1px solid var(--linje);
+  background: var(--papir);
+}
+
+.task-tabs {
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.task-tab {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+.task-tab .fane {
+  align-self: stretch;
+  padding: 0 12px;
+}
+
+.task-name {
+  width: 12em;
+  margin: 0 6px;
+  padding: 4px 8px;
+  border: 1.5px solid var(--kontur);
+  border-radius: var(--radius-s);
+  background: var(--flate);
+  color: var(--blekk);
+  font: 500 16px/1.2 var(--font-tekst);
+}
+
+.task-close,
+.task-add {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  align-self: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--blekk-dempet);
+  cursor: pointer;
+}
+
+.task-close .ik,
+.task-add .ik {
+  width: 18px;
+  height: 18px;
+}
+
+.task-close:hover,
+.task-add:hover {
+  border-color: var(--kontur);
+  color: var(--blekk);
+}
+
+.task-close:focus-visible,
+.task-add:focus-visible,
+.task-tab .fane:focus-visible {
+  outline: 3px solid var(--fokus);
+  outline-offset: -3px;
+}

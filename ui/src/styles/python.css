@@ -97,11 +97,12 @@
   padding-left: 8px;
 }
 
-.python-tabs {
-  align-self: stretch;
-  display: flex;
+.python-program-name {
   min-width: 0;
-  overflow-x: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--blekk-dempet);
 }
 
 .python-strip-gap {
@@ -136,17 +137,6 @@
   overflow: auto;
   gap: 10px;
   padding: 12px 14px;
-}
-
-.python-confirm {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 8px 12px;
-}
-
-.python-confirm p {
-  margin: 0;
 }
 
 .python-view-set {
@@ -186,25 +176,6 @@
   grid-column: 2;
   color: var(--blekk-dempet);
   font-size: 0.9em;
-}
-
-/* «+»: nytt filnavn i et lite panel under hodet. */
-.python-files-new {
-  position: absolute;
-  left: 12px;
-  top: calc(100% + 4px);
-  z-index: 20;
-  width: min(26rem, 92%);
-  padding: 12px;
-  gap: 8px;
-  box-shadow: 0 8px 28px rgb(0 0 0 / 0.16);
-}
-
-.python-files-problem {
-  color: var(--blekk);
-  padding: 6px 8px;
-  border-radius: var(--radius-s);
-  background: var(--fysikk-flate);
 }
 
 /* Editoren */

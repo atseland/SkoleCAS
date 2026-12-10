@@ -16,6 +16,7 @@ import CustomToolDialogs from "./components/CustomToolDialogs";
 import "./styles/custom-tools.css";
 import Header from "./components/Header";
 import RecoveryDialog from "./components/RecoveryDialog";
+import TaskTabs from "./components/TaskTabs";
 import Toasts from "./components/Toasts";
 import ToolValueDialog from "./components/ToolValueDialog";
 import Workspace from "./components/Workspace";
@@ -143,6 +144,7 @@ export default function App() {
     <div class="app" classList={{ examining: examActive() }}>
       <ExamBanner />
       <Header />
+      <TaskTabs />
       <div class="body">
         {/* Ligger over arbeidsflaten, så ingenting flytter seg. */}
         <Toasts />

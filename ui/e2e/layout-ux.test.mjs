@@ -92,7 +92,7 @@ describe("Layout og navigasjon", () => {
         await size(width, 800);
         await oneLine();
         assert.deepEqual(await topbarProblems(), [], `${width}, Storskjerm ${largeScreen}, tekst ${fontSize}`);
-        assert.equal(await t.page.getByRole("tab").count(), 6, "alle faner er der");
+        assert.equal(await t.tabs().getByRole("tab").count(), 6, "alle faner er der");
       }
     }
     await view(false, 14);
