@@ -79,11 +79,15 @@ på at y = kx og y = k/x krever kommandoer eller en potensmodell med negativ eks
   fra sendingen til et datasettbytte eller en lukking er ferdig, og en avvist skriving stopper
   lagring, bytte og lukking (som besvarelsen); R² og «Bruk modellen» gjelder bare svaret for data og
   valg slik de er nå; en linje i et utklipp som ikke kan deles sikkert i x og y (mellomrom som
-  tusenskille), limes ikke inn. R² vises med desimaltegnet til språket (komma på norsk), mens CAS,
-  statistikkdialogen og tabellen etter gjenåpning bruker punktum: om hele grensesnittet skal ha komma,
-  er brukerens valg.
+  tusenskille), limes ikke inn. R² vises med desimaltegnet til språket (komma på norsk).
 
 ## Åpent
+- Desimaltegn: R² i visningen har komma på norsk, men CAS-svarene, R² i statistikkdialogen og tallene
+  i tabellen når et datasett åpnes på nytt, har punktum (motoren skriver punktum). Brukerens valg om
+  hele grensesnittet skal vise komma.
+- En avvist skriving stopper lagring, oppgave- og dokumentbytte og tilbakepilen til den er rettet.
+  Etter en innliming langt over 1000 rader må radene slettes én og én. Brukerens valg om det trengs en
+  raskere vei ut (f.eks. «Forkast utkastet»).
 - Q6: hva som skjer med statistikkdialogen i regnearket (`SheetStatsDialog.tsx`).
 - Inngang C (punkter i grafikken).
 - Om ekte minste kvadrater skal bli standard eller et valg (Q14), etter test mot ekte oppgaver.
