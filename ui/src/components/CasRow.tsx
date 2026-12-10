@@ -27,6 +27,8 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
   const row = props.index + 1;
   const failure = () => (ctx.error()?.row === row ? ctx.error() : undefined);
   const object = () => rowObject(slot());
+  // Et lagret, uendret deloppgavemerke (`b)`) vises som overskrift uten svar (P3).
+  const subtask = () => (changed(row) ? undefined : slot()?.subtask);
   // Ctrl- eller Cmd-klikk hvor som helst på raden merker objektet den eier, for felles egenskaper
   // (som i Utforsk). Klikket fanges før knappene (radnummer, øye), så de ikke gjør noe i tillegg.
   // Et vanlig klikk tømmer merkingen, men ikke i høyre kolonne og «Neste steg», der Egenskaper og
@@ -48,6 +50,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
         selected: current() === row,
         "er-aktiv": current() === row,
         marked: !!object() && marked().has(object()!.id),
+        "cas-merke": !!subtask(),
       }}
     >
       <div class="cas-left">
@@ -66,6 +69,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
           when={
             slot() &&
             !changed(row) &&
+            !subtask() &&
             (slot().status === "ok" || slot().shown) &&
             !slot().numberOnly
           }
@@ -120,6 +124,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
             onFocus={() => setActive(row)}
             onKeyDown={(event) => keys(event, row)}
             aria-label={t("cas.input", { row })}
+            aria-description={subtask() ? t("cas.subtask", { letter: subtask()! }) : undefined}
             aria-invalid={failure() !== undefined}
             aria-describedby={failure() ? `cas-error-${row}` : undefined}
             autocomplete="off"
@@ -155,7 +160,11 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
             <span class="hint">{t("algebra.makeSlidersKey")}</span>
           </p>
         </Show>
-        <Show when={!changed(row) && slot()}>
+        <Show when={subtask()}>
+          {/* Samme bokstav står alt over i loggen: radene under hører også til den. */}
+          <Show when={slot().note}>{(note) => <Note class="hint cas-subtask-again" note={note()} />}</Show>
+        </Show>
+        <Show when={!changed(row) && slot() && !subtask()}>
           <Show when={!slot().figure || slot().result.length > 0}>
           <div class="svar">
             {/* Et likningssett vises med klamme, én likning per linje. */}

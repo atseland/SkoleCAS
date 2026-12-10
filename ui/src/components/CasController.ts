@@ -8,7 +8,7 @@ import { setApp } from "../layout";
 import { onSurface } from "../transport";
 import { errorText, t, type Key } from "../i18n";
 import { insert } from "../keyboard";
-import { casRows, change, documentState, fail, taskList } from "../state";
+import { casRows, change, documentState, fail, subtasks, taskList } from "../state";
 import { inform } from "../toast";
 import { informStep } from "../flow";
 import { announce, speak } from "../a11y";
@@ -68,6 +68,13 @@ function sameRow(a: CasRow, b: CasRow): boolean {
   const plain = (row: CasRow) => row.input.replace(/([$#])\d+/g, "$1");
   return plain(a) === plain(b);
 }
+
+/** Hurtigtasten for ny deloppgave, som `aria-keyshortcuts`. */
+export const NEW_SUBTASK_SHORTCUT = "Alt+D";
+
+/** Alt+D, matchet på tasten (`KeyD`): ⌥D gir `∂` som `event.key` på Mac (P6). */
+export const isNewSubtaskKey = (event: KeyboardEvent) =>
+  event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.code === "KeyD";
 
 /** Utregninger fra panelet som pågår; de styrer utkastene selv (`evaluate`, `append`). */
 let evaluating = 0;
@@ -157,6 +164,8 @@ export interface CasCtx {
   next: (from: number, mode: CasMode) => void;
   /** Regn ut `source` i en ny rad nederst; et uferdig utkast i komponisten blir stående. */
   append: (source: string, mode: CasMode) => void;
+  /** Legg neste ledige deloppgavemerke (`d)`) til nederst (Alt+D). */
+  newSubtask: () => void;
   /** Sett `text` i inntastingen nederst og markøren etter den; står det alt et utkast der, settes den inn ved markøren. */
   fillComposer: (text: string) => void;
   keys: (event: KeyboardEvent, row: number) => void;
@@ -283,6 +292,20 @@ export function createCasController(): CasCtx {
    * Regn ut `source` i en ny rad nederst, som blir den aktive. Et uferdig utkast i komponisten
    * flyttes ett hakk ned, så det ikke havner på den nye raden.
    */
+  /**
+   * Alt+D og «Ny deloppgave»: legg neste ledige merke (`d)`) til nederst (P3). Bokstaven leses når
+   * det er kallets tur i køen, så to raske trykk gir to bokstaver. Står det et utkast i feltet
+   * nederst, flyttes det ned under merket (`evaluate`), og markøren går til feltet nederst.
+   */
+  function newSubtask() {
+    const born = documentEpoch();
+    void evaluations(async () => {
+      const letter = subtasks().next;
+      if (born !== documentEpoch() || !letter || !onScreen()) return;
+      await evaluate(count() + 1, `${letter})`, "exact", true, true);
+    }).catch(fail);
+  }
+
   function append(source: string, mode: CasMode) {
     const row = count() + 1;
     const pending = drafts()[row];
@@ -371,6 +394,12 @@ export function createCasController(): CasCtx {
 
   function keys(event: KeyboardEvent, row: number) {
     if (event.isComposing) return;
+    // Alt+D: ny deloppgave. Tasten, ikke tegnet: ⌥D gir ∂ på Mac (P6).
+    if (isNewSubtaskKey(event)) {
+      event.preventDefault();
+      newSubtask();
+      return;
+    }
     if (createSlidersKey(event, error()?.row === row ? error() : undefined, () => void show(row, true, true))) {
       return;
     }
@@ -583,6 +612,7 @@ export function createCasController(): CasCtx {
     run,
     next,
     append,
+    newSubtask,
     fillComposer,
     keys,
     reference,

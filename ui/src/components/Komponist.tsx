@@ -1,4 +1,4 @@
-// Inntastingen nederst i CAS: etikett, feltet i mono med ikonknappene Matematisk
+// Inntastingen nederst i CAS: etikett (med en valgfri knapp til høyre), feltet i mono med ikonknappene Matematisk
 // tastatur og Kommandohjelp, og den runde ↑-knappen inne i feltet. Meldinger om inntastingen
 // (feil) legges som barn og står over etiketten. Forslag mens du skriver vises av CompletionLayer.
 import type { JSX } from "solid-js";
@@ -28,15 +28,20 @@ export default function Komponist(props: {
   /** Beskrivelsen skjermleseren leser etter navnet, f.eks. tastene som gjelder. */
   description?: string;
   rowNumber?: number;
+  /** Står til høyre for etiketten, f.eks. «Ny deloppgave d)». */
+  aside?: JSX.Element;
   children?: JSX.Element;
 }) {
   let field!: HTMLInputElement;
   return (
     <div class="komponist">
       {props.children}
-      <label class="etikett" for={props.id}>
-        {props.label}
-      </label>
+      <div class="etikettrad">
+        <label class="etikett" for={props.id}>
+          {props.label}
+        </label>
+        {props.aside}
+      </div>
       <form
         class="linje"
         onSubmit={(event) => {
