@@ -1952,25 +1952,55 @@ pub(crate) fn follows_text(c: &Construction, rows: &[Row], row: usize) -> bool {
         }
         other => other.clone(),
     };
-    // En kommando lagres skrevet om (`Skjæring(c, l)` som `GrafSkjæring(c, l, 1)`): de samme
-    // argumentene, med løsningsnummeret på slutten, er den samme raden.
-    let call_args = |e: &Expr| match bare(e) {
-        Expr::Call { args, .. } => Some(args),
-        _ => None,
-    };
-    if let (Some(a), Some(b)) = (call_args(&own), call_args(&now)) {
-        let index = |v: &[Expr]| matches!(v.last(), Some(Expr::Number(_)));
-        if a == b || (b.len() == a.len() + 1 && index(&b) && a[..] == b[..a.len()]) {
-            return true;
-        }
-    }
     let unnamed = |e: &Expr| match e {
         Expr::Assign { params, pieces, .. } => {
             Expr::Assign { name: String::new(), params: params.clone(), pieces: pieces.clone() }
         }
         other => other.clone(),
     };
-    bare(&own) == bare(&now) || unnamed(&own) == unnamed(&now)
+    same_expr(&bare(&own), &bare(&now)) || same_expr(&unnamed(&own), &unnamed(&now))
+}
+
+/// Er `a` og `b` det samme uttrykket slik grafikken lagrer det? Tall som er skrevet ulikt
+/// (`1.0`, `1/1`, `2 - 1`) er like når verdien er det, en kommando er lagret under navnet til
+/// operasjonen den er (`Skjæring(f, l)` som `GrafSkjæring(f, l, 1, -10, 10)`), og løsningsnummer og
+/// søkevindu kommer som tall til slutt. Et annet kommandonavn er en annen rad.
+fn same_expr(a: &Expr, b: &Expr) -> bool {
+    let closed = |e: &Expr| e.free_symbols().is_empty();
+    let value = |e: &Expr| skolecas_expr::eval_f64(e, &skolecas_expr::EmptyEnv).ok();
+    if closed(a)
+        && closed(b)
+        && let (Some(x), Some(y)) = (value(a), value(b))
+    {
+        return (x - y).abs() <= 1e-12 * (1.0 + x.abs().max(y.abs()));
+    }
+    if let (Expr::Call { name: n1, args: a1 }, Expr::Call { name: n2, args: a2 }) = (a, b) {
+        let extra =
+            a2.len() > a1.len() && a2[a1.len()..].iter().all(|e| matches!(e, Expr::Number(_)));
+        return same_command(n1, n2)
+            && (a1.len() == a2.len() || extra)
+            && a1.iter().zip(a2).all(|(x, y)| same_expr(x, y));
+    }
+    let shell = |e: &Expr| e.map_children(|_| Expr::int(0));
+    let (ca, cb) = (a.children(), b.children());
+    shell(a) == shell(b) && ca.len() == cb.len() && ca.iter().zip(cb).all(|(x, y)| same_expr(x, y))
+}
+
+/// Er `a` og `b` samme kommando, skrevet på norsk eller engelsk, eller en kommando og operasjonen
+/// grafikken lagrer den som (`Skjæring` og `GrafSkjæring`)?
+fn same_command(a: &str, b: &str) -> bool {
+    if a == b {
+        return true;
+    }
+    let tag = |op: &Op| match op {
+        // Samme operasjon i grafen og i planet.
+        Op::Construction { tag: "GraphIntersection", .. } => Some("Intersection"),
+        Op::Construction { tag, .. } => Some(*tag),
+        _ => None,
+    };
+    commands::named(a).any(|x| {
+        commands::named(b).any(|y| x.op == y.op || tag(&x.op).is_some() && tag(&x.op) == tag(&y.op))
+    })
 }
 
 /// Objektene teksten i raden lager i tillegg til `main`, og som ingen rad viser: sidene i en

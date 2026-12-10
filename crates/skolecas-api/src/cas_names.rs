@@ -15,7 +15,7 @@
 //! sant for inndataen.
 
 use skolecas_doc::AnswerForm;
-use skolecas_expr::{BinaryOp, Expr, to_latex, to_text};
+use skolecas_expr::{Expr, to_latex, to_text};
 use skolecas_geo::{Construction, GeoObject, ObjectId, ObjectKind};
 
 use crate::cas_engine::SymbolicCas;
@@ -60,8 +60,6 @@ fn name_row(
     decimal_first: bool,
 ) {
     let mut others = named;
-    // Løsningene svaret sier eksakt (`x = -sqrt(2) ∨ x = sqrt(2)`): punktene på aksen får dem.
-    let roots = dto.result.first().map(|l| exact_roots(&l.value.text)).unwrap_or_default();
     // Svaret er objektet når det har formen til objektet: `(1, 2)` for et punkt, en funksjon for
     // en funksjon. `Nullpunkt(f)` svarer med løsningene av likningen, så punktene står under.
     let answers = named[0].id == main.id
@@ -72,6 +70,12 @@ fn name_row(
     if answers {
         others = &named[1..];
         let line = match dto.result.first_mut() {
+            // Svaret er husket fra før visningen ble flyttet: punktet (en av løsningene av
+            // `Skjæring(f, l)`) står nå et annet sted, og linjen skrives på nytt fra objektet.
+            Some(first) if is_stale_point(c, main, &first.value.text) => {
+                *first = object_lines(c, cas, main, decimal_first).swap_remove(0);
+                first.clone()
+            }
             Some(first) => {
                 first.value = prefixed(c, main, &first.value);
                 if first.sign == ResultSign::Equals {
@@ -89,51 +93,34 @@ fn name_row(
     }
     // Resten er svaret på noe annet, eller en løsning til (`Skjæring(c, l)` har to punkter): navnet
     // og verdien kommer som egne linjer, eksakt når det finnes og ellers med ≈ som andre svar.
+    // Punkter motoren ikke har noen eksakt verdi for (løsninger av en likning), står med ≈.
     for o in others {
-        let exact = (!decimal_first).then(|| exact_point(o, &roots)).flatten();
-        let mut lines = object_lines(c, cas, o, decimal_first);
-        if let Some(value) = exact {
-            let text = prefixed(c, o, &value);
-            // Er den eksakte formen den samme som den avrundede, står bare den.
-            lines.retain(|l| l.value.text != text.text);
-            lines.insert(0, result::line(ResultSign::Gives, text));
-        }
-        dto.result.extend(lines);
+        dto.result.extend(object_lines(c, cas, o, decimal_first));
     }
     dto.defines = dto.defines.take().or_else(|| Some(named[0].name.clone()));
 }
 
-/// Høyresidene i `x = r1 ∨ x = r2 ∨ …`; tomt for alt annet.
-fn exact_roots(text: &str) -> Vec<Expr> {
-    fn collect(e: &Expr, out: &mut Vec<Expr>) -> bool {
-        match e {
-            Expr::Binary { op: BinaryOp::Or, lhs, rhs } => collect(lhs, out) && collect(rhs, out),
-            Expr::Equation { lhs, rhs } if matches!(&**lhs, Expr::Symbol(n) if n == "x") => {
-                out.push((**rhs).clone());
-                true
-            }
-            _ => false,
-        }
-    }
-    let mut out = Vec::new();
-    match skolecas_expr::parse(text) {
-        Ok(e) if collect(&e, &mut out) => out,
-        _ => Vec::new(),
-    }
-}
-
-/// Punktet `(r, 0)` på aksen der `r` er løsningen som er punktets x-verdi.
-fn exact_point(o: &GeoObject, roots: &[Expr]) -> Option<ValueDto> {
-    let p = o.value.as_point()?;
-    if o.kind != ObjectKind::Point || p.y.abs() > 1e-9 {
-        return None;
-    }
-    let root = roots.iter().find(|r| {
-        skolecas_expr::eval_f64(r, &skolecas_expr::EmptyEnv)
-            .is_ok_and(|v| (v - p.x).abs() <= 1e-9 * (1.0 + p.x.abs()))
-    })?;
-    let point = Expr::Tuple(vec![root.clone(), Expr::int(0)]);
-    Some(ValueDto { text: to_text(&point), latex: to_latex(&point) })
+/// Sier svaret `text` et annet punkt enn objektet står på nå? Bare for punkter en kommando lager
+/// (`Skjæring(f, l)`), der løsningen følger visningen. Tallene som kan leses, sammenlignes med
+/// avrundingen svaret er skrevet med; står det noe annet (`(a, 2)`), er svaret ikke gammelt av det.
+fn is_stale_point(c: &Construction, o: &GeoObject, text: &str) -> bool {
+    let by_command = c
+        .definition_expr(o.id)
+        .is_ok_and(|e| matches!(e.assigned_value().unwrap_or(&e), Expr::Call { .. }));
+    let (Some(p), Ok(Expr::Tuple(parts)), true) =
+        (o.value.as_point(), skolecas_expr::parse(text), by_command)
+    else {
+        return false;
+    };
+    parts.iter().zip([p.x, p.y]).any(|(part, now)| {
+        let Ok(v) = skolecas_expr::eval_f64(part, &skolecas_expr::EmptyEnv) else { return false };
+        let written = to_text(part);
+        let decimals = written
+            .split_once('.')
+            .map_or(0, |(_, rest)| rest.chars().take_while(char::is_ascii_digit).count());
+        let tolerance = 0.5 * 10f64.powi(-i32::try_from(decimals).unwrap_or(9)) + 1e-9;
+        (v - now).abs() > tolerance * (1.0 + now.abs())
+    })
 }
 
 /// Objektene raden selv lager i tillegg til hovedobjektet. Lager to rader samme kall

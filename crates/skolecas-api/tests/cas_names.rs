@@ -290,6 +290,84 @@ fn f1_the_named_points_follow_the_view_after_a_pan() {
     assert!(shown, "{after:?} {:?}", point.value);
 }
 
+// Rettingsrunde 2.
+
+/// F9: samme punkt, skrevet på ulike måter, gir samme navn i raden som i grafikken. Raden følger
+/// teksten selv om tallene er skrevet annerledes enn grafikken lagrer dem.
+#[test]
+fn f9_a_point_written_in_other_ways_is_still_named() {
+    for text in ["(1.0, 2)", "(1/2, 2)", "(2-1, 2)", "A := (1.0, 2)", "(0.5 + 0.5, 2)"] {
+        let mut s = session_on(Plane);
+        let row = put(&mut s, text);
+        let main = s.construction_of(Plane).objects().find(|o| Some(o.id.0) == row.object).unwrap();
+        let name = main.name.clone();
+        assert_eq!(row.defines.as_deref(), Some(name.as_str()), "{text}: {row:?}");
+        assert!(lines(&row)[0].starts_with(&format!("{name} = ")), "{text}: {row:?}");
+    }
+    // Et punkt som avhenger av et tall raden over definerer.
+    let mut s = session_on(Plane);
+    put(&mut s, "a := 3");
+    let row = put(&mut s, "(a, 2)");
+    assert!(row.defines.is_some() && lines(&row)[0].contains(" = (3, 2)"), "{row:?}");
+    // ... og av en glider.
+    let mut s = session_on(Plane);
+    let _ = s.cas_eval(1, "(b, 2)", CasMode::Exact);
+    let shown = s.cas_show_with(1, true, skolecas_api::Sliders::Create);
+    assert!(matches!(shown, CasResult::Ok { .. }), "{shown:?}");
+    let rows = s.cas_rows();
+    let row = rows.iter().find(|r| r.input == "(b, 2)").unwrap();
+    assert!(row.defines.is_some(), "{row:?}");
+}
+
+/// F2 (runde 2): en annen kommando med de samme argumentene er ikke den samme raden. Grafikken
+/// avviser omskrivingen, og raden sier ikke navnet til punktet fra `Nullpunkt(f)`.
+#[test]
+fn f2b_another_command_with_the_same_arguments_is_not_followed() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x");
+    put(&mut s, "Nullpunkt(f)");
+    let CasResult::Ok { row } = s.cas_eval(2, "Ekstremalpunkt(f)", CasMode::Exact) else {
+        panic!()
+    };
+    let c = s.construction_of(Plane);
+    let still = c.objects().any(|o| o.name == "A" && Some(o.id.0) == row.object);
+    assert!(
+        row.defines.is_none() || !still,
+        "raden sier navnet til punktet fra den gamle raden: {row:?}"
+    );
+    assert!(lines(&row).iter().all(|l| !l.starts_with("A = ")), "{row:?}");
+}
+
+/// F8 (runde 2): et punkt uten eksakt verdi fra motoren står med ≈, ikke avledet fra teksten.
+#[test]
+fn f8b_a_decimal_root_is_marked_approximate() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := 0.3x - 1");
+    let row = put(&mut s, "Nullpunkt(f)");
+    let point = row.result.iter().find(|l| l.value.text.starts_with("A = ")).expect("A");
+    assert_eq!(point.sign, ResultSign::Approx, "{row:?}");
+}
+
+/// F1 (runde 2): hovedpunktet i `Skjæring(f, l)` følger visningen likt med de andre punktene.
+#[test]
+fn f1b_the_main_point_of_an_intersection_follows_the_view() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := sin(x)");
+    put(&mut s, "l: y = 0");
+    put(&mut s, "Skjæring(f, l)");
+    let generation = s.view_state().generation;
+    let bounds = ViewportBounds { xmin: 20.0, xmax: 28.0, ymin: -3.0, ymax: 3.0 };
+    let update = ViewUpdate { generation, graphics: Some(bounds), ..Default::default() };
+    assert!(s.set_view_state(update).accepted);
+    let row = s.cas_rows().into_iter().last().unwrap();
+    let xs: Vec<f64> = lines(&row)
+        .iter()
+        .filter_map(|l| l.split_once("= (")?.1.split(',').next()?.trim().parse().ok())
+        .collect();
+    assert!(!xs.is_empty(), "{row:?}");
+    assert!(xs.iter().all(|x| *x > 19.0), "gamle koordinater i raden: {:?}", lines(&row));
+}
+
 /// F2: en omskriving grafikken avviser (`g(x) := a x^2` uten glider) lar det gamle objektet stå.
 /// Raden sier ikke navnet til det; `defines` kommer fra inndataen.
 #[test]
@@ -379,15 +457,14 @@ fn f7_equation_answers_use_the_colon_form() {
     assert_eq!(lines(&put(&mut s, "x^2 + y^2 = 4")), ["x^2 + y^2 = 4"]);
 }
 
-/// F8: `Nullpunkt(f)` for `x^2 - 2` gir punktene eksakt når de finnes, med ≈ til slutt.
+/// F8: punktene fra `Nullpunkt(f)` har ingen eksakt verdi fra motoren, så de står med ≈ (runde 2:
+/// den eksakte formen avledet fra svaret er fjernet; den gjettet på visningsteksten).
 #[test]
-fn f8_exact_points_keep_their_exact_form() {
+fn f8_points_without_an_exact_value_are_marked_approximate() {
     let mut s = session_on(Plane);
     put(&mut s, "f(x) := x^2 - 2");
     let row = put(&mut s, "Nullpunkt(f)");
-    let texts = lines(&row);
-    assert!(texts.iter().any(|l| l.starts_with("A = (-sqrt(2)")), "{texts:?}");
-    assert!(texts.iter().any(|l| l.starts_with("B = (sqrt(2)")), "{texts:?}");
-    let approx: Vec<_> = row.result.iter().filter(|l| l.sign == ResultSign::Approx).collect();
-    assert!(!approx.is_empty(), "≈-linjene beholdes: {texts:?}");
+    let points: Vec<_> = row.result.iter().filter(|l| l.value.text.contains(" = (")).collect();
+    assert_eq!(points.len(), 2, "{row:?}");
+    assert!(points.iter().all(|l| l.sign == ResultSign::Approx), "{row:?}");
 }
