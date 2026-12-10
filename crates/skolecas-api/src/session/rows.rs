@@ -54,6 +54,10 @@ impl Session {
     }
 
     fn check_row(&self, saved: &Row, row: usize, rows: &[Row]) -> Result<(), Box<CasResult>> {
+        // Et deloppgavemerke (`b)`) lagres som det er, uten å tolkes.
+        if crate::subtasks::marker(&saved.input).is_some() {
+            return Ok(());
+        }
         let locals = cas_rows::locals_before(rows, row, &self.surface.construction);
         cas_rows::parse_row(saved, row, &self.surface.construction, &locals)
             .map(drop)

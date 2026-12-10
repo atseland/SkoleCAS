@@ -474,6 +474,11 @@ pub struct CasRowDto {
     /// Utledes hver gang av feilen raden har, så det lagres ikke.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub offer: Option<RowOfferDto>,
+    /// Raden er et deloppgavemerke (`b)`, `docs/besvarelse.md` P3), og dette er bokstaven. Raden
+    /// vises som overskrift og har ikke svar; `note` sier fra når bokstaven alt står over i
+    /// loggen. Utledes av inndataen, så det lagres ikke.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subtask: Option<String>,
 }
 
 /// Tilbudet en rad får når den står på feil flate (to flater, `docs/to-flater.md`).

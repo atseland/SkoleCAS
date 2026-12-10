@@ -310,6 +310,12 @@ export interface CasRow {
    * Utledes hver gang av feilen raden har, så det lagres ikke.
    */
   offer?: RowOffer;
+  /**
+   * Raden er et deloppgavemerke (`b)`, `docs/besvarelse.md` P3), og dette er bokstaven. Raden
+   * vises som overskrift og har ikke svar; `note` sier fra når bokstaven alt står over i
+   * loggen. Utledes av inndataen, så det lagres ikke.
+   */
+  subtask?: string;
 }
 
 /** Svaret fra `cas_eval`. */
@@ -602,6 +608,27 @@ export interface TaskList {
   restorable: string | null;
 }
 
+/** En rad i en deloppgave. */
+export interface SubtaskRow {
+  surface: SurfaceKind;
+  /** Radnummeret i loggen på flaten, fra 1. */
+  row: number;
+}
+
+/** En deloppgave: bokstaven og radene som hører til den, 2D-radene før 3D-radene. */
+export interface Subtask {
+  /** `None` for radene før første merke. */
+  letter: string | null;
+  rows: SubtaskRow[];
+}
+
+/** Deloppgavene i oppgaven og neste ledige merke, for grensesnittet. */
+export interface Subtasks {
+  groups: Subtask[];
+  /** Merket Alt+D setter inn (`"d"`), eller `None` når z er brukt. */
+  next: string | null;
+}
+
 export interface Snapshot {
   objects: ObjectDto[];
   document: DocumentState;
@@ -610,6 +637,8 @@ export interface Snapshot {
   /** CAS-radene, eller ingenting når spørreren har dem. */
   casRows: CasRow[] | null;
   casStamp: string;
+  /** Deloppgavene i den valgte oppgaven og neste ledige merke (P3). */
+  subtasks: Subtasks;
   /** Verktøyene brukeren har laget, eller ingenting når spørreren har dem. */
   tools: Shelves | null;
   toolsStamp: string;

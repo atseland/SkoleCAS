@@ -1168,8 +1168,19 @@ fn compute(
     let shown_by_rows: BTreeSet<&str> = rows.iter().filter_map(|r| r.shown_name(c)).collect();
     let mut listed_points = BTreeSet::new();
     let mut trial = None;
+    // Første rad hver deloppgavebokstav står i, i denne loggen.
+    let mut markers: BTreeMap<char, usize> = BTreeMap::new();
     for (index, saved) in rows.iter().enumerate() {
         let row = index + 1;
+        // Et deloppgavemerke (`b)`) er en overskrift: det tolkes ikke og har ikke svar.
+        if let Some(letter) = crate::subtasks::marker(&saved.input) {
+            let first = *markers.entry(letter).or_insert(row);
+            results.push(None);
+            marks.push(BTreeSet::new());
+            locals.pass(row, None);
+            out.push(marker_row(row, saved, letter, first));
+            continue;
+        }
         let mut defined = None;
         let mut equation = false;
         let mut interpretation = None;
@@ -1422,9 +1433,48 @@ fn compute(
             defined_in,
             can_check,
             offer,
+            subtask: None,
         });
     }
     (out, results)
+}
+
+/// Raden for deloppgavemerket `letter` på rad `row`; `first` er raden bokstaven først står i
+/// loggen. Står den alt over, får raden en melding (P3), men den er ingen feilrad.
+fn marker_row(row: usize, saved: &Row, letter: char, first: usize) -> CasRowDto {
+    let letter = letter.to_string();
+    let again =
+        (first != row).then(|| msg!("cas.subtaskAgain", letter = letter.clone(), row = first));
+    CasRowDto {
+        row,
+        input: saved.input.clone(),
+        mode: saved.mode,
+        input_latex: String::new(),
+        input_display: None,
+        output: None,
+        result: Vec::new(),
+        alternate: false,
+        status: CasStatus::Ok,
+        error: None,
+        boolean: None,
+        shown: false,
+        number_only: false,
+        defines: None,
+        equation: false,
+        interpretation: None,
+        note: again.map(Into::into),
+        from_figure: None,
+        new_points: None,
+        figure: false,
+        object: None,
+        owns: Vec::new(),
+        sliders: Vec::new(),
+        undefined_names: Vec::new(),
+        defined_in: None,
+        can_check: false,
+        offer: None,
+        subtask: Some(letter),
+    }
 }
 
 /// Feilen når raden hører til det andre rommet enn konstruksjonen tolker i (to flater). Raden
@@ -2180,11 +2230,14 @@ fn sync_where(c: &mut Construction, rows: &mut [Row], from: usize, only: impl Fn
         // det, R-a), gir feil og eier ikke lenger objektet.
         let locals = locals_before(rows, row, c);
         // Det samme gjelder en nektet rad (`a = 3` med a definert over, Q13): den tegnes ikke.
-        let redefines = parse_row(&rows[row - 1], row, c, &locals).is_ok_and(|(expr, _)| {
-            let saved = &rows[row - 1];
-            locals.redefinition(saved, &expr).is_some()
-                || name_taken(saved, &expr, &statement_of(saved, &expr, &locals)).is_some()
-        });
+        // Og en rad som er skrevet om til et deloppgavemerke (`b)`): den viser ingenting.
+        let marker = crate::subtasks::marker(&rows[row - 1].input).is_some();
+        let redefines = marker
+            || parse_row(&rows[row - 1], row, c, &locals).is_ok_and(|(expr, _)| {
+                let saved = &rows[row - 1];
+                locals.redefinition(saved, &expr).is_some()
+                    || name_taken(saved, &expr, &statement_of(saved, &expr, &locals)).is_some()
+            });
         if redefines {
             let _ = withdraw(c, rows, id);
             rows[row - 1].graphics = None;
