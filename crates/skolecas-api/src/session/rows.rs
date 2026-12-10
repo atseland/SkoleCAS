@@ -231,9 +231,10 @@ impl Session {
     /// planet uansett hvilken flate som er valgt.
     ///
     /// Det er to angresteg, ett på hver flate: 3D får raden (og angres der), 2D mister den (og får
-    /// den igjen ved å angre der). Rommet nekter raden før noe er endret, så en rad som ikke
-    /// passer i 3D, blir stående i 2D. Navn raden bruker fra 2D, finnes ikke i 3D (ingen delte navn),
-    /// og blir stående som ukjente navn der.
+    /// den igjen ved å angre der). Raden regnes ut i 3D før noe skrives (rommet nekter den, navnet
+    /// er tatt), så en rad som ikke passer der, blir stående i 2D med begge flater urørt. Raden
+    /// tilbys bare når den ikke leser et navn fra 2D og ingen andre rader bygger på den (se
+    /// `cas_rows::can_move`), så flyttingen endrer ikke hva noen rad betyr.
     pub fn cas_move_to_space(&mut self, row: usize) -> Result<(), Message> {
         let moving = self.on_plane(|s| {
             s.end_gesture();
