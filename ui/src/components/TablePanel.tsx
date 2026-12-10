@@ -3,7 +3,7 @@
 import { createEffect, createSignal, For, Index, Show } from "solid-js";
 import { errorText, t, type Key } from "../i18n";
 import { setDrill } from "../layout";
-import { change, fail, revision } from "../state";
+import { change, documentState, fail, revision } from "../state";
 import { mainInput } from "./A11yAnnouncer";
 import "../styles/table.css";
 import {
@@ -347,25 +347,30 @@ export function FunctionTable(props: { id: number }) {
 }
 
 export default function TablePanel() {
+  // Punktlistene (x, y) hører til 2D; i rommet er det bare verditabellen.
+  const plane = () => documentState().surface === "plane";
+  const mode = () => (plane() ? tableMode() : "functions");
   return (
     <div class="panel-body table-panel">
-      <div class="table-modes" role="group" aria-label={t("table.kind")}>
-        <button
-          type="button"
-          aria-pressed={tableMode() === "functions"}
-          onClick={() => setTableMode("functions")}
-        >
-          {t("table.values")}
-        </button>
-        <button
-          type="button"
-          aria-pressed={tableMode() === "points"}
-          onClick={() => setTableMode("points")}
-        >
-          {t("table.points")}
-        </button>
-      </div>
-      <Show when={tableMode() === "functions"} fallback={<Points />}>
+      <Show when={plane()}>
+        <div class="table-modes" role="group" aria-label={t("table.kind")}>
+          <button
+            type="button"
+            aria-pressed={tableMode() === "functions"}
+            onClick={() => setTableMode("functions")}
+          >
+            {t("table.values")}
+          </button>
+          <button
+            type="button"
+            aria-pressed={tableMode() === "points"}
+            onClick={() => setTableMode("points")}
+          >
+            {t("table.points")}
+          </button>
+        </div>
+      </Show>
+      <Show when={mode() === "functions"} fallback={<Points />}>
         <Values />
       </Show>
     </div>

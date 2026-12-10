@@ -3,7 +3,7 @@ import { createSignal, Show } from "solid-js";
 import type { ViewId } from "../api";
 import { copyImage, imageRequest, savePng } from "../exporting";
 import { t } from "../i18n";
-import { panels } from "../layout";
+import { app, surfaceOf } from "../layout";
 import { prefsApi } from "../prefsApi";
 import { copy3dImage, save3dPng } from "../space/snapshot";
 import Dialog from "./Dialog";
@@ -11,9 +11,9 @@ import { Check, Choice } from "./SettingsPreferences";
 import { Segment } from "./ViewMenu";
 
 export default function SettingsExport(props: { onClose: () => void }) {
-  // Vises bare 3D, er det den som foreslås.
+  // Rommet har bare 3D-visningen, og planet bare 2D-visningene.
   type Source = ViewId | "graphics3d";
-  const only3d = panels().includes("graphics3d") && !panels().includes("graphics");
+  const only3d = surfaceOf(app()) === "space";
   const [view, setView] = createSignal<Source>(only3d ? "graphics3d" : "graphics");
   const [scale, setScale] = createSignal(2);
   const [transparent, setTransparent] = createSignal(false);
@@ -44,11 +44,16 @@ export default function SettingsExport(props: { onClose: () => void }) {
           <Choice<Source>
             label={t("prefs.view")}
             value={view()}
-            options={[
-              ["graphics", t("panel.graphics")],
-              ["graphics2", t("panel.graphics2")],
-              ["graphics3d", t("panel.graphics3d")],
-            ]}
+            // Bare visningene på flaten som er framme: 2D-bildet tegnes av motoren på flaten som er
+            // valgt, og 3D-bildet fra visningen, som bare finnes i 3D.
+            options={
+              only3d
+                ? [["graphics3d", t("panel.graphics3d")]]
+                : [
+                    ["graphics", t("panel.graphics")],
+                    ["graphics2", t("panel.graphics2")],
+                  ]
+            }
             onChange={setView}
           />
           <Segment<number>
