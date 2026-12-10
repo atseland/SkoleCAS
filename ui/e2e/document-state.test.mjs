@@ -439,7 +439,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
 
   // I CAS flyttes det som ble skrevet imens, til feltet nederst, som da er neste rad.
   for (const [app, command, field] of [
-    ["CAS", "cas_eval", input],
+    ["2D", "cas_eval", input],
     ["Kalkulator", "calc_run", calcField],
   ]) {
     it(`beholder det som skrives mens svaret ventes (${app})`, async () => {

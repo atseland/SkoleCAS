@@ -98,7 +98,9 @@ const SEED = [
   "L = {1, 2, 3}",
 ];
 
-export async function seed(lines = SEED) {
+/** Skriver `lines` på flaten `surface` («plane» eller «space») og laster siden på nytt; fanen velger flate igjen. */
+export async function seed(lines = SEED, surface = "plane") {
+  await t.setSurface(surface);
   for (const text of lines) await t.rpc("eval_input", { text });
   await reload();
 }
@@ -147,7 +149,7 @@ export const SCENARIOS = {
     await check(name);
   },
   "3D": async (name) => {
-    await seed(["P = (1, 2, 3)", "Q = (-1, 0, 1)", "z = x^2/4 + y^2/4"]);
+    await seed(["P = (1, 2, 3)", "Q = (-1, 0, 1)", "z = x^2/4 + y^2/4"], "space");
     await t.app("3D");
     await t.page.locator(".space[data-quality]").waitFor();
     await check(name);

@@ -157,11 +157,16 @@ export const toggleGraphics = () =>
 /** Flaten motoren arbeider på for en delapp: 3D-fanen er rommet, alle andre er planet. */
 export const surfaceOf = (on: AppId): SurfaceKind => (on === "threeD" ? "space" : "plane");
 
+/** Sørg for at flaten i motoren er den fanen `on` hører til, og vis innholdet derfra. */
+function syncSurface(on: AppId) {
+  void change(api.setSurface(surfaceOf(on)));
+}
+
 export function setApp(next: AppId) {
   // Motorens valgte flate følger fanen. Kallet sendes før visningen bytter, så det som hentes for
   // den nye fanen, kommer fra riktig flate; kallene går i rekkefølge. Gjøres også når fanen ikke
   // endres, for et åpnet eller nytt dokument starter på planet i motoren.
-  void change(api.setSurface(surfaceOf(next)));
+  syncSurface(next);
   setAppSignal(next);
   setDrill(undefined);
   setProtocolWidth(PROTOCOL_WIDTH);
@@ -215,7 +220,9 @@ export function restoreLayout(state: { app: string; perspective: boolean; panels
 
 /** Et dokument uten lagret oppsett (nytt, eksamen, første oppstart) starter i `DEFAULT_APP`. */
 export function showDefaultApp() {
+  // Flaten i motoren skal stemme med fanen også ved oppstart og etter «Ny», selv når fanen ikke byttes.
   if (app() !== DEFAULT_APP) setApp(DEFAULT_APP);
+  else syncSurface(DEFAULT_APP);
   setDrill(undefined);
   setHiddenGraphics({});
   setCustom({});

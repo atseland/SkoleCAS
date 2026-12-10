@@ -128,7 +128,7 @@ function keyboardTests() {
   });
 
   it("flytter punkter i 3D fra objektlisten, også i høyden", async () => {
-    await seed(["P = (1, 1, 0)"]);
+    await seed(["P = (1, 1, 0)"], "space");
     await t.app("3D");
     await t.page.locator(".space[data-quality]").waitFor();
     await t.page.locator(".space canvas").focus();
