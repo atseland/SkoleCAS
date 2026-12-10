@@ -66,8 +66,15 @@ describe("oppgavefaner i den ekte appen", () => {
     await until("oppgave 1 er urørt", async () => /x\s*\^\s*2/.test(await first()));
   });
 
-  it("dobbeltklikk gir oppgaven nytt navn", async () => {
-    await (await tab("Oppgave 1")).doubleClick();
+  // Dobbeltklikket når ikke fram gjennom den innebygde WebDriver-driveren; det er testet i
+  // e2e/tasks.test.mjs. F2 åpner det samme navnefeltet.
+  it("F2 på fanen gir oppgaven nytt navn", async () => {
+    await (await tab("Oppgave 1")).click();
+    await selected("Oppgave 1");
+    await b.execute(() =>
+      document.querySelector('nav[aria-label="Oppgaver"] [role="tab"][aria-selected="true"]')?.focus(),
+    );
+    await b.keys("F2");
     const name = await b.$('[aria-label="Navn på oppgaven"]');
     await name.waitForDisplayed();
     await name.setValue("Derivasjon");
