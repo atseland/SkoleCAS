@@ -1,15 +1,23 @@
-// PDF-eksport av besvarelsen i den ekte appen (docs/besvarelse.md, fase 4).
+// Besvarelsen som PDF i den ekte appen (docs/besvarelse.md, fase 4): «Eksporter PDF …» skriver ut
+// gjennom webviewen (WKWebView på macOS, WebView2 på Windows) til fila testkroken gir. PDF-en leses
+// i node (pdf.mjs), så samme test kan kjøres i Windows-VM-en (windows/kjor.sh). Den samme kroken
+// gir lagring og åpning av en fil med to oppgaver, og at en fil i format 2 avvises.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { after, before, describe, it } from "node:test";
-import { startApp } from "./app.mjs";
+import { SHOTS, startApp } from "./app.mjs";
 import { isA4, readPdf } from "./pdf.mjs";
 
+const here = path.dirname(fileURLToPath(import.meta.url));
 let app;
 let b;
 let out;
+
+const until = (what, check, timeout = 60_000) =>
+  b.waitUntil(check, { timeout, timeoutMsg: `ventet på: ${what}`, interval: 100 });
 
 /** En motorkommando gjennom skallets kø, som i oppgaver.test.mjs. */
 const engine = (command, args = {}) =>
@@ -29,20 +37,37 @@ const engine = (command, args = {}) =>
     args,
   );
 
-/** En filkommando, med `path` som svar i neste fil-dialog (testkroken i debug-bygget). */
-const file = (command, args, path) =>
-  b.execute(
-    async (command, args, path) => {
-      const tauri = window.__TAURI_INTERNALS__;
-      await tauri.invoke("e2e_next_path", { path });
-      return tauri.invoke("file", { command, args });
-    },
+/** Neste fil-dialog svarer `file` (testkroken `e2e_next_path`, bare i debug-bygget). */
+const nextPath = (file) => b.execute((path) => window.__TAURI_INTERNALS__.invoke("e2e_next_path", { path }), file);
+
+/**
+ * En filkommando i skallet: `{ ok }` eller `{ refused }` (feilen som JSON). Ikke `error`: et svar
+ * med den nøkkelen tolker WebDriver som en feil og prøver på nytt, og da ville neste dialog vært
+ * den ekte.
+ */
+const file = (command, args = {}) =>
+  b.executeAsync(
+    (command, args, done) =>
+      window.__TAURI_INTERNALS__.invoke("file", { command, args }).then(
+        (ok) => done({ ok }),
+        (error) => done({ refused: JSON.stringify(error) }),
+      ),
     command,
     args,
-    path,
   );
 
-describe("PDF i den ekte appen", () => {
+const tab = (name) => b.$(`//nav[@aria-label="Oppgaver"]//*[@role="tab"][normalize-space()="${name}"]`);
+const button = (name) => b.$(`//button[normalize-space()="${name}"]`);
+
+/** Raden `text` sist i CAS i oppgaven som er valgt. */
+async function row(text) {
+  const n = (await engine("cas_rows")).length + 1;
+  await engine("cas_eval", { row: n, text, mode: "exact" });
+}
+
+const inputs = async () => (await engine("cas_rows")).map((r) => r.input);
+
+describe("besvarelsen som PDF i den ekte appen", () => {
   before(
     async () => {
       out = mkdtempSync(path.join(tmpdir(), "skolecas-pdf-"));
@@ -56,30 +81,68 @@ describe("PDF i den ekte appen", () => {
     if (out) rmSync(out, { recursive: true, force: true });
   });
 
-  it("sonde: tre A4-bokser blir nøyaktig tre A4-sider", async () => {
-    await b.execute(() => {
-      const style = document.createElement("style");
-      style.textContent = `
-        @page { size: A4; margin: 0 }
-        @media print {
-          html, body { margin: 0 !important; padding: 0 !important; height: auto !important; overflow: visible !important }
-          body > :not(#probe) { display: none !important }
-        }
-        #probe .box { width: 210mm; height: 297mm; box-sizing: border-box; border: 4px solid black; break-after: page; font: 24px serif }
-        #probe .box:last-child { break-after: auto }`;
-      const probe = document.createElement("div");
-      probe.id = "probe";
-      probe.innerHTML = [1, 2, 3].map((n) => `<div class="box">Side ${n} æøå</div>`).join("");
-      document.head.append(style);
-      document.body.append(probe);
-    });
-    const { revision } = await engine("delivery_view");
-    const target = path.join(out, "sonde.pdf");
-    assert.deepEqual(await file("export_pdf", { revision }, target), { done: true });
+  it("«Eksporter PDF …» gir A4-sider med topptekst, svar og vedlegg, uten bilder og uten knapper", async () => {
+    await until("Oppgave 1", async () => (await (await tab("Oppgave 1")).getAttribute("aria-selected")) === "true");
+    for (const text of ["a)", "2 + 3", "b)", "x^2 = 4"]) await row(text);
+    await engine("answer_set", { letter: "a", text: "Summen er fem, skrevet med æøå." });
+    await (await b.$('button[aria-label="Ny oppgave"]')).click();
+    await until("Oppgave 2", async () => (await (await tab("Oppgave 2")).getAttribute("aria-selected")) === "true");
+    for (const text of ["a)", "1 + 1"]) await row(text);
+    await engine("delivery_set_header", { candidate: "1234", subject: "Matematikk 1T", date: "10.12.2026" });
+    await engine("delivery_set_log", { attached: true });
+
+    const target = path.join(out, "besvarelse.pdf");
+    await nextPath(target);
+    await (await button("Eksporter PDF …")).click();
+    await until("PDF-fila", async () => existsSync(target) && statSync(target).size > 0);
+    await until("kvitteringen", async () => (await b.$("body").getText()).includes("PDF-en er lagret"));
+
+    // Til å se på etterpå, som skjermbildene.
+    mkdirSync(SHOTS, { recursive: true });
+    copyFileSync(target, path.join(SHOTS, "besvarelse.pdf"));
     const { pages } = await readPdf(target);
-    console.log(pages.map((p) => `${p.width}x${p.height} «${p.text}»`).join("\n"));
-    assert.equal(pages.length, 3);
-    for (const page of pages) assert.ok(isA4(page), `${page.width}×${page.height}`);
-    assert.match(pages[2].text, /Side 3 æøå/);
+    // Oppgave 1, oppgave 2 og vedlegget, hver fra ny side.
+    assert.equal(pages.length, 3, pages.map((p) => p.text).join("\n---\n"));
+    for (const [n, page] of pages.entries()) {
+      assert.ok(isA4(page), `side ${n + 1}: ${page.width}×${page.height}`);
+      assert.match(page.text, /Kandidat 1234 · Matematikk 1T/, `toppteksten på side ${n + 1}`);
+      assert.match(page.text, new RegExp(`side ${n + 1}`));
+      assert.equal(page.images, 0, `side ${n + 1} har bilder; matten skal være tekst`);
+      assert.doesNotMatch(page.text, /Eksporter|Forhåndsvis|Arbeid/, "ingen knapper i PDF-en");
+    }
+    assert.match(pages[0].text, /Summen er fem, skrevet med æøå\./);
+    assert.match(pages[0].text, /\(ikke besvart\)/);
+    assert.match(pages[1].text, /Oppgave 2/);
+    assert.match(pages[2].text, /Vedlegg: CAS-logg/);
+  });
+
+  it("lagrer to oppgaver og åpner dem igjen, med toppteksten", async () => {
+    const saved = path.join(out, "to oppgaver.skcas");
+    await nextPath(saved);
+    assert.deepEqual(await file("save", { saveAs: true }), { ok: { done: true } });
+    await engine("new_document");
+    await nextPath(saved);
+    assert.deepEqual(await file("open", { path: null }), { ok: { done: true } });
+
+    const tasks = (await engine("task_list")).tasks;
+    assert.deepEqual(
+      tasks.map((t) => t.name),
+      ["Oppgave 1", "Oppgave 2"],
+    );
+    await engine("task_select", { id: tasks[0].id });
+    assert.deepEqual(await inputs(), ["a)", "2 + 3", "b)", "x^2 = 4"]);
+    await engine("task_select", { id: tasks[1].id });
+    assert.deepEqual(await inputs(), ["a)", "1 + 1"]);
+    const view = await engine("delivery_view");
+    assert.deepEqual(view.header, { candidate: "1234", subject: "Matematikk 1T", date: "10.12.2026" });
+    assert.equal(view.casLogAttached, true);
+  });
+
+  it("en fil i format 2 avvises med file.formatTooOld", async () => {
+    await nextPath(path.join(here, "data", "format-2.0.skcas"));
+    const { ok, refused } = await file("open", { path: null });
+    assert.equal(ok, undefined);
+    assert.match(refused, /"file\.invalid"/);
+    assert.match(refused, /"file\.formatTooOld"/);
   });
 });

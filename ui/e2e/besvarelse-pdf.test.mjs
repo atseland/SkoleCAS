@@ -1,0 +1,125 @@
+// Forhåndsvisningen av PDF-en (B9 fase 4, docs/besvarelse.md K9–K11, Q8, U3, U4): sidene slik de
+// leveres, toppteksten fra feltene, «(ikke besvart)» og CAS-loggen som vedlegg. Selve utskriften
+// til PDF gjør webviewen; den er dekket av ui/e2e-app/pdf.test.mjs.
+import assert from "node:assert/strict";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
+import { start } from "./harness.mjs";
+
+let t;
+
+describe("PDF-forhåndsvisningen", () => {
+  before(async () => (t = await start()), { timeout: 600_000 });
+  after(() => t?.stop());
+  beforeEach(() => t.reset());
+  afterEach(async () => {
+    await t.page.getByRole("button", { name: "Arbeid", exact: true }).click();
+    await t.idle();
+    assert.deepEqual(t.errors, [], "feil i konsollen");
+  });
+
+  const pages = () => t.page.locator(".delivery-preview .d-page");
+  const preview = async () => {
+    await t.page.getByRole("button", { name: "Forhåndsvis PDF", exact: true }).click();
+    await pages().first().waitFor();
+    await t.idle();
+  };
+  const pageTexts = () => pages().evaluateAll((all) => all.map((page) => page.innerText));
+  const tab = (name) => t.page.getByRole("tablist", { name: "Oppgave", exact: true }).getByRole("tab", { name, exact: true });
+  const headerField = (name) => t.page.getByRole("textbox", { name, exact: true });
+
+  /** Oppgave 1: a) med svar og en rad som er ute (○), b) uten svar. Oppgave 2: bare a). */
+  async function twoTasks() {
+    await t.casTypeAll("a)", "2 + 3", "x^2 = 4", "b)", "7 * 6");
+    await t.rpc("cas_include", { row: 3, input: "x^2 = 4", included: false });
+    await t.rpc("answer_set", { letter: "a", text: "Summen er 5." });
+    await t.page.getByRole("button", { name: "Ny oppgave", exact: true }).click();
+    await t.until(async () => (await tab("Oppgave 2").getAttribute("aria-selected")) === "true", "oppgave 2");
+    await t.casTypeAll("a)", "1 + 1");
+    await t.idle();
+  }
+
+  it("viser alle oppgavene fra ny side, svarene, «(ikke besvart)» og bare radene som er med", async () => {
+    await twoTasks();
+    await preview();
+    const texts = await pageTexts();
+    assert.equal(texts.length, 2, "hver oppgave på sin side");
+    assert.match(texts[0], /Oppgave 1/);
+    assert.match(texts[0], /Summen er 5\./);
+    assert.match(texts[0], /b\)[\s\S]*\(ikke besvart\)/);
+    assert.match(texts[0], /\(5\)/, "rad 5 (7 · 6) er med");
+    assert.doesNotMatch(texts[0], /\(3\)/, "rad 3 er ute (○)");
+    assert.match(texts[1], /Oppgave 2[\s\S]*\(ikke besvart\)/);
+    for (const text of texts) assert.match(text, /side \d/, "toppteksten står på hver side");
+    // Arbeidet står urørt under forhåndsvisningen.
+    await t.page.getByRole("button", { name: "Arbeid", exact: true }).click();
+    await t.casField(3).waitFor();
+  });
+
+  it("toppteksten skrives i feltene, står på hver side og lagres i dokumentet", async () => {
+    await twoTasks();
+    await preview();
+    await headerField("Kandidatnummer").fill("1234");
+    await headerField("Fag").fill("Matematikk 1T");
+    await headerField("Dato").fill("10.12.2026");
+    // Sidene viser det med en gang, før motoren har det.
+    const metas = () => pages().locator(".d-meta").evaluateAll((all) => all.map((m) => m.innerText.replace(/\s+/g, " ")));
+    await t.until(async () => (await metas()).every((m) => /Kandidat 1234 · Matematikk 1T/.test(m)), "toppteksten");
+    await t.until(async () => (await t.rpc("delivery_view")).header.date === "10.12.2026", "sendt");
+    assert.deepEqual((await t.rpc("delivery_view")).header, {
+      candidate: "1234",
+      subject: "Matematikk 1T",
+      date: "10.12.2026",
+    });
+    assert.equal((await t.rpc("document_state")).dirty, true);
+    const all = await metas();
+    assert.equal(all.length, 2);
+    assert.match(all[1], /10\.12\.2026 · side 2/);
+  });
+
+  it("en topptekst som ikke er sendt, kommer med før oppgavebytte", async () => {
+    await twoTasks();
+    await preview();
+    await headerField("Fag").fill("R1");
+    // Rett til en annen oppgave, før pausen før sending er over.
+    await tab("Oppgave 1").click();
+    await t.idle();
+    assert.equal((await t.rpc("delivery_view")).header.subject, "R1");
+  });
+
+  it("CAS-loggen som vedlegg viser hele loggen, også radene som er ute", async () => {
+    await twoTasks();
+    await preview();
+    await t.page.getByRole("checkbox", { name: "Legg ved CAS-loggen" }).check();
+    await t.until(async () => (await pageTexts()).length === 3, "vedlegget");
+    const appendix = (await pageTexts())[2];
+    assert.match(appendix, /Vedlegg: CAS-logg/);
+    assert.match(appendix, /\(3\)/, "rad 3 (○) står i loggen");
+    assert.equal((await t.rpc("delivery_view")).casLogAttached, true);
+  });
+
+  it("mange og brede rader deles på sider og holder seg innenfor sidebredden", async () => {
+    const wide = Array.from({ length: 14 }, (_, i) => `x_${i + 1}`).join(" + ");
+    const rows = ["a)", `${wide} + ${wide}`];
+    for (let i = 1; i <= 40; i++) rows.push(`${i} + ${i}`);
+    for (const [i, text] of rows.entries()) await t.rpc("cas_eval", { row: i + 1, text, mode: "exact" });
+    await t.rpc("answer_set", { letter: "a", text: "Ord ".repeat(1500).trim() });
+    await preview();
+    const layout = await pages().evaluateAll((all) =>
+      all.map((page) => {
+        const body = page.querySelector(".d-body");
+        const box = body.getBoundingClientRect();
+        const outside = [...body.querySelectorAll(".d-row, .d-answer")].filter((e) => {
+          const r = e.getBoundingClientRect();
+          return r.right > box.right + 1 || r.bottom > box.bottom + 1;
+        }).length;
+        return { overflow: body.scrollHeight > body.clientHeight + 1, outside, rows: body.querySelectorAll(".d-row").length };
+      }),
+    );
+    assert.ok(layout.length >= 3, `${layout.length} sider`);
+    for (const [n, page] of layout.entries()) {
+      assert.equal(page.overflow, false, `side ${n + 1} flyter over`);
+      assert.equal(page.outside, 0, `side ${n + 1} har noe utenfor`);
+    }
+    assert.equal(layout.reduce((sum, page) => sum + page.rows, 0), 41, "alle radene er med, ingen to ganger");
+  });
+});

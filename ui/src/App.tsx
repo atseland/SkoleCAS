@@ -19,6 +19,8 @@ import { answersOpen } from "./choices";
 import Header from "./components/Header";
 import RecoveryDialog from "./components/RecoveryDialog";
 import TaskTabs from "./components/TaskTabs";
+import DeliveryPreview, { DeliveryPrint } from "./components/DeliveryPreview";
+import { deliveryMode } from "./delivery";
 import { switchingTask } from "./tasks";
 import Toasts from "./components/Toasts";
 import ToolValueDialog from "./components/ToolValueDialog";
@@ -149,7 +151,12 @@ export default function App() {
       <Header />
       <TaskTabs />
       {/* Mens en annen oppgave hentes, viser arbeidsflaten ennå den forrige: den tar ikke imot noe. */}
-      <div class="body" inert={switchingTask()} aria-busy={switchingTask()}>
+      <div
+        class="body"
+        classList={{ previewing: deliveryMode() === "pdf" }}
+        inert={switchingTask()}
+        aria-busy={switchingTask()}
+      >
         {/* Ligger over arbeidsflaten, så ingenting flytter seg. */}
         <Toasts />
         <div class="content">
@@ -163,7 +170,12 @@ export default function App() {
         <Show when={answersOpen() && documentEpoch()} keyed>
           {(_) => <AnswerPanel />}
         </Show>
+        {/* «Forhåndsvis PDF» ligger over arbeidet, som står urørt under. */}
+        <Show when={deliveryMode() === "pdf" && documentEpoch()} keyed>
+          {(_) => <DeliveryPreview />}
+        </Show>
       </div>
+      <DeliveryPrint />
       <ToolValueDialog />
       <CloseDialog />
       <RecoveryDialog />
