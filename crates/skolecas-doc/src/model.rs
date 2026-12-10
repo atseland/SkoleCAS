@@ -46,8 +46,9 @@ pub struct FormatVersion {
 }
 
 impl FormatVersion {
-    /// 2.0: to flater, `plane` og `space`, hver med objekter og CAS-rader (docs/to-flater.md).
-    pub const CURRENT: FormatVersion = FormatVersion { major: 2, minor: 0 };
+    /// 3.0: dokumentet har en liste med oppgaver, og hver har det et 2.0-dokument hadde
+    /// (docs/besvarelse.md, P2). 2.0: to flater, `plane` og `space` (docs/to-flater.md).
+    pub const CURRENT: FormatVersion = FormatVersion { major: 3, minor: 0 };
 
     /// Er dette en nyere underversjon av gjeldende format? Den kan ha innhold appen ikke kjenner.
     pub fn minor_is_newer(self) -> bool {
@@ -67,12 +68,40 @@ impl fmt::Display for FormatVersion {
     }
 }
 
-/// Et helt SkoleCAS-dokument.
+/// Et helt SkoleCAS-dokument: oppgavene og det som er felles for dem.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Document {
     pub format: FormatVersion,
     pub metadata: Metadata,
+    /// Toppteksten i besvarelsen.
+    pub header: Header,
+    /// Valgene, felles for alle oppgavene (avrunding, vinkelenhet, språket filen ble lagret med).
+    pub settings: Settings,
+    /// Oppgavene, i den rekkefølgen fanene står.
+    #[serde(deserialize_with = "limits::tasks")]
+    pub tasks: Vec<Task>,
+    #[serde(flatten)]
+    pub unknown: UnknownFields,
+}
+
+/// Toppteksten på hver side i besvarelsen. Tom til eleven fyller den inn.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Header {
+    pub candidate: String,
+    pub subject: String,
+    pub date: String,
+    #[serde(flatten)]
+    pub unknown: UnknownFields,
+}
+
+/// Én oppgave: det et dokument var før oppgavene kom (format 2.0), med et navn.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Task {
+    /// Navnet på fanen.
+    pub name: String,
     /// 2D-flaten. Regneark, Python, statistikk og sannsynlighet hører til den.
     pub plane: SurfaceContent,
     /// 3D-flaten.
@@ -85,6 +114,9 @@ pub struct Document {
     pub spreadsheet_layout: Option<Value>,
     pub views: Views,
     pub layout: Layout,
+    /// Dokumentets valg ([`Document::settings`]). De står her så oppgaven kan regnes ut alene,
+    /// men skrives bare én gang i filen, i dokumentet.
+    #[serde(skip)]
     pub settings: Settings,
     /// Sannsynlighetspanelets innstillinger. Tolkes ikke her.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -92,10 +124,10 @@ pub struct Document {
     /// Navngitte perspektiver og spor brukeren vil beholde. Tolkes ikke her.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dynamics: Option<Value>,
-    /// Egendefinerte verktøy som hører til dokumentet. Tolkes ikke her.
+    /// Egendefinerte verktøy som hører til oppgaven. Tolkes ikke her.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub custom_tools: Option<Value>,
-    /// Filene i Python-delappen. Teksten ligger i arkivet (`python/<navn>`), ikke i JSON-en.
+    /// Python-programmet. Teksten ligger i arkivet (`python/<nr>/main.py`), ikke i JSON-en.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub python: Option<PythonProgram>,
     #[serde(flatten)]
@@ -116,7 +148,7 @@ pub struct SurfaceContent {
 }
 
 impl Document {
-    /// Et tomt dokument med tidsstemplene satt til nå.
+    /// Et tomt dokument uten oppgaver, med tidsstemplene satt til nå.
     pub fn new(title: impl Into<String>) -> Self {
         let now = now_ms();
         Document {
@@ -134,6 +166,17 @@ impl Document {
     pub fn touch(&mut self) {
         self.metadata.modified = now_ms();
         self.metadata.app_version = Metadata::default().app_version;
+    }
+
+    /// Et dokument med én oppgave, med oppgavens valg som dokumentets.
+    pub fn of_task(task: Task) -> Self {
+        Document { settings: task.settings.clone(), tasks: vec![task], ..Document::new("") }
+    }
+
+    /// Oppgave nummer `index` med dokumentets valg, slik den regnes ut.
+    pub fn task(&self, index: usize) -> Option<Task> {
+        let task = self.tasks.get(index)?;
+        Some(Task { settings: self.settings.clone(), ..task.clone() })
     }
 }
 

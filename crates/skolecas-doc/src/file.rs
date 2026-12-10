@@ -16,7 +16,7 @@ use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 use crate::limits::{self, MAX_DOCUMENT_BYTES, MAX_FILE_BYTES, MAX_PYTHON_FILE_BYTES};
-use crate::{DocError, Document, FormatVersion, PythonProgram};
+use crate::{DocError, Document, FormatVersion, PythonProgram, Task};
 
 /// Filendelsen, uten punktum.
 pub const FILE_EXTENSION: &str = "skcas";
@@ -58,8 +58,10 @@ pub fn to_bytes(document: &Document) -> Result<Vec<u8>, DocError> {
     let readme = msg!("file.readme").in_language(document.settings.language.code());
     add(README_ENTRY, options, readme.as_bytes())?;
     add(DOCUMENT_ENTRY, options, &json)?;
-    for file in document.python.iter().flat_map(|p| &p.files) {
-        add(&PythonProgram::entry_name(&file.name), options, file.text.as_bytes())?;
+    for (index, task) in document.tasks.iter().enumerate() {
+        if let Some(program) = &task.python {
+            add(&PythonProgram::entry_name(index), options, program.text.as_bytes())?;
+        }
     }
     let bytes = zip.finish().map_err(archive_error)?.into_inner();
     check_file_size(bytes.len() as u64)?;
@@ -75,13 +77,17 @@ fn check_file_size(bytes: u64) -> Result<(), DocError> {
 
 /// JSON har ikke NaN eller uendelig; de ville blitt til `null` og gitt en fil som ikke kan åpnes.
 fn check_finite(document: &Document) -> Result<(), DocError> {
-    for object in document.plane.objects.iter().chain(&document.space.objects) {
+    document.tasks.iter().try_for_each(check_task_finite)
+}
+
+fn check_task_finite(task: &Task) -> Result<(), DocError> {
+    for object in task.plane.objects.iter().chain(&task.space.objects) {
         let style = &object.style;
         if ![style.thickness, style.point_size, style.fill_opacity].iter().all(|v| v.is_finite()) {
             return Err(DocError::Invalid(msg!("file.styleNotFinite", name = &object.name)));
         }
     }
-    let views = &document.views;
+    let views = &task.views;
     let camera = views.view3d.camera;
     let mut numbers = vec![camera.azimuth, camera.elevation, camera.distance];
     numbers.extend(camera.target);
@@ -89,7 +95,7 @@ fn check_finite(document: &Document) -> Result<(), DocError> {
         let v = view.viewport;
         numbers.extend([v.xmin, v.xmax, v.ymin, v.ymax, view.ratio]);
     }
-    numbers.extend(document.layout.panels.iter().map(|p| p.size));
+    numbers.extend(task.layout.panels.iter().map(|p| p.size));
     if numbers.iter().all(|v| v.is_finite()) {
         Ok(())
     } else {
@@ -137,15 +143,15 @@ pub fn from_bytes(bytes: &[u8]) -> Result<Document, DocError> {
     Ok(document)
 }
 
-/// Fyll inn teksten i Python-filene fra arkivet. En fil uten oppføring hører til en lagring
-/// fra en eldre app som ikke kjente `python/`; den går ut av listen i stedet for å bli tom.
+/// Fyll inn teksten i Python-programmene fra arkivet. Et program uten oppføring er tomt.
 fn read_python(bytes: &[u8], document: &mut Document) -> Result<(), DocError> {
-    let Some(program) = document.python.as_mut() else { return Ok(()) };
-    program.validate()?;
+    if document.tasks.iter().all(|task| task.python.is_none()) {
+        return Ok(());
+    }
     let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(archive_error)?;
-    let mut kept = Vec::with_capacity(program.files.len());
-    for mut file in std::mem::take(&mut program.files) {
-        let name = PythonProgram::entry_name(&file.name);
+    for (index, task) in document.tasks.iter_mut().enumerate() {
+        let Some(program) = task.python.as_mut() else { continue };
+        let name = PythonProgram::entry_name(index);
         let entry = match archive.by_name(&name) {
             Ok(entry) => entry,
             Err(ZipError::FileNotFound) => continue,
@@ -154,14 +160,11 @@ fn read_python(bytes: &[u8], document: &mut Document) -> Result<(), DocError> {
         let mut data = Vec::new();
         entry.take(MAX_PYTHON_FILE_BYTES + 1).read_to_end(&mut data).map_err(archive_error)?;
         if data.len() as u64 > MAX_PYTHON_FILE_BYTES {
-            let max = MAX_PYTHON_FILE_BYTES >> 20;
-            return Err(DocError::TooLarge(msg!("file.entryTooLarge", name = name, max = max)));
+            return Err(limits::python_too_large(index));
         }
-        file.text = String::from_utf8(data)
-            .map_err(|_| DocError::Invalid(msg!("file.pythonNotText", name = &file.name)))?;
-        kept.push(file);
+        program.text = String::from_utf8(data)
+            .map_err(|_| DocError::Invalid(msg!("file.pythonNotText", name = &name)))?;
     }
-    program.files = kept;
     Ok(())
 }
 
@@ -177,7 +180,8 @@ fn format_version(format: Option<&Value>) -> Result<FormatVersion, DocError> {
     if found.major > FormatVersion::CURRENT.major {
         return Err(DocError::NewerVersion { found });
     }
-    // Eldre filer leses ikke: formatet 2.0 kom før utgivelsen, så det finnes ingen å ta vare på.
+    // Eldre filer leses ikke: formatene 2.0 og 3.0 kom før utgivelsen, så det finnes ingen å ta
+    // vare på (brukerens valg 2026-12-10, docs/besvarelse.md P2).
     if found.major < FormatVersion::CURRENT.major {
         return Err(DocError::Invalid(msg!("file.formatTooOld", found = found.to_string())));
     }

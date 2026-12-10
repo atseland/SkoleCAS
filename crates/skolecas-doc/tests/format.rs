@@ -79,7 +79,7 @@ fn later(value: &str) -> UnknownFields {
     UnknownFields::from([("senere".to_owned(), json!(value))])
 }
 
-/// Et dokument der hvert felt har en annen verdi enn standardverdien.
+/// Et dokument der hvert felt har en annen verdi enn standardverdien, med to oppgaver.
 fn full_document() -> Document {
     Document {
         format: FormatVersion::CURRENT,
@@ -90,6 +90,53 @@ fn full_document() -> Document {
             app_version: "9.8.7".into(),
             unknown: later("metadata"),
         },
+        header: Header {
+            candidate: "1234".into(),
+            subject: "R1".into(),
+            date: "2027-05-20".into(),
+            unknown: later("topptekst"),
+        },
+        settings: Settings {
+            rounding: Rounding { mode: RoundingMode::SignificantFigures, digits: 5 },
+            angle_unit: AngleUnit::Radians,
+            language: Language::Nn,
+            font_size: 22,
+            labeling: Labeling::PointsOnly,
+            answer_form: AnswerForm::Decimal,
+            chosen: true,
+            unknown: later("valg"),
+        },
+        tasks: vec![full_task(), second_task()],
+        unknown: BTreeMap::from([
+            // Eldre versjoner skrev dette feltet; det brukes ikke, men blir stående.
+            ("examMode".into(), json!({ "enabled": false })),
+            ("senere".into(), json!([1, 2])),
+        ]),
+    }
+}
+
+/// En annen oppgave med et objekt med samme navn som i den første.
+fn second_task() -> Task {
+    Task {
+        name: "Oppgave 2".into(),
+        plane: SurfaceContent {
+            objects: vec![ObjectRecord {
+                name: "M".into(),
+                kind: "point".into(),
+                definition: "M = (5, 6)".into(),
+                ..ObjectRecord::default()
+            }],
+            ..SurfaceContent::default()
+        },
+        python: Some(PythonProgram { text: "print('to')\n".into(), ..PythonProgram::default() }),
+        ..Task::default()
+    }
+}
+
+/// En oppgave der hvert felt har en annen verdi enn standardverdien.
+fn full_task() -> Task {
+    Task {
+        name: "Oppgave 1 – æøå".into(),
         space: SurfaceContent {
             objects: vec![ObjectRecord {
                 name: "S".into(),
@@ -173,32 +220,29 @@ fn full_document() -> Document {
             perspective: true,
             unknown: later("oppsett"),
         },
-        settings: Settings {
-            rounding: Rounding { mode: RoundingMode::SignificantFigures, digits: 5 },
-            angle_unit: AngleUnit::Radians,
-            language: Language::Nn,
-            font_size: 22,
-            labeling: Labeling::PointsOnly,
-            answer_form: AnswerForm::Decimal,
-            chosen: true,
-            unknown: later("valg"),
-        },
+        // Valgene står i dokumentet, ikke i oppgaven.
+        settings: Settings::default(),
         probability: Some(serde_json::json!({ "distribution": "normal" })),
         dynamics: Some(serde_json::json!({ "perspectives": [] })),
         custom_tools: Some(serde_json::json!([{ "name": "Passer" }])),
-        python: Some(PythonProgram {
-            files: vec![
-                PythonFile { name: "main.py".into(), text: "print('hei æøå')\n".into() },
-                PythonFile { name: "data æ.csv".into(), text: "x;y\n1;2\n".into() },
-            ],
-            unknown: later("python"),
-        }),
-        unknown: BTreeMap::from([
-            // Eldre versjoner skrev dette feltet; det brukes ikke, men blir stående.
-            ("examMode".into(), json!({ "enabled": false })),
-            ("senere".into(), json!([1, 2])),
-        ]),
+        python: Some(PythonProgram { text: "print('hei æøå')\n".into(), unknown: later("python") }),
+        unknown: later("oppgave"),
     }
+}
+
+/// Den første oppgaven i et dokument som er lest.
+fn first(document: &Document) -> &Task {
+    &document.tasks[0]
+}
+
+/// Et dokument med én oppgave.
+fn single(task: Task) -> Document {
+    Document { tasks: vec![task], ..Document::default() }
+}
+
+/// JSON-en til et 3.0-dokument med én oppgave med innholdet `task`.
+fn one_task(task: Value) -> Value {
+    json!({"format": {"major": 3}, "tasks": [task]})
 }
 
 #[test]
@@ -227,16 +271,25 @@ fn default_and_new_documents_round_trip() {
 #[test]
 fn json_uses_the_agreed_names() {
     let value = serde_json::to_value(full_document()).unwrap();
-    assert_eq!(value["format"], json!({"major": 2, "minor": 0}));
-    assert_eq!(value["plane"]["casRows"][0]["mode"], "numeric");
-    assert_eq!(value["layout"]["subApp"], "3d");
+    assert_eq!(value["format"], json!({"major": 3, "minor": 0}));
+    let task = &value["tasks"][0];
+    assert_eq!(task["name"], "Oppgave 1 – æøå");
+    assert_eq!(task["plane"]["casRows"][0]["mode"], "numeric");
+    assert_eq!(task["layout"]["subApp"], "3d");
     assert_eq!(value["settings"]["language"], "nn");
-    assert_eq!(value["plane"]["objects"][0]["toolDefinition"]["tool"], "Midpoint");
+    assert_eq!(value["header"]["candidate"], "1234");
+    assert_eq!(task["plane"]["objects"][0]["toolDefinition"]["tool"], "Midpoint");
+    // Valgene står bare i dokumentet.
+    assert!(task.get("settings").is_none());
 }
 
 #[test]
 fn archive_has_readme_and_deflated_document() {
-    let bytes = to_bytes(&Document { python: None, ..full_document() }).unwrap();
+    let mut document = full_document();
+    for task in &mut document.tasks {
+        task.python = None;
+    }
+    let bytes = to_bytes(&document).unwrap();
     let mut archive = ZipArchive::new(Cursor::new(&bytes)).unwrap();
     assert_eq!(archive.len(), 2);
     let mut readme = String::new();
@@ -248,15 +301,16 @@ fn archive_has_readme_and_deflated_document() {
 
 #[test]
 fn big_document_round_trips_quickly() {
-    let template = full_document().plane.objects.remove(0);
-    let mut document = Document::new("Stor");
-    document.plane.objects = (0..10_000)
+    let template = full_task().plane.objects.remove(0);
+    let mut task = Task::default();
+    task.plane.objects = (0..10_000)
         .map(|i| ObjectRecord {
             name: format!("P_{i}"),
             definition: format!("P_{i} = ({i}, {})", i * 7 % 1000),
             ..template.clone()
         })
         .collect();
+    let document = Document { tasks: vec![task], ..Document::new("Stor") };
     let dir = TempDir::new();
     let path = dir.0.join("stor.skcas");
 
@@ -283,7 +337,7 @@ fn corrupted_files_give_errors() {
     }
 
     // Skadet innhold i et ellers lesbart arkiv.
-    let json = br#"{"format":{"major": 2}}"#;
+    let json = br#"{"format":{"major": 3}}"#;
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
     let stored = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
     zip.start_file("document.json", stored).unwrap();
@@ -306,7 +360,9 @@ fn bad_contents_give_errors() {
         assert!(matches!(from_bytes(&file_with(&value)), Err(DocError::Invalid(_))), "{value}");
     }
 
-    let wrong_type = json!({"format": {"major": 2}, "plane": {"objects": 5}});
+    let wrong_type = one_task(json!({"plane": {"objects": 5}}));
+    assert!(matches!(from_bytes(&file_with(&wrong_type)), Err(DocError::Json(_))));
+    let wrong_type = json!({"format": {"major": 3}, "tasks": {"plane": {}}});
     assert!(matches!(from_bytes(&file_with(&wrong_type)), Err(DocError::Json(_))));
 
     assert!(matches!(load("/finnes/ikke.skcas"), Err(DocError::Io { .. })));
@@ -315,11 +371,11 @@ fn bad_contents_give_errors() {
 #[test]
 fn newer_major_version_is_refused_in_norwegian() {
     // Innholdet kan ha en helt annen form; versjonen sjekkes først.
-    let future = json!({"format": {"major": 3, "minor": 4}, "plane": "noe helt annet"});
+    let future = json!({"format": {"major": 4, "minor": 4}, "tasks": "noe helt annet"});
     let error = from_bytes(&file_with(&future)).unwrap_err();
     assert!(matches!(error, DocError::NewerVersion { .. }), "{error:?}");
     let message = error.to_string();
-    assert!(message.contains("nyere versjon") && message.contains("3.4"), "{message}");
+    assert!(message.contains("nyere versjon") && message.contains("4.4"), "{message}");
 }
 
 #[test]
@@ -328,16 +384,18 @@ fn unknown_fields_and_choices_from_newer_minor_versions_are_ignored() {
     value["format"]["minor"] = json!(9);
     value["nyttFelt"] = json!({"a": 1});
     value["metadata"]["forfatter"] = json!("x");
-    value["plane"]["objects"][0]["style"]["skygge"] = json!(true);
-    value["plane"]["objects"][0]["style"]["lineDash"] = json!("wavy");
-    value["views"]["graphics"]["gridType"] = json!("hex");
-    value["layout"]["subApp"] = json!("statistikk");
+    let task = &mut value["tasks"][0];
+    task["plane"]["objects"][0]["style"]["skygge"] = json!(true);
+    task["plane"]["objects"][0]["style"]["lineDash"] = json!("wavy");
+    task["views"]["graphics"]["gridType"] = json!("hex");
+    task["layout"]["subApp"] = json!("statistikk");
     value["settings"]["language"] = json!("se");
     let document = from_bytes(&file_with(&value)).unwrap();
-    assert_eq!(document.format, FormatVersion { major: 2, minor: 9 });
-    assert_eq!(document.plane.objects[0].style.line_dash, LineDash::Solid);
-    assert_eq!(document.views.graphics.grid_type, GridType::Major);
-    assert_eq!(document.layout.sub_app, SubApp::Cas);
+    assert_eq!(document.format, FormatVersion { major: 3, minor: 9 });
+    let task = first(&document);
+    assert_eq!(task.plane.objects[0].style.line_dash, LineDash::Solid);
+    assert_eq!(task.views.graphics.grid_type, GridType::Major);
+    assert_eq!(task.layout.sub_app, SubApp::Cas);
     assert_eq!(document.settings.language, Language::Nb);
     assert_eq!(document.settings.font_size, 22);
 
@@ -349,77 +407,111 @@ fn unknown_fields_and_choices_from_newer_minor_versions_are_ignored() {
 #[test]
 fn a_cas_row_remembers_how_it_is_read() {
     let mut document = full_document();
-    document.plane.cas_rows[0].interpretation = Some(Interpretation::Equation);
+    document.tasks[0].plane.cas_rows[0].interpretation = Some(Interpretation::Equation);
     let back = from_bytes(&to_bytes(&document).unwrap()).unwrap();
-    assert_eq!(back.plane.cas_rows[0].interpretation, Some(Interpretation::Equation));
+    assert_eq!(first(&back).plane.cas_rows[0].interpretation, Some(Interpretation::Equation));
     // Uten valg skrives ikke feltet, og en fil uten feltet åpnes som før.
     let mut plain = serde_json::to_value(full_document()).unwrap();
-    plain["plane"]["casRows"][0].as_object_mut().unwrap().remove("interpretation");
-    assert_eq!(from_bytes(&file_with(&plain)).unwrap().plane.cas_rows[0].interpretation, None);
+    let row = &mut plain["tasks"][0]["plane"]["casRows"][0];
+    row.as_object_mut().unwrap().remove("interpretation");
+    let read = from_bytes(&file_with(&plain)).unwrap();
+    assert_eq!(first(&read).plane.cas_rows[0].interpretation, None);
     let value = serde_json::to_value(&back).unwrap();
-    assert_eq!(value["plane"]["casRows"][0]["interpretation"], json!("equation"));
+    assert_eq!(value["tasks"][0]["plane"]["casRows"][0]["interpretation"], json!("equation"));
     // Et valg fra en nyere versjon som denne ikke kjenner, gir standardlesingen.
-    plain["plane"]["casRows"][0]["interpretation"] = json!("noeNytt");
-    assert_eq!(from_bytes(&file_with(&plain)).unwrap().plane.cas_rows[0].interpretation, None);
+    plain["tasks"][0]["plane"]["casRows"][0]["interpretation"] = json!("noeNytt");
+    let read = from_bytes(&file_with(&plain)).unwrap();
+    assert_eq!(first(&read).plane.cas_rows[0].interpretation, None);
 }
 
 #[test]
 fn spreadsheet_sub_app_is_saved_and_read() {
     let mut document = full_document();
-    document.layout.sub_app = SubApp::Regneark;
+    document.tasks[0].layout.sub_app = SubApp::Regneark;
     let back = from_bytes(&to_bytes(&document).unwrap()).unwrap();
-    assert_eq!(back.layout.sub_app, SubApp::Regneark);
+    assert_eq!(first(&back).layout.sub_app, SubApp::Regneark);
     let mut value = serde_json::to_value(full_document()).unwrap();
-    value["layout"]["subApp"] = json!("regneark");
+    value["tasks"][0]["layout"]["subApp"] = json!("regneark");
     let read = from_bytes(&file_with(&value)).unwrap();
-    assert_eq!(read.layout.sub_app, SubApp::Regneark);
+    assert_eq!(first(&read).layout.sub_app, SubApp::Regneark);
 }
 
 #[test]
 fn removed_graph_and_geometry_sub_apps_open_in_cas() {
     for removed in ["graf", "geometri"] {
         let mut value = serde_json::to_value(full_document()).unwrap();
-        value["layout"]["subApp"] = json!(removed);
+        value["tasks"][0]["layout"]["subApp"] = json!(removed);
         let read = from_bytes(&file_with(&value)).unwrap();
-        assert_eq!(read.layout.sub_app, SubApp::Cas, "{removed}");
+        assert_eq!(first(&read).layout.sub_app, SubApp::Cas, "{removed}");
     }
     let mut value = serde_json::to_value(full_document()).unwrap();
-    value["layout"].as_object_mut().unwrap().remove("subApp");
-    assert_eq!(from_bytes(&file_with(&value)).unwrap().layout.sub_app, SubApp::Cas);
+    value["tasks"][0]["layout"].as_object_mut().unwrap().remove("subApp");
+    assert_eq!(first(&from_bytes(&file_with(&value)).unwrap()).layout.sub_app, SubApp::Cas);
 }
 
 #[test]
 fn missing_fields_get_defaults() {
-    let value = json!({"format": {"major": 2}, "plane": {"objects": [{"definition": "a = 1"}]}});
+    let value = one_task(json!({"plane": {"objects": [{"definition": "a = 1"}]}}));
     let document = from_bytes(&file_with(&value)).unwrap();
-    assert_eq!(document.plane.objects[0].style, Style::default());
+    assert_eq!(first(&document).plane.objects[0].style, Style::default());
+    assert_eq!(first(&document).name, "");
     assert_eq!(document.settings, Settings::default());
+    assert_eq!(document.header, Header::default());
+    // Uten oppgaver er listen tom; appen gir dokumentet en oppgave.
+    let empty = from_bytes(&file_with(&json!({"format": {"major": 3}}))).unwrap();
+    assert!(empty.tasks.is_empty());
 }
 
 #[test]
 fn older_versions_are_refused() {
-    // Før 2.0 hadde dokumentet én flate (`objects` og `casRows` på øverste nivå). Slike filer
-    // leses ikke (docs/to-flater.md).
-    for major in [0, 1] {
+    // Før 2.0 hadde dokumentet én flate, og før 3.0 ingen oppgaver (`plane` og `space` på øverste
+    // nivå). Slike filer leses ikke (docs/besvarelse.md, P2).
+    for major in [0, 1, 2] {
         let old = json!({"format": {"major": major, "minor": 3}, "metadata": {"title": "Gammel"}});
         let error = from_bytes(&file_with(&old)).unwrap_err();
         assert!(matches!(error, DocError::Invalid(_)), "{error:?}");
         assert!(error.to_string().contains(&format!("{major}.3")), "{error}");
     }
+    let two = json!({"format": {"major": 2, "minor": 0}, "plane": {"objects": []}});
+    let error = from_bytes(&file_with(&two)).unwrap_err();
+    assert!(error.to_string().contains("leses ikke lenger"), "{error}");
 }
 
 #[test]
 fn both_surfaces_are_written_and_read_apart() {
     let document = full_document();
     let value = serde_json::to_value(&document).unwrap();
-    assert_eq!(value["plane"]["objects"][0]["name"], "M");
-    assert_eq!(value["space"]["objects"][0]["name"], "S");
-    assert_eq!(value["space"]["casRows"][0]["input"], "x + y + z = 1");
-    assert!(value.get("objects").is_none() && value.get("casRows").is_none());
+    let task = &value["tasks"][0];
+    assert_eq!(task["plane"]["objects"][0]["name"], "M");
+    assert_eq!(task["space"]["objects"][0]["name"], "S");
+    assert_eq!(task["space"]["casRows"][0]["input"], "x + y + z = 1");
+    assert!(value.get("plane").is_none() && value.get("objects").is_none());
     let back = from_bytes(&to_bytes(&document).unwrap()).unwrap();
-    assert_eq!(back.space, document.space);
-    assert_eq!(back.plane, document.plane);
-    assert_ne!(back.plane.objects, back.space.objects);
+    assert_eq!(first(&back).space, first(&document).space);
+    assert_eq!(first(&back).plane, first(&document).plane);
+    assert_ne!(first(&back).plane.objects, first(&back).space.objects);
+}
+
+#[test]
+fn tasks_keep_their_order_names_and_own_content() {
+    let document = full_document();
+    let back = from_bytes(&to_bytes(&document).unwrap()).unwrap();
+    let names: Vec<_> = back.tasks.iter().map(|t| t.name.as_str()).collect();
+    assert_eq!(names, ["Oppgave 1 – æøå", "Oppgave 2"]);
+    // Samme navn i to oppgaver er to objekter.
+    assert_eq!(back.tasks[0].plane.objects[0].definition, "M = (1, 2)");
+    assert_eq!(back.tasks[1].plane.objects[0].definition, "M = (5, 6)");
+    // Valgene gjelder alle oppgavene.
+    assert_eq!(back.task(1).unwrap().settings, document.settings);
+    assert_eq!(back.tasks[1].settings, Settings::default());
+}
+
+#[test]
+fn too_many_tasks_are_refused() {
+    let many = Document { tasks: vec![Task::default(); MAX_TASKS + 1], ..Document::default() };
+    assert!(matches!(to_bytes(&many), Err(DocError::TooLarge(_))));
+    let value = json!({"format": {"major": 3}, "tasks": vec![json!({}); MAX_TASKS + 1]});
+    assert!(matches!(from_bytes(&file_with(&value)), Err(DocError::Json(_))));
 }
 
 #[test]
@@ -433,10 +525,10 @@ fn saving_replaces_the_file_and_leaves_no_temp_files() {
 
     // En mislykket lagring rører verken filen eller mappen.
     let mut bad = full_document();
-    bad.views.graphics.viewport.xmin = f64::NAN;
+    bad.tasks[1].views.graphics.viewport.xmin = f64::NAN;
     assert!(matches!(save(&bad, &path), Err(DocError::Invalid(_))));
     let mut bad = full_document();
-    bad.plane.objects[0].style.thickness = f32::INFINITY;
+    bad.tasks[0].plane.objects[0].style.thickness = f32::INFINITY;
     assert!(matches!(save(&bad, &path), Err(DocError::Invalid(_))));
     assert_eq!(load(&path).unwrap(), full_document());
 
@@ -504,7 +596,7 @@ fn markdown_export_escapes_table_syntax() {
             flipped: false,
             unknown: UnknownFields::new(),
         },
-        full_document().plane.cas_rows.remove(0),
+        full_task().plane.cas_rows.remove(0),
     ];
     assert_eq!(
         export_cas_rows_markdown(&rows, &[], skolecas_doc::Language::Nb),
@@ -530,94 +622,75 @@ fn csv_export_quotes_fields() {
     );
 }
 
-fn program(files: &[(&str, &str)]) -> Document {
-    let files = files.iter().map(|(n, t)| PythonFile { name: (*n).into(), text: (*t).into() });
-    Document {
-        python: Some(PythonProgram { files: files.collect(), ..PythonProgram::default() }),
-        ..Document::default()
+fn program(text: &str) -> Task {
+    Task {
+        python: Some(PythonProgram { text: text.into(), ..PythonProgram::default() }),
+        ..Task::default()
     }
 }
 
 #[test]
-fn python_files_are_separate_entries_and_only_names_are_in_json() {
-    let document = program(&[("main.py", "print(1)"), ("data.csv", "a,b")]);
+fn each_task_has_its_own_python_entry_and_no_text_in_json() {
+    let document = Document {
+        tasks: vec![program("print(1)"), Task::default(), program("print(3)")],
+        ..Document::default()
+    };
     let bytes = to_bytes(&document).unwrap();
     let mut zip = ZipArchive::new(Cursor::new(&bytes)).unwrap();
-    let mut text = String::new();
-    zip.by_name("python/main.py").unwrap().read_to_string(&mut text).unwrap();
-    assert_eq!(text, "print(1)");
-    zip.by_name("python/data.csv").unwrap();
+    for (entry, expected) in [("python/1/main.py", "print(1)"), ("python/3/main.py", "print(3)")] {
+        let mut text = String::new();
+        zip.by_name(entry).unwrap().read_to_string(&mut text).unwrap();
+        assert_eq!(text, expected);
+    }
+    assert!(zip.by_name("python/2/main.py").is_err());
     let mut json = String::new();
     zip.by_name("document.json").unwrap().read_to_string(&mut json).unwrap();
     let value: Value = serde_json::from_str(&json).unwrap();
-    assert_eq!(value["python"], json!({"files": ["main.py", "data.csv"]}));
+    assert_eq!(value["tasks"][0]["python"], json!({}));
+    assert!(value["tasks"][1].get("python").is_none());
     assert_eq!(from_bytes(&bytes).unwrap(), document);
 }
 
 #[test]
 fn documents_without_python_have_no_python_field_or_entries() {
-    let bytes = to_bytes(&Document::default()).unwrap();
+    let bytes = to_bytes(&single(Task::default())).unwrap();
     let zip = ZipArchive::new(Cursor::new(&bytes)).unwrap();
     assert!(zip.file_names().all(|n| !n.is_ok_and(|n| n.starts_with("python"))));
-    let old = json!({"format": {"major": 2, "minor": 0}});
-    assert_eq!(from_bytes(&file_with(&old)).unwrap().python, None);
+    let plain = one_task(json!({}));
+    assert_eq!(first(&from_bytes(&file_with(&plain)).unwrap()).python, None);
 }
 
 #[test]
-fn python_files_missing_from_the_archive_are_dropped() {
-    // En eldre app som ikke kjenner `python/` beholder navnene, men taper oppføringene.
-    let value = json!({"format": {"major": 2}, "python": {"files": ["main.py", "data.csv"]}});
-    let bytes =
-        zip_with(&[("document.json", value.to_string().as_bytes()), ("python/data.csv", b"1,2")]);
-    let files = from_bytes(&bytes).unwrap().python.unwrap().files;
-    assert_eq!(files, vec![PythonFile { name: "data.csv".into(), text: "1,2".into() }]);
-}
-
-#[test]
-fn bad_python_files_are_refused() {
-    for name in [
-        "../x.py",
-        "a/b.py",
-        "a\\b.py",
-        "x.exe",
-        ".py",
-        "x",
-        "x..py",
-        &format!("{}.py", "a".repeat(41)),
-    ] {
-        let document = program(&[(name, "")]);
-        assert!(matches!(to_bytes(&document), Err(DocError::Invalid(_))), "{name}");
-        let value = json!({"format": {"major": 2}, "python": {"files": [name]}});
-        let bytes = zip_with(&[("document.json", value.to_string().as_bytes())]);
-        assert!(matches!(from_bytes(&bytes), Err(DocError::Invalid(_))), "{name}");
-    }
-    let twice = program(&[("A.py", ""), ("a.PY", "")]);
-    assert!(matches!(to_bytes(&twice), Err(DocError::Invalid(_))));
-    let twice = program(&[("a.py", ""), ("a.py", "")]);
-    assert!(matches!(to_bytes(&twice), Err(DocError::Invalid(_))));
-}
-
-#[test]
-fn too_many_or_too_large_python_files_are_refused() {
-    let big = "x".repeat(MAX_PYTHON_FILE_BYTES as usize + 1);
-    let error = to_bytes(&program(&[("main.py", &big)])).unwrap_err();
-    assert!(matches!(error, DocError::TooLarge(_)), "{error:?}");
-    let many: Vec<_> = (0..=MAX_PYTHON_FILES).map(|n| format!("f{n}.py")).collect();
-    let files: Vec<_> = many.iter().map(|n| (n.as_str(), "")).collect();
-    assert!(matches!(to_bytes(&program(&files)), Err(DocError::TooLarge(_))));
-    let value = json!({"format": {"major": 2}, "python": {"files": many}});
+fn a_python_program_missing_from_the_archive_is_empty() {
+    let value = one_task(json!({"python": {}}));
     let bytes = zip_with(&[("document.json", value.to_string().as_bytes())]);
-    assert!(matches!(from_bytes(&bytes), Err(DocError::Json(_))));
+    let program = first(&from_bytes(&bytes).unwrap()).python.clone().unwrap();
+    assert_eq!(program.text, "");
+}
+
+#[test]
+fn export_names_are_checked() {
+    assert!(valid_python_file_name("figur 1.csv"));
+    for name in ["../x.py", "a/b.py", "a\\b.py", "x.exe", ".py", "x", "x..py"] {
+        assert!(!valid_python_file_name(name), "{name}");
+    }
+}
+
+#[test]
+fn too_large_or_unreadable_python_is_refused() {
+    let big = "x".repeat(MAX_PYTHON_FILE_BYTES as usize + 1);
+    let error = to_bytes(&single(program(&big))).unwrap_err();
+    assert!(matches!(error, DocError::TooLarge(_)), "{error:?}");
     // En oppføring som er større enn den skal, stoppes ved lesing også når arkivet lyver.
-    let value = json!({"format": {"major": 2}, "python": {"files": ["main.py"]}});
+    let value = one_task(json!({"python": {}}));
     let bytes = zip_with(&[
         ("document.json", value.to_string().as_bytes()),
-        ("python/main.py", big.as_bytes()),
+        ("python/1/main.py", big.as_bytes()),
     ]);
     assert!(matches!(from_bytes(&bytes), Err(DocError::TooLarge(_))));
     let bytes = zip_with(&[
         ("document.json", value.to_string().as_bytes()),
-        ("python/main.py", &[0xff, 0xfe]),
+        ("python/1/main.py", &[0xff, 0xfe]),
     ]);
     assert!(matches!(from_bytes(&bytes), Err(DocError::Invalid(_))));
 }
