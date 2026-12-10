@@ -15,7 +15,7 @@ export default function TaskTabs() {
   const [editing, setEditing] = createSignal<number>();
   const [asking, setAsking] = createSignal<Task>();
   onCleanup(onNewDocument(() => setEditing(undefined)));
-  let row!: HTMLDivElement;
+  let row!: HTMLElement;
 
   const several = () => taskList().tasks.length > 1;
   const focusTab = (id: number) =>
@@ -60,7 +60,7 @@ export default function TaskTabs() {
   }
 
   return (
-    <div class="task-row" ref={row}>
+    <nav class="task-row" ref={row} aria-label={t("tasks.nav")}>
       <div class="task-tabs" role="tablist" aria-label={t("tasks.list")}>
         <Index each={taskList().tasks}>
           {(task) => {
@@ -158,6 +158,6 @@ export default function TaskTabs() {
           </Dialog>
         )}
       </Show>
-    </div>
+    </nav>
   );
 }

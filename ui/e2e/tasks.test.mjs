@@ -15,7 +15,7 @@ describe("Oppgavefaner", () => {
     assert.deepEqual(t.errors, [], "feil i konsollen");
   });
 
-  const list = () => t.page.getByRole("tablist", { name: "Oppgaver" });
+  const list = () => t.page.getByRole("tablist", { name: "Oppgave", exact: true });
   const tab = (name) => list().getByRole("tab", { name, exact: true });
   const names = async () => (await list().getByRole("tab").allInnerTexts()).map((s) => s.trim());
   const selected = (name) => t.until(async () => (await tab(name).getAttribute("aria-selected")) === "true", name);
