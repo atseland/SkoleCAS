@@ -70,6 +70,18 @@ på at y = kx og y = k/x krever kommandoer eller en potensmodell med negativ eks
   borte ved oppgavebytte og lukking; tømmes tabellen, blir raden `data := {}` stående, så modellene som
   bygger på den, ikke slettes; «Bruk modellen» gir en kort beskjed med raden, siden loggen er skjult
   mens visningen er åpen.
+- **Etter review (rettingsrunde 1, agentens forslag, ikke vedtatt av brukeren):** flere enn 1000
+  punkter avvises hele med en feilmelding, og utkastet står; konstanter i egen modell settes aldri inn
+  fra radene over (`a := 100`); lineariteten sjekkes med spredte prøveverdier og i løsningen selv;
+  `RegEkspE` bygges fra helningen; når alle y-verdiene er like, kan modellen brukes og R² vises som
+  «ikke definert»; punktlister med talluttrykk (`1/2`) kan åpnes, og uttrykkene står som de er når en
+  annen rad rettes; en liste et deloppgavemerke holder skjult, er ikke et datasett; tabellen er stengt
+  fra sendingen til et datasettbytte eller en lukking er ferdig, og en avvist skriving stopper
+  lagring, bytte og lukking (som besvarelsen); R² og «Bruk modellen» gjelder bare svaret for data og
+  valg slik de er nå; en linje i et utklipp som ikke kan deles sikkert i x og y (mellomrom som
+  tusenskille), limes ikke inn. R² vises med desimaltegnet til språket (komma på norsk), mens CAS,
+  statistikkdialogen og tabellen etter gjenåpning bruker punktum: om hele grensesnittet skal ha komma,
+  er brukerens valg.
 
 ## Åpent
 - Q6: hva som skjer med statistikkdialogen i regnearket (`SheetStatsDialog.tsx`).
