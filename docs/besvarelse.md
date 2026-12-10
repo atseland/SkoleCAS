@@ -119,7 +119,7 @@ sjekket i den ekte appen.
 - **Fase 4: PDF (K6, K7, K11).** Forhåndsvisning, eksport, topptekst og CAS-loggen som valgfritt
   vedlegg. Eksporten ligger i skallet (`src-tauri`), ikke i `files.rs` (se fase 0).
 
-## Fase 0: resultat (2026-12-10, agentens anbefaling, ikke vedtatt)
+## Fase 0: resultat (2026-12-10, agentens anbefaling, godtatt av brukeren samme dag)
 Webviewens egen utskrift lager PDF uten dialog: på macOS `WKWebView.printOperationWithPrintInfo:`
 med egen `NSPrintInfo` (A4, lagres rett til fil); på Windows `ICoreWebView2_7::PrintToPdf`. Begge
 bruker utskrifts-CSS og deler i sider selv. Avgjørende: matten er MathML satt i STIX Two Math av
