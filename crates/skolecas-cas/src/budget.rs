@@ -91,10 +91,18 @@ pub(crate) fn set_approximated(value: bool) {
 /// Kjør `job` med en kortere tidsgrense enn vanlig for hvert kall inn i motoren. Brukes til oppslag
 /// som bare pynter på visningen: tar de lang tid, kastes svaret og kallet gir [`CasError::TooLarge`].
 pub fn with_time_limit<T>(limit: Duration, job: impl FnOnce() -> T) -> T {
-    let before = LIMIT.with(|l| l.replace(Some(limit)));
-    let out = job();
-    LIMIT.with(|l| l.set(before));
-    out
+    /// Setter grensen tilbake, også når `job` går i panic.
+    struct Restore(Option<Duration>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            LIMIT.with(|l| l.set(self.0));
+        }
+    }
+    let before = LIMIT.with(Cell::get);
+    // Nøstede grenser: den korteste gjelder.
+    let _restore = Restore(before);
+    LIMIT.with(|l| l.set(Some(before.map_or(limit, |b| b.min(limit)))));
+    job()
 }
 
 /// Meld forbruk. `true` betyr at budsjettet er brukt opp og løkken skal avslutte.

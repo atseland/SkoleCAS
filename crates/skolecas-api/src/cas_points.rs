@@ -3,26 +3,30 @@
 //!
 //! Grafikken finner punktene numerisk (`f64`) og endres ikke her. CAS-raden viser dem eksakt når
 //! motoren kan det: likningene til kurvene settes opp fra definisjonene, motoren løser systemet
-//! (`skolecas_cas::solve`), og de eksakte løsningene (uttrykk, ikke tekst) kobles én til én til
-//! objektene ved at koordinatene stemmer numerisk. Hver løsning vurderes for seg: en som ikke er
-//! eksakt, mangler bare i svaret og punktet får ≈. Faller motoren ut, eller står det desimaltall i
-//! likningene (svaret skrives da med desimaler, som i andre CAS-rader), finnes ingen eksakt verdi.
+//! (`skolecas_cas::solve`), og de eksakte løsningene (uttrykk, ikke tekst) kobles til objektene ved
+//! at koordinatene stemmer numerisk. Hver løsning vurderes for seg: en som ikke er eksakt, mangler
+//! bare i svaret og punktet får ≈. Faller motoren ut, eller står det desimaltall i likningene
+//! (svaret skrives da med desimaler, som i andre CAS-rader), finnes ingen eksakt verdi.
 //!
 //! Kurver som får en likning: funksjoner (navngitte eller skrevet inn), likninger i `x` og `y`
 //! (`y = 2x + 1`, `x^2 + y^2 = 4`), og `Sirkel(M, r)`, `Sirkel(M, P)` og `Linje(P, Q)`. Punktene i
 //! de to siste leses fra definisjonene (`A := (1/3, 1)`), ikke fra flyttallene på objektet; et punkt
 //! uten skrevet par av koordinater (`Midtpunkt(A, B)`) gir ingen likning. Alt annet (en sirkel
-//! gjennom tre punkter, en tangent) har ingen eksakt likning her og gir ≈. I gradmodus leses skrevne
-//! likninger i grader, slik funksjonsoppslaget gjør.
+//! gjennom tre punkter, en tangent) har ingen eksakt likning her og gir ≈. I gradmodus leses alt som
+//! er skrevet (likninger, koordinater, radius) i grader, slik funksjonsoppslaget gjør.
 //!
-//! Oppslaget for visningen har et kort tidsbudsjett ([`LOOKUP_LIMIT`]); går det ut, gis ≈, og
-//! utfallet huskes så raden ikke prøver på nytt hver gang den leses.
+//! Koblingen mellom løsning og punkt er forsiktig ([`link`]): to løsninger som ikke kan skilles som
+//! `f64`, eller ligger for tett på hverandre eller på en numerisk løsning, gir ≈.
+//!
+//! Oppslaget for visningen har et kort tidsbudsjett ([`LOOKUP_LIMIT`]). Går det ut, står ≈ nå, og
+//! oppslaget prøves på nytt først etter [`RETRY_AFTER`]: utløpet sier noe om maskinlasten, ikke om
+//! likningene, så det huskes ikke som et endelig «ingen eksakt verdi».
 
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use skolecas_cas::Solution;
+use skolecas_cas::{CasError, Solution};
 use skolecas_expr::commands::{self, CasOp, Op};
 use skolecas_expr::{BinaryOp, Expr};
 use skolecas_geo::symbolic::{self, Lookup};
@@ -33,6 +37,12 @@ use crate::cas_rows;
 /// Hvor lenge motoren får på ett oppslag for visningen. Svaret er pynt på det grafikken allerede
 /// har funnet, så et tungt system gir heller ≈ enn en rad som henger.
 const LOOKUP_LIMIT: Duration = Duration::from_millis(200);
+
+/// Hvor lenge et utløp gjelder før oppslaget prøves på nytt. En lesing som prøver, venter høyst
+/// [`LOOKUP_LIMIT`]; en rad som leses ofte, betaler det altså høyst én gang per periode. Tiden
+/// (og ikke dokumentets revisjon) er valgt fordi likningene er nøkkelen: en ny revisjon som ikke
+/// endrer dem, gir samme utløp, og en som endrer dem, gir en ny nøkkel uten utløp.
+const RETRY_AFTER: Duration = Duration::from_secs(10);
 
 /// Et eksakt punkt fra motoren, og hvor det ligger.
 pub(crate) struct Exact {
@@ -64,32 +74,40 @@ pub(crate) fn solutions(c: &Construction, main: &GeoObject, objects: &[&GeoObjec
     let Some(kind) = command_kind(name) else { return Found::default() };
     let lookup = symbolic::lookup(c);
     let cx = Ctx { c, lookup: &lookup };
-    let Some(equations) = equations(&cx, kind, args) else { return Found::default() };
-    if equations.iter().any(skolecas_cas::has_decimal) {
+    let Some(query) = query(&cx, kind, args) else { return Found::default() };
+    if query.equations.iter().any(skolecas_cas::has_decimal) {
         return Found::default();
     }
+    let branches = lookup_cached(cache(), &query, c.degrees(), LOOKUP_LIMIT, Instant::now());
     let mut points: Vec<Exact> = Vec::new();
-    for (x, y) in solve(equations, c.degrees()) {
-        let (Some(a), Some(b)) = (number(&x), number(&y)) else { continue };
-        let value = Expr::Tuple(vec![x, y]);
-        if !points.iter().any(|p| p.value == value) {
-            points.push(Exact { value, at: (a, b) });
+    let mut others = Vec::new();
+    for b in branches {
+        if !b.exact {
+            others.push(b.at);
+        } else if !points.iter().any(|p| p.value == Expr::Tuple(vec![b.x.clone(), b.y.clone()])) {
+            points.push(Exact { value: Expr::Tuple(vec![b.x, b.y]), at: b.at });
         }
     }
-    let linked = link(&points, objects);
+    let located: Vec<(ObjectId, (f64, f64))> =
+        objects.iter().filter_map(|o| o.value.as_point().map(|p| (o.id, (p.x, p.y)))).collect();
+    let linked = link(&points, &others, &located);
     Found { points, linked }
 }
 
-/// Kobler objektene til løsningene én til én. Et objekt hører til den nærmeste løsningen når den
-/// ligger innenfor `1e-6` av størrelsen på koordinatene, og aldri lenger unna enn en fjerdedel av
-/// avstanden til nærmeste andre løsning. Er to objekter om samme løsning, eller ligger løsningene
-/// for tett til å skilles, blir koblingen utelatt og punktet viser ≈.
-fn link(points: &[Exact], objects: &[&GeoObject]) -> HashMap<ObjectId, usize> {
+/// Kobler objektene til løsningene. Et objekt hører til den nærmeste eksakte løsningen når den
+/// ligger innenfor avrundingen til `f64` pluss `1e-6` (ikke relativt til størrelsen, som ved
+/// koordinater rundt `1e8` ville latt en feil verdi slippe gjennom), og høyst en fjerdedel av
+/// avstanden til nærmeste andre gren, eksakt eller numerisk. To grener som ikke kan skilles
+/// (avstand null) gir ≈ for begge. Er to objekter på den samme løsningen, er det en dobbeltrot, og
+/// begge får den.
+fn link(
+    points: &[Exact],
+    others: &[(f64, f64)],
+    objects: &[(ObjectId, (f64, f64))],
+) -> HashMap<ObjectId, usize> {
     let distance = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).hypot(a.1 - b.1);
-    let mut claimed: HashMap<usize, Vec<ObjectId>> = HashMap::new();
-    for o in objects {
-        let Some(p) = o.value.as_point() else { continue };
-        let here = (p.x, p.y);
+    let mut linked = HashMap::new();
+    for &(id, here) in objects {
         let Some((i, nearest)) = points
             .iter()
             .enumerate()
@@ -102,20 +120,34 @@ fn link(points: &[Exact], objects: &[&GeoObject]) -> HashMap<ObjectId, usize> {
             .iter()
             .enumerate()
             .filter(|(j, _)| *j != i)
-            .map(|(_, e)| distance(e.at, points[i].at))
+            .map(|(_, e)| e.at)
+            .chain(others.iter().copied())
+            .map(|b| distance(b, points[i].at))
             .fold(f64::INFINITY, f64::min);
         let scale = 1.0 + here.0.abs().max(here.1.abs());
-        if nearest <= (1e-6 * scale).min(gap / 4.0) {
-            claimed.entry(i).or_default().push(o.id);
+        let rounding = 1e-6 + 8.0 * f64::EPSILON * scale;
+        if gap > 0.0 && nearest <= rounding.min(gap / 4.0) {
+            linked.insert(id, i);
         }
     }
-    claimed
-        .into_iter()
-        .filter_map(|(i, owners)| match owners[..] {
-            [only] => Some((only, i)),
-            _ => None,
-        })
-        .collect()
+    linked
+}
+
+/// En løsning av systemet: koordinatene, hvor de ligger, og om de er eksakte uten desimaltall og
+/// betingelser.
+#[derive(Clone)]
+struct Branch {
+    x: Expr,
+    y: Expr,
+    at: (f64, f64),
+    exact: bool,
+}
+
+/// Likningene i `x` og `y` som skal løses. Ekstremalpunktene har `f'(x) = 0` som andre likning; den
+/// deriveres først i oppslaget, så derivasjonen også har tidsgrensen og bufferen.
+struct Query {
+    equations: Vec<Expr>,
+    derive: Option<Expr>,
 }
 
 /// Det vi trenger fra konstruksjonen for å lese likninger.
@@ -142,9 +174,12 @@ fn command_kind(name: &str) -> Option<Kind> {
     })
 }
 
-fn equations(cx: &Ctx, kind: Kind, args: &[Expr]) -> Option<Vec<Expr>> {
+fn query(cx: &Ctx, kind: Kind, args: &[Expr]) -> Option<Query> {
     match kind {
-        Kind::Intersection => Some(vec![curve(cx, args.first()?)?, curve(cx, args.get(1)?)?]),
+        Kind::Intersection => Some(Query {
+            equations: vec![curve(cx, args.first()?)?, curve(cx, args.get(1)?)?],
+            derive: None,
+        }),
         Kind::Roots | Kind::Extremum => {
             // Funksjonen som `y = f(x)`; rotene har `y = 0`, ekstremalpunktene `f'(x) = 0`.
             let function = curve(cx, args.first()?)?;
@@ -154,12 +189,16 @@ fn equations(cx: &Ctx, kind: Kind, args: &[Expr]) -> Option<Vec<Expr>> {
             {
                 return None;
             }
-            let second = if matches!(kind, Kind::Roots) {
-                Expr::equation(Expr::symbol("y"), Expr::int(0))
-            } else {
-                Expr::equation(skolecas_cas::derivative(body, "x", 1).ok()?, Expr::int(0))
-            };
-            Some(vec![function, second])
+            Some(match kind {
+                Kind::Roots => Query {
+                    equations: vec![
+                        function.clone(),
+                        Expr::equation(Expr::symbol("y"), Expr::int(0)),
+                    ],
+                    derive: None,
+                },
+                _ => Query { derive: Some((**body).clone()), equations: vec![function.clone()] },
+            })
         }
     }
 }
@@ -176,11 +215,16 @@ fn curve(cx: &Ctx, arg: &Expr) -> Option<Expr> {
     }
 }
 
+/// Uttrykket slik motoren skal regne det: det som er skrevet i gradmodus leses i grader (motoren
+/// regner i radianer, som for funksjoner), og definisjonene settes inn.
+fn read(cx: &Ctx, e: &Expr) -> Option<Expr> {
+    let written = if cx.c.degrees() { angles::radian_form(e) } else { e.clone() };
+    symbolic::expand(&written, cx.lookup).ok()
+}
+
 /// En kurve skrevet som likning, eller som uttrykk i `x` (`y = uttrykk`).
 fn written_curve(cx: &Ctx, e: &Expr) -> Option<Expr> {
-    // Motoren regner i radianer; det som er skrevet i gradmodus, leses i grader (som for funksjoner).
-    let written = if cx.c.degrees() { angles::radian_form(e) } else { e.clone() };
-    let e = symbolic::expand(&written, cx.lookup).ok()?;
+    let e = read(cx, e)?;
     let allowed =
         |e: &Expr, names: &[&str]| e.free_symbols().iter().all(|s| names.contains(&s.as_str()));
     match e {
@@ -234,8 +278,7 @@ fn point(cx: &Ctx, e: &Expr) -> Option<(Expr, Expr)> {
     };
     let Expr::Tuple(parts) = written else { return None };
     let [x, y] = &parts[..] else { return None };
-    let expand = |e: &Expr| symbolic::expand(e, cx.lookup).ok();
-    Some((expand(x)?, expand(y)?))
+    Some((read(cx, x)?, read(cx, y)?))
 }
 
 fn curve_of(cx: &Ctx, tag: &str, args: &[Expr]) -> Option<Expr> {
@@ -247,7 +290,7 @@ fn curve_of(cx: &Ctx, tag: &str, args: &[Expr]) -> Option<Expr> {
     match (tag, args) {
         ("CircleCenterRadius", [center, r]) => {
             let (cx_, cy) = point(cx, center)?;
-            let r = symbolic::expand(r, cx.lookup).ok()?;
+            let r = read(cx, r)?;
             if matches!(r, Expr::Tuple(_)) {
                 return None;
             }
@@ -268,47 +311,156 @@ fn curve_of(cx: &Ctx, tag: &str, args: &[Expr]) -> Option<Expr> {
     }
 }
 
-/// Løsningene `(x, y)` av systemet som er eksakte, hver vurdert for seg. Svaret huskes, også at
-/// tiden gikk ut: løsningen avhenger bare av likningene, og raden leses mange ganger.
-fn solve(equations: Vec<Expr>, degrees: bool) -> Vec<(Expr, Expr)> {
-    type Memo = Mutex<HashMap<String, Vec<(Expr, Expr)>>>;
-    static MEMO: OnceLock<Memo> = OnceLock::new();
-    let key = format!("{degrees}{equations:?}");
-    let memo = MEMO.get_or_init(Mutex::default);
-    if let Some(found) = memo.lock().unwrap_or_else(PoisonError::into_inner).get(&key) {
-        return found.clone();
-    }
-    let answer = skolecas_cas::with_time_limit(LOOKUP_LIMIT, || run(&equations));
-    let mut memo = memo.lock().unwrap_or_else(PoisonError::into_inner);
-    if memo.len() >= 256 {
-        memo.clear();
-    }
-    memo.insert(key, answer.clone());
-    answer
+/// Det som er husket om et oppslag.
+enum Entry {
+    Done(Vec<Branch>),
+    /// Tiden gikk ut (eller regnestykket var for stort) ved dette tidspunktet.
+    Expired(Instant),
 }
 
-fn run(equations: &[Expr]) -> Vec<(Expr, Expr)> {
-    let vars = ["x".to_owned(), "y".to_owned()];
-    // Går tiden ut eller finner motoren ingenting, er det ingen eksakte punkter.
-    let Ok(solutions) = skolecas_cas::solve(&Expr::List(equations.to_vec()), &vars) else {
-        return Vec::new();
+#[derive(Default)]
+struct Cache(Mutex<HashMap<String, Entry>>);
+
+fn cache() -> &'static Cache {
+    static CACHE: OnceLock<Cache> = OnceLock::new();
+    CACHE.get_or_init(Cache::default)
+}
+
+/// Grenene til systemet, fra bufferen når de er regnet ut. Et utløp gir ingen grener (≈) nå, og
+/// prøves ikke på nytt før [`RETRY_AFTER`] er gått. Løsningen avhenger bare av likningene, og
+/// raden leses mange ganger.
+fn lookup_cached(
+    cache: &Cache,
+    query: &Query,
+    degrees: bool,
+    limit: Duration,
+    now: Instant,
+) -> Vec<Branch> {
+    let key = format!("{degrees}{:?}{:?}", query.equations, query.derive);
+    match cache.0.lock().unwrap_or_else(PoisonError::into_inner).get(&key) {
+        Some(Entry::Done(branches)) => return branches.clone(),
+        Some(Entry::Expired(at)) if now.saturating_duration_since(*at) < RETRY_AFTER => {
+            return Vec::new();
+        }
+        _ => {}
+    }
+    let (entry, branches) = match run(query, limit) {
+        Ok(branches) => (Entry::Done(branches.clone()), branches),
+        Err(Expired) => (Entry::Expired(now), Vec::new()),
     };
-    solutions
-        .iter()
-        .filter_map(|solution| {
-            let Solution::Values { values, exact: true, conditions } = solution else {
-                return None;
-            };
-            let find = |name: &str| values.iter().find(|(v, _)| v == name).map(|(_, e)| e.clone());
-            let (x, y) = (find("x")?, find("y")?);
-            let plain = conditions.is_empty()
-                && !skolecas_cas::has_decimal(&x)
-                && !skolecas_cas::has_decimal(&y);
-            plain.then_some((x, y))
-        })
-        .collect()
+    let mut map = cache.0.lock().unwrap_or_else(PoisonError::into_inner);
+    if map.len() >= 256 {
+        map.clear();
+    }
+    map.insert(key, entry);
+    branches
+}
+
+/// Tiden gikk ut, eller regnestykket var for stort.
+struct Expired;
+
+fn run(query: &Query, limit: Duration) -> Result<Vec<Branch>, Expired> {
+    skolecas_cas::with_time_limit(limit, || {
+        let mut equations = query.equations.clone();
+        if let Some(body) = &query.derive {
+            match skolecas_cas::derivative(body, "x", 1) {
+                Ok(d) => equations.push(Expr::equation(d, Expr::int(0))),
+                Err(CasError::TooLarge) => return Err(Expired),
+                Err(_) => return Ok(Vec::new()),
+            }
+        }
+        let vars = ["x".to_owned(), "y".to_owned()];
+        match skolecas_cas::solve(&Expr::List(equations), &vars) {
+            Ok(solutions) => Ok(solutions.iter().filter_map(branch).collect()),
+            Err(CasError::TooLarge) => Err(Expired),
+            // Finner motoren ingenting, er det ingen eksakte punkter.
+            Err(_) => Ok(Vec::new()),
+        }
+    })
+}
+
+fn branch(solution: &Solution) -> Option<Branch> {
+    let Solution::Values { values, exact, conditions } = solution else { return None };
+    let find = |name: &str| values.iter().find(|(v, _)| v == name).map(|(_, e)| e.clone());
+    let (x, y) = (find("x")?, find("y")?);
+    let at = (number(&x)?, number(&y)?);
+    let plain = *exact
+        && conditions.is_empty()
+        && !skolecas_cas::has_decimal(&x)
+        && !skolecas_cas::has_decimal(&y);
+    Some(Branch { x, y, at, exact: plain })
 }
 
 fn number(e: &Expr) -> Option<f64> {
     skolecas_expr::eval_f64(e, &skolecas_expr::EmptyEnv).ok().filter(|v| v.is_finite())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn exact(x: f64, y: f64) -> Exact {
+        Exact { value: Expr::Tuple(vec![Expr::int(0), Expr::int(0)]), at: (x, y) }
+    }
+
+    /// F2: løsninger som ikke kan skilles som `f64` gir ingen kobling.
+    #[test]
+    fn solutions_equal_in_f64_are_not_linked() {
+        let points = [exact(1e14, 0.0), exact(1e14, 0.0)];
+        let objects = [(ObjectId(1), (1e14, 0.0)), (ObjectId(2), (1e14, 0.0))];
+        assert!(link(&points, &[], &objects).is_empty());
+    }
+
+    /// F2: en numerisk løsning teller med når avstanden til nærmeste gren regnes.
+    #[test]
+    fn a_numeric_branch_close_by_makes_the_link_ambiguous() {
+        let points = [exact(0.0, 0.0)];
+        let objects = [(ObjectId(1), (3e-8, 0.0))];
+        assert_eq!(link(&points, &[], &objects).len(), 1);
+        assert!(link(&points, &[(6e-8, 0.0)], &objects).is_empty());
+    }
+
+    /// F11: toleransen følger ikke størrelsen på koordinatene (ca. 100 ved `1e8`).
+    #[test]
+    fn the_tolerance_does_not_grow_with_the_coordinates() {
+        let points = [exact(1e8, 0.0)];
+        assert_eq!(link(&points, &[], &[(ObjectId(1), (1e8 + 1e-7, 0.0))]).len(), 1);
+        assert!(link(&points, &[], &[(ObjectId(1), (1e8 + 1.0, 0.0))]).is_empty());
+    }
+
+    /// F9: et utløp huskes ikke som endelig. Det gir ≈ nå, venter ut perioden og prøves så på nytt.
+    #[test]
+    fn an_expiry_is_retried_after_a_while_and_not_before() {
+        let cache = Cache::default();
+        let system = parse_system("{x^2 + y^2 = 4, y = x}");
+        let t0 = Instant::now();
+        // Grensen null: tiden går ut.
+        assert!(lookup_cached(&cache, &system, false, Duration::ZERO, t0).is_empty());
+        // Før perioden er gått, prøves det ikke igjen, selv med rikelig tid.
+        let soon = t0 + RETRY_AFTER / 2;
+        assert!(lookup_cached(&cache, &system, false, Duration::from_secs(5), soon).is_empty());
+        // Etterpå prøves det, og svaret huskes.
+        let later = t0 + RETRY_AFTER + Duration::from_secs(1);
+        let found = lookup_cached(&cache, &system, false, Duration::from_secs(5), later);
+        assert_eq!(found.len(), 2);
+        assert!(lookup_cached(&cache, &system, false, Duration::ZERO, later).len() == 2);
+    }
+
+    /// F6: derivasjonen til `Ekstremalpunkt` hører til oppslaget (grensen og bufferen).
+    #[test]
+    fn the_derivative_is_part_of_the_lookup() {
+        let cache = Cache::default();
+        let body = skolecas_expr::parse("x^3 - 3*x").unwrap();
+        let system = Query {
+            equations: vec![Expr::equation(Expr::symbol("y"), body.clone())],
+            derive: Some(body),
+        };
+        let found = lookup_cached(&cache, &system, false, Duration::from_secs(5), Instant::now());
+        assert_eq!(found.iter().filter(|b| b.exact).count(), 2);
+    }
+
+    fn parse_system(text: &str) -> Query {
+        let Expr::List(equations) = skolecas_expr::parse(text).unwrap() else { panic!("{text}") };
+        Query { equations, derive: None }
+    }
 }

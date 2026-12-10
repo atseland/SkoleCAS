@@ -714,6 +714,45 @@ fn r1_f7_a_numeric_row_shows_no_exact_points() {
     assert!(row.result.iter().all(|l| !l.value.text.contains("sqrt")), "{row:?}");
 }
 
+/// Runde 2, F2: to ulike eksakte løsninger som har samme f64-koordinater kan ikke skilles; da står
+/// ≈. En ekte dobbeltrot (samme eksakte verdi) er ett punkt og får `=`.
+#[test]
+fn r2_f2_solutions_that_are_equal_in_f64_are_approximate_but_a_double_root_is_exact() {
+    let mut s = session_on(Plane);
+    let circle = put(&mut s, "Sirkel((100000000000000, 0), 1/1000)").defines.unwrap();
+    let line = put(&mut s, "Linje((0, 0), (1, 0))").defines.unwrap();
+    let row = put(&mut s, &format!("Skjæring({circle}, {line})"));
+    assert!(!points(&row).is_empty(), "{row:?}");
+    assert!(exact_points(&row).is_empty(), "{row:?}");
+    // Tangenten rører sirkelen i ett punkt; grafikken har to punkter der, og begge er eksakte.
+    let mut s = session_on(Plane);
+    let circle = put(&mut s, "Sirkel((0, 1), 1)").defines.unwrap();
+    let line = put(&mut s, "Linje((0, 0), (1, 0))").defines.unwrap();
+    let row = put(&mut s, &format!("Skjæring({circle}, {line})"));
+    assert_eq!(exact_points(&row), ["A = (0, 0)", "B = (0, 0)"], "{row:?}");
+}
+
+/// Runde 2, F11: punktene i en konstruert kurve leses i grader i gradmodus, som skrevne likninger.
+#[test]
+fn r2_f11_points_of_a_constructed_curve_are_read_in_degrees_in_degree_mode() {
+    let mut s = session_on(Plane);
+    let mut settings = s.settings();
+    settings.angle_unit = skolecas_doc::AngleUnit::Degrees;
+    s.set_settings(settings);
+    put(&mut s, "A := (100000000 + 30°, 0)");
+    put(&mut s, "B := (100000000 + 30°, 1)");
+    let line = put(&mut s, "Linje(A, B)").defines.unwrap();
+    put(&mut s, "h: y = 2");
+    let row = put(&mut s, &format!("Skjæring({line}, h)"));
+    for (sign, text) in points(&row) {
+        assert!(
+            sign == ResultSign::Approx || text.ends_with("= (100000030, 2)"),
+            "{text}: {row:?}"
+        );
+    }
+    assert_eq!(exact_points(&row).len(), 1, "{row:?}");
+}
+
 /// F8: ulikheter og likninger får navnet på svarlinjen som finnes, ikke en ekstra linje.
 #[test]
 fn r1_f8_inequalities_and_equations_are_named_on_the_existing_line() {
