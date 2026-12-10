@@ -1,6 +1,8 @@
 # Oppgaver og besvarelse
 
-Status: bestemt, ikke bygget (2026-12-10). Skisse: [design/besvarelse/skisse.html](design/besvarelse/skisse.html).
+Status: bestemt, fase 1 under bygging (2026-12-10). Skisse av hele grensesnittet, godtatt av
+brukeren: [design/besvarelse/hele-ui.html](design/besvarelse/hele-ui.html). Eldre skisse:
+[design/besvarelse/skisse.html](design/besvarelse/skisse.html).
 
 ## Målet
 På eksamen har eleven mange oppgaver. I dag tar eleven skjermbilder fra GeoGebra, limer dem inn i
@@ -87,6 +89,15 @@ Bygger på en kartlegging av koden (lest, ikke kjørt). P1–P4 er godtatt av br
 - **P6 <kbd>Alt</kbd>+<kbd>D</kbd> (K13)** matches på `event.code` (`KeyD`), siden ⌥D gir `∂` som
   `event.key` på Mac. Ingen endring fra det du valgte.
 
+## Grensesnittet (agentens forslag U1–U6, godtatt av brukeren 2026-12-10)
+- **U1** Oppgavefanene ligger i en egen rad under toppfeltet. Arbeidsområdene (CAS, Python …) bytter
+  innenfor oppgaven som er valgt.
+- **U2** «Besvarelse» i toppfeltet åpner besvarelsen som panel til høyre, i alle arbeidsområder.
+- **U3** «Arbeid / Forhåndsvis PDF» og «Eksporter PDF …» (hovedhandlingen) ligger på faneraden.
+- **U4** Kandidatnummer, fag og dato (K11) fylles inn i forhåndsvisningen.
+- **U5** «Ny deloppgave d)» med hurtigtasten står over inntastingsfeltet i CAS.
+- **U6** «Juster» på hver figur åpner flytting og zoom av utsnittet (A3).
+
 ## Faser (forslag)
 Fase 1–4 rører de samme filene (`host.rs`, `session/`, `model.rs`, `file.rs`, `cas_rows.rs`, `dto.rs`)
 og tas etter hverandre med én implementer. Bare fase 0 kan gå samtidig. Hver fase: kontrakten skrives
@@ -112,7 +123,7 @@ sjekket i den ekte appen.
 - Hvordan PDF-en lages: utskrift fra webviewen eller i Rust. Avgjøres etter en sjekk av hva Tauri
   støtter på macOS og Windows, og hvilke skrifter vi kan bygge inn.
 - Filformatet endres (oppgaver i dokumentet). Gamle filer åpnes som «Oppgave 1».
-- Hvor eleven fyller inn kandidatnummer, fag og dato (K11).
+
 - Hva skjer når samme merke står to ganger, eller et merke slettes og svaret står igjen.
 - Om regneark og Python skal kunne vises i besvarelsen.
 - Hvilke filtyper eksamenssystemet (EPS) tar imot. Udirs liste for gruppeopplasting har pdf, docx og
