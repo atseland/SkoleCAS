@@ -1,6 +1,6 @@
 # Oppgaver og besvarelse
 
-Status: bestemt, fase 1 flettet inn i main (2026-12-10). Skisse av hele grensesnittet, godtatt av
+Status: bestemt, fase 1–4 flettet inn i main (2026-12-10). Skisse av hele grensesnittet, godtatt av
 brukeren: [design/besvarelse/hele-ui.html](design/besvarelse/hele-ui.html). Eldre skisse:
 [design/besvarelse/skisse.html](design/besvarelse/skisse.html).
 
