@@ -47,7 +47,8 @@ Merket «agentens forslag» der brukeren ikke har valgt. Brukeren har ikke innve
   `cas_tool`, `traces`, `active`. **Per dokument:** `file`, `frame`, `preserved`, `defaults`,
   `perspectives`, `tools`, `clipboard`, `language`, `cas`.
 - Valgt flate settes med kommandoen `set_surface { surface: "plane" | "space" }` når fanen byttes.
-  Alle andre kommandoer virker på valgt flate. `revision` og `generation` gjelder valgt flate.
+  Andre kommandoer virker på valgt flate, med mindre argumentene har `surface` (`rpc::call`;
+  grensesnittet sender det alltid, se `ui/src/transport.ts`). `revision` og `generation` gjelder valgt flate.
 - 3D-objekter får id-er fra 2^40, så en id aldri finnes på begge flater.
 - Angring per flate (agentens forslag): hver `Construction` har sin egen angrelogg.
 - Regneark, Python, statistikk og tabellens «Punkter» hører til 2D (agentens forslag).
