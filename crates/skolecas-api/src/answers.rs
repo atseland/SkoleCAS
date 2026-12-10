@@ -197,12 +197,14 @@ impl Session {
     }
 
     /// Figuren til deloppgaven `letter` i et bilde på `width_px` × `height_px`. Utsnittet er
-    /// `bounds` når det er gitt (mens eleven justerer), ellers det eleven har valgt, ellers
-    /// tilpasset objektene. Utsnittet utvides til bildets sideforhold, så sirkler er runde.
+    /// `bounds` når det er gitt (mens eleven justerer), ellers det eleven har valgt (med mindre
+    /// `fitted`, som i «Tilpass»), ellers tilpasset objektene. Utsnittet utvides til bildets
+    /// sideforhold, så sirkler er runde.
     pub fn answer_figure(
         &self,
         letter: Option<&str>,
         bounds: Option<ViewportBounds>,
+        fitted_view: bool,
         width_px: f64,
         height_px: f64,
     ) -> Result<FigureDto, Message> {
@@ -215,7 +217,7 @@ impl Session {
         }
         let ids = self.figure_objects(&self.section_rows(letter));
         let c = self.construction_of(SurfaceKind::Plane);
-        let chosen = self.frame.figures.get(figure_key(letter)).copied();
+        let chosen = self.frame.figures.get(figure_key(letter)).copied().filter(|_| !fitted_view);
         let adjusted = bounds.is_none() && chosen.is_some();
         let wanted = bounds.filter(ViewportBounds::is_area).or(chosen).unwrap_or_else(|| {
             fitted(c, &ids, self.frame.views.graphics.viewport, width_px / height_px)
@@ -372,6 +374,8 @@ struct Figure {
     letter: Option<String>,
     #[serde(default)]
     bounds: Option<ViewportBounds>,
+    #[serde(default)]
+    fitted: bool,
     width_px: f64,
     height_px: f64,
 }
@@ -401,6 +405,7 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
             reply(host.session.answer_figure(
                 a.letter.as_deref(),
                 a.bounds,
+                a.fitted,
                 a.width_px,
                 a.height_px,
             )?)

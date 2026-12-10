@@ -10,6 +10,7 @@ import { addTask, deleteTask, renameTask, selectTask, settledTask, switchingTask
 import { leftWithWindow } from "../windowFocus";
 import Dialog from "./Dialog";
 import "../styles/tasks.css";
+import "../styles/answers.css";
 
 export default function TaskTabs() {
   const [editing, setEditing] = createSignal<number>();
@@ -18,6 +19,9 @@ export default function TaskTabs() {
   let row!: HTMLElement;
 
   const several = () => taskList().tasks.length > 1;
+  /** «Mangler svar: a), c)» når oppgaven har deloppgaver uten svar (K9). */
+  const missing = (task: Task) =>
+    task.missing.length ? t("answers.tabMissing", { letters: task.missing.map((l) => `${l})`).join(", ") }) : undefined;
   const focusTab = (id: number) =>
     queueMicrotask(() => row.querySelector<HTMLElement>(`[role="tab"][data-task="${id}"]`)?.focus());
 
@@ -81,11 +85,16 @@ export default function TaskTabs() {
                       aria-selected={active()}
                       tabindex={active() ? 0 : -1}
                       title={t("tasks.renameHint")}
+                      aria-description={missing(task())}
                       onClick={() => selectTask(task().id)}
                       onDblClick={() => setEditing(task().id)}
                       onKeyDown={(event) => keys(event, task())}
                     >
                       {task().name}
+                      {/* Prikken endrer ikke fanens navn; skjermleseren får den som beskrivelse. */}
+                      <Show when={missing(task())}>
+                        {(text) => <span class="task-missing" aria-hidden="true" title={text()} />}
+                      </Show>
                     </button>
                   }
                 >

@@ -333,6 +333,11 @@ fn an_adjusted_view_is_kept_per_letter_and_saved() {
     let mut other = Host::new(None);
     other.open(path).unwrap();
     assert_eq!(figure(&mut other, Some("a"))["bounds"]["xmin"], -20.0);
+    // «Tilpass» viser det tilpassede uten å glemme det lagrede.
+    let args = json!({ "letter": "a", "fitted": true, "widthPx": 300.0, "heightPx": 200.0 });
+    let preview = rpc(&mut other, "answer_figure", args);
+    assert!(inside(&preview["bounds"], 1.0, 2.0) && !inside(&preview["bounds"], -15.0, 2.0));
+    assert_eq!(figure(&mut other, Some("a"))["bounds"]["xmin"], -20.0);
     // Tomt utsnitt gir det tilpassede tilbake.
     rpc(&mut other, "answer_set_figure", json!({ "letter": "a", "bounds": null }));
     let fitted = figure(&mut other, Some("a"));

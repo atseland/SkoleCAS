@@ -14,6 +14,8 @@ import "./styles/dynamics.css";
 import AnimationExport from "./components/AnimationExportDialog";
 import CustomToolDialogs from "./components/CustomToolDialogs";
 import "./styles/custom-tools.css";
+import AnswerPanel from "./components/AnswerPanel";
+import { answersOpen } from "./choices";
 import Header from "./components/Header";
 import RecoveryDialog from "./components/RecoveryDialog";
 import TaskTabs from "./components/TaskTabs";
@@ -157,6 +159,10 @@ export default function App() {
             {(_) => <Workspace />}
           </Show>
         </div>
+        {/* Besvarelsen står ved siden av alle arbeidsområdene; den bygges på nytt med dokumentet. */}
+        <Show when={answersOpen() && documentEpoch()} keyed>
+          {(_) => <AnswerPanel />}
+        </Show>
       </div>
       <ToolValueDialog />
       <CloseDialog />
