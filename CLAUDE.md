@@ -21,6 +21,7 @@ E2e kjører fem filer samtidig, og testserveren bygges én gang per kjøring (`u
 ## Pekere
 - Alt som er åpent (bestemt men ikke bygget, venter på brukerens valg, kjente feil, senere, uprøvd) står i `docs/gjenstar.md`. Fjern et punkt der når det er bygget og sjekket i koden, og legg nye åpne punkter inn der.
 - Kommandonavn står bare i registeret `crates/skolecas-expr/src/commands.rs` (`COMMANDS`).
+- Designsystemet i `docs/design/system/` beskriver appen; kilden er `ui/src/design/*.css` og `ui/src/components/Icon.tsx`. Endrer du UI, oppdaterer du komponentens `README.md` der i samme commit. `pnpm -C ui build` kjører `ui/scripts/check-design.mjs` først og feiler på klasser og stier som ikke finnes (brukerens ønske 2026-12-11).
 - Feilmeldinger er koder (`msg!`) med tekster bare i `ui/src/i18n/errors/{nb,nn,en}.json`; `cargo test` feiler på manglende og ubrukte koder.
 
 ## Diskplass
