@@ -4,7 +4,7 @@ import { t } from "../i18n";
 import { ANALYSIS_ICONS } from "../objectActions";
 import { keyboardOpen } from "../keyboard";
 import { setPropertiesFor } from "../selection";
-import { openRegression } from "../regression";
+import { closeRegression, openRegression } from "../regression";
 import { documentState } from "../state";
 import {
   app,
@@ -102,7 +102,15 @@ function Header(props: { panel: PanelId }) {
   return (
     <Panelhode
       title={title()}
-      back={opened() ? { label: t("panel.cas"), onClick: () => setDrill(undefined) } : undefined}
+      back={
+        opened()
+          ? {
+              label: t("panel.cas"),
+              // Regresjon lukkes først når tabellen er skrevet (`closeRegression`).
+              onClick: () => (opened() === "regression" ? void closeRegression() : setDrill(undefined)),
+            }
+          : undefined
+      }
     >
       <Show when={["cas", "sheet"].includes(props.panel)}>
         <AngleBadge />

@@ -2,14 +2,15 @@
 // modellene med forklaringsgrad, og «Bruk modellen», som skriver `g(x) := RegLin(data)`. Visningen
 // eier ingen data; alt står i CAS-radene og hentes fra motoren.
 import { createEffect, createSignal, For, Index, onCleanup, Show } from "solid-js";
-import { leavingDocument, onPendingEdits } from "../documentScope";
+import { documentEpoch, leavingDocument, onPendingEdits } from "../documentScope";
 import { fitPoints } from "../dataView";
-import { errorText, t, type Key } from "../i18n";
+import { errorText, language, t, type Key } from "../i18n";
 import { newest, serial } from "../queue";
 import {
   REGRESSION_MODELS,
   dataset,
   modelOptions,
+  onRegressionClose,
   regressionApi,
   setDataset,
   setModelOptions,
@@ -23,6 +24,7 @@ import {
 import type { ManualTable } from "../generated/dto";
 import { change, fail, revision } from "../state";
 import { inform } from "../toast";
+import { EngineFailure } from "../transport";
 import { createWording } from "../wording";
 import "../styles/table.css";
 import "../styles/regression.css";
@@ -64,50 +66,103 @@ const NO_CONSTANT: Partial<Record<RegressionModel, Key>> = {
   inverseProportional: "regression.noConstant",
 };
 
-/** Tallet slik motoren leser et felt: komma er desimaltegn. `NaN` for alt annet enn et rent tall. */
-const plain = (text: string) => (text.trim() === "" ? NaN : Number(text.trim().replace(",", ".")));
+/** R² med fire desimaler og desimaltegnet til språket i grensesnittet. */
+const r2Text = (value: number) =>
+  new Intl.NumberFormat(language() === "en" ? "en-GB" : language() === "nn" ? "nn-NO" : "nb-NO", {
+    minimumFractionDigits: 4,
+    maximumFractionDigits: 4,
+  }).format(value);
+
+/**
+ * Tallet slik motoren leser et felt: komma er desimaltegn, og minustegnet kan være det
+ * matematiske. `NaN` for alt annet enn et rent tall, også talluttrykk som `1/2`.
+ */
+const plain = (text: string) =>
+  text.trim() === "" ? NaN : Number(text.trim().replace(",", ".").replace(/−/g, "-"));
 const complete = (p: Point) => p[0].trim() !== "" && p[1].trim() !== "";
 const blank = (p: Point) => p[0].trim() === "" && p[1].trim() === "";
 /** Alltid en tom rad nederst å skrive i. */
 const padded = (rows: Point[]): Point[] => (rows.length && blank(rows[rows.length - 1]) ? rows : [...rows, ["", ""]]);
-/** Samme tall, skrevet på hver sin måte (`2,50` og `2.5`)? */
-const sameNumbers = (a: Point[], b: Point[]) =>
-  a.length === b.length && a.every((p, i) => p.every((v, j) => plain(v) === plain(b[i][j])));
-
-/** Et utklipp med to kolonner (fra et regneark eller en tekst): én rad per linje. */
-function pasted(text: string): Point[] | undefined {
-  const lines = text.split(/\r?\n/).filter((l) => l.trim() !== "");
-  const cells = lines.map((line) => {
-    const parts = line.includes("\t") ? line.split("\t") : line.includes(";") ? line.split(";") : line.trim().split(/\s+/);
-    return parts.map((p) => p.trim());
-  });
-  if (!cells.some((c) => c.length >= 2) && lines.length < 2) return undefined;
-  return cells.map((c): Point => [c[0] ?? "", c[1] ?? ""]);
+/** Samme verdi: samme tall skrevet på hver sin måte (`2,50` og `2.5`), ellers samme tekst (`1/2`). */
+function sameValue(a: string, b: string) {
+  const [x, y] = [plain(a), plain(b)];
+  return Number.isNaN(x) || Number.isNaN(y) ? a.trim() === b.trim() : x === y;
 }
+const sameNumbers = (a: Point[], b: Point[]) =>
+  a.length === b.length && a.every((p, i) => p.every((v, j) => sameValue(v, b[i][j])));
+
+/** En linje i et utklipp: x, og y når utklippet har to kolonner (`""` er en tom celle). */
+type Clipped = [x: string, y: string | undefined];
+
+/**
+ * Et utklipp med to kolonner (fra et regneark eller en tekst): én rad per linje. `unreadable` er
+ * linjene (fra 1) som ikke kan deles sikkert i x og y: flere enn to deler skilt bare med mellomrom,
+ * som `1 234,5 6,7` med mellomrom som tusenskille.
+ */
+function pasted(text: string): { rows: Clipped[]; unreadable: number[] } | undefined {
+  const lines = text.split(/\r?\n/).filter((l) => l.trim() !== "");
+  const unreadable: number[] = [];
+  const cells = lines.map((line, i) => {
+    if (line.includes("\t")) return line.split("\t").map((p) => p.trim());
+    if (line.includes(";")) return line.split(";").map((p) => p.trim());
+    const parts = line.trim().split(/\s+/);
+    if (parts.length > 2) unreadable.push(i + 1);
+    return parts;
+  });
+  const twoColumns = cells.some((c) => c.length >= 2);
+  if (!twoColumns && lines.length < 2) return undefined;
+  return { rows: cells.map((c): Clipped => [c[0] ?? "", twoColumns ? (c[1] ?? "") : undefined]), unreadable };
+}
+
+/** Svaret med modellene, og det det gjelder: datasettet, modellvalgene og dokumentets revisjon. */
+interface Answered {
+  key: string;
+  models: ModelFit[];
+}
+const keyOf = (id: number | null, options: unknown, at: number) => JSON.stringify([id, options, at]);
 
 export default function RegressionPanel() {
   let body!: HTMLTableSectionElement;
   const [lists, setLists] = createSignal<ManualTable[]>([]);
   const [rows, setRows] = createSignal<Point[]>([["", ""]]);
   const [problem, setProblem] = createWording();
-  const [models, setModels] = createSignal<ModelFit[]>([]);
+  const [answered, setAnswered] = createSignal<Answered>();
   const [chosen, setChosen] = createSignal<RegressionModel>();
   const [pointed, setPointed] = createSignal<RegressionModel>();
   /** Radene slik de sist stod i dokumentet, så egne halvferdige rader ikke overskrives. */
   let synced: Point[] = [];
+  /** Øker når tabellen byttes til et annet datasett; det som ble sendt fra den forrige, gjelder ikke. */
+  let table = 0;
   const saves = serial();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  // Det som står i tabellen, sendes før oppgave- eller dokumentbytte, lagring og lukking, også det
-  // som venter på tidtakeren.
-  onCleanup(
-    onPendingEdits(() => {
-      if (timer !== undefined) commit();
-      return saves.settled();
-    }),
-  );
+  /** Panelet er lukket; svar som kommer etterpå, endrer ikke det visningen deler med grafikken. */
+  let disposed = false;
+  onCleanup(() => (disposed = true));
 
-  const fitOf = (kind: RegressionModel) => models().find((m) => m.kind === kind);
-  const usable = (kind: RegressionModel) => fitOf(kind)?.rSquared != null;
+  // Fra før det som står i tabellen sendes, til et datasettbytte eller en lukking er ferdig, tar
+  // tabellen ikke imot noe; det samme under et oppgave- eller dokumentbytte (`leavingDocument`).
+  const [holds, setHolds] = createSignal(0);
+  const locked = () => holds() > 0 || leavingDocument();
+  async function holding<T>(work: () => Promise<T>): Promise<T> {
+    setHolds((n) => n + 1);
+    try {
+      return await work();
+    } finally {
+      setHolds((n) => n - 1);
+    }
+  }
+
+  // Det som står i tabellen, sendes før oppgave- eller dokumentbytte, lagring og lukking, også det
+  // som ikke venter på tidtakeren. Avvises det, stopper handlingen som venter, og utkastet står.
+  onCleanup(onPendingEdits(() => commit()));
+  onCleanup(onRegressionClose(() => holding(() => commit())));
+
+  /** Svaret med modellene, også et foreldet; til hvilke modeller som kan velges og hvorfor ikke. */
+  const latest = (kind: RegressionModel) => answered()?.models.find((m) => m.kind === kind);
+  /** Svaret for data og modellvalg slik de er nå; `undefined` mens et nytt svar ventes. */
+  const current = (kind: RegressionModel) =>
+    answered()?.key === keyOf(dataset(), modelOptions(), revision()) ? latest(kind) : undefined;
+  const usable = (kind: RegressionModel) => latest(kind)?.fitted === true;
 
   // Modellen eleven peker på, ellers den som er valgt, tegnes stiplet.
   createEffect(() => setShownModel(pointed() ?? (chosen() && usable(chosen()!) ? chosen() : undefined)));
@@ -135,6 +190,7 @@ export default function RegressionPanel() {
       .settled()
       .then(() => regressionApi.datasets())
       .then((found) => {
+        if (disposed) return;
         setLists(found);
         if (id !== dataset()) return;
         const list = found.find((l) => l.id === id);
@@ -151,52 +207,69 @@ export default function RegressionPanel() {
 
   const ask = newest();
   createEffect(() => {
-    revision();
+    const at = revision();
     const id = dataset();
     const options = modelOptions();
-    const current = ask();
-    if (id === null) return setModels([]);
+    const mine = ask();
+    if (id === null) return setAnswered(undefined);
     regressionApi
       .models(id, options)
       .then((reply) => {
-        if (!current()) return;
-        setModels(reply.status === "ok" ? reply.models : []);
+        if (!mine() || disposed) return;
+        setAnswered({ key: keyOf(id, options, at), models: reply.status === "ok" ? reply.models : [] });
       })
       .catch(fail);
   });
 
+  /** En avvisning er alt vist ved tabellen; andre feil meldes. */
+  const reported = (reason: unknown) => {
+    if (!(reason instanceof EngineFailure)) fail(reason);
+  };
+
   /**
-   * Send de ferdige radene til datasettet som vises. Grafen legges rundt punktene når de endres;
-   * det gjøres utenfor køen, for utsnittet venter til grafikken er tegnet.
+   * Send de ferdige radene til datasettet som vises. Løses når motoren har dem, og feiler med
+   * motorens feil når den avviser dem; da står utkastet og feilen i tabellen. Grafen legges rundt
+   * punktene når de endres; det gjøres utenfor køen, for utsnittet venter til grafikken er tegnet.
    */
-  function commit() {
+  function commit(): Promise<void> {
     clearTimeout(timer);
     timer = undefined;
     const ready = rows().filter(complete);
-    void saves(async () => {
+    const from = table;
+    const epoch = documentEpoch();
+    return saves(async () => {
+      if (from !== table) return;
       if (dataset() === null && ready.length === 0) return;
       if (dataset() !== null && sameNumbers(ready, synced)) return;
       const reply = await regressionApi.setData(dataset(), ready);
       const { error } = reply;
-      setProblem(error ? () => errorText(error) : undefined);
-      if (error) return;
+      if (error) {
+        if (!disposed) setProblem(() => errorText(error));
+        throw new EngineFailure(error);
+      }
+      if (disposed) return;
+      setProblem();
       synced = ready;
       setDataset(reply.id);
       await change(Promise.resolve());
       const points = ready.map((p): [number, number] => [plain(p[0]), plain(p[1])]);
-      if (points.length > 0 && points.every((p) => p.every(Number.isFinite))) void fitPoints(points).catch(fail);
-    }).catch(fail);
+      const still = () => !disposed && documentEpoch() === epoch;
+      if (still() && points.length > 0 && points.every((p) => p.every(Number.isFinite))) {
+        void fitPoints(points, still).catch(fail);
+      }
+    });
   }
   /** Punktene tegnes mens eleven skriver, når feltene er rene tall; ellers når feltet forlates. */
   function soon() {
     clearTimeout(timer);
     const typed = rows().filter(complete);
     if (!typed.every((p) => p.every((v) => Number.isFinite(plain(v))))) return;
-    timer = setTimeout(commit, 300);
+    timer = setTimeout(() => void commit().catch(reported), 300);
   }
-  onCleanup(() => timer !== undefined && commit());
+  onCleanup(() => timer !== undefined && void commit().catch(reported));
 
   function setField(row: number, column: 0 | 1, value: string) {
+    if (locked()) return;
     const next = rows().map((p): Point => [p[0], p[1]]);
     next[row][column] = value;
     setRows(padded(next));
@@ -204,9 +277,10 @@ export default function RegressionPanel() {
   }
 
   function remove(row: number) {
+    if (locked()) return;
     setRows(padded(rows().filter((_, i) => i !== row)));
     setSelectedPoint(undefined);
-    commit();
+    void commit().catch(reported);
   }
 
   function focusField(row: number, column: number) {
@@ -220,7 +294,7 @@ export default function RegressionPanel() {
     const step = { Enter: 1, ArrowDown: 1, ArrowUp: -1 }[event.key];
     if (!step) return;
     event.preventDefault();
-    if (event.key === "Enter") commit();
+    if (event.key === "Enter") void commit().catch(reported);
     const to = event.key === "Enter" ? (tabbedFrom ?? column) : column;
     tabbedFrom = undefined;
     // Rad lagt til nederst finnes først etter neste tegning.
@@ -231,16 +305,23 @@ export default function RegressionPanel() {
     const found = pasted(event.clipboardData?.getData("text/plain") ?? "");
     if (!found) return;
     event.preventDefault();
+    if (locked()) return;
+    // En linje som kan leses på flere måter, gjettes ikke: ingenting limes inn.
+    if (found.unreadable.length > 0) {
+      const lines = found.unreadable.join(", ");
+      return setProblem(() => t("regression.unreadable", { lines }));
+    }
     const next = rows().map((p): Point => [p[0], p[1]]);
-    found.forEach((p, i) => {
+    found.rows.forEach(([x, y], i) => {
       const at = row + i;
       while (next.length <= at) next.push(["", ""]);
-      // Limes det inn i y-kolonnen, er bare første verdi i hver linje med.
-      if (column === 1) next[at][1] = p[0];
-      else next[at] = [p[0], p[1] || next[at][1]];
+      // Limes det inn i y-kolonnen, er bare første verdi i hver linje med. Med én kolonne i
+      // utklippet står y; med to gjelder utklippet, også en tom y.
+      if (column === 1) next[at][1] = x;
+      else next[at] = [x, y ?? next[at][1]];
     });
     setRows(padded(next));
-    commit();
+    void commit().catch(reported);
   }
 
   /** Raden i tabellen sin plass i datalisten, når raden er ferdig utfylt. */
@@ -252,32 +333,56 @@ export default function RegressionPanel() {
 
   /**
    * Vis datasettet `id`, eller en tom tabell. Det som står i tabellen, sendes først til datasettet
-   * det hører til; byttet står i køen etter det, så ingen rader havner i feil datasett.
+   * det hører til, og tabellen er stengt til det nye datasettet er lest inn. Avvises det som står,
+   * byttes det ikke. Gir `true` når byttet er gjort.
    */
-  function choose(id: number | null) {
-    commit();
-    void saves(() => {
-      synced = [];
-      setRows([["", ""]]);
-      setProblem();
-      setChosen(undefined);
-      setSelectedPoint(undefined);
-      setDataset(id);
-    }).catch(fail);
+  function choose(id: number | null): Promise<boolean> {
+    setPointed(undefined);
+    return holding(async () => {
+      try {
+        await commit();
+      } catch (reason) {
+        reported(reason);
+        return false;
+      }
+      return saves(async () => {
+        if (disposed) return false;
+        table++;
+        synced = [];
+        setRows([["", ""]]);
+        setProblem();
+        setChosen(undefined);
+        setSelectedPoint(undefined);
+        setDataset(id);
+        if (id === null) return true;
+        const found = await regressionApi.datasets();
+        if (disposed) return true;
+        setLists(found);
+        show(found.find((l) => l.id === id));
+        return true;
+      });
+    });
   }
 
   function apply() {
     const kind = chosen();
-    if (!kind) return;
-    commit();
-    void saves(async () => {
-      const id = dataset();
-      if (id === null) return;
-      const result = await change(regressionApi.apply(id, kind, modelOptions()));
-      if (!result) return;
-      if (result.status === "error") return setProblem(() => errorText(result));
-      setProblem();
-      inform(() => t("regression.applied", { row: result.row.input }), "info");
+    const options = modelOptions();
+    if (!kind || !current(kind)?.fitted || locked()) return;
+    void holding(async () => {
+      try {
+        await commit();
+      } catch (reason) {
+        return reported(reason);
+      }
+      await saves(async () => {
+        const id = dataset();
+        if (id === null || disposed) return;
+        const result = await change(regressionApi.apply(id, kind, options));
+        if (!result || disposed) return;
+        if (result.status === "error") return setProblem(() => errorText(result));
+        setProblem();
+        inform(() => t("regression.applied", { row: result.row.input }), "info");
+      });
     }).catch(fail);
   }
 
@@ -292,8 +397,15 @@ export default function RegressionPanel() {
             {t("regression.data")}
             <select
               value={dataset() ?? ""}
-              disabled={leavingDocument()}
-              onChange={(e) => choose(e.currentTarget.value ? Number(e.currentTarget.value) : null)}
+              disabled={locked()}
+              onChange={(e) => {
+                const select = e.currentTarget;
+                void choose(select.value ? Number(select.value) : null)
+                  .then((done) => {
+                    if (!done) select.value = String(dataset() ?? "");
+                  })
+                  .catch(fail);
+              }}
             >
               <Show when={dataset() === null}>
                 <option value="" selected>
@@ -311,7 +423,7 @@ export default function RegressionPanel() {
           </label>
         </Show>
         <Show when={dataset() !== null}>
-          <button type="button" class="tekstknapp kant" disabled={leavingDocument()} onClick={() => choose(null)}>
+          <button type="button" class="tekstknapp kant" disabled={locked()} onClick={() => void choose(null).catch(fail)}>
             {t("regression.new")}
           </button>
         </Show>
@@ -347,10 +459,10 @@ export default function RegressionPanel() {
                           inputmode="decimal"
                           aria-label={t(column === 0 ? "table.x" : "table.y", { row: row + 1 })}
                           value={value()}
-                          readOnly={leavingDocument()}
+                          readOnly={locked()}
                           onFocus={() => setSelectedPoint(pointIndex(row))}
                           onInput={(e) => setField(row, column as 0 | 1, e.currentTarget.value)}
-                          onChange={commit}
+                          onChange={() => void commit().catch(reported)}
                           onKeyDown={(e) => keys(e, row, column as 0 | 1)}
                           onPaste={(e) => paste(e, row, column as 0 | 1)}
                         />
@@ -363,6 +475,7 @@ export default function RegressionPanel() {
                         type="button"
                         class="icon-button"
                         tabindex="-1"
+                        disabled={locked()}
                         aria-label={t("table.removeRow", { row: row + 1 })}
                         onClick={() => remove(row)}
                       >
@@ -381,7 +494,8 @@ export default function RegressionPanel() {
           <legend>{t("regression.models")}</legend>
           <For each={REGRESSION_MODELS}>
             {(kind) => {
-              const fit = () => fitOf(kind);
+              const fit = () => latest(kind);
+              const now = () => current(kind);
               const mark = NO_CONSTANT[kind];
               return (
                 <div
@@ -403,8 +517,11 @@ export default function RegressionPanel() {
                     <span class="model-name">{t(`regression.model.${kind}`)}</span>
                     <span class="mat">{formula(kind, options().natural, options().degree)}</span>
                     <Show when={mark}>{(key) => <span class="model-mark">{t(key())}</span>}</Show>
-                    <Show when={fit()?.rSquared != null}>
-                      <span class="model-r2">R² = {fit()!.rSquared!.toFixed(4)}</span>
+                    {/* Bare for svaret på dataene og valgene slik de er nå; mens et nytt ventes, står plassen tom. */}
+                    <Show when={fit()?.fitted}>
+                      <span class="model-r2" classList={{ stale: !now() }}>
+                        {fit()!.rSquared != null ? `R² = ${r2Text(fit()!.rSquared!)}` : t("regression.r2Undefined")}
+                      </span>
                     </Show>
                   </label>
                   <Show when={kind === "polynomial"}>
@@ -445,7 +562,7 @@ export default function RegressionPanel() {
                       aria-label={t("regression.model.custom")}
                       placeholder={t("regression.customExample")}
                       value={options().custom}
-                      readOnly={leavingDocument()}
+                      readOnly={locked()}
                       onChange={(e) => setOption({ custom: e.currentTarget.value })}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") setOption({ custom: e.currentTarget.value });
@@ -462,7 +579,7 @@ export default function RegressionPanel() {
           <button
             type="button"
             class="primary"
-            disabled={!chosen() || !usable(chosen()!) || leavingDocument()}
+            disabled={!chosen() || !current(chosen()!)?.fitted || locked()}
             onClick={apply}
           >
             {t("regression.apply")}

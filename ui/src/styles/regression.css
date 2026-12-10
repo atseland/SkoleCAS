@@ -83,6 +83,10 @@
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
+/* Svaret gjelder ikke dataene eller valgene slik de er nå; plassen holdes, så ingenting hopper. */
+.model-r2.stale {
+  visibility: hidden;
+}
 
 .model-option {
   display: inline-flex;

@@ -17,7 +17,7 @@ import { drill, setDrill, showPanel } from "./layout";
 import type { Camera, Size } from "./render";
 import { coalescing } from "./queue";
 import { fail, revision } from "./state";
-import { call } from "./transport";
+import { EngineFailure, call } from "./transport";
 import { viewportOf } from "./viewstate";
 export { REGRESSION_MODELS } from "./generated/dto";
 export type { ModelFit, RegressionModel, RegressionOptions };
@@ -63,6 +63,30 @@ export function openRegression(id: number | null = null) {
   showPanel("graphics");
 }
 
+/** Det visningen må gjøre før den lukkes; feiler når motoren avviser det som står i tabellen. */
+let beforeClose: (() => Promise<unknown>) | undefined;
+/** Panelet melder hva som skal sendes før lukking. Returverdien melder det av. */
+export function onRegressionClose(settle: () => Promise<unknown>) {
+  beforeClose = settle;
+  return () => {
+    if (beforeClose === settle) beforeClose = undefined;
+  };
+}
+
+/**
+ * Tilbakepilen: lukk visningen når det som står i tabellen, er skrevet. Avviser motoren det, blir
+ * visningen stående med feilen og utkastet.
+ */
+export async function closeRegression() {
+  try {
+    await beforeClose?.();
+  } catch (reason) {
+    if (!(reason instanceof EngineFailure)) fail(reason);
+    return;
+  }
+  setDrill(undefined);
+}
+
 /** Datasettene i dokumentet, for «Regresjon …» under en listerad. */
 const [datasets, setDatasets] = createSignal<ReadonlySet<number>>(new Set<number>());
 let watching = false;
@@ -101,6 +125,8 @@ export function regressionOverlay(view: ViewId, camera: () => Camera, size: () =
   // Bare det nyeste spørsmålet sendes, og et svar som er foreldet, vises ikke.
   const ask = coalescing((job: () => Promise<void>) => job().catch(fail));
   let asked = 0;
+  /** Datasettet og modellen den viste kurven gjelder. */
+  let drawn = "";
   createEffect(() => {
     const id = dataset();
     const open = drill() === "regression" && view === "graphics";
@@ -111,6 +137,13 @@ export function regressionOverlay(view: ViewId, camera: () => Camera, size: () =
     const selected = selectedPoint() ?? null;
     revision();
     const mine = ++asked;
+    // Byttes datasett eller modell, fjernes den gamle kurven med en gang, ikke først når den nye
+    // er regnet ut. Når bare utsnittet endres, står den til den nye kommer.
+    const showing = JSON.stringify([id, model, options]);
+    if (showing !== drawn) {
+      drawn = showing;
+      setOverlay(NOTHING);
+    }
     if (!open || id === null || s.width < 1 || s.height < 1 || (model === null && selected === null)) {
       ask.drop();
       setOverlay(NOTHING);

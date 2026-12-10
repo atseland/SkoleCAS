@@ -1274,5 +1274,7 @@
   "regression.noConstant": "utan konstantledd",
   "regression.customExample": "t.d. a x^2 + b ln(x) + c",
   "regression.apply": "Bruk modellen",
-  "regression.applied": "Lagt til i CAS: {row}"
+  "regression.applied": "Lagt til i CAS: {row}",
+  "regression.r2Undefined": "R² ikkje definert",
+  "regression.unreadable": "Linje {lines} i utklippet kan ikkje delast i x og y. Skil kolonnane med tabulator eller semikolon."
 }

@@ -35,9 +35,14 @@ function around(points: [number, number][], size: Size, ratio: number) {
   return { camera: { cx, cy, scale } satisfies Camera, ratio: chosen };
 }
 
-/** Legg utsnittet i `view` rundt punktene. Gir `true` når aksene måtte få ny målestokk. */
-export async function fitPoints(points: [number, number][]) {
+/**
+ * Legg utsnittet i `view` rundt punktene. Gir `true` når aksene måtte få ny målestokk. Gjelder ikke
+ * `valid` lenger når grafikken har en størrelse, endres ingenting.
+ */
+export async function fitPoints(points: [number, number][], valid: () => boolean = () => true) {
   const size = await requestFit("graphics");
+  // Grafikken kan ha blitt tegnet først i en annen oppgave eller et annet dokument.
+  if (!valid()) return false;
   const before = ratioOf("graphics");
   const found = around(points, size, before);
   cameras.graphics[1](found.camera);

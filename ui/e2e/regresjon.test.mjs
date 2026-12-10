@@ -59,8 +59,8 @@ describe("regresjon i CAS", () => {
     assert.ok(points.length >= 4, JSON.stringify(points));
     assert.ok(points.every((p) => !p.draggable), "punktene kan dras");
 
-    // Modellene står med R², og y = k/x passer.
-    await t.until(async () => /R² = 0\.99/.test(await model("linear").innerText()) || undefined, "R² for lineær");
+    // Modellene står med R², med desimalkomma som i resten av grensesnittet, og y = k/x passer.
+    await t.until(async () => /R² = 0,99/.test(await model("linear").innerText()) || undefined, "R² for lineær");
     assert.match(await model("proportional").innerText(), /gjennom origo/);
     await model("linear").getByRole("radio").check();
     await panel().getByRole("button", { name: "Bruk modellen", exact: true }).click();
@@ -95,7 +95,7 @@ describe("regresjon i CAS", () => {
     });
     await rowWith("data := {(0, 1.5), (1, 3), (2, 6), (3, 12)}");
     // Eksponentiell passer eksakt; omvendt proporsjonal står som utilgjengelig med grunnen.
-    await t.until(async () => /R² = 1\.0000/.test(await model("exponential").innerText()) || undefined, "R²");
+    await t.until(async () => /R² = 1,0000/.test(await model("exponential").innerText()) || undefined, "R²");
     assert.equal(await model("inverseProportional").getByRole("radio").isDisabled(), true);
     assert.match(await model("inverseProportional").innerText(), /ingen x-verdi kan være 0/);
 
@@ -116,6 +116,75 @@ describe("regresjon i CAS", () => {
     await t.until(async () => (await cell("x", 1).inputValue()) === "5" || undefined, "data_2 i tabellen");
     await t.idle();
     assert.deepEqual(await inputs(), [first, "data_2 := {(5, 5)}"]);
+  });
+
+  /** Lim inn `text` i feltet som har fokus. */
+  const pasteText = (text) =>
+    t.page.evaluate((text) => {
+      const data = new DataTransfer();
+      data.setData("text/plain", text);
+      document.activeElement.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    }, text);
+
+  it("et utklipp gjelder som det står: tom y er tom, og en tvetydig linje gjettes ikke", async () => {
+    await open();
+    await typePoints([
+      ["1", "2"],
+      ["2", "4"],
+    ]);
+    await rowWith("data := {(1, 2), (2, 4)}");
+    // Mellomrom som tusenskille: tre deler, så ingenting limes inn.
+    await cell("x", 1).click();
+    await pasteText("1 234,5 6,7\n3 9\n");
+    await t.until(async () => /Linje 1 i utklippet/.test(await panel().innerText()) || undefined, "melding");
+    assert.equal(await cell("x", 1).inputValue(), "1");
+    // To kolonner med tom y: punktet får ikke beholde den gamle y-en.
+    await pasteText("5\t\n");
+    await t.until(async () => (await cell("x", 1).inputValue()) === "5" || undefined, "x limt inn");
+    assert.equal(await cell("y", 1).inputValue(), "");
+    await rowWith("data := {(2, 4)}");
+  });
+
+  it("R² og «Bruk modellen» venter på svaret for valgene slik de er nå", async () => {
+    await open();
+    await typePoints([
+      ["1", "2"],
+      ["2", "4"],
+      ["3", "6.5"],
+    ]);
+    await rowWith("data := {(1, 2), (2, 4), (3, 6.5)}");
+    const apply = panel().getByRole("button", { name: "Bruk modellen", exact: true });
+    await model("linear").getByRole("radio").check();
+    await t.until(async () => (await apply.isEnabled()) || undefined, "Bruk er klar");
+    // Graden byttes: i samme øyeblikk gjelder ikke svaret lenger.
+    const disabled = await t.page.evaluate(() => {
+      const degree = document.querySelector('[data-model="polynomial"] select');
+      degree.value = "7";
+      degree.dispatchEvent(new Event("change", { bubbles: true }));
+      return document.querySelector(".regression-actions button").disabled;
+    });
+    assert.equal(disabled, true, "Bruk venter på svaret");
+    await t.until(async () => (await apply.isEnabled()) || undefined, "Bruk er klar igjen");
+    // Grad 7 passer ikke tre punkter: grunnen står, og R² for grad 2 er borte.
+    await t.until(async () => (await model("polynomial").getByRole("radio").isDisabled()) || undefined, "grad 7");
+    assert.doesNotMatch(await model("polynomial").innerText(), /R²/);
+  });
+
+  it("et avvist punkt stopper oppgavebyttet, og utkastet står", async () => {
+    await open();
+    await typePoints([["1", "2"]]);
+    await rowWith("data := {(1, 2)}");
+    await cell("x", 2).click();
+    await t.page.keyboard.type("2");
+    await t.page.keyboard.press("Tab");
+    await t.page.keyboard.type("abc");
+    await t.page.getByRole("button", { name: "Ny oppgave", exact: true }).click();
+    await t.until(async () => (await panel().locator(".error").count()) > 0 || undefined, "feilen ved tabellen");
+    await t.idle();
+    const tabs = t.page.getByRole("tablist", { name: "Oppgave", exact: true }).getByRole("tab");
+    assert.equal(await tabs.count(), 1, "ingen ny oppgave");
+    assert.equal(await cell("y", 2).inputValue(), "abc");
+    assert.deepEqual(await inputs(), ["data := {(1, 2)}"]);
   });
 
   it("en tømt tabell holder på datasettet", async () => {
