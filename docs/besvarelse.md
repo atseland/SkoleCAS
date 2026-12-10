@@ -154,6 +154,31 @@ sjekket i den ekte appen.
     dokument pågår. «Angre» etter «Slett» trekkes når noe nytt er skrevet for bokstaven.
 - **Fase 4: PDF (K6, K7, K11).** Forhåndsvisning, eksport, topptekst og CAS-loggen som valgfritt
   vedlegg. Eksporten ligger i skallet (`src-tauri`), ikke i `files.rs` (se fase 0).
+  Bygget 2026-12-10 på grenen `t3/besvarelse-pdf-eksport` (filformat 3.2: `header` og
+  `cas_log_attached` i dokumentet; se ARCHITECTURE.md «Besvarelsen»). Agentens valg, ikke vedtatt
+  av brukeren:
+  - Utskriften (`src-tauri/src/pdf.rs`) ligger i skallet, men `export_pdf` er en rad i tabellen i
+    `skolecas-api/src/files.rs` (skriver, som «Lagre»): dialogen, eksamensreglene
+    (`FileCommand::begin`, dialogen logges gjennom `Watched`) og skrivingen
+    (`appdata::write`) er de samme som for andre filer. I eksamensmodus er eksporten tillatt som
+    lagring; utskriftspanelet vises aldri. Motoren sjekker at revisjonen er den grensesnittet la ut
+    sidene for, før og etter utskriften (`delivery.outdated`).
+  - Grensesnittet deler selv i A4-sider (`components/DeliveryPages.tsx`), ikke `@page`-marger:
+    toppteksten står i hver side, og forhåndsvisningen er de samme sidene som skrives ut. Rader
+    deles mellom sider (figuren står på den første), lange svar deles på ord, en overskrift
+    flyttes med det som følger, og det som ikke får plass, krympes (aldri klippes).
+  - Toppteksten: «Kandidat 1234 · Fag» til venstre, «dato · side n» til høyre, på alle sider også
+    vedlegget; tomme felt hoppes over. Maks 100 tegn per felt (`file.headerTooLong`).
+  - Svar uten deloppgave tas med og merkes (oppdraget, ikke skissen). Rader før første merke står
+    uten overskrift. Figuren er 264×208 px.
+  - Forhåndsvisningen dekker arbeidsområdet (som skjules med `visibility`, så det beholder
+    tilstanden); valget «Arbeid / Forhåndsvis PDF» står i oppgaveraden.
+  - Kopien som skrives ut, står i vanlig flyt under appen mens eksporten pågår: med
+    `visibility: hidden`, `position: fixed` eller `height: 0` skrev WKWebView ut tomme sider.
+    Den første utskriften i en økt blir også tom i WKWebView; skallet skriver den derfor til en
+    fil som kastes, og skriver så ut på nytt (målt i `ui/e2e-app/pdf.test.mjs`).
+  - `delivery_*` og `export_pdf` gjelder hele dokumentet i oppgavesjekken (`rpc.rs`).
+  - «Skriv ut …» viser også merket som overskrift, med nummeret beholdt.
 
 ## Fase 0: resultat (2026-12-10, agentens anbefaling, godtatt av brukeren samme dag)
 Webviewens egen utskrift lager PDF uten dialog: på macOS `WKWebView.printOperationWithPrintInfo:`

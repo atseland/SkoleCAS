@@ -37,4 +37,6 @@ Delene: `ui/e2e-app/windows/kjor.sh` (macen), `runner.ps1` og `kjor-jobber.cmd` 
   `Shift+0`).
 - Samba-leases slås av i containeren av `kjor.sh` ved første kjøring etter start; ellers ser
   Windows ikke nye jobber.
-- Ikke prøvd her: filvelgeren, skalering og en ekte PC (B5).
+- Ikke prøvd her: filvelgeren, skalering og en ekte PC (B5). PDF-eksporten
+  (`sh ui/e2e-app/windows/kjor.sh <run-id> e2e-app/pdf.test.mjs`, B9 fase 4) går forbi filvelgeren
+  med testkroken `e2e_next_path` og er ikke kjørt i VM-en ennå; den trenger en pushet gren.

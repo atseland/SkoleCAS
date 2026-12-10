@@ -167,6 +167,16 @@ etter en kort pause og alltid før dokumentet byttes (`onPendingEdits`), og et a
 stopper byttet. Panelet (`components/AnswerPanel.tsx`) står ved siden av `.content` i alle
 arbeidsområder og bygges på nytt med dokumentet.
 
+**Besvarelsen som PDF (B9 fase 4, filformat 3.2).** `skolecas-api/src/delivery.rs` gir det som
+leveres (`delivery_view`: oppgavene i rekkefølge med radene som er med, figur og svar, svar uten
+deloppgave, og hele CAS-loggen når den er lagt ved), toppteksten (`Document::header`) og valget om
+vedlegg (`cas_log_attached`); begge endrer revisjonen og gjør dokumentet ulagret. `export_pdf` er en
+filkommando (`files.rs`) som ber skallet skrive ut (`FileChooser::print_pdf`, `src-tauri/src/pdf.rs`:
+WKWebView på macOS, WebView2 `PrintToPdf` på Windows) og skriver fila selv. Grensesnittet eier sidene:
+`ui/src/delivery.ts` (utkast til topptekst, sendt før bytte som svarene, og eksporten) og
+`components/DeliveryPages.tsx` (deler i A4-sider), brukt både i forhåndsvisningen og i kopien som
+skrives ut (`delivery.css`).
+
 Delansvar i `Session` og `Host` som har egne invarianter, ligger bak egne typer med private felt:
 klikkverktøyet som er i bruk (`session/active.rs`: høyst ett, og alle valg i planet går gjennom
 `Session::plane_pick`), filen dokumentet hører til og hva som er lagret (`FileStatus` i
