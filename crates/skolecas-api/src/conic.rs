@@ -557,17 +557,17 @@ mod tests {
             assert!(matches!(s.cas_eval(row + 1, text, CasMode::Exact), CasResult::Ok { .. }));
         }
         let output = |s: &Session, row: usize| s.cas_rows()[row - 1].output.clone().unwrap().text;
-        assert_eq!(output(&s, 1), "x^2/9 + y^2/4 = 1");
+        assert_eq!(output(&s, 1), "c: x^2/9 + y^2/4 = 1");
         assert_eq!(output(&s, 5), "x^2/8 + y^2/4 = 1");
         let id = |s: &Session, row: usize| s.cas_rows()[row - 1].object.unwrap();
         assert!(s.conic_form(id(&s, 1), true));
         assert!(s.conic_form(id(&s, 5), true));
-        assert_eq!(output(&s, 1), "4x^2 + 9y^2 - 36 = 0");
+        assert_eq!(output(&s, 1), "c: 4x^2 + 9y^2 - 36 = 0");
         assert_eq!(output(&s, 5), "x^2 + 2y^2 - 8 = 0");
         assert!(s.undo());
         assert_eq!(output(&s, 5), "x^2/8 + y^2/4 = 1");
         assert!(s.conic_form(id(&s, 1), false));
-        assert_eq!(output(&s, 1), "x^2/9 + y^2/4 = 1");
+        assert_eq!(output(&s, 1), "c: x^2/9 + y^2/4 = 1");
     }
 
     #[test]

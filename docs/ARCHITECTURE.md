@@ -79,10 +79,32 @@ sier):
 - `Session` har metodene bak kommandoene, blant annet `eval_input`, `draw_list`, `undo`/`redo`,
   `cas_eval` (`session/rows.rs`), `tool_click` (`session/tools.rs`) og `save_to`/`open`
   (`session/storage.rs`).
-- Navnet grafikken viser, står også i CAS-raden (`skolecas-api/src/cas_names.rs`): en rad uten navn som
-  viser et objekt med synlig navnelapp (`style.label_visible`) svarer `→ A = (1, 2)` og setter
-  `defines`; inndataen skrives ikke om. Objekter uten navnelapp (linjer, vektorer, kjeglesnitt,
-  mangekanter, ulikheter) er uendret. Gjelder begge flater og raden `cas_move_to_space` flytter.
+- Navnet objektet har, står også i CAS-raden (`skolecas-api/src/cas_names.rs`), uansett om navnelappen
+  vises i grafikken (`style.label_visible` brukes ikke; brukerens valg 2026-12-10, «navnelappen
+  eksisterer i CAS uansett»). En rad uten navn som lager synlige, tegnbare objekter (hovedobjektet og
+  `own_companions`) svarer `→ A = (1, 2)` og setter `defines`; inndataen skrives ikke om. Ligninger
+  (linjer, kjeglesnitt, funksjoner) bruker kolonformen: `c: x^2 + y^2 = 4`, `g: y = 2x - 2`. Sidene i
+  en mangekant og selve mangekanten holdes utenfor raden (forslag fra implementøren, godtatt av
+  brukeren 2026-12-10). Navnene settes ved lesing i `Session::rows_of` etter `row_memo`, så
+  hurtigbufferen er fortsatt innholdsbasert. Gjelder begge flater og raden `cas_move_to_space` flytter.
+- Skjæringspunkter, nullpunkter og ekstremalpunkter i 2D får eksakt svar i CAS-raden
+  (`skolecas-api/src/cas_points.rs`, brukerens valg 2026-12-10): ligningene bygges fra definisjonene
+  (funksjoner, skrevne ligninger, `Sirkel(M, r)`, `Sirkel(M, P)`, `Linje(P, Q)`) og løses med
+  `skolecas_cas::solve`. Punktene i `Sirkel` og `Linje` leses fra definisjonene (`A := (1/3, 1)`), ikke
+  fra f64-verdiene; et punkt uten skrevet koordinatpar gir ≈. I gradmodus leses alt som er skrevet
+  (ligninger, koordinater, radius) i grader (`angles::radian_form`). Hver løsning vurderes for seg:
+  bare `Solution::Values { exact: true, conditions: [] }` uten desimaltall teller som eksakt, vist
+  tekst tolkes aldri, og de andre får ≈. Et punkt kobles til nærmeste eksakte løsning når den ligger
+  innenfor f64-avrundingen pluss `1e-6` (ikke relativt til størrelsen) og høyst en fjerdedel av
+  avstanden til nærmeste andre gren, også de numeriske; løsninger som ikke kan skilles som f64 gir ≈.
+  Er flere punkter på samme løsning (dobbeltrot), får alle den. Et punkt viser `A = (-1, 0)` når det
+  er koblet, ellers `A ≈ (...)`, også for punktet raden har navnet på (`P := Skjæring(c, l, 1)`).
+  Raden regnet numerisk (Ctrl/Cmd+Enter) eller i desimalform får ikke eksakte punktlinjer. Oppslaget
+  (derivasjonen til `Ekstremalpunkt` inkludert) har 200 ms (`skolecas_cas::with_time_limit`, der den
+  korteste av nøstede grenser gjelder og grensen settes tilbake også ved panic). Går tiden ut, står ≈
+  nå, og oppslaget prøves på nytt først etter 10 s: utløpet er maskinlast, ikke et svar om likningene.
+  Geometriobjektene beholder f64 og grafikken er uendret. 3D-`Skjæring` (`Op::Space`) er ikke berørt,
+  og registeret (`commands.rs`) er uendret.
 - Oppsummeringene (`Sum`, `Produkt`, `Min`, `Maks`, `Snitt`, `Median`, `Kvartil1`/`Kvartil3`,
   `Varians`, `Standardavvik`, `Antall`) er `ListOp`-radene i registeret. De tar én liste eller flere
   ledd og betyr det samme i CAS-raden, algebrafeltet og kalkulatoren, uansett store og små

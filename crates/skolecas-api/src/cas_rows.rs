@@ -1988,7 +1988,7 @@ fn same_expr(a: &Expr, b: &Expr) -> bool {
 
 /// Er `a` og `b` samme kommando, skrevet på norsk eller engelsk, eller en kommando og operasjonen
 /// grafikken lagrer den som (`Skjæring` og `GrafSkjæring`)?
-fn same_command(a: &str, b: &str) -> bool {
+pub(crate) fn same_command(a: &str, b: &str) -> bool {
     if a == b {
         return true;
     }
@@ -2316,7 +2316,7 @@ fn drawn_by_cas(name: &str) -> bool {
 
 /// Kan objektet tegnes? Tall, matriser, tekst uten plass og lister uten punkter kan ikke; en
 /// vinkel bare når den er målt mellom objekter.
-fn drawable(o: &skolecas_geo::GeoObject) -> bool {
+pub(crate) fn drawable(o: &skolecas_geo::GeoObject) -> bool {
     use skolecas_geo::GeoValue;
     match o.kind {
         ObjectKind::Number | ObjectKind::Matrix => false,
@@ -2400,7 +2400,7 @@ pub(crate) fn show_on_enter(
 // objektet ble laget med, regnes ut av figuren hver gang i stedet for å lagres.
 
 /// Verdien i `navn = verdi` eller `navn := verdi`.
-fn value_of<'a>(expr: &'a Expr, name: &str) -> Option<&'a Expr> {
+pub(crate) fn value_of<'a>(expr: &'a Expr, name: &str) -> Option<&'a Expr> {
     match expr {
         Expr::Assign { name: n, params: None, .. } if n == name => expr.assigned_value(),
         Expr::Equation { lhs, rhs } if matches!(&**lhs, Expr::Symbol(n) if n == name) => Some(rhs),

@@ -206,7 +206,7 @@ fn roots_extrema_and_tangent_answer_and_are_drawn_on_enter() {
         .collect();
     assert_eq!(answers[0], ("x = -1 ∨ x = 1".to_owned(), true));
     assert!(answers[1].1 && answers[1].0.contains("(0, -1)"), "{answers:?}");
-    assert_eq!(answers[2], ("y = 2*x - 2".to_owned(), true));
+    assert_eq!(answers[2], ("g: y = 2*x - 2".to_owned(), true));
     assert_eq!(point_names(&host).len(), 3);
     assert!(without_row(&host).is_empty(), "{:?}", without_row(&host));
     // Ny funksjon: punktene flytter seg.
