@@ -128,4 +128,19 @@ describe("oppgavefaner i den ekte appen", () => {
     );
     assert.deepEqual(names, ["Derivasjon", "Oppgave 2"]);
   });
+
+  // ⌥D gir ∂ som tegn på Mac; tasten (`KeyD`) avgjør (P6). Oppgave 1 (nå «Derivasjon») har
+  // f på rad 1, så merket kommer på rad 2, og feltet nederst blir tomt igjen.
+  it("Alt+D setter inn neste deloppgavemerke, og ∂ skrives ikke", async () => {
+    const composer = await field(2);
+    await composer.waitForDisplayed();
+    await composer.click();
+    await b.keys(["Alt", "d"]);
+    await until("merket a) på rad 2", async () => (await rows()) === 2 && (await (await field(2)).getValue()) === "a)");
+    await until("knappen viser b)", () =>
+      b.execute(() => document.querySelector(".cas-new-subtask")?.textContent?.startsWith("Ny deloppgave b)")),
+    );
+    assert.equal(await (await field(3)).getValue(), "", "ingen ∂ i feltet nederst");
+    assert.ok(await b.execute(() => !!document.querySelector(".cas-row.cas-merke")), "merket er en overskrift");
+  });
 });
