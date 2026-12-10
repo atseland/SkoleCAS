@@ -5,6 +5,7 @@ import { api, type CasRow, type DocumentState, type ObjectDto, type Slider, type
 import { enterDocument, enterSurface, onNewDocument, onSurfaceChange } from "./documentScope";
 import { t } from "./i18n";
 import {
+  call,
   EngineCrashed,
   logError,
   onEngineCrash,
@@ -105,6 +106,19 @@ const reload = coalescing(async () => {
 export function refresh(): Promise<void> {
   more = true;
   return reload();
+}
+
+/**
+ * Etter at dokumentet er byttet ut (nytt, åpne, gjenopprett, eksamen): hent hvilken oppgave som er
+ * valgt, før noe annet sendes. Motoren avviser kall med en id fra forrige dokument
+ * (`rpc::check_task`).
+ */
+export async function followTasks(): Promise<void> {
+  try {
+    setTaskList(await call<TaskList>("task_list", {}));
+  } catch (reason) {
+    fail(reason);
+  }
 }
 
 /** Utfør en endring i motoren og vis resultatet. */

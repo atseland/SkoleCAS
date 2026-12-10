@@ -70,6 +70,18 @@ impl Session {
 
     /// Skriv rad `row` (fra 1) og regn den ut. Et nummer etter siste rad legger til en ny.
     pub fn cas_eval(&mut self, row: usize, text: &str, mode: CasMode) -> CasResult {
+        self.cas_eval_including(row, text, mode, None)
+    }
+
+    /// Som [`Self::cas_eval`]; en ny rad får ●/○-valget `included` (en rad som flyttes, tar
+    /// valget med seg). En rad som finnes, beholder sitt.
+    fn cas_eval_including(
+        &mut self,
+        row: usize,
+        text: &str,
+        mode: CasMode,
+        included: Option<bool>,
+    ) -> CasResult {
         // Et eget verktøy skrevet som tekst (`Normalen(A, B)`) lager objekter, og de får rader
         // (M14). Raden som ble skrevet, blir ikke stående som tekst.
         let mut made = None;
@@ -84,7 +96,7 @@ impl Session {
                 Some(InputResult::Error { error, start, end }) => {
                     Some(CasResult::Error { error, start, end })
                 }
-                None => Some(s.write_row(row, text, mode)),
+                None => Some(s.write_row(row, text, mode, included)),
             }
         });
         if let (None, Some(id)) = (&result, made) {
@@ -110,7 +122,13 @@ impl Session {
         self.cas_eval(row, &format!("{letter})"), CasMode::Exact)
     }
 
-    fn write_row(&mut self, row: usize, text: &str, mode: CasMode) -> CasResult {
+    fn write_row(
+        &mut self,
+        row: usize,
+        text: &str,
+        mode: CasMode,
+        new_included: Option<bool>,
+    ) -> CasResult {
         let mut rows = document::rows(&self.surface.construction);
         let row = row.clamp(1, rows.len() + 1);
         let text = match cas_rows::copy_outputs(
@@ -131,7 +149,9 @@ impl Session {
             .and_then(|r| r.interpretation);
         let flipped =
             rows.get(row - 1).is_some_and(|r| r.input == text && r.mode == mode && r.flipped);
-        let saved = Row { input: text.clone(), mode, graphics, interpretation, flipped };
+        // ●/○ hører til raden, ikke til teksten: valget står når raden skrives om.
+        let included = rows.get(row - 1).map_or(new_included, |r| r.included);
+        let saved = Row { input: text.clone(), mode, graphics, interpretation, flipped, included };
         if let Err(result) = self.check_row(&saved, row, &rows) {
             return *result;
         }
@@ -278,6 +298,31 @@ impl Session {
         }
     }
 
+    /// Ta rad `row` (fra 1) på den valgte flaten med i besvarelsen (●) eller ut av den (○). Er
+    /// valget det regelen ville gitt (`answers::included_by_rule`), glemmes det, så regelen gjelder
+    /// igjen. `input` er teksten eleven så: står raden ikke lenger slik, endres ingenting, og
+    /// svaret er raden som den står nå. Ett angresteg.
+    pub fn cas_include(&mut self, row: usize, input: &str, included: bool) -> CasResult {
+        self.end_gesture();
+        let mut rows = document::rows(&self.surface.construction);
+        let Some(index) = row.checked_sub(1).filter(|&i| i < rows.len()) else {
+            return input_failure(msg!("cas.unknownRowUnnamed"), "");
+        };
+        if rows[index].input != input || rows[index].is_marker() {
+            return self.row_result(row);
+        }
+        let by_rule = crate::answers::included_by_rule(&self.cas_rows()[index]);
+        let choice = (included != by_rule).then_some(included);
+        if rows[index].included == choice {
+            return self.row_result(row);
+        }
+        rows[index].included = choice;
+        match self.change_rows(rows, |_, _| Ok(())) {
+            Ok(()) => self.row_result(row),
+            Err(e) => input_failure(geo_error(&e, None), input),
+        }
+    }
+
     /// Flytt rad `row` (fra 1) i 2D til sist i 3D, og velg 3D. Bare en rad som tilbyr det
     /// (`RowOfferDto::MoveToSpace`) kan flyttes; en annen gir `cas.cannotMove`. Raden leses på
     /// planet uansett hvilken flate som er valgt.
@@ -310,7 +355,8 @@ impl Session {
         fitted?;
         let appended = self.on_surface(SurfaceKind::Space, |s| {
             let next = document::rows(&s.surface.construction).len() + 1;
-            s.cas_eval(next, &moved.input, moved.mode)
+            // ●/○ går med raden, i samme angresteg som den legges til.
+            s.cas_eval_including(next, &moved.input, moved.mode, moved.included)
         });
         match appended {
             CasResult::Error { error, .. } => return Err(error.into()),

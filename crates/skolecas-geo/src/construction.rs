@@ -507,6 +507,16 @@ impl Construction {
         self.state.topological_order()
     }
 
+    /// `ids` og alt de bygger på, med foreldre foran barn. Figuren til en deloppgave i
+    /// besvarelsen viser dette (docs/besvarelse.md, K-figur).
+    pub fn lineage(&self, ids: &[ObjectId]) -> Vec<ObjectId> {
+        let (mut seen, mut out) = (BTreeSet::new(), Vec::new());
+        for id in ids {
+            self.state.lineage(*id, &mut seen, &mut out);
+        }
+        out
+    }
+
     /// Alt som forsvinner hvis `ids` slettes (objektene selv og alle avhengige).
     pub fn deletion_set(&self, ids: &[ObjectId]) -> Vec<ObjectId> {
         let existing: Vec<ObjectId> =

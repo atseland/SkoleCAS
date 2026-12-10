@@ -4,12 +4,12 @@ import { createSignal } from "solid-js";
 import { api } from "./api";
 import { showAppNotices } from "./appdata";
 import { dialogCommand, type AppDialog } from "./commands";
-import { flushEdits, settleEdits } from "./documentScope";
+import { flushEdits, settleEdits, whileLeaving } from "./documentScope";
 import { examRules } from "./exam";
 import { t } from "./i18n";
 import { setTool } from "./layout";
 import { flushView, holdView, loadView } from "./prefs";
-import { documentState, fail, pauseAll, refresh } from "./state";
+import { documentState, fail, followTasks, pauseAll, refresh } from "./state";
 import { inform, warnUser } from "./toast";
 import { logError } from "./transport";
 
@@ -38,7 +38,7 @@ export async function save(saveAs = false): Promise<boolean> {
 
 /** Kjør `action` nå, eller etter spørsmålet hvis noe ville gått tapt. */
 export function replacing(action: () => Promise<unknown>) {
-  const run = async () => {
+  const run = () => whileLeaving(async () => {
     // Hvor markøren stod, før arbeidsflaten eventuelt bygges på nytt.
     const working = document.activeElement?.closest(".content") != null;
     pauseAll();
@@ -50,20 +50,25 @@ export function replacing(action: () => Promise<unknown>) {
       logError(reason);
       warnUser(() => t("open.failed", { reason: String(reason) }));
     }
+    await followTasks();
     await loadView();
     await refresh();
     if (working && document.activeElement === document.body) {
       document.querySelector<HTMLElement>(".content :is(input[data-complete], .sheet-editor, canvas)")?.focus();
     }
     await showAppNotices();
-  };
+  });
   // Det halvskrevne sendes først, så spørsmålet om lagring gjelder det også. Avvises det (f.eks.
   // Python-filer over grensen), byttes ikke dokumentet: utkastet ville gått tapt. Eleven får feilen
   // og må rette den, eller fjerne det som er for stort, først.
-  void flushEdits()
-    .then(refresh)
-    .then(async () => {
-      if (documentState().dirty) setWaiting(() => run);
+  // Fra sendingen til spørsmålet om lagring (eller byttet) tar ikke besvarelsen imot tekst.
+  void whileLeaving(async () => {
+    await flushEdits();
+    await refresh();
+    return documentState().dirty;
+  })
+    .then(async (dirty) => {
+      if (dirty) setWaiting(() => run);
       else await run();
     })
     .catch((reason) => {

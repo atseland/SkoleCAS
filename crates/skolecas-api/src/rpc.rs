@@ -175,6 +175,14 @@ struct Check {
     input: String,
 }
 
+/// ●/○ i besvarelsen: raden, teksten eleven så, og om raden skal være med.
+#[derive(Deserialize)]
+struct Include {
+    row: usize,
+    input: String,
+    included: bool,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Show {
@@ -220,9 +228,9 @@ pub fn call(host: &mut Host, command: &str, mut args: Value) -> Result<Value, Er
 }
 
 /// Tar `task` ut av argumentene, så kommandoene ikke ser det, og avviser kallet når det ble sendt
-/// fra en annen oppgave i dokumentet enn den som er valgt nå: et kall som var underveis da
-/// oppgaven ble byttet, skal ikke treffe den nye (id-er for objekter og rader kan være like i to
-/// oppgaver). Uten `task` gjelder kallet den valgte. Kommandoene som velger oppgave eller gjelder
+/// fra en annen oppgave enn den som er valgt nå, også en fra et dokument som er byttet ut: et kall
+/// som var underveis da oppgaven eller dokumentet ble byttet, skal ikke treffe den nye (id-er for
+/// objekter og rader kan være like i to oppgaver). Uten `task` gjelder kallet den valgte. Kommandoene som velger oppgave eller gjelder
 /// hele dokumentet, og øyeblikksbildet som henter den valgte, sjekkes ikke.
 fn check_task(host: &Host, command: &str, args: &mut Value) -> Result<(), Message> {
     let Some(found) = args.as_object_mut().and_then(|all| all.remove("task")) else {
@@ -243,7 +251,7 @@ fn check_task(host: &Host, command: &str, args: &mut Value) -> Result<(), Messag
             "set_app_settings",
         ]
         .contains(&command);
-    if !whole_document && host.is_parked_task(id) {
+    if !whole_document && host.is_other_task(id) {
         return Err(msg!("task.notActive"));
     }
     Ok(())
@@ -381,6 +389,10 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
             host.session.cas_move_to_space(arguments::<Row>(args)?.row)?;
             reply(host.document_state())
         }
+        "cas_include" => {
+            let Include { row, input, included } = arguments::<Include>(args)?;
+            reply(host.session.cas_include(row, &input, included))
+        }
         "cas_check" => {
             let Check { row, input } = arguments::<Check>(args)?;
             reply(host.session.cas_check(row, &input))
@@ -409,6 +421,7 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
         c if crate::custom_tools::handles(c) => crate::custom_tools::rpc(host, c, args),
         c if crate::python::handles(c) => crate::python::rpc(host, c, args),
         c if crate::tasks::handles(c) => crate::tasks::rpc(host, c, args),
+        c if crate::answers::handles(c) => crate::answers::rpc(host, c, args),
         c if crate::trace::handles(c) => crate::trace::rpc(&mut host.session, c, args),
         c if crate::protocol::handles(c) => crate::protocol::rpc(&mut host.session, c, args),
         c if crate::perspectives::handles(c) => crate::perspectives::rpc(host, c, args),

@@ -140,6 +140,9 @@ pub fn from_bytes(bytes: &[u8]) -> Result<Document, DocError> {
     format_version(head.format.as_ref())?;
     let mut document: Document = serde_json::from_slice(&json)?;
     read_python(bytes, &mut document)?;
+    // Det som ikke kunne lagres igjen, avvises nå, ikke ved neste lagring (f.eks. et for langt
+    // svar, som ikke skal kuttes).
+    limits::check_counts(&document)?;
     Ok(document)
 }
 

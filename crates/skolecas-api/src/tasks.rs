@@ -29,6 +29,9 @@ pub struct TaskDto {
     pub name: String,
     /// Oppgaven har ikke noe innhold; den kan slettes uten å spørre.
     pub empty: bool,
+    /// Deloppgavene som mangler tekstsvar (K9), i rekkefølgen de står; fanen får en prikk når
+    /// listen ikke er tom. Regnes også for parkerte oppgaver.
+    pub missing: Vec<String>,
 }
 
 /// Oppgavene i fanerekkefølge og hvilken som er valgt.
@@ -176,6 +179,9 @@ impl Session {
         }) && self.tools.document.tools.is_empty()
             && self.perspectives.is_empty()
             && self.frame.python.as_ref().is_none_or(|p| p.text.trim().is_empty())
+            // Elevens svar er innhold, også når merket det hørte til er borte (P4).
+            && self.frame.answers.is_empty()
+            && self.frame.figures.is_empty()
     }
 }
 
@@ -218,19 +224,22 @@ impl Host {
             .map(|slot| (slot.name.as_str(), slot.session.as_ref().unwrap_or(&self.session)))
     }
 
-    /// Er `id` en annen oppgave i dokumentet enn den valgte, også den slettede? Et kall
-    /// grensesnittet sendte fra den, ville ellers truffet den valgte (se `rpc::call`). En ukjent id
-    /// (fra et dokument som er byttet ut) er ikke parkert.
-    pub(crate) fn is_parked_task(&self, id: u64) -> bool {
-        let active = self.tasks.list[self.tasks.active].id;
-        let deleted = self.tasks.deleted.as_ref().map(|d| &d.slot);
-        id != active && self.tasks.list.iter().chain(deleted).any(|slot| slot.id == id)
+    /// Er `id` en annen oppgave enn den valgte: en parkert, den slettede eller en fra et dokument
+    /// som er byttet ut? Et kall grensesnittet sendte fra den, ville ellers truffet den valgte (se
+    /// `rpc::call`). Id-ene brukes aldri på nytt (`next_task_id`), så en ukjent id er aldri den valgte.
+    pub(crate) fn is_other_task(&self, id: u64) -> bool {
+        id != self.tasks.list[self.tasks.active].id
     }
 
     pub fn task_list(&self) -> TaskList {
         let tasks = self.tasks.list.iter().map(|slot| {
             let session = slot.session.as_ref().unwrap_or(&self.session);
-            TaskDto { id: slot.id, name: slot.name.clone(), empty: session.is_blank() }
+            TaskDto {
+                id: slot.id,
+                name: slot.name.clone(),
+                empty: session.is_blank(),
+                missing: session.missing_answers(),
+            }
         });
         TaskList {
             tasks: tasks.collect(),

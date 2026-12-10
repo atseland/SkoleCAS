@@ -195,9 +195,15 @@ impl Construction {
     /// Alle synlige, definerte objekter som tegnbare former, i tegnerekkefølge. Funksjoner og
     /// andre samplede objekter fås fra [`Construction::curves`].
     pub fn primitives(&self) -> Vec<GeoPrimitive> {
+        self.primitives_where(|_| true)
+    }
+
+    /// Som [`Construction::primitives`], men bare for objektene `wanted` tar med. Et listeledd
+    /// som ligger oppå et objekt som ikke er med, tegnes.
+    pub fn primitives_where(&self, wanted: impl Fn(ObjectId) -> bool) -> Vec<GeoPrimitive> {
         let (lists, others): (Vec<_>, Vec<_>) = self
             .objects()
-            .filter(|o| self.is_shown(o.id))
+            .filter(|o| self.is_shown(o.id) && wanted(o.id))
             .partition(|o| matches!(o.value, GeoValue::List(_)));
         let mut out: Vec<GeoPrimitive> = others.into_iter().flat_map(primitives_of).collect();
         // Et ledd som allerede tegnes av et eget objekt, tegnes ikke en gang til:

@@ -15,6 +15,8 @@ pub use skolecas_geo::Sliders;
 mod custom_tools;
 pub use custom_tools::{Candidate, InputInfo, Scope as ToolScope, ToolInfo, ToolShelves};
 mod animate;
+mod answers;
+pub use answers::{AnswerRow, AnswerSection, AnswerView, FigureDto, OrphanAnswer};
 mod appdata;
 mod backup;
 mod base64;

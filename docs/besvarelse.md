@@ -83,7 +83,8 @@ Bygger på en kartlegging av koden (lest, ikke kjørt). P1–P4 er godtatt av br
   deloppgave (b)» til eleven sletter den. Å miste elevens tekst på eksamen er den verste feilen her.
   Godtatt av brukeren som vern mot feilklikk: angre hjelper bare rett etterpå, mens et slettet
   merke ofte oppdages etter mer arbeid, og da tar angre det arbeidet med seg.
-- **P5 Lagring av elevens valg (A3).** ●/○ blir et felt på CAS-raden: tomt betyr automatisk (feil
+- **P5 Lagring av elevens valg (A3; orkestratorens forslag, ikke vedtatt av brukeren; bygget i
+  fase 3).** ●/○ blir et felt på CAS-raden: tomt betyr automatisk (feil
   er ute, resten inne), ellers elevens valg. Utsnittet per deloppgave lagres per oppgave (bokstav
   til utsnitt); tomt betyr tilpasset objektene.
 - **P6 <kbd>Alt</kbd>+<kbd>D</kbd> (K13)** matches på `event.code` (`KeyD`), siden ⌥D gir `∂` som
@@ -125,6 +126,32 @@ sjekket i den ekte appen.
   Rader per deloppgave, ●/○, svarfelt, «Mangler svar» og prikk på fanen. Figuren per deloppgave
   bruker avhengighetene i geometrimotoren (`lineage`, i dag `pub(crate)`) og `export_svg` med
   utsnitt; eleven kan flytte og zoome utsnittet.
+  Bygget 2026-12-10 på grenen `t3/besvarelsespanel-b9-fase3` (filformat 3.1: `answers`, `figures`
+  per oppgave og `included` per CAS-rad; se ARCHITECTURE.md «Besvarelsen»). Agentens valg, ikke
+  vedtatt av brukeren:
+  - Svaret er nøklet på bokstaven (P4 bokstavelig). Flyttes merket, følger svaret med; får merket
+    ny bokstav (b → c), blir b-svaret «Svar uten deloppgave (b)» og c står uten svar. Et svar med
+    bare mellomrom regnes som manglende. «Slett» på et svar uten merke kan angres fra beskjeden.
+  - Rader uten bokstav står først uten overskrift og uten svarfelt (oppdraget; skissen har
+    overskriften «Før første deloppgave»). De får figur som de andre.
+  - ●/○: et klikk som gir det regelen ville gitt, lagrer «ingen valg», så regelen gjelder igjen.
+    Valget står når raden skrives om, og når raden flyttes til 3D. Det angres på radens flate: et
+    valg på en 3D-rad angres i 3D, også når panelet står i 2D (orkestratorens valg etter review,
+    som angre per flate ellers i appen).
+  - Figuren tar bare med 2D-rader som er med (●), og objekter som vises i grafikken og kan tegnes
+    (ikke tall og glidere). 3D-rader får ingen figur: det finnes ingen SVG-vei for 3D.
+  - Det tilpassede utsnittet rammer inn punktene, endene og hjørnene til objektene, ellipser og
+    buer helt, med 15 % luft (minst 4 enheter). Et lagret utsnitt som ikke kan tegnes, gir det
+    tilpassede. Grafer og linjer har ingen ende, så en deloppgave med bare dem får utsnittet
+    fra grafikken, og en graf med nullpunkter kan få bunnpunktet utenfor; «Juster» retter det.
+  - «Juster» er en dialog med figuren forstørret: dra, rull, piltaster, −/+, «Tilpass», «Avbryt»
+    og «Ferdig». «Tilpass» lagrer «ingen valg».
+  - Om panelet er åpent, huskes i nettleseren (`choices.ts`), ikke i dokumentet.
+  - Prikken på fanen har teksten «Mangler svar: …» som beskrivelse, så fanens navn er uendret.
+  - Etter review: en fil med et svar under noe annet enn en bokstav a–z, eller et svar over
+    grensen, avvises ved åpning med melding (teksten kuttes eller kastes ikke). Et utsnitt under
+    en ugyldig nøkkel droppes. Svarfeltet tar ikke imot tekst mens et bytte av oppgave eller
+    dokument pågår. «Angre» etter «Slett» trekkes når noe nytt er skrevet for bokstaven.
 - **Fase 4: PDF (K6, K7, K11).** Forhåndsvisning, eksport, topptekst og CAS-loggen som valgfritt
   vedlegg. Eksporten ligger i skallet (`src-tauri`), ikke i `files.rs` (se fase 0).
 

@@ -305,10 +305,14 @@ fn a_call_sent_from_another_task_is_refused() {
     assert_eq!(refused(&mut host, "eval_input", stale), "task.notActive");
     assert_eq!(python(&mut host), "");
     assert_eq!(text(&host, "a"), None);
-    // Fra den valgte, uten `task`, og fra en ukjent (et dokument som er byttet ut), virker kallet.
+    // Fra den valgte og uten `task` virker kallet.
     rpc(&mut host, "python_set_code", json!({ "text": "print(2)", "task": second }));
     rpc(&mut host, "eval_input", json!({ "text": "b = 2" }));
-    rpc(&mut host, "eval_input", json!({ "text": "c = 3", "task": 0 }));
+    // En ukjent id er heller ikke den valgte.
+    assert_eq!(
+        refused(&mut host, "eval_input", json!({ "text": "c = 3", "task": 0 })),
+        "task.notActive"
+    );
     // Kommandoene som velger oppgave eller henter den valgte, sjekkes ikke.
     rpc(&mut host, "ui_snapshot", json!({ "task": first }));
     rpc(&mut host, "exam_status", json!({ "task": first }));
@@ -319,6 +323,23 @@ fn a_call_sent_from_another_task_is_refused() {
     let stale = json!({ "text": "print(9)", "task": second });
     assert_eq!(refused(&mut host, "python_set_code", stale), "task.notActive");
     assert_eq!(python(&mut host), "print(1)");
+}
+
+#[test]
+fn a_call_sent_from_a_replaced_document_is_refused() {
+    let mut host = Host::new(None);
+    let old = list(&mut host)["active"].as_u64().unwrap();
+    rpc(&mut host, "new_document", json!({ "task": old }));
+    // Et svar som var underveis fra forrige dokument, havner ikke i det nye.
+    let late = json!({ "letter": "a", "text": "gammelt", "task": old });
+    assert_eq!(refused(&mut host, "answer_set", late), "task.notActive");
+    let late = json!({ "text": "a = 1", "task": old });
+    assert_eq!(refused(&mut host, "eval_input", late), "task.notActive");
+    assert_eq!(text(&host, "a"), None);
+    // Det grensesnittet gjør rett etter byttet, virker med den gamle id-en.
+    let fresh = rpc(&mut host, "task_list", json!({ "task": old }))["active"].as_u64().unwrap();
+    rpc(&mut host, "ui_snapshot", json!({ "task": old }));
+    rpc(&mut host, "eval_input", json!({ "text": "b = 2", "task": fresh }));
 }
 
 #[test]

@@ -1,5 +1,6 @@
 // Toppfeltet: logo, filknapp med dokumentnavn, arbeidsområdene som faner, og angre, gjør om og Visning.
 import { createEffect, For, on, onCleanup, onMount } from "solid-js";
+import { answersOpen, setAnswersOpen } from "../choices";
 import { appSettings, fontSize } from "../prefs";
 import { arrowNav } from "../focus";
 import { t } from "../i18n";
@@ -127,6 +128,15 @@ export default function Header() {
             </svg>
           </button>
           <span class="skille" aria-hidden="true" />
+          <button
+            type="button"
+            class="answer-toggle-panel"
+            aria-pressed={answersOpen()}
+            title={t("answers.toggleHint")}
+            onClick={() => setAnswersOpen(!answersOpen())}
+          >
+            {t("answers.title")}
+          </button>
           <ViewMenu />
           <MenuButton />
         </div>

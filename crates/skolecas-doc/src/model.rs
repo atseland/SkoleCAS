@@ -46,9 +46,11 @@ pub struct FormatVersion {
 }
 
 impl FormatVersion {
-    /// 3.0: dokumentet har en liste med oppgaver, og hver har det et 2.0-dokument hadde
-    /// (docs/besvarelse.md, P2). 2.0: to flater, `plane` og `space` (docs/to-flater.md).
-    pub const CURRENT: FormatVersion = FormatVersion { major: 3, minor: 0 };
+    /// 3.1: svarene og figurutsnittene per deloppgave (`Task::answers`, `Task::figures`) og
+    /// ●/○ på CAS-radene (`CasRow::included`), docs/besvarelse.md P4 og P5. 3.0: dokumentet har
+    /// en liste med oppgaver, og hver har det et 2.0-dokument hadde (P2). 2.0: to flater, `plane`
+    /// og `space` (docs/to-flater.md).
+    pub const CURRENT: FormatVersion = FormatVersion { major: 3, minor: 1 };
 
     /// Er dette en nyere underversjon av gjeldende format? Den kan ha innhold appen ikke kjenner.
     pub fn minor_is_newer(self) -> bool {
@@ -130,6 +132,15 @@ pub struct Task {
     /// Python-programmet. Teksten ligger i arkivet (`python/<nr>/main.py`), ikke i JSON-en.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub python: Option<PythonProgram>,
+    /// Elevens tekstsvar per deloppgave: bokstaven (`"b"`) til teksten. Et svar slettes aldri av
+    /// seg selv; finnes ikke merket lenger, vises det som «Svar uten deloppgave» (P4).
+    #[serde(skip_serializing_if = "BTreeMap::is_empty", deserialize_with = "limits::answers")]
+    pub answers: BTreeMap<String, String>,
+    /// Utsnittet eleven har valgt for figuren per deloppgave (bokstaven, `""` for radene før
+    /// første merke). Mangler bokstaven, er utsnittet tilpasset objektene (P5). Et utsnitt som
+    /// ikke kan leses, droppes.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty", deserialize_with = "limits::figures")]
+    pub figures: BTreeMap<String, ViewportBounds>,
     #[serde(flatten)]
     pub unknown: UnknownFields,
 }
@@ -338,6 +349,10 @@ pub struct CasRow {
     /// Svaret står i den andre formen enn dokumentets svarform (`Settings::answer_form`).
     #[serde(skip_serializing_if = "std::ops::Not::not", deserialize_with = "lenient")]
     pub flipped: bool,
+    /// Elevens valg om raden er med i besvarelsen (●/○, K8). Mangler feltet, gjelder regelen:
+    /// rader med feil er ute, resten inne (P5).
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "lenient")]
+    pub included: Option<bool>,
     #[serde(flatten)]
     pub unknown: UnknownFields,
 }
@@ -437,6 +452,15 @@ pub struct ViewportBounds {
     pub xmax: f64,
     pub ymin: f64,
     pub ymax: f64,
+}
+
+impl ViewportBounds {
+    /// Er utsnittet et ekte område: endelige grenser, og høyre over venstre og topp over bunn?
+    pub fn is_area(&self) -> bool {
+        [self.xmin, self.xmax, self.ymin, self.ymax].iter().all(|v| v.is_finite())
+            && self.xmax > self.xmin
+            && self.ymax > self.ymin
+    }
 }
 
 impl Default for ViewportBounds {

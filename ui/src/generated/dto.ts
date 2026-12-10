@@ -598,6 +598,11 @@ export interface Task {
   name: string;
   /** Oppgaven har ikke noe innhold; den kan slettes uten å spørre. */
   empty: boolean;
+  /**
+   * Deloppgavene som mangler tekstsvar (K9), i rekkefølgen de står; fanen får en prikk når
+   * listen ikke er tom. Regnes også for parkerte oppgaver.
+   */
+  missing: string[];
 }
 
 /** Oppgavene i fanerekkefølge og hvilken som er valgt. */
@@ -627,6 +632,54 @@ export interface Subtasks {
   groups: Subtask[];
   /** Merket Alt+D setter inn (`"d"`), eller `None` når z er brukt. */
   next: string | null;
+}
+
+/** En rad i besvarelsen. */
+export interface AnswerRow {
+  surface: SurfaceKind;
+  /** Raden er med (●) eller ute (○): elevens valg, ellers regelen. */
+  included: boolean;
+  /** Raden slik CAS-loggen viser den. */
+  row: CasRow;
+}
+
+/** En deloppgave i besvarelsen. */
+export interface AnswerSection {
+  /** `None` for radene før første merke; de står først, uten overskrift og uten svarfelt. */
+  letter: string | null;
+  /** 2D-radene først, så 3D-radene. */
+  rows: AnswerRow[];
+  /** Elevens tekstsvar; tomt når det ikke er skrevet. `None` for radene uten bokstav. */
+  answer: string | null;
+  /** Deloppgaven har bokstav og mangler tekstsvar (K9). */
+  missing: boolean;
+  /** Radene som er med, lager noe som kan tegnes i 2D, så deloppgaven har en figur. */
+  figure: boolean;
+}
+
+/** Et svar til en bokstav som ikke har noe merke lenger: «Svar uten deloppgave (b)» (P4). */
+export interface OrphanAnswer {
+  letter: string;
+  text: string;
+}
+
+/** Besvarelsen til den valgte oppgaven. */
+export interface AnswerView {
+  sections: AnswerSection[];
+  /** Svar uten merke, etter bokstav. */
+  orphans: OrphanAnswer[];
+  /** Bokstavene som mangler tekstsvar, i rekkefølgen deloppgavene står. */
+  missing: string[];
+}
+
+/** Figuren til en deloppgave. */
+export interface Figure {
+  /** Bildet; `None` når deloppgaven ikke har noe å tegne. */
+  svg: string | null;
+  /** Utsnittet som er tegnet, tilpasset bildets sideforhold. */
+  bounds: Bounds;
+  /** Eleven har valgt utsnittet; ellers er det tilpasset objektene. */
+  adjusted: boolean;
 }
 
 export interface Snapshot {
