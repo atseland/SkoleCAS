@@ -133,6 +133,8 @@ export const api = {
   casRows: () => call<CasRow[]>("cas_rows"),
   casEval: (row: number, text: string, mode: CasMode) =>
     call<CasResult>("cas_eval", { row, text, mode }),
+  /** Legg neste ledige deloppgavemerke til nederst; motoren velger bokstaven og raden. */
+  casAddSubtask: () => call<CasResult>("cas_add_subtask"),
   /** Slett raden med det som bygger på objektet den viser; rapporten sier hva som gikk med. */
   casDelete: (row: number) => call<DeleteReport | null>("cas_delete", { row }),
   casSubstitution: (row: number, text: string, variable: string, value: string) =>

@@ -89,6 +89,35 @@ describe("Deloppgavemerker i CAS", () => {
     await rowsAre(["x + 1", "a)", "b)", "c)", "d)", "e)"], "merket fra rad 1");
   });
 
+  it("feilen på utkastet i feltet nederst flytter ned med utkastet (review F4)", async () => {
+    await t.casType("x + 1");
+    const row = await t.casType("x +", { rejected: true });
+    assert.equal(row, 2);
+    await composer().press("Alt+KeyD");
+    await rowsAre(["x + 1", "a)"], "merket");
+    await t.until(async () => (await t.casError(3).count()) === 1, "feilen under feltet nederst");
+    assert.equal(await t.casError(2).count(), 0, "ikke på overskriften");
+    assert.equal(await composer().inputValue(), "x +");
+  });
+
+  it("utkastet i en tom logg står under merket etter angre og gjør om (review F6)", async () => {
+    await t.casOpen();
+    await composer().fill("2 + 2");
+    await chip().click();
+    await rowsAre(["a)"], "merket");
+    assert.equal(await composer().inputValue(), "2 + 2");
+    await t.page.evaluate(() => document.activeElement?.blur?.());
+    await t.page.keyboard.press("Control+z");
+    await rowsAre([], "angret");
+    await t.until(async () => (await composer().inputValue()) === "2 + 2", "utkastet tilbake på rad 1");
+    await t.page.keyboard.press("Control+y");
+    await rowsAre(["a)"], "gjort om");
+    await t.until(async () => (await composer().inputValue()) === "2 + 2", "utkastet under merket");
+    assert.equal(await t.casField(1).inputValue(), "a)", "merket står");
+    await composer().press("Enter");
+    await rowsAre(["a)", "2 + 2"], "raden under merket");
+  });
+
   it("merkene følger angring, oppgavebytte og 3D", async () => {
     await t.casTypeAll("a)", "1 + 2");
     await chipSays("b");

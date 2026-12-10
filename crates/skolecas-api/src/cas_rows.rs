@@ -38,9 +38,27 @@ pub(crate) struct Row {
 }
 
 impl Row {
-    /// Objektet raden viser, hvis det finnes.
+    /// Objektet raden viser, hvis det finnes. Et deloppgavemerke viser ingenting, selv når det
+    /// holder på et skjult objekt fra definisjonen det ble skrevet over ([`Row::parked`]).
     pub(crate) fn object<'c>(&self, c: &'c Construction) -> Option<&'c skolecas_geo::GeoObject> {
-        self.graphics.and_then(|id| c.get(id))
+        self.shown_id().and_then(|id| c.get(id))
+    }
+
+    /// Id-en til objektet raden viser; `None` for et deloppgavemerke.
+    pub(crate) fn shown_id(&self) -> Option<ObjectId> {
+        self.graphics.filter(|_| !self.is_marker())
+    }
+
+    /// Er raden et deloppgavemerke (`b)`)?
+    pub(crate) fn is_marker(&self) -> bool {
+        crate::subtasks::marker(&self.input).is_some()
+    }
+
+    /// Objektet et merke holder skjult: definisjonen raden var før den ble et merke, som andre
+    /// objekter bygger på. Skrives raden tilbake til samme navn, tar den objektet igjen (review
+    /// F2); ellers ville det skjulte objektet holdt navnet.
+    pub(crate) fn parked(&self) -> Option<ObjectId> {
+        self.graphics.filter(|_| self.is_marker())
     }
 
     /// Navnet på objektet raden viser, hvis det finnes.
@@ -1554,7 +1572,8 @@ fn others_build_on(rows: &[Row], row: usize, c: &Construction, names: &BTreeSet<
     for (index, other) in rows.iter().enumerate() {
         let n = index + 1;
         let parsed = parse_row(other, n, c, &locals).ok();
-        if n != row {
+        // Overskriften `A)` bruker ikke punktet A.
+        if n != row && !other.is_marker() {
             let (source, refs) = placeholders(&other.input);
             if refs.contains(&row) {
                 return true;
@@ -1887,7 +1906,11 @@ fn inline(expr: &Expr, sources: &[Source]) -> Expr {
 /// selv vises i grafikken, beholdes. Raden ser bare radene over seg (R-b, brukerens valg
 /// 2026-12-09, Q10), akkurat som svaret ([`compute`]), og en rad som definerer et navn på nytt
 /// (R-a), har ingen kilde.
-fn graphics_source(rows: &[Row], row: usize, c: &Construction) -> Result<Expr, GeoError> {
+pub(crate) fn graphics_source(
+    rows: &[Row],
+    row: usize,
+    c: &Construction,
+) -> Result<Expr, GeoError> {
     let mut locals = Locals::start(rows, c);
     let mut sources: Vec<Source> = Vec::new();
     let mut built: Vec<Option<Expr>> = Vec::new();
@@ -2226,18 +2249,20 @@ fn sync_where(c: &mut Construction, rows: &mut [Row], from: usize, only: impl Fn
             rows[row - 1].graphics = None;
             continue;
         }
+        // Et deloppgavemerke viser ingenting; objektet det holder skjult, ble tatt bort da raden
+        // ble skrevet om (`write_row`), mens den gamle teksten fortsatt fantes.
+        if rows[row - 1].is_marker() {
+            continue;
+        }
         // En rad som nå definerer et navn som er definert over (en rad over er skrevet om til
         // det, R-a), gir feil og eier ikke lenger objektet.
         let locals = locals_before(rows, row, c);
         // Det samme gjelder en nektet rad (`a = 3` med a definert over, Q13): den tegnes ikke.
-        // Og en rad som er skrevet om til et deloppgavemerke (`b)`): den viser ingenting.
-        let marker = crate::subtasks::marker(&rows[row - 1].input).is_some();
-        let redefines = marker
-            || parse_row(&rows[row - 1], row, c, &locals).is_ok_and(|(expr, _)| {
-                let saved = &rows[row - 1];
-                locals.redefinition(saved, &expr).is_some()
-                    || name_taken(saved, &expr, &statement_of(saved, &expr, &locals)).is_some()
-            });
+        let redefines = parse_row(&rows[row - 1], row, c, &locals).is_ok_and(|(expr, _)| {
+            let saved = &rows[row - 1];
+            locals.redefinition(saved, &expr).is_some()
+                || name_taken(saved, &expr, &statement_of(saved, &expr, &locals)).is_some()
+        });
         if redefines {
             let _ = withdraw(c, rows, id);
             rows[row - 1].graphics = None;
@@ -2872,8 +2897,8 @@ pub(crate) fn removal(c: &Construction, rows: &[Row], row: usize) -> Removal {
     // bygger på det som slettes (M4). Det kan igjen få flere rader til å gå, så det gjentas.
     loop {
         let doomed_objects: Vec<ObjectId> = (1..=rows.len())
-            .filter(|&r| r == row || rows[r - 1].graphics.is_some_and(|g| gone.contains(&g)))
-            .filter_map(|r| rows[r - 1].graphics)
+            .filter(|&r| r == row || rows[r - 1].shown_id().is_some_and(|g| gone.contains(&g)))
+            .filter_map(|r| rows[r - 1].shown_id())
             .collect();
         let more: Vec<ObjectId> = doomed_objects
             .iter()
@@ -2887,7 +2912,7 @@ pub(crate) fn removal(c: &Construction, rows: &[Row], row: usize) -> Removal {
         gone = c.deletion_set(&group);
     }
     let doomed: Vec<usize> = (1..=rows.len())
-        .filter(|&r| r == row || rows[r - 1].graphics.is_some_and(|g| gone.contains(&g)))
+        .filter(|&r| r == row || rows[r - 1].shown_id().is_some_and(|g| gone.contains(&g)))
         .collect();
     // Meldingen nevner objektene som gikk fordi de bygde på det som ble slettet, ikke det raden
     // selv eier (sider, hjørner, nye punkter). Objektet til en rad som går med, nevnes.
@@ -2896,7 +2921,7 @@ pub(crate) fn removal(c: &Construction, rows: &[Row], row: usize) -> Removal {
         .chain(
             doomed
                 .iter()
-                .filter_map(|&r| rows[r - 1].graphics)
+                .filter_map(|&r| rows[r - 1].shown_id())
                 .filter(|g| *g != id)
                 .flat_map(|g| owned_with(c, rows, g).into_iter().skip(1)),
         )
@@ -2909,7 +2934,8 @@ pub(crate) fn removal(c: &Construction, rows: &[Row], row: usize) -> Removal {
         .map(|o| o.name.clone())
         .collect();
     let mut points: Vec<ObjectId> = Vec::new();
-    for p in doomed.iter().filter_map(|&r| rows[r - 1].graphics).flat_map(|g| free_points_of(c, g))
+    for p in
+        doomed.iter().filter_map(|&r| rows[r - 1].shown_id()).flat_map(|g| free_points_of(c, g))
     {
         if !points.contains(&p) {
             points.push(p);
@@ -3052,7 +3078,7 @@ pub(crate) fn shown_definitions(
     rows: &[Row],
 ) -> BTreeMap<ObjectId, (Expr, String)> {
     rows.iter()
-        .filter_map(|r| Some((r.graphics?, r.input.clone())))
+        .filter_map(|r| Some((r.shown_id()?, r.input.clone())))
         .filter_map(|(id, input)| Some((id, (c.definition_expr(id).ok()?, input))))
         .collect()
 }

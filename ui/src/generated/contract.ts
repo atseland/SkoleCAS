@@ -19,6 +19,7 @@ export type Command =
   | "calc_history"
   | "calc_restore"
   | "calc_run"
+  | "cas_add_subtask"
   | "cas_check"
   | "cas_delete"
   | "cas_eval"

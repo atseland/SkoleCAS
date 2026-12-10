@@ -99,6 +99,17 @@ impl Session {
         result.unwrap_or_else(|| input_failure(msg!("notFound"), text))
     }
 
+    /// Legg neste ledige deloppgavemerke (`d)`) til nederst på den valgte flaten, i ett angresteg.
+    /// Motoren velger bokstaven og raden, så grensesnittet aldri sender et radnummer som kan peke
+    /// på en rad som er kommet tilbake med gjør om (review F1).
+    pub fn cas_add_subtask(&mut self) -> CasResult {
+        let Some(letter) = self.subtasks().next else {
+            return input_failure(msg!("cas.subtasksUsedUp"), "");
+        };
+        let row = document::rows(&self.surface.construction).len() + 1;
+        self.cas_eval(row, &format!("{letter})"), CasMode::Exact)
+    }
+
     fn write_row(&mut self, row: usize, text: &str, mode: CasMode) -> CasResult {
         let mut rows = document::rows(&self.surface.construction);
         let row = row.clamp(1, rows.len() + 1);
@@ -125,13 +136,44 @@ impl Session {
             return *result;
         }
         let before = rows.get(row - 1).cloned();
+        let old_rows = rows.clone();
+        let to_marker = saved.is_marker();
         match rows.get_mut(row - 1) {
             Some(existing) => *existing = saved,
             None => rows.push(saved),
         }
         let stored = self.change_rows(rows, |c, rows| {
+            if let Some(id) = rows[row - 1].graphics {
+                if to_marker {
+                    // Objektet går med raden, men følgesvennene (de andre løsningene, sidene)
+                    // finnes ut fra den gamle teksten (review F3). Bygger andre på det, står det
+                    // skjult, og merket holder på det (`Row::parked`, review F2).
+                    if before.as_ref().is_some_and(|b| !b.is_marker()) {
+                        cas_rows::withdraw(c, &old_rows, id)?;
+                    }
+                    rows[row - 1].graphics = c.get(id).map(|_| id);
+                } else if before.as_ref().is_some_and(Row::is_marker) {
+                    // Et merke skrevet tilbake til samme navn tar det skjulte objektet igjen;
+                    // ellers slippes det, og raden lages som ny.
+                    let same_name = cas_rows::graphics_source(rows, row, c).is_ok_and(|e| {
+                        matches!(&e, Expr::Assign { name, .. }
+                            if c.get(id).is_some_and(|o| o.name == *name))
+                    });
+                    if !same_name {
+                        rows[row - 1].graphics = None;
+                    }
+                }
+            }
             // Radene under ser bare det raden gir (R-b), så de regnes ut på nytt (R-c).
             cas_rows::sync(c, rows, row);
+            // Objektet merket holdt skjult, vises igjen med følgesvennene.
+            if let Some(id) = before.as_ref().and_then(Row::parked)
+                && rows[row - 1].shown_id() == Some(id)
+            {
+                for o in std::iter::once(id).chain(cas_rows::companions(c, rows, id)) {
+                    c.set_visible(o, true)?;
+                }
+            }
             // Det som kan tegnes, vises med en gang, som del av samme angresteg.
             cas_rows::show_on_enter(c, rows, row, before.as_ref());
             Ok(())

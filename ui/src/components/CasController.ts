@@ -8,7 +8,7 @@ import { setApp } from "../layout";
 import { onSurface } from "../transport";
 import { errorText, t, type Key } from "../i18n";
 import { insert } from "../keyboard";
-import { casRows, change, documentState, fail, subtasks, taskList } from "../state";
+import { casRows, change, documentState, fail, taskList } from "../state";
 import { inform } from "../toast";
 import { informStep } from "../flow";
 import { announce, speak } from "../a11y";
@@ -83,12 +83,12 @@ let moving = false;
 
 /**
  * Finn ut hvor rader er satt inn eller tatt bort mellom to utlistinger (gliderne som settes inn
- * over raden som spurte, verktøy som lager rader nederst, og angre av dem). `undefined` når antallet
- * er det samme, eller når radene ikke lar seg legge oppå hverandre.
+ * over raden som spurte, verktøy som lager rader nederst, og angre av dem), også i en tom logg.
+ * `undefined` når antallet er det samme, eller når radene ikke lar seg legge oppå hverandre.
  */
 export function rowShift(before: CasRow[], after: CasRow[]): RowShift | undefined {
   const delta = after.length - before.length;
-  if (delta === 0 || before.length === 0) return undefined;
+  if (delta === 0) return undefined;
   const [short, long] = delta > 0 ? [before, after] : [after, before];
   const size = Math.abs(delta);
   // Fra nederst: en ny rad nederst er den vanlige.
@@ -106,15 +106,18 @@ export function movedRow(row: number, { at, delta }: RowShift): number | undefin
 }
 
 const shiftListeners = new Set<(shift: RowShift) => void>();
-let listed: CasRow[] = [];
-// Radene på en annen flate er ikke «før» og «etter» for hverandre, så forskjellen regnes ikke ut over byttet.
-onNewDocument(() => (listed = []));
-onSurfaceChange(() => (listed = []));
+/** Radene sist, og oppgaven de hørte til; `undefined` før første utlisting og etter et bytte. */
+let listed: { rows: CasRow[]; task: number } | undefined;
+// Radene i et annet dokument, på en annen flate eller i en annen oppgave er ikke «før» og «etter»
+// for hverandre, så forskjellen regnes ikke ut over byttet.
+onNewDocument(() => (listed = undefined));
+onSurfaceChange(() => (listed = undefined));
 createRoot(() =>
   createEffect(
     on(casRows, (rows) => {
-      const shift = rowShift(listed, rows);
-      listed = rows;
+      const task = untrack(() => taskList().active);
+      const shift = listed?.task === task ? rowShift(listed.rows, rows) : undefined;
+      listed = { rows, task };
       if (!shift || evaluating > 0) return;
       // Utkastene følger raden de hører til.
       updateDrafts(taskList().active, documentState().surface, (all) => {
@@ -293,20 +296,29 @@ export function createCasController(): CasCtx {
    * flyttes ett hakk ned, så det ikke havner på den nye raden.
    */
   /**
-   * Alt+D og «Ny deloppgave»: legg neste ledige merke (`d)`) til nederst (P3). Bokstaven leses når
-   * det er kallets tur i køen, så to raske trykk gir to bokstaver. Står det et utkast i feltet
-   * nederst, flyttes det ned under merket (`evaluate`), og markøren går til feltet nederst.
+   * Alt+D og «Ny deloppgave»: motoren legger neste ledige merke (`d)`) til nederst (P3) og sier
+   * hvilken rad det ble; grensesnittet sender ikke noe radnummer (review F1). Kallet venter på sin
+   * tur i køen, så to raske trykk gir to bokstaver. Det som hørte til feltet nederst (utkastet,
+   * feilen på det og det som venter i køen, som Enter rett etter Alt+D), flyttes ned under merket.
    */
   function newSubtask() {
     const born = documentEpoch();
     void evaluations(async () => {
-      const letter = subtasks().next;
-      if (born !== documentEpoch() || !letter || !onScreen()) return;
-      const row = count() + 1;
-      const status = await evaluate(row, `${letter})`, "exact", true, true);
-      // Det som ventet i køen på feltet nederst (Enter rett etter Alt+D), hører nå til raden under
-      // merket. Flyttingen fra `rowShift` venter mens en utregning pågår, så den gjøres her.
-      if (status === "ok") for (const op of waiting) if (op.row >= row) op.row++;
+      if (born !== documentEpoch() || !onScreen()) return;
+      const inComposer = current() === count() + 1;
+      evaluating++;
+      const result = await change(onHome(() => api.casAddSubtask())).finally(() => evaluating--);
+      if (!result || born !== documentEpoch() || !onScreen()) return;
+      if (result.status === "error") return inform(() => errorText(result), "error");
+      // Lytteren på radene venter mens en utregning pågår, så flyttingen gjøres her (review F4).
+      const shift: RowShift = { at: result.row.row - 1, delta: 1 };
+      setDrafts((all) => {
+        const next: Drafts = {};
+        for (const [key, text] of Object.entries(all)) next[movedRow(Number(key), shift)!] = text;
+        return next;
+      });
+      listener(shift);
+      if (inComposer) focusRow(count() + 1);
     }).catch(fail);
   }
 

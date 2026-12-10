@@ -88,6 +88,88 @@ fn a_row_with_an_object_turned_into_a_marker_lets_the_object_go_and_undo_brings_
     assert_eq!(s.cas_rows()[0].subtask.as_deref(), Some("a"));
 }
 
+/// Review F1: motoren velger bokstaven og legger merket nederst, også rett etter gjør om, når
+/// grensesnittet ennå ikke har fått de gjenopprettede radene.
+#[test]
+fn adding_a_subtask_appends_the_next_letter_after_redo() {
+    let mut s = Session::new();
+    put(&mut s, "x + 1");
+    let added = |s: &mut Session| match s.cas_add_subtask() {
+        CasResult::Ok { row } => (row.row, row.input),
+        CasResult::Error { error, .. } => panic!("{error:?}"),
+    };
+    assert_eq!(added(&mut s), (2, "a)".to_owned()));
+    assert!(s.undo());
+    assert!(s.redo());
+    assert_eq!(added(&mut s), (3, "b)".to_owned()));
+    assert_eq!(inputs(&s), ["x + 1", "a)", "b)"]);
+    // Gjennom rpc, uten radnummer.
+    let mut host = Host::new(None);
+    let reply = call(&mut host, "cas_add_subtask", json!({})).unwrap();
+    assert_eq!(reply["row"]["input"], "a)", "{reply}");
+    for _ in 1..26 {
+        call(&mut host, "cas_add_subtask", json!({})).unwrap();
+    }
+    assert!(matches!(host.session.cas_add_subtask(), CasResult::Error { .. }), "z) er siste");
+}
+
+fn object(s: &Session, name: &str) -> Vec<skolecas_api::ObjectDto> {
+    s.objects().into_iter().filter(|o| o.name.as_deref() == Some(name)).collect()
+}
+
+/// Review F2: en definisjon andre bygger på, skrevet om til et merke og tilbake, tar objektet
+/// sitt igjen i stedet for å bli nektet fordi det skjulte objektet har navnet.
+#[test]
+fn a_definition_others_build_on_comes_back_after_being_a_marker() {
+    let mut s = Session::new();
+    put(&mut s, "A := (1, 2)");
+    put(&mut s, "B := A + (1, 0)");
+    let CasResult::Ok { row } = s.cas_eval(1, "a)", CasMode::Exact) else { panic!("merket") };
+    assert_eq!(row.subtask.as_deref(), Some("a"));
+    let a = object(&s, "A");
+    assert!(a.len() == 1 && !a[0].visible, "A står skjult fordi B bygger på det: {a:?}");
+    let CasResult::Ok { row } = s.cas_eval(1, "A := (3, 4)", CasMode::Exact) else {
+        panic!("tilbake til definisjonen")
+    };
+    assert!(row.error.is_none() && row.shown, "{row:?}");
+    let a = object(&s, "A");
+    assert_eq!(a.len(), 1, "ett A: {:?}", s.objects());
+    assert!(a[0].visible && a[0].text.contains("(3, 4)"), "{a:?}");
+    let b = &object(&s, "B")[0];
+    assert_eq!(b.decimal_value.as_ref().map(|v| v.text.as_str()), Some("(4, 4)"), "B følger A");
+    assert!(s.undo());
+    assert_eq!(s.cas_rows()[0].subtask.as_deref(), Some("a"));
+    assert!(!object(&s, "A")[0].visible);
+    // Overskriften slettes uten det A bærer.
+    assert!(s.cas_delete(1));
+    assert_eq!(object(&s, "B").len(), 1, "{:?}", s.objects());
+}
+
+/// Review F3: en rad med én løsning (`Skjæring(c, l, 1)`) som blir et merke, tar ikke med seg
+/// den andre løsningen, som en annen rad eier.
+#[test]
+fn a_marker_takes_only_its_own_intersection_point() {
+    let mut s = Session::new();
+    put(&mut s, "c := Sirkel((0, 0), 2)");
+    put(&mut s, "l := Linje((-3, 0), (3, 0))");
+    put(&mut s, "Skjæring(c, l)");
+    let before = s.objects().len();
+    put(&mut s, "G := Skjæring(c, l, 1)");
+    assert_eq!(s.objects().len(), before + 1);
+    let CasResult::Ok { .. } = s.cas_eval(4, "a)", CasMode::Exact) else { panic!("merket") };
+    assert_eq!(s.objects().len(), before, "bare G går: {:?}", s.objects());
+}
+
+/// Review F5: overskriften `A)` bygger ikke på punktet A, så «Flytt til 3D» står.
+#[test]
+fn a_marker_does_not_count_as_using_a_name() {
+    let mut s = Session::new();
+    put(&mut s, "A = (1, 2, 3)");
+    assert!(s.cas_rows()[0].offer.is_some());
+    put(&mut s, "A)");
+    assert_eq!(s.cas_rows()[0].offer, Some(skolecas_api::RowOfferDto::MoveToSpace));
+}
+
 fn inputs(s: &Session) -> Vec<String> {
     s.cas_rows().into_iter().map(|r| r.input).collect()
 }

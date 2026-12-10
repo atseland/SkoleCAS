@@ -524,6 +524,7 @@
   "error.cas.newPoints": "Nye punkter: {names}",
   "error.cas.alreadyDefined": "{name} er alt definert i rad {row}.",
   "error.cas.subtaskAgain": "{letter}) står allerede i rad {row}. Radene under hører også til {letter}).",
+  "error.cas.subtasksUsedUp": "Alle bokstavene fra a) til z) er brukt.",
   "error.cas.definedAbove": "{name} er definert i rad {row}.",
   "error.cas.nameTaken": "{name} er definert i rad {row}. I CAS kan et navn bare defineres ett sted, så bruk et annet navn.",
   "error.cas.equalsIsNotACheck": "= definerer et navn eller løser en likning, og gir ikke sann eller usann. Vil du sjekke om det stemmer, bruk ==.",
