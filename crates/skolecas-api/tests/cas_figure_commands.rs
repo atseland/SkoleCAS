@@ -2,7 +2,7 @@
 //! men raden står uten feil som figurrad, også når den er skjult. Handlinger (`Farge`, `Skjul`)
 //! gjøres uten at raden eier objektet de virker på. En funksjon definert med `Hvis` står (Å6).
 
-use skolecas_api::{CasMode, CasResult, CasRowDto, Session};
+use skolecas_api::{CasMode, CasResult, CasRowDto, Session, SurfaceKind};
 
 fn eval(s: &mut Session, row: usize, text: &str) -> CasRowDto {
     match s.cas_eval(row, text, CasMode::Exact) {
@@ -39,17 +39,32 @@ fn construction_commands_stand_as_figure_rows_shown_and_hidden() {
         "Mangekant(A, B, C)",
         "Normal(Linje(A, B), C)",
         "Vektor((1, 2))",
+    ] {
+        let mut s = setup();
+        shown_and_hidden(&mut s, 6, text);
+    }
+}
+
+/// Det samme for 3D-kommandoene, på 3D-flaten (2D-flaten nekter dem).
+#[test]
+fn space_commands_stand_as_figure_rows_shown_and_hidden() {
+    for text in [
         "Kule((0, 0, 0), 2)",
         "Plan((1, 0, 0), (0, 1, 0), (0, 0, 1))",
         "Skjæring(Plan((1, 0, 0), (0, 1, 0), (0, 0, 1)), Linje((0, 0, 0), (1, 1, 1)))",
     ] {
-        let mut s = setup();
-        let row = eval(&mut s, 6, text);
-        assert!(row.shown && row.error.is_none(), "{text}: {row:?}");
-        assert!(matches!(s.cas_show(6, false), CasResult::Ok { .. }));
-        let hidden = &s.cas_rows()[5];
-        assert!(!hidden.shown && hidden.error.is_none(), "{text} skjult: {hidden:?}");
+        let mut s = Session::new();
+        s.set_surface(SurfaceKind::Space);
+        shown_and_hidden(&mut s, 1, text);
     }
+}
+
+fn shown_and_hidden(s: &mut Session, row: usize, text: &str) {
+    let shown = eval(s, row, text);
+    assert!(shown.shown && shown.error.is_none(), "{text}: {shown:?}");
+    assert!(matches!(s.cas_show(row, false), CasResult::Ok { .. }));
+    let hidden = &s.cas_rows()[row - 1];
+    assert!(!hidden.shown && hidden.error.is_none(), "{text} skjult: {hidden:?}");
 }
 
 #[test]

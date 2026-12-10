@@ -4,7 +4,9 @@
 //! Utforsk er fasiten så lenge den finnes; tilfellene som bevisst er ulike, står i `DIFFERENT`.
 
 use serde_json::{Value, json};
-use skolecas_api::{CasMode, CasResult, CasStatus, Host, InputResult, Session, Viewport, rpc};
+use skolecas_api::{
+    CasMode, CasResult, CasStatus, Host, InputResult, Session, SurfaceKind, Viewport, rpc,
+};
 use skolecas_geo::Sliders;
 
 const VP: Viewport =
@@ -205,9 +207,26 @@ fn snap(host: &mut Host, before: &[u64], ok: bool, error: String) -> Snap {
     Snap { ok, error, d2: d2.len(), d3, old, follows }
 }
 
+/// En ferdig økt på flaten inndataen hører til: 3D-flaten når 2D-flaten avviser raden eller
+/// forarbeidet som et romuttrykk, ellers 2D-flaten.
+fn host_for(text: &str, setup: &[&str]) -> Host {
+    let mut probe = Session::new();
+    let in_space = setup.iter().copied().chain([text]).any(|t| {
+        matches!(
+            probe.eval_input_with(t, Sliders::Create),
+            InputResult::Error { error, .. } if error.code.starts_with("plane.space")
+        )
+    });
+    let mut host = Host::new(None);
+    if in_space {
+        host.session.set_surface(SurfaceKind::Space);
+    }
+    host
+}
+
 /// Utforsk; avvises inndataen for navn som ikke er definert, trykkes «Lag glider».
 fn explore(text: &str, setup: &[&str]) -> (Snap, bool) {
-    let mut host = Host::new(None);
+    let mut host = host_for(text, setup);
     let s = &mut host.session;
     for t in setup {
         assert!(matches!(s.eval_input(t), InputResult::Ok { .. }), "forarbeid {t}");
@@ -231,7 +250,7 @@ fn explore(text: &str, setup: &[&str]) -> (Snap, bool) {
 /// CAS: Enter. Trengte Utforsk glidere, trykkes øyet med «Lag glider» etterpå, siden glidere
 /// ved Enter (Å4) venter på et valg.
 fn cas(text: &str, setup: &[&str], sliders: bool) -> Snap {
-    let mut host = Host::new(None);
+    let mut host = host_for(text, setup);
     for (i, t) in setup.iter().enumerate() {
         let s = &mut host.session;
         assert!(

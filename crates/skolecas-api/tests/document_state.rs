@@ -293,6 +293,7 @@ fn nudging_starts_from_where_the_point_is_now() {
         assert_eq!(run(&mut host, "nudge_point", step.clone()), json!(true));
     }
     assert_eq!(host.session.object(a).unwrap().text, "A = (1.3, 1)");
+    run(&mut host, "set_surface", json!({ "surface": "space" }));
     let p = input(&mut host, "P = (0, 0, 1)");
     let up = json!({ "id": p, "delta": [0.0, 0.0, 0.5], "unitsPerPx": 0.01 });
     run(&mut host, "nudge_point", up.clone());

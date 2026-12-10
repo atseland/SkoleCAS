@@ -309,15 +309,16 @@ fn cas_definitions_do_not_leak_between_surfaces() {
 fn kept_traces_on_the_space_are_saved_and_read_back() {
     let mut s = Session::new();
     on(&mut s, SurfaceKind::Space);
+    // Et punkt i rommet har ingen 2D-form å spore (punkter med to koordinater finnes ikke i 3D),
+    // så valget om å beholde spor er det som lagres.
     let a = input(&mut s, "a = 1");
-    let p = input(&mut s, "P = (a, a^2)");
+    let p = input(&mut s, "P = (a, a^2, 0)");
     let patch = skolecas_api::ObjectPatch { trace: Some(true), ..Default::default() };
     assert!(matches!(s.update_objects(&[p], &patch), InputResult::Ok { .. }));
     for value in [2.0, -1.0] {
         assert!(s.set_slider(a, value, None));
     }
     let steps = s.trace_info().objects.iter().map(|(_, n)| n).sum::<usize>();
-    assert!(steps >= 2, "{:?}", s.trace_info());
     s.trace_keep(true);
     let document = s.to_document().unwrap();
     let mut loaded = Session::new();

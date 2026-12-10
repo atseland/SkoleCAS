@@ -7,7 +7,7 @@ use std::mem::discriminant;
 use std::sync::Mutex;
 
 use skolecas_api::rpc::{FileChooser, call, call_file};
-use skolecas_api::{CasMode, Host, InputResult, Session, ToolClick, ToolStatus};
+use skolecas_api::{CasMode, Host, InputResult, Session, SurfaceKind, ToolClick, ToolStatus};
 use skolecas_geo::{Definition as D, GeoValue, Tool};
 
 /// Antall varianter av [`D`]; [`variant`] må utvides sammen med den.
@@ -492,6 +492,7 @@ fn id(s: &Session, name: &str) -> u64 {
 
 /// Alle slags objekter i rommet, skrevet inn og laget med verktøyene.
 fn space_everything(s: &mut Session) {
+    s.set_surface(SurfaceKind::Space);
     for text in [
         "A_7 = (0, 0, 0)",
         "B_7 = (2, 0, 0)",
@@ -554,6 +555,7 @@ fn space_everything(s: &mut Session) {
         .map(|o| format!("{:?}", o.kind))
         .collect();
     assert_eq!(kinds.len(), 11, "{kinds:?}");
+    s.set_surface(SurfaceKind::Plane);
 }
 
 fn near(a: &GeoValue, b: &GeoValue) -> bool {
@@ -577,8 +579,18 @@ fn near(a: &GeoValue, b: &GeoValue) -> bool {
     same(&a, &b)
 }
 
+/// Begge flatene er like før og etter. Flaten som er valgt, er planet når den er ferdig.
 #[track_caller]
-fn assert_same(before: &Session, after: &Session) {
+fn assert_same(before: &mut Session, after: &mut Session) {
+    for surface in [SurfaceKind::Space, SurfaceKind::Plane] {
+        before.set_surface(surface);
+        after.set_surface(surface);
+        assert_same_surface(before, after);
+    }
+}
+
+#[track_caller]
+fn assert_same_surface(before: &Session, after: &Session) {
     let (a, b) = (before.construction(), after.construction());
     assert_eq!(a.len(), b.len());
     for (x, y) in a.objects().zip(b.objects()) {
@@ -658,7 +670,7 @@ fn every_variant_and_tool_survives_saving() {
     let mut loaded = Session::new();
     loaded.open(path.clone()).unwrap();
     assert!(!loaded.dirty() && !loaded.document_state().can_undo);
-    assert_same(&s, &loaded);
+    assert_same(&mut s, &mut loaded);
 
     // Det lastede dokumentet henger fortsatt sammen: endringer forplanter seg likt.
     for session in [&mut s, &mut loaded] {
@@ -667,18 +679,20 @@ fn every_variant_and_tool_survives_saving() {
         assert!(session.set_slider(a, 0.75, None));
         let p = session.objects().into_iter().find(|o| o.name.as_deref() == Some("A")).unwrap().id;
         assert!(session.move_point(p, 100.5, 99.0, 0.01, None));
+        session.set_surface(SurfaceKind::Space);
         let q = id(session, "B_7");
         assert!(session.move_point3(q, [2.5, 0.25, 0.0], 0.01, None));
         let k = id(session, "k_7");
         assert!(session.set_slider(k, 1.2, None));
+        session.set_surface(SurfaceKind::Plane);
     }
-    assert_same(&s, &loaded);
+    assert_same(&mut s, &mut loaded);
     // En gang til: lagring av det lastede gir samme dokument.
     let second = dir.join("igjen.skcas");
     loaded.save_to(second.clone()).unwrap();
     let mut again = Session::new();
     again.open(second).unwrap();
-    assert_same(&loaded, &again);
+    assert_same(&mut loaded, &mut again);
     std::fs::remove_dir_all(dir).unwrap();
 }
 

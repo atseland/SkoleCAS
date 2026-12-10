@@ -4,7 +4,7 @@
 //! viser et fritt punkt i rommet, følger punktet når det dras.
 
 use skolecas_api::{
-    CasMode, CasResult, InputResult, Session, SpaceToolClick, ToolResult, ToolStatus,
+    CasMode, CasResult, InputResult, Session, SpaceToolClick, SurfaceKind, ToolResult, ToolStatus,
 };
 use skolecas_geo::{GeoValue, SpaceValue};
 use std::collections::BTreeMap;
@@ -53,6 +53,13 @@ const CASES: &[Case] = &[
     Case { setup: &["K := Kule((0, 0, 0), 2)"], ..case("volume", &[O("K")]) },
 ];
 
+/// En økt på 3D-flaten: romobjekter hører dit, og 2D-flaten nekter dem.
+fn space_session() -> Session {
+    let mut s = Session::new();
+    s.set_surface(SurfaceKind::Space);
+    s
+}
+
 fn id(s: &Session, name: &str) -> u64 {
     s.construction().objects().find(|o| o.name == name).expect(name).id.0
 }
@@ -81,7 +88,7 @@ fn objects(s: &Session) -> Objects {
 fn replay(s: &Session) -> Result<Objects, String> {
     let rows = s.cas_rows();
     let defined: Vec<String> = rows.iter().filter_map(|r| r.defines.clone()).collect();
-    let mut t = Session::new();
+    let mut t = space_session();
     let mut texts = Vec::new();
     for o in s.construction().objects() {
         if let GeoValue::Space(SpaceValue::Point(p)) = &o.value
@@ -111,7 +118,7 @@ fn replay(s: &Session) -> Result<Objects, String> {
 
 /// Det som er galt med verktøyet; tomt når alt stemmer.
 fn check(c: &Case) -> Vec<String> {
-    let mut s = Session::new();
+    let mut s = space_session();
     for text in c.setup {
         assert!(matches!(eval(&mut s, text), CasResult::Ok { .. }), "oppsett {text}");
     }
@@ -180,6 +187,7 @@ fn check(c: &Case) -> Vec<String> {
     s.save_to(path.clone()).unwrap();
     let mut loaded = Session::new();
     loaded.open(path).unwrap();
+    loaded.set_surface(SurfaceKind::Space);
     let inputs = |s: &Session| s.cas_rows().into_iter().map(|r| r.input).collect::<Vec<_>>();
     if inputs(&loaded) != inputs(&s) {
         wrong.push(format!("åpnet igjen: {:?}, før {:?}", inputs(&loaded), inputs(&s)));
@@ -221,7 +229,7 @@ fn every_space_tool_gives_one_row_that_makes_the_same_when_written() {
 
 #[test]
 fn the_point_tool_in_space_gives_a_row_with_rounded_coordinates() {
-    let mut s = Session::new();
+    let mut s = space_session();
     click(&mut s, "point", At::Ground(1.23456, -0.0004));
     let rows: Vec<_> = s.cas_rows().into_iter().map(|r| r.input).collect();
     assert_eq!(rows, ["A := (1.23, 0, 0)"]);
@@ -229,7 +237,7 @@ fn the_point_tool_in_space_gives_a_row_with_rounded_coordinates() {
 
 #[test]
 fn written_space_objects_are_shown_on_enter() {
-    let mut s = Session::new();
+    let mut s = space_session();
     for text in [
         "A := (1, 2, 3)",
         "K := Kule((0, 0, 0), 2)",
@@ -248,7 +256,7 @@ fn written_space_objects_are_shown_on_enter() {
 #[test]
 fn spheres_and_planes_answer_with_their_equation() {
     // R3: som en sirkel i planet svarer med likningen sin.
-    let mut s = Session::new();
+    let mut s = space_session();
     let answer = |s: &mut Session, text: &str| match eval(s, text) {
         CasResult::Ok { row } => {
             let line = &row.result[0];
@@ -271,7 +279,7 @@ fn spheres_and_planes_answer_with_their_equation() {
 
 #[test]
 fn a_row_follows_a_dragged_point_in_space() {
-    let mut s = Session::new();
+    let mut s = space_session();
     eval(&mut s, "A := (1, 2, 3)");
     let value = |s: &Session| {
         format!("{:?}", s.construction().get(skolecas_geo::ObjectId(id(s, "A"))).unwrap().value)
@@ -287,7 +295,7 @@ fn a_row_follows_a_dragged_point_in_space() {
 
 #[test]
 fn the_row_follows_a_point_turned_into_a_vector_and_back() {
-    let mut s = Session::new();
+    let mut s = space_session();
     eval(&mut s, "Q := (1, 1, 1)");
     let kind = |s: &Session| {
         format!("{:?}", s.construction().get(skolecas_geo::ObjectId(id(s, "Q"))).unwrap().kind)

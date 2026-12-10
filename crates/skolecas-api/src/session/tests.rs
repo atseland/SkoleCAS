@@ -775,6 +775,7 @@ fn a_waiting_tool_says_what_it_asks_for() {
 
     for tool in ["prism", "pyramid"] {
         let mut s = Session::new();
+        s.set_surface(crate::SurfaceKind::Space);
         let mut reply = None;
         for ground in [[0.0, 0.0], [2.0, 0.0], [0.0, 2.0], [0.0, 0.0]] {
             reply = Some(s.space_tool_click(&crate::SpaceToolClick {

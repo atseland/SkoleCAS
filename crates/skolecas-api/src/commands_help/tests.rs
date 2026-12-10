@@ -4,7 +4,7 @@ use skolecas_expr::commands::{self, Owner};
 
 use super::registry::ENTRIES;
 use super::*;
-use crate::{CalcResult, CasMode, CasResult, CasStatus, InputResult};
+use crate::{CalcResult, CasMode, CasResult, CasStatus, InputResult, SurfaceKind};
 
 /// Kommandonavn sammenlignes uten hensyn til store og små bokstaver, likt for alle motorer.
 fn folded(name: &str) -> String {
@@ -121,6 +121,8 @@ fn run(entry: &Entry, index: usize, field: Field, alias: Option<&str>) -> Result
     run_in(entry, index, field, alias, Language::Nb)
 }
 
+/// Som [`run_on`] på 2D-flaten, og for et eksempel som hører til rommet (2D-flaten nekter det), på
+/// 3D-flaten. Eksempelet må virke på en av dem.
 fn run_in(
     entry: &Entry,
     index: usize,
@@ -128,7 +130,22 @@ fn run_in(
     alias: Option<&str>,
     language: Language,
 ) -> Result<(), String> {
+    let plane = run_on(SurfaceKind::Plane, entry, index, field, alias, language);
+    let Err(why) = plane else { return Ok(()) };
+    run_on(SurfaceKind::Space, entry, index, field, alias, language)
+        .map_err(|space| format!("{why} (3D: {space})"))
+}
+
+fn run_on(
+    surface: SurfaceKind,
+    entry: &Entry,
+    index: usize,
+    field: Field,
+    alias: Option<&str>,
+    language: Language,
+) -> Result<(), String> {
     let mut s = session();
+    s.set_surface(surface);
     let prepared =
         s.prepare_example(entry.name(), index, field, language).map_err(|e| e.to_string())?;
     assert_eq!(prepared.field, field);
