@@ -171,23 +171,29 @@ describe("PDF-forhåndsvisningen", () => {
     }
   });
 
-  it("feltene i toppteksten tar ikke imot tekst mens oppgaven byttes", async () => {
-    await twoTasks();
+  it("feltene i toppteksten tar ikke imot tekst mens dokumentet byttes", async () => {
+    // Under et oppgavebytte er hele arbeidsflaten med forhåndsvisningen `inert`; under et bytte av
+    // dokument stenges feltene selv, som svarfeltene.
     await preview();
+    const field = t.page.locator(".delivery-side input[type=text]").nth(1);
+    await t.until(() => field.evaluate((e) => !e.disabled), "visningen er klar");
     let release;
     const held = new Promise((resolve) => (release = resolve));
     await t.page.route("**/rpc", async (route) => {
-      if (JSON.parse(route.request().postData()).command !== "task_select") return route.fallback();
+      if (JSON.parse(route.request().postData()).command !== "new_document") return route.fallback();
       await held;
       await route.fallback();
     });
     try {
-      await tab("Oppgave 1").click();
-      const field = headerField("Fag");
-      await t.until(() => field.evaluate((e) => e.readOnly), "stengt under byttet");
+      // `t.menu` venter på et ledig grensesnitt; her holdes byttet, så menyen klikkes direkte.
+      await t.page.getByRole("button", { name: /^(Arkiv|File):/ }).click();
+      await t.page.getByRole("menuitem", { name: "Ny", exact: true }).click();
+      // `t.until` venter også på et ledig grensesnitt, så feltet polles direkte.
+      await field.and(t.page.locator("[readonly]")).waitFor({ timeout: 10_000 });
       release();
-      await t.until(async () => (await tab("Oppgave 1").getAttribute("aria-selected")) === "true", "oppgave 1");
-      await t.until(async () => !(await field.evaluate((e) => e.readOnly)), "åpent igjen");
+      await t.idle();
+      const fresh = t.page.locator(".delivery-side input[type=text]").nth(1);
+      await t.until(() => fresh.evaluate((e) => !e.readOnly && !e.disabled), "åpent igjen");
     } finally {
       release();
       await t.page.unrouteAll({ behavior: "wait" });
@@ -215,8 +221,7 @@ describe("PDF-forhåndsvisningen", () => {
   it("vedlegget viser feilmeldingene og punktene CAS laget, som under raden i CAS", async () => {
     await t.app("2D");
     assert.equal(await t.casConstruct("Sirkel", [0, 0], [2, 0]), 1, "raden fra sirkelverktøyet");
-    await t.casTypeAll("2 +");
-    await t.idle();
+    await t.rpc("cas_eval", { row: 2, text: "1/0", mode: "exact" });
     const [circle, broken] = await t.rpc("cas_rows");
     assert.ok(circle.newPoints, "raden har nye punkter");
     assert.equal(broken.status, "error");
