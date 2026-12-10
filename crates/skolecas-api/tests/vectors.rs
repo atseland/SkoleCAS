@@ -37,8 +37,8 @@ fn arithmetic_on_vectors_in_the_plane() {
     for (rows, expected) in [
         (&["abs((3, 4) - (1, 1))"][..], "sqrt(13)"),
         (&["abs((2a, 1 - a))"], "sqrt(4*a^2 + (1 - a)^2)"),
-        // Et punkt eller en liste av punkter er ikke regning.
-        (&["{(1, 2), (3, 4)}"], "{(1, 2), (3, 4)}"),
+        // Et punkt eller en liste av punkter er ikke regning; listen har navnet grafikken gir den.
+        (&["{(1, 2), (3, 4)}"], "liste1 = {(1, 2), (3, 4)}"),
     ] {
         assert_eq!(run(rows), expected, "{rows:?}");
     }
@@ -81,7 +81,8 @@ fn lengths_and_products_in_space() {
         (&["Avstand((1, 2, 3), (4, 6, 3))"], "5"),
         (&["Enhetsvektor((2, 3, 6))"], "(2/7, 3/7, 6/7)"),
         (&["Projeksjon((1, 2, 3), (1, 0, 0))"], "(1, 0, 0)"),
-        (&["Vektor((1, 2, 3), (4, 6, 8))"], "(3, 4, 5)"),
+        // Vektoren får navnet grafikken gir den, og raden sier det (V1).
+        (&["Vektor((1, 2, 3), (4, 6, 8))"], "u = (3, 4, 5)"),
         (&["Vinkel((1, 0, 0), (0, 1, 0))"], "π/2"),
         (&["Vinkel((1, 1, 0), (1, 0, 0))"], "π/4"),
     ] {

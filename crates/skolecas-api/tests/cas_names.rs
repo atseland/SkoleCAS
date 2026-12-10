@@ -169,20 +169,51 @@ fn a_figure_row_with_an_angle_says_the_angle_name() {
     assert_eq!(row.result[0].sign, ResultSign::Approx);
 }
 
+/// V1 (brukerens valg 2026-12-10): navnelappen eksisterer i CAS uansett. Objekter uten navnelapp i
+/// grafikken (linjer, kjeglesnitt, vektorer) får navnet sitt i raden; likninger i kolonformen.
+/// Mangekanten har ingen verdi og sidene holdes utenfor (forslag, godtatt av brukeren).
 #[test]
-fn objects_without_a_label_leave_the_row_as_it_was() {
+fn objects_without_a_label_are_named_in_the_row_too() {
     for (kind, inputs) in [(Plane, PLANE_UNLABELLED), (Space, SPACE_UNLABELLED)] {
         for text in inputs {
             let mut s = session_on(kind);
             let row = put(&mut s, text);
             assert!(row.error.is_none() && row.shown, "{text}: {row:?}");
+            assert_eq!(row.input, *text, "inndataen skrives ikke om");
+            if text.starts_with("Mangekant") {
+                assert_eq!((row.defines.as_deref(), lines(&row).len()), (None, 0), "{text}");
+                continue;
+            }
+            let main =
+                s.construction_of(kind).objects().find(|o| Some(o.id.0) == row.object).unwrap();
+            assert_eq!(row.defines.as_deref(), Some(main.name.as_str()), "{text}: {row:?}");
+            // En ulikhet sier navnet i `defines` fra før; svaret er ulikheten selv.
+            if text.contains('<') {
+                continue;
+            }
+            let first = &lines(&row)[0];
+            let (name, rest) = (&main.name, first.as_str());
             assert!(
-                owned(&s, kind, &row).iter().all(|(_, label)| !label),
-                "{text}: har en navnelapp og hører hjemme i den andre listen"
+                rest.starts_with(&format!("{name}: ")) || rest.starts_with(&format!("{name} = ")),
+                "{text}: «{first}»"
             );
-            assert_eq!(row.defines, None, "{text}");
         }
     }
+}
+
+/// V1: `Sirkel((0, 0), 2)` gir `c: x^2 + y^2 = 4`, og linjer og kjeglesnitt bruker kolonformen.
+#[test]
+fn circles_lines_and_conics_use_the_colon_form() {
+    let mut s = session_on(Plane);
+    let circle = put(&mut s, "Sirkel((0, 0), 2)");
+    assert_eq!(
+        (circle.defines.as_deref(), lines(&circle)),
+        (Some("c"), vec!["c: x^2 + y^2 = 4".to_owned()])
+    );
+    let conic = put(&mut s, "x^2/9 + y^2/4 = 1");
+    assert!(lines(&conic)[0].ends_with(": x^2/9 + y^2/4 = 1"), "{conic:?}");
+    let line = put(&mut s, "Linje((0, 0), (1, 1))");
+    assert!(lines(&line)[0].ends_with(": y = x"), "{line:?}");
 }
 
 #[test]
@@ -452,19 +483,111 @@ fn f7_equation_answers_use_the_colon_form() {
     let mut s = session_on(Space);
     assert_eq!(lines(&put(&mut s, "x = 3")), ["plan1: x = 3"]);
     assert_eq!(lines(&put(&mut s, "Kule((0, 0, 0), 2)")), ["kule1: x^2 + y^2 + z^2 = 4"]);
-    // I 2D har likninger av linjer og kjeglesnitt ingen navnelapp, og svaret er uten navn.
+    // Også i 2D (V1): kjeglesnitt og linjer har navnet i raden selv om navnelappen er skjult.
     let mut s = session_on(Plane);
-    assert_eq!(lines(&put(&mut s, "x^2 + y^2 = 4")), ["x^2 + y^2 = 4"]);
+    assert_eq!(lines(&put(&mut s, "x^2 + y^2 = 4")), ["c: x^2 + y^2 = 4"]);
 }
 
-/// F8: punktene fra `Nullpunkt(f)` har ingen eksakt verdi fra motoren, så de står med ≈ (runde 2:
-/// den eksakte formen avledet fra svaret er fjernet; den gjettet på visningsteksten).
+/// V2 og F8: punktene står eksakt når motoren løser likningene eksakt (uttrykk fra løseren, aldri
+/// tolket visningstekst), med ≈-linjen under når den er en annen; ellers bare ≈.
+fn points(row: &CasRowDto) -> Vec<(ResultSign, String)> {
+    row.result
+        .iter()
+        .filter(|l| l.value.text.contains(" = (") && !l.value.text.starts_with('{'))
+        .map(|l| (l.sign, l.value.text.clone()))
+        .collect()
+}
+
 #[test]
-fn f8_points_without_an_exact_value_are_marked_approximate() {
+fn v2_roots_are_exact_when_the_engine_is() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x^2 - 1");
+    let row = put(&mut s, "Nullpunkt(f)");
+    assert_eq!(
+        points(&row),
+        [
+            (ResultSign::Gives, "A = (-1, 0)".to_owned()),
+            (ResultSign::Gives, "B = (1, 0)".to_owned())
+        ]
+    );
     let mut s = session_on(Plane);
     put(&mut s, "f(x) := x^2 - 2");
     let row = put(&mut s, "Nullpunkt(f)");
-    let points: Vec<_> = row.result.iter().filter(|l| l.value.text.contains(" = (")).collect();
-    assert_eq!(points.len(), 2, "{row:?}");
-    assert!(points.iter().all(|l| l.sign == ResultSign::Approx), "{row:?}");
+    let got = points(&row);
+    assert_eq!(got[0], (ResultSign::Gives, "A = (-sqrt(2), 0)".to_owned()), "{row:?}");
+    assert_eq!(got[1].0, ResultSign::Approx, "{row:?}");
+    assert_eq!(got.len(), 4, "{row:?}");
+}
+
+#[test]
+fn v2_decimals_never_give_a_rounded_value_with_equals() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := 0.3x - 1");
+    let row = put(&mut s, "Nullpunkt(f)");
+    for (sign, text) in points(&row) {
+        assert!(sign == ResultSign::Approx || text == "A = (10/3, 0)", "{text}: {row:?}");
+    }
+    assert!(!points(&row).is_empty(), "{row:?}");
+}
+
+#[test]
+fn v2_extrema_are_exact() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x^3 - 3x");
+    let row = put(&mut s, "Ekstremalpunkt(f)");
+    assert_eq!(
+        points(&row),
+        [
+            (ResultSign::Gives, "A = (-1, 2)".to_owned()),
+            (ResultSign::Gives, "B = (1, -2)".to_owned())
+        ]
+    );
+}
+
+#[test]
+fn v2_two_functions_intersect_exactly() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x^2");
+    put(&mut s, "g(x) := x + 2");
+    let row = put(&mut s, "Skjæring(f, g)");
+    assert_eq!(
+        lines(&row),
+        ["A = (-1, 1)", "B = (2, 4)"],
+        "kallet selv er ikke svaret, punktene er det: {row:?}"
+    );
+    assert!(row.result.iter().all(|l| l.sign == ResultSign::Gives), "{row:?}");
+    assert_eq!(row.defines.as_deref(), Some("A"));
+    assert_eq!(row.output.as_ref().unwrap().text, "A = (-1, 1)");
+}
+
+#[test]
+fn v2_circle_and_line_give_sqrt_forms() {
+    // Skrevet som likninger.
+    let mut s = session_on(Plane);
+    put(&mut s, "c: x^2 + y^2 = 4");
+    put(&mut s, "l: y = x");
+    let row = put(&mut s, "Skjæring(c, l)");
+    let got = points(&row);
+    assert_eq!(got[0], (ResultSign::Gives, "A = (-sqrt(2), -sqrt(2))".to_owned()), "{row:?}");
+    assert!(got.iter().any(|(_, t)| t == "B = (sqrt(2), sqrt(2))"), "{row:?}");
+    assert!(got.iter().any(|(s, _)| *s == ResultSign::Approx), "≈-linjene beholdes: {row:?}");
+    // Laget med Sirkel og Linje.
+    let mut s = session_on(Plane);
+    let circle = put(&mut s, "Sirkel((0, 0), 2)");
+    let line = put(&mut s, "Linje((0, 0), (1, 1))");
+    let (c, l) = (circle.defines.unwrap(), line.defines.unwrap());
+    let row = put(&mut s, &format!("Skjæring({c}, {l})"));
+    let got = points(&row);
+    assert!(got.iter().any(|(s, t)| *s == ResultSign::Gives && t.contains("sqrt(2)")), "{row:?}");
+}
+
+#[test]
+fn v2_periodic_intersections_fall_back_to_approximate_points() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := sin(x)");
+    put(&mut s, "l: y = 0.5");
+    let row = put(&mut s, "Skjæring(f, l)");
+    let got = points(&row);
+    assert!(!got.is_empty(), "{row:?}");
+    assert!(got.iter().all(|(sign, _)| *sign == ResultSign::Approx), "{row:?}");
 }

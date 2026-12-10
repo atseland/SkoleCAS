@@ -79,10 +79,23 @@ sier):
 - `Session` har metodene bak kommandoene, blant annet `eval_input`, `draw_list`, `undo`/`redo`,
   `cas_eval` (`session/rows.rs`), `tool_click` (`session/tools.rs`) og `save_to`/`open`
   (`session/storage.rs`).
-- Navnet grafikken viser, står også i CAS-raden (`skolecas-api/src/cas_names.rs`): en rad uten navn som
-  viser et objekt med synlig navnelapp (`style.label_visible`) svarer `→ A = (1, 2)` og setter
-  `defines`; inndataen skrives ikke om. Objekter uten navnelapp (linjer, vektorer, kjeglesnitt,
-  mangekanter, ulikheter) er uendret. Gjelder begge flater og raden `cas_move_to_space` flytter.
+- Navnet objektet har, står også i CAS-raden (`skolecas-api/src/cas_names.rs`), uansett om navnelappen
+  vises i grafikken (`style.label_visible` brukes ikke; brukerens valg 2026-12-10, «navnelappen
+  eksisterer i CAS uansett»). En rad uten navn som lager synlige, tegnbare objekter (hovedobjektet og
+  `own_companions`) svarer `→ A = (1, 2)` og setter `defines`; inndataen skrives ikke om. Ligninger
+  (linjer, kjeglesnitt, funksjoner) bruker kolonformen: `c: x^2 + y^2 = 4`, `g: y = 2x - 2`. Sidene i
+  en mangekant og selve mangekanten holdes utenfor raden (forslag fra implementøren, godtatt av
+  brukeren 2026-12-10). Navnene settes ved lesing i `Session::rows_of` etter `row_memo`, så
+  hurtigbufferen er fortsatt innholdsbasert. Gjelder begge flater og raden `cas_move_to_space` flytter.
+- Skjæringspunkter, nullpunkter og ekstremalpunkter i 2D får eksakt svar i CAS-raden
+  (`skolecas-api/src/cas_points.rs`, brukerens valg 2026-12-10): ligningene bygges fra definisjonene
+  (funksjoner, skrevne ligninger, `Sirkel(M, r)`, `Sirkel(M, P)`, `Linje(P, Q)`) og løses med
+  `skolecas_cas::solve`. Bare det strukturerte svaret `Solution::Values { exact: true, conditions: [] }`
+  uten desimaltall teller som eksakt; vist tekst tolkes aldri. Et punkt viser `A = (-1, 0)` når en
+  eksakt løsning stemmer med objektets koordinater, ellers `A ≈ (...)`. Faller løseren ut (`sin(x) = 0`),
+  eller gir den desimaltall (`0.3x - 1`), brukes det numeriske svaret med ≈ som før. Geometriobjektene
+  beholder f64 og grafikken er uendret. 3D-`Skjæring` (`Op::Space`) er ikke berørt, og registeret
+  (`commands.rs`) er uendret.
 - Oppsummeringene (`Sum`, `Produkt`, `Min`, `Maks`, `Snitt`, `Median`, `Kvartil1`/`Kvartil3`,
   `Varians`, `Standardavvik`, `Antall`) er `ListOp`-radene i registeret. De tar én liste eller flere
   ledd og betyr det samme i CAS-raden, algebrafeltet og kalkulatoren, uansett store og små

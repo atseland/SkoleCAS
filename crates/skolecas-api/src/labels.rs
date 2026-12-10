@@ -7,7 +7,7 @@ use crate::format::decimal_text;
 use crate::object;
 
 /// Verdien slik etiketten viser den, eller `None` når objektet ikke har noen å vise.
-fn value_text(c: &Construction, o: &GeoObject) -> Option<String> {
+pub(crate) fn value_text(c: &Construction, o: &GeoObject) -> Option<String> {
     Some(match &o.value {
         GeoValue::Point(p) => format!("({}, {})", decimal_text(p.x), decimal_text(p.y)),
         GeoValue::Number(v) => decimal_text(*v),

@@ -19,8 +19,8 @@ use skolecas_expr::{Expr, to_latex, to_text};
 use skolecas_geo::{Construction, GeoObject, ObjectId, ObjectKind};
 
 use crate::cas_engine::SymbolicCas;
-use crate::cas_rows::{Row, companions, follows_text};
-use crate::{CasRowDto, ResultLine, ResultSign, ValueDto, labels, object, result};
+use crate::cas_rows::{self, Row, companions, follows_text};
+use crate::{CasRowDto, ResultLine, ResultSign, ValueDto, cas_points, labels, object, result};
 
 /// Skriv navnene til objektene hver rad viser, inn i svarene. `dtos` er radene slik utregningen
 /// husket dem, én per rad i `rows`.
@@ -39,7 +39,14 @@ pub(crate) fn name_rows(
         let named: Vec<&GeoObject> = std::iter::once(main.id)
             .chain(own_companions(c, rows, index))
             .filter_map(|id| c.get(id))
-            .filter(|o| o.style.visible && o.style.label_visible && o.value.is_defined())
+            .filter(|o| o.style.visible && o.value.is_defined() && cas_rows::drawable(o))
+            // Mangekanten har ingen verdi å vise, og sidene står i grafikken uten navn: raden sier
+            // hjørnene, ikke dem (forslaget fra implementøren, godtatt av brukeren).
+            .filter(|o| {
+                !matches!(o.kind, ObjectKind::Polygon | ObjectKind::Segment) || {
+                    !matches!(main.kind, ObjectKind::Polygon) && o.kind != ObjectKind::Polygon
+                }
+            })
             .filter(|o| Some(o.name.as_str()) != dto.defines.as_deref())
             .collect();
         // Står objektet igjen etter en omskriving grafikken avviste, sier ikke raden noe om det.
@@ -60,6 +67,10 @@ fn name_row(
     decimal_first: bool,
 ) {
     let mut others = named;
+    // Punktene motoren kan gi eksakt (`Skjæring`, `Nullpunkt`, `Ekstremalpunkt`); ellers står de
+    // numeriske med ≈. Vises svaret med desimaler, er det desimalene som gjelder.
+    let exact = if decimal_first { Vec::new() } else { cas_points::solutions(c, main) };
+    let lines_of = |o: &GeoObject| point_lines(c, cas, o, decimal_first, &exact);
     // Svaret er objektet når det har formen til objektet: `(1, 2)` for et punkt, en funksjon for
     // en funksjon. `Nullpunkt(f)` svarer med løsningene av likningen, så punktene står under.
     let answers = named[0].id == main.id
@@ -67,9 +78,27 @@ fn name_row(
             Some(first) => answers_value(main, &first.value.text),
             None => true,
         };
+    // `Skjæring(f, g)` og `Vektor(A, B)` svarer med kallet selv når motoren ikke har regnet det ut;
+    // da er objektene svaret.
+    if !answers && named[0].id == main.id && echoes_command(c, main, dto) {
+        dto.result.remove(0);
+        let mut lines = lines_of(main);
+        dto.output = lines.first().map(|l| l.value.clone());
+        lines.extend(named[1..].iter().flat_map(|o| lines_of(o)));
+        dto.result.splice(0..0, lines);
+        dto.defines = dto.defines.take().or_else(|| Some(named[0].name.clone()));
+        return;
+    }
     if answers {
         others = &named[1..];
         let line = match dto.result.first_mut() {
+            // Punktet har en eksakt verdi: den står først, og ≈-linjen under når den er annerledes.
+            Some(_) if cas_points::at(&exact, main).is_some() => {
+                let mut lines = lines_of(main);
+                let first = lines.remove(0);
+                dto.result = std::iter::once(first.clone()).chain(lines).collect();
+                first
+            }
             // Svaret er husket fra før visningen ble flyttet: punktet (en av løsningene av
             // `Skjæring(f, l)`) står nå et annet sted, og linjen skrives på nytt fra objektet.
             Some(first) if is_stale_point(c, main, &first.value.text) => {
@@ -95,9 +124,42 @@ fn name_row(
     // og verdien kommer som egne linjer, eksakt når det finnes og ellers med ≈ som andre svar.
     // Punkter motoren ikke har noen eksakt verdi for (løsninger av en likning), står med ≈.
     for o in others {
-        dto.result.extend(object_lines(c, cas, o, decimal_first));
+        dto.result.extend(lines_of(o));
     }
     dto.defines = dto.defines.take().or_else(|| Some(named[0].name.clone()));
+}
+
+/// Svarlinjene for et objekt ved siden av svaret. Har motoren en eksakt verdi for punktet, står den
+/// først (`A = (-sqrt(2), 0)`), og ≈-linjen under når den er en annen enn den eksakte.
+fn point_lines(
+    c: &Construction,
+    cas: &SymbolicCas,
+    o: &GeoObject,
+    decimal_first: bool,
+    exact: &[cas_points::Exact],
+) -> Vec<ResultLine> {
+    let mut lines = object_lines(c, cas, o, decimal_first);
+    if let Some(found) = cas_points::at(exact, o) {
+        let value = ValueDto { text: to_text(&found.value), latex: to_latex(&found.value) };
+        let line = result::line(ResultSign::Gives, prefixed(c, o, &value));
+        lines.retain(|l| l.value.text != line.value.text);
+        lines.insert(0, line);
+    }
+    lines
+}
+
+/// Står det første svaret bare som kallet raden består av (`Skjæring(x^2, x + 2)`)?
+fn echoes_command(c: &Construction, main: &GeoObject, dto: &CasRowDto) -> bool {
+    let Some(first) = dto.result.first() else { return false };
+    let called =
+        c.definition_expr(main.id).ok().and_then(|e| match cas_rows::value_of(&e, &main.name)? {
+            Expr::Call { name, .. } => Some(name.clone()),
+            _ => None,
+        });
+    matches!(
+        (skolecas_expr::parse(&first.value.text), called),
+        (Ok(Expr::Call { name, .. }), Some(called)) if cas_rows::same_command(&name, &called)
+    )
 }
 
 /// Sier svaret `text` et annet punkt enn objektet står på nå? Bare for punkter en kommando lager
@@ -169,6 +231,7 @@ fn answers_value(o: &GeoObject, text: &str) -> bool {
         | ObjectKind::Conic
         | ObjectKind::Circle
         | ObjectKind::Line => statement,
+        ObjectKind::List => matches!(expr, Expr::List(_)),
         _ => !statement && !matches!(expr, Expr::Tuple(_) | Expr::List(_)),
     }
 }
@@ -227,9 +290,21 @@ fn object_lines(
     }
 }
 
-/// Objektet slik navnelappen viser det: `A = (1, 2)`.
+/// Objektet slik navnelappen viser det: `A = (1, 2)`, og `c: x^2 + y^2 = 4` for en likning.
 fn object_value(c: &Construction, o: &GeoObject) -> ValueDto {
-    let text = labels::with_value(c, o);
-    let latex = skolecas_expr::parse(&text).map_or_else(|_| text.clone(), |e| to_latex(&e));
-    ValueDto { text, latex }
+    let latex_of =
+        |text: &str| skolecas_expr::parse(text).map_or_else(|_| text.to_owned(), |e| to_latex(&e));
+    // En liste eller kurve er definert med `navn := verdi`; verdien står etter navnet.
+    let defined = c.definition_expr(o.id).ok().and_then(|e| {
+        let value = cas_rows::value_of(&e, &o.name)?;
+        Some(to_text(value))
+    });
+    let written = labels::value_text(c, o).filter(|_| !o.kind.is_sampled());
+    match if o.kind == ObjectKind::List { defined.or(written) } else { written.or(defined) } {
+        Some(text) => prefixed(c, o, &ValueDto { latex: latex_of(&text), text }),
+        None => {
+            let text = labels::with_value(c, o);
+            ValueDto { latex: latex_of(&text), text }
+        }
+    }
 }
