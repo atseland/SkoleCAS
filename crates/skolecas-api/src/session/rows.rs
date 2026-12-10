@@ -226,6 +226,58 @@ impl Session {
         }
     }
 
+    /// Flytt rad `row` (fra 1) i 2D til sist i 3D, og velg 3D. Bare en rad som tilbyr det
+    /// (`RowOfferDto::MoveToSpace`) kan flyttes; en annen gir `cas.cannotMove`. Raden leses på
+    /// planet uansett hvilken flate som er valgt.
+    ///
+    /// Det er to angresteg, ett på hver flate: 3D får raden (og angres der), 2D mister den (og får
+    /// den igjen ved å angre der). Raden regnes ut i 3D før noe skrives (rommet nekter den, navnet
+    /// er tatt), så en rad som ikke passer der, blir stående i 2D med begge flater urørt. Raden
+    /// tilbys bare når den ikke leser et navn fra 2D og ingen andre rader bygger på den (se
+    /// `cas_rows::can_move`), så flyttingen endrer ikke hva noen rad betyr.
+    pub fn cas_move_to_space(&mut self, row: usize) -> Result<(), Message> {
+        let moving = self.on_plane(|s| {
+            s.end_gesture();
+            let rows = s.cas_rows();
+            let found = row.checked_sub(1).and_then(|i| rows.get(i))?;
+            (found.offer == Some(crate::RowOfferDto::MoveToSpace)).then(|| {
+                let saved = document::rows(&s.surface.construction).swap_remove(row - 1);
+                Row { graphics: None, interpretation: None, ..saved }
+            })
+        });
+        let Some(moved) = moving else { return Err(msg!("cas.cannotMove")) };
+        // Raden som den står i 3D: sist, uten objekt og uten valg som hørte til 2D. Den regnes ut
+        // der før noe skrives (rommet nekter den, navnet er tatt), så en rad som ikke fungerer i
+        // 3D, blir stående i 2D uten at noen av flatene er endret.
+        let fitted = self.on_surface(SurfaceKind::Space, |s| {
+            let _format = s.format_scope();
+            let rows = document::rows(&s.surface.construction);
+            let form = s.frame.settings.answer_form;
+            cas_rows::fits_surface(&rows, &moved, &s.surface.construction, &s.cas, form)
+        });
+        fitted?;
+        let appended = self.on_surface(SurfaceKind::Space, |s| {
+            let next = document::rows(&s.surface.construction).len() + 1;
+            s.cas_eval(next, &moved.input, moved.mode)
+        });
+        match appended {
+            CasResult::Error { error, .. } => return Err(error.into()),
+            // Skulle raden likevel stå med feil, rulles 3D tilbake før 2D er rørt.
+            CasResult::Ok { row: made } if made.error.is_some() => {
+                self.on_surface(SurfaceKind::Space, |s| s.undo());
+                return Err(made.error.map_or_else(|| msg!("cas.cannotMove"), Into::into));
+            }
+            CasResult::Ok { .. } => {}
+        }
+        // Raden står i 3D; nå fjernes den fra 2D, med alt den hadde laget der.
+        if self.on_plane(|s| s.cas_delete_reporting(row)).is_none() {
+            self.on_surface(SurfaceKind::Space, |s| s.undo());
+            return Err(msg!("cas.cannotMove"));
+        }
+        self.set_surface(SurfaceKind::Space);
+        Ok(())
+    }
+
     /// Objektene et verktøy nettopp har laget, blir en ny CAS-rad som viser hovedobjektet. Gir
     /// objektene som står igjen.
     pub(crate) fn adopt(

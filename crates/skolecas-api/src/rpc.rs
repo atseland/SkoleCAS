@@ -310,6 +310,10 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
             reply(host.session.cas_show_with(a.row, a.shown, sliders(a.create_sliders)))
         }
         "cas_flip" => reply(host.session.cas_flip(arguments::<Row>(args)?.row)),
+        "cas_move_to_space" => {
+            host.session.cas_move_to_space(arguments::<Row>(args)?.row)?;
+            reply(host.session.document_state())
+        }
         "cas_check" => {
             let Check { row, input } = arguments::<Check>(args)?;
             reply(host.session.cas_check(row, &input))

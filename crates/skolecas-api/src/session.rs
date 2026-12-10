@@ -163,8 +163,17 @@ impl Session {
     /// Kjør `work` med planet valgt, og la valget stå som det var etterpå, også etter en panic.
     /// Regneark, Python, statistikk og tabellen hører til 2D, uansett hvilken flate som er valgt.
     pub(crate) fn on_plane<R>(&mut self, work: impl FnOnce(&mut Session) -> R) -> R {
+        self.on_surface(SurfaceKind::Plane, work)
+    }
+
+    /// Som [`Self::on_plane`] for flaten `kind`.
+    pub(crate) fn on_surface<R>(
+        &mut self,
+        kind: SurfaceKind,
+        work: impl FnOnce(&mut Session) -> R,
+    ) -> R {
         let chosen = self.selected;
-        self.swap_surface(SurfaceKind::Plane);
+        self.swap_surface(kind);
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(self)));
         self.swap_surface(chosen);
         result.unwrap_or_else(|panic| std::panic::resume_unwind(panic))

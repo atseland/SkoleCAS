@@ -146,6 +146,11 @@ export const api = {
     call<CasResult>("cas_show", { row, shown, createSliders }),
   /** Bytt svaret i raden til den andre formen enn dokumentets svarform, eller tilbake. */
   casFlip: (row: number) => call<CasResult>("cas_flip", { row }),
+  /**
+   * Flytt en 2D-rad med tilbudet `moveToSpace` til sist i 3D og velg 3D. Svaret er det samme som
+   * `setSurface`. To angresteg, ett per flate. Feiler med `cas.cannotMove` uten tilbudet.
+   */
+  casMoveToSpace: (row: number) => call<DocumentState>("cas_move_to_space", { row }),
   /** Regn ut med de tidligere svarene som `ans`; motoren husker utregningen. */
   calcRun: (text: string) => call<CalcRun>("calc_run", { text }),
   calcHistory: () => call<CalcEntry[]>("calc_history"),

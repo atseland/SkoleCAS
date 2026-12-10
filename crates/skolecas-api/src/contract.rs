@@ -92,6 +92,7 @@ pub const WRITE_COMMANDS: &[&str] = &[
     "cas_eval",
     "cas_flip",
     "cas_interpret",
+    "cas_move_to_space",
     "cas_show",
     "conic_form",
     "customtool_copy",

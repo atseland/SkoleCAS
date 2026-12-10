@@ -719,6 +719,7 @@
   "error.prob.finite": "{symbol} må være et endelig tall.",
   "error.prob.part": "{symbol} må være et helt tall fra 0 til N.",
   "error.cas.unknownRowUnnamed": "Det finnes ingen tidligere rad.",
+  "error.cas.cannotMove": "Denne raden kan ikke flyttes til 3D.",
   "error.export.badSize": "bildet har en ugyldig størrelse",
   "error.export.badBase64": "bildet er ikke gyldig base64",
   "error.export.notPng": "bildet er ikke en PNG-fil",
