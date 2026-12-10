@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="nb"><head><meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-size: 13px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .box { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px; }
+  h3 { margin: 0 0 6px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted-foreground); display: flex; justify-content: space-between; align-items: center; }
+  .log + h3 { margin-top: 12px; }
+  .row { display: grid; grid-template-columns: 18px 1fr; gap: 6px; padding: 3px 0; border-bottom: 1px solid var(--border); }
+  .nr { color: var(--muted-foreground); font-family: var(--font-mono); font-size: 11px; padding-top: 4px; }
+  input { width: 100%; font-family: var(--font-mono); font-size: 12px; background: transparent; color: var(--foreground); border: 1px solid transparent; border-radius: 4px; padding: 2px 4px; }
+  input:focus { outline: none; border-color: var(--ring); }
+  .out { font-family: var(--font-mono); font-size: 12px; color: var(--info); padding-left: 5px; }
+  .row.marker { border-bottom: 0; padding-top: 8px; }
+  .row.marker input { font-family: var(--font-sans); font-weight: 700; color: var(--primary); font-size: 13px; }
+  .row.marker .rule { grid-column: 2; border-top: 1px solid var(--primary); opacity: .45; margin: 0 4px; }
+  .warn { grid-column: 2; font-size: 11px; color: var(--warning); padding-left: 5px; }
+  .act { font: inherit; font-size: 11.5px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--secondary); color: var(--foreground); padding: 2px 8px; cursor: pointer; text-transform: none; letter-spacing: 0; }
+  kbd { font-family: var(--font-mono); font-size: 10.5px; border: 1px solid var(--border); border-radius: 3px; padding: 0 3px; }
+  .doc { font-family: Georgia, "Times New Roman", serif; font-size: 13.5px; line-height: 1.45; }
+  .del { border-top: 1px solid var(--border); padding-top: 6px; margin-top: 8px; }
+  .del:first-of-type { border-top: 0; margin-top: 0; padding-top: 0; }
+  .del h4 { font-family: var(--font-sans); margin: 0 0 4px; font-size: 13px; }
+  .del h4 .sub { font-weight: 400; color: var(--muted-foreground); font-size: 11.5px; }
+  .eq { display: grid; grid-template-columns: 50px 1fr; margin: 1px 0; font-family: var(--font-mono); font-size: 12px; }
+  .eq .n { font-family: var(--font-sans); font-size: 10.5px; color: var(--muted-foreground); padding-top: 2px; }
+  .eq .o { grid-column: 2; color: var(--muted-foreground); }
+  .tag3d { font-family: var(--font-sans); font-size: 10px; border: 1px solid var(--border); border-radius: 4px; padding: 0 3px; margin-left: 3px; }
+  .answer { margin-top: 5px; min-height: 30px; padding: 4px 7px; border: 1px dashed var(--border); border-radius: 6px; outline: none; }
+  .answer:empty::before { content: "Skriv svaret ditt her …"; color: var(--muted-foreground); }
+  .answer:focus { border: 1px solid var(--ring); }
+  .hint { font-size: 11px; color: var(--muted-foreground); margin-top: 8px; line-height: 1.45; }
+  .hint b { color: var(--foreground); font-weight: 600; }
+</style></head><body>
+<div class="grid">
+  <div class="box">
+    <h3>CAS 2D <button class="act" id="next" title="Alt+D">Ny deloppgave <kbd>Alt+D</kbd></button></h3>
+    <div class="log" id="plane"></div>
+    <h3>CAS 3D</h3>
+    <div class="log" id="space"></div>
+    <div class="hint">Skriv <b>c)</b> alene på en rad, eller endre et merke, og se besvarelsen til høyre.</div>
+  </div>
+  <div class="box doc">
+    <h3 style="font-family:var(--font-sans)">Besvarelse · Oppgave 1</h3>
+    <div id="answer"></div>
+  </div>
+</div>
+<script>
+const OUT = {
+  "f(x) := x^2 - 4x + 3": "f(x) := x² − 4x + 3",
+  "Løs(f(x) = 0)": "{x = 1, x = 3}",
+  "f'(x)": "2x − 4",
+  "Løs(f'(x) = 0)": "{x = 2}",
+  "f(2)": "−1",
+  "A := (1, 2, 0)": "A := (1, 2, 0)",
+  "Avstand(A, (0,0,0))": "√5",
+  "Integral(f(x), 1, 3)": "−4/3",
+  "k := 5": "k := 5",
+};
+const plane = ["k := 5", "a)", "f(x) := x^2 - 4x + 3", "Løs(f(x) = 0)", "b)", "f'(x)", "Løs(f'(x) = 0)", "b)", "f(2)"];
+const space = ["b)", "A := (1, 2, 0)", "Avstand(A, (0,0,0))"];
+const answers = {};
+const MARK = /^\s*([a-z])\)\s*$/i;
+const letter = s => { const m = MARK.exec(s); return m ? m[1].toLowerCase() : null; };
+
+function groups() {
+  const order = [], by = {}, warn = { plane: {}, space: {} };
+  const put = (key, item) => { if (!(key in by)) { by[key] = []; order.push(key); } by[key].push(item); };
+  for (const [name, log] of [["plane", plane], ["space", space]]) {
+    let cur = "", seen = {};
+    log.forEach((input, i) => {
+      const l = letter(input);
+      if (l) {
+        if (seen[l] !== undefined) warn[name][i] = `${l}) står allerede i rad ${seen[l] + 1}. Radene under hører til ${l}).`;
+        else seen[l] = i;
+        cur = l; if (!(l in by)) { by[l] = []; order.push(l); }
+        return;
+      }
+      if (input.trim()) put(cur, { nr: i + 1, input, out: OUT[input] ?? "", d3: name === "space" });
+    });
+  }
+  // uten bokstav først
+  order.sort((a, b) => (a === "" ? -1 : b === "" ? 1 : 0));
+  return { order, by, warn };
+}
+
+function renderLog(id, log, warn) {
+  const el = document.getElementById(id);
+  el.innerHTML = "";
+  log.forEach((input, i) => {
+    const row = document.createElement("div");
+    row.className = "row" + (letter(input) ? " marker" : "");
+    row.innerHTML = `<span class="nr">${i + 1}</span>`;
+    const inp = document.createElement("input");
+    inp.value = input;
+    inp.addEventListener("input", () => { log[i] = inp.value; render(id, i, inp.selectionStart); });
+    row.append(inp);
+    if (letter(input)) row.insertAdjacentHTML("beforeend", `<span></span><span class="rule"></span>`);
+    else if (OUT[input] && OUT[input] !== input) row.insertAdjacentHTML("beforeend", `<span></span><span class="out">→ ${OUT[input]}</span>`);
+    if (warn[i]) row.insertAdjacentHTML("beforeend", `<span></span><span class="warn">⚠ ${warn[i]}</span>`);
+    el.append(row);
+  });
+}
+
+function render(focusLog, focusRow, caret) {
+  const g = groups();
+  renderLog("plane", plane, g.warn.plane);
+  renderLog("space", space, g.warn.space);
+  const doc = document.getElementById("answer");
+  doc.innerHTML = "";
+  for (const key of g.order) {
+    const rows = g.by[key];
+    const d = document.createElement("div");
+    d.className = "del";
+    const title = key ? `${key})` : `Før første deloppgave <span class="sub">(ingen bokstav)</span>`;
+    d.innerHTML = `<h4>${title}</h4>` + rows.map(r =>
+      `<div class="eq"><span class="n">(${r.nr})${r.d3 ? '<span class="tag3d">3D</span>' : ""}</span><span>${r.input}</span>` +
+      (r.out && r.out !== r.input ? `<span class="o">→ ${r.out}</span>` : "") + `</div>`).join("") +
+      (rows.length ? "" : `<div class="eq"><span></span><span class="o">(ingen rader ennå)</span></div>`);
+    if (key) {
+      const a = document.createElement("div");
+      a.className = "answer"; a.contentEditable = "true"; a.textContent = answers[key] ?? "";
+      a.addEventListener("input", () => { answers[key] = a.textContent; });
+      d.append(a);
+    }
+    doc.append(d);
+  }
+  if (focusLog) {
+    const inp = document.querySelectorAll(`#${focusLog} input`)[focusRow];
+    if (inp) { inp.focus(); inp.setSelectionRange(caret, caret); }
+  }
+}
+
+function nextMarker() {
+  const used = [...plane, ...space].map(letter).filter(Boolean);
+  const last = used.length ? used.sort().at(-1) : "`";
+  plane.push(String.fromCharCode(last.charCodeAt(0) + 1) + ")");
+  render("plane", plane.length - 1, 2);
+}
+document.getElementById("next").onclick = nextMarker;
+document.addEventListener("keydown", e => {
+  if (e.altKey && e.code === "KeyD") { e.preventDefault(); nextMarker(); }
+});
+render();
+</script>
+</body></html>

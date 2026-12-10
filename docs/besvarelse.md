@@ -55,8 +55,12 @@ Agentens forslag K8–K13 og A3, godkjent samlet av brukeren.
   2027. Den siste avgjør om SkoleCAS er tillatt på eksamen, og er den største risikoen.
 
 ## Agentens forslag P1–P6 (2026-12-10)
-Bygger på en kartlegging av koden (lest, ikke kjørt). P1, P2 og P4 er godtatt av brukeren
-2026-12-10; P3, P5 og P6 er ikke vedtatt.
+Bygger på en kartlegging av koden (lest, ikke kjørt). P1–P4 er godtatt av brukeren 2026-12-10
+(P3 etter skissen `design/besvarelse/p3-merker.html`); P5 og P6 er ikke vedtatt.
+- **Python-fanene fjernes (brukerens idé, agentens forslag godtatt 2026-12-10).** Hver oppgave har
+  én Python-fil. Fanene var laget for en frittstående Python-app. Å importere en `.py`-fil
+  erstatter innholdet i oppgavens fil. Flere egne moduler som importerer hverandre, og datafiler ved
+  siden av programmet, forsvinner.
 - **P1 Én `Session` per oppgave (godtatt).** `Host` får en liste med `Session` og hvilken som er aktiv. Hver
   oppgave er det et dokument er i dag: 2D og 3D med CAS-logg og angrehistorikk, regneark, Python,
   sannsynlighet og dynamikk, og egne navn. Angrehistorikken ligger i `Construction` per flate, så
@@ -92,7 +96,7 @@ sjekket i den ekte appen.
   uten utskriftsdialogen, på macOS og Windows (hermes-VM-en). Hva Tauri 2.13 og webviewene tilbyr
   (eller PDF laget i Rust) slås opp i dokumentasjonen, ikke fra hukommelsen. Ferdig når filen ser
   riktig ut på begge. Avgjør hvordan fase 4 bygges.
-- **Fase 1: Oppgavefaner (P1, P2).** Ferdig når to oppgaver i appen har hver sin `f`, sitt regneark,
+- **Fase 1: Oppgavefaner (P1, P2, Python-fanene ut).** Ferdig når to oppgaver i appen har hver sin `f`, sitt regneark,
   sin Python og sin angrehistorikk; lagre og åpne gir det samme tilbake; sikkerhetskopien tar med
   alle oppgavene.
 - **Fase 2: Merker (P3, P6).** `b)` vises som overskrift i CAS-loggen, <kbd>Alt</kbd>+<kbd>D</kbd> setter
