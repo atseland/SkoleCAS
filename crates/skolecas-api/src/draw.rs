@@ -18,7 +18,7 @@ const ANGLE_PX: f64 = 26.0;
 /// Lengden på pilspissen til vektorer, i piksler.
 const ARROW_PX: f64 = 12.0;
 /// Strekmønsteret til forhåndsvisning og randen til ulikheter.
-const DASH: [f32; 2] = [6.0, 4.0];
+pub(crate) const DASH: [f32; 2] = [6.0, 4.0];
 
 /// Diameteren til ringene i endene av en bit, i piksler.
 const END_RING_PX: f32 = 8.0;
@@ -441,6 +441,19 @@ pub(crate) fn thin(style: &skolecas_geo::Style, color: &str) -> Style {
         fill_opacity: 0.0,
         point_size: style.point_size * 2.0,
     }
+}
+
+/// En ring rundt punktet `pos` i fargen til objektet: punktet som er valgt i en tabell.
+pub(crate) fn selected_ring(pos: [f64; 2], style: &skolecas_geo::Style) -> DrawItem {
+    let style = Style {
+        color: style.color.clone(),
+        width: 2.0,
+        dash: None,
+        fill_opacity: 0.0,
+        point_size: style.point_size * 2.0 + 10.0,
+    };
+    let shape = PointStyle::Ring;
+    DrawItem::Marker { pos, shape, style, label: None, object: None, draggable: false }
 }
 
 /// Gummistrikken til et verktøy.

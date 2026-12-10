@@ -8,11 +8,27 @@
 //! Ligger x-verdiene langt fra origo (årstall), skrives modellen rundt et punkt `x0` i dataene:
 //! `a·b^(x − 2005)`, `Σ c_k·(x − 2010)^k`. Ganget ut ville koeffisientene blitt så store eller
 //! små at funksjonen ikke lenger kunne regnes ut nøyaktig (eller i det hele tatt).
+//!
+//! Undermodulene: harmonisk regresjon (`sine`), modeller som er lineære i konstantene
+//! (`linear_model`), Levenberg–Marquardt (`lm`) og ekte ikke-lineære minste kvadrater for
+//! eksponential- og potensmodellen (`nonlinear`). De siste er ikke koblet til kommandoene ennå
+//! (docs/regresjon.md, Q14).
 
 use serde::Serialize;
 use skolecas_expr::{BinaryOp, Constant, Expr, Message, Number, msg};
 
 use crate::stats::sum;
+
+mod linear_model;
+mod lm;
+mod nonlinear;
+mod sine;
+
+pub use linear_model::linear_model;
+pub use nonlinear::{
+    exponential_least_squares, natural_exponential_least_squares, power_least_squares,
+};
+pub use sine::sine_regression;
 
 /// Høyeste polynomgrad.
 const MAX_DEGREE: usize = 12;
@@ -24,6 +40,12 @@ pub enum RegressionError {
     NotPositive,
     Degree,
     NoFit,
+    /// En x-verdi er 0 i en modell med `x` i nevneren.
+    ZeroX,
+    /// Ingen sinuskurve passer dataene.
+    NoSine,
+    /// Konstantene i en egen modell kan ikke bestemmes hver for seg.
+    Dependent,
 }
 
 impl RegressionError {
@@ -34,6 +56,9 @@ impl RegressionError {
             RegressionError::NotPositive => msg!("stats.notPositive"),
             RegressionError::Degree => msg!("stats.degree"),
             RegressionError::NoFit => msg!("stats.noFit"),
+            RegressionError::ZeroX => msg!("stats.zeroX"),
+            RegressionError::NoSine => msg!("stats.noSine"),
+            RegressionError::Dependent => msg!("stats.dependent"),
         }
     }
 }
@@ -62,16 +87,30 @@ pub struct Polynomial {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub enum Curve {
+    /// `y = k·x`, gjennom origo.
+    Proportional {
+        k: f64,
+    },
     /// `y = a·x + b`
     Linear {
         a: f64,
         b: f64,
+    },
+    /// `y = k/x`
+    InverseProportional {
+        k: f64,
     },
     Polynomial(Polynomial),
     /// `y = a·b^(x − x0)`. `x0` er 0 med mindre dataene ligger langt fra origo.
     Exponential {
         a: f64,
         b: f64,
+        x0: f64,
+    },
+    /// `y = a·e^(k·(x − x0))`: samme kurve som [`Curve::Exponential`], skrevet med `e`.
+    NaturalExponential {
+        a: f64,
+        k: f64,
         x0: f64,
     },
     /// `y = a·(x/x0)^b`. `x0` er 1 med mindre `a·x^b` ville fått en uleselig `a`.
@@ -94,14 +133,25 @@ pub enum Curve {
         midpoint: f64,
         x0: f64,
     },
+    /// `y = a·sin(b·x + c) + d` med `a > 0`, `b > 0` og `−π < c ≤ π`.
+    Sine {
+        a: f64,
+        b: f64,
+        c: f64,
+        d: f64,
+    },
 }
 
 impl Curve {
     pub fn predict(&self, x: f64) -> f64 {
         match self {
+            Curve::Proportional { k } => k * x,
             Curve::Linear { a, b } => a * x + b,
+            Curve::InverseProportional { k } => k / x,
             Curve::Polynomial(p) => horner(&p.scaled, (x - p.center) / p.scale),
             Curve::Exponential { a, b, x0 } => a * b.powf(x - x0),
+            Curve::NaturalExponential { a, k, x0 } => a * (k * (x - x0)).exp(),
+            Curve::Sine { a, b, c, d } => a * (b * x + c).sin() + d,
             Curve::Power { a, b, x0 } => a * (x / x0).powf(*b),
             Curve::Logarithmic { a, b } => a + b * x.ln(),
             Curve::Logistic { c, b, midpoint, .. } => logistic(*c, *b, *midpoint, x),
@@ -134,7 +184,18 @@ impl Curve {
         // `a·f`. En `a` som er blitt 0 eller uendelig, gir ingen brukbar funksjon.
         let scaled = |a: f64, f: Expr| (a != 0.0).then_some(bin(BinaryOp::Mul, num(a)?, f));
         Some(match self {
+            Curve::Proportional { k } => bin(BinaryOp::Mul, num(*k)?, x()),
             Curve::Linear { a, b } => plus(bin(BinaryOp::Mul, num(*a)?, x()), *b, None)?,
+            Curve::InverseProportional { k } => bin(BinaryOp::Div, num(*k)?, x()),
+            Curve::NaturalExponential { a, k, x0 } => {
+                let exponent = bin(BinaryOp::Mul, num(*k)?, shifted(*x0)?);
+                scaled(*a, bin(BinaryOp::Pow, Expr::Constant(Constant::E), exponent))?
+            }
+            Curve::Sine { a, b, c, d } => {
+                let angle = plus(bin(BinaryOp::Mul, num(*b)?, x()), *c, None)?;
+                let wave = bin(BinaryOp::Mul, num(*a)?, Expr::call("sin", vec![angle]));
+                plus(wave, *d, None)?
+            }
             Curve::Polynomial(p) => {
                 let t = shifted(p.x0)?;
                 let power = |k: usize| match k {
@@ -289,6 +350,29 @@ pub fn linear_regression(points: &Points) -> Result<Fit, RegressionError> {
     Ok(fit(Curve::Linear { a, b }, points))
 }
 
+/// Proporsjonal regresjon `y = k·x`, linjen gjennom origo: `k = Σxy/Σx²`. Krever minst én
+/// x-verdi som ikke er 0.
+pub fn proportional_regression(points: &Points) -> Result<Fit, RegressionError> {
+    check(points, 1)?;
+    let xx: f64 = points.iter().map(|p| p.0 * p.0).sum();
+    if xx == 0.0 {
+        return Err(RegressionError::TooFewPoints);
+    }
+    let xy: f64 = points.iter().map(|p| p.0 * p.1).sum();
+    Ok(fit(Curve::Proportional { k: xy / xx }, points))
+}
+
+/// Omvendt proporsjonal regresjon `y = k/x`: `k = Σ(y/x)/Σ(1/x²)`. Krever at ingen x-verdi er 0.
+pub fn inverse_proportional_regression(points: &Points) -> Result<Fit, RegressionError> {
+    check(points, 1)?;
+    if points.iter().any(|p| p.0 == 0.0) {
+        return Err(RegressionError::ZeroX);
+    }
+    let yx: f64 = points.iter().map(|p| p.1 / p.0).sum();
+    let xx: f64 = points.iter().map(|p| (p.0 * p.0).recip()).sum();
+    Ok(fit(Curve::InverseProportional { k: yx / xx }, points))
+}
+
 fn horner(c: &[f64], x: f64) -> f64 {
     c.iter().rev().fold(0.0, |acc, &k| acc * x + k)
 }
@@ -386,18 +470,58 @@ fn transformed(points: &Points, f: impl Fn((f64, f64)) -> (f64, f64)) -> Vec<(f6
     points.iter().map(|&p| f(p)).collect()
 }
 
-/// Eksponentialregresjon `y = a·b^x`. Krever `y > 0`.
-pub fn exponential_regression(points: &Points) -> Result<Fit, RegressionError> {
+/// Linjen gjennom `(x, ln y)`: helningen og `ln a` i `x = x0` som funksjon av `x0`. Krever `y > 0`.
+fn log_line(points: &Points) -> Result<(f64, impl Fn(f64) -> f64), RegressionError> {
     check(points, 2)?;
     if points.iter().any(|p| p.1 <= 0.0) {
         return Err(RegressionError::NotPositive);
     }
     let (slope, mx, my) = centered_line(&transformed(points, |(x, y)| (x, y.ln())));
-    // ln a, verdien i `x0`.
-    let at = |x0: f64| my - slope * (mx - x0);
-    let x0 =
-        if far_from_origin(points) || at(0.0).abs() > READABLE { start_point(points) } else { 0.0 };
-    Ok(fit(Curve::Exponential { a: at(x0).exp(), b: slope.exp(), x0 }, points))
+    Ok((slope, move |x0: f64| my - slope * (mx - x0)))
+}
+
+/// Eksponentialregresjon `y = a·b^x`. Krever `y > 0`.
+pub fn exponential_regression(points: &Points) -> Result<Fit, RegressionError> {
+    let (slope, at) = log_line(points)?;
+    Ok(fit(exponential_curve(points, at, slope), points))
+}
+
+/// Eksponentialregresjon på formen `y = a·e^(k·x)`: samme tilpasning som
+/// [`exponential_regression`], med `k` lik helningen selv. Den går ikke veien om `b = e^k`, som
+/// kan bli uendelig selv om kurven kan skrives (bratte kurver over korte intervaller).
+pub fn natural_exponential_regression(points: &Points) -> Result<Fit, RegressionError> {
+    let (k, at) = log_line(points)?;
+    let (x0, ln_a) = exponential_start(points, at);
+    Ok(fit(Curve::NaturalExponential { a: ln_a.exp(), k, x0 }, points))
+}
+
+/// Hvor en eksponentialkurve med `ln a` i `x = x0` gitt av `ln_a_at` skrives fra, og `ln a` der:
+/// `x0` er 0 med mindre dataene ligger langt fra origo eller `a` ville blitt uleselig.
+fn exponential_start(points: &Points, ln_a_at: impl Fn(f64) -> f64) -> (f64, f64) {
+    let x0 = if far_from_origin(points) || ln_a_at(0.0).abs() > READABLE {
+        start_point(points)
+    } else {
+        0.0
+    };
+    (x0, ln_a_at(x0))
+}
+
+/// Skrivemåten `a·b^(x − x0)` for en eksponentialkurve med `ln a` i `x = x0` gitt av `ln_a_at`
+/// (se [`exponential_start`]).
+fn exponential_curve(points: &Points, ln_a_at: impl Fn(f64) -> f64, ln_b: f64) -> Curve {
+    let (x0, ln_a) = exponential_start(points, ln_a_at);
+    Curve::Exponential { a: ln_a.exp(), b: ln_b.exp(), x0 }
+}
+
+/// Skrivemåten `a·(x/x0)^b` for en potenskurve med `ln a` i `x = x0` gitt av `ln_a_at`: `x0` er 1
+/// med mindre `a` ville blitt uleselig.
+fn power_curve(points: &Points, ln_a_at: impl Fn(f64) -> f64, b: f64) -> Curve {
+    let mut x0 = 1.0;
+    if ln_a_at(x0).abs() > READABLE {
+        let (lo, _) = x_range(points);
+        x0 = if lo >= 1.0 { lo.floor() } else { lo };
+    }
+    Curve::Power { a: ln_a_at(x0).exp(), b, x0 }
 }
 
 /// Potensregresjon `y = a·x^b`. Krever `x > 0` og `y > 0`.
@@ -409,12 +533,7 @@ pub fn power_regression(points: &Points) -> Result<Fit, RegressionError> {
     let (slope, mu, my) = centered_line(&transformed(points, |(x, y)| (x.ln(), y.ln())));
     // ln a, verdien i `x0`.
     let at = |x0: f64| my - slope * (mu - x0.ln());
-    let mut x0 = 1.0;
-    if at(x0).abs() > READABLE {
-        let (lo, _) = x_range(points);
-        x0 = if lo >= 1.0 { lo.floor() } else { lo };
-    }
-    Ok(fit(Curve::Power { a: at(x0).exp(), b: slope, x0 }, points))
+    Ok(fit(power_curve(points, at, slope), points))
 }
 
 /// Logaritmisk regresjon `y = a + b·ln x`. Krever `x > 0`.
@@ -431,56 +550,18 @@ fn logistic(c: f64, b: f64, midpoint: f64, x: f64) -> f64 {
     c / (1.0 + (-b * (x - midpoint)).exp())
 }
 
-fn squared_error(p: [f64; 3], points: &Points) -> f64 {
-    points.iter().map(|q| (q.1 - logistic(p[0], p[1], p[2], q.0)).powi(2)).sum()
-}
-
-/// Levenberg–Marquardt for parametrene `(c, b, midpoint)`.
-fn levenberg_marquardt(mut p: [f64; 3], points: &Points) -> ([f64; 3], f64) {
-    let mut error = squared_error(p, points);
-    let mut damping = 1e-3_f64;
-    for _ in 0..200 {
-        let jacobian: Vec<[f64; 3]> = points
-            .iter()
-            .map(|q| {
-                let s = logistic(1.0, p[1], p[2], q.0);
-                let slope = p[0] * s * (1.0 - s);
-                [s, slope * (q.0 - p[2]), -slope * p[1]]
-            })
-            .collect();
-        let norms: [f64; 3] = std::array::from_fn(|k| {
-            jacobian.iter().map(|row| row[k] * row[k]).sum::<f64>().sqrt().max(1e-12)
-        });
-        let rows = points.len();
-        // Det dempede systemet løses som et utvidet minste kvadraters problem.
-        let columns = (0..3)
-            .map(|k| {
-                let mut column: Vec<f64> = jacobian.iter().map(|row| row[k] / norms[k]).collect();
-                column.extend((0..3).map(|j| if j == k { damping.sqrt() } else { 0.0 }));
-                column
-            })
-            .collect();
-        let mut target: Vec<f64> =
-            points.iter().map(|q| q.1 - logistic(p[0], p[1], p[2], q.0)).collect();
-        target.resize(rows + 3, 0.0);
-        let Some(step) = least_squares(columns, target) else { break };
-        let next: [f64; 3] = std::array::from_fn(|k| p[k] + step[k] / norms[k]);
-        let next_error = squared_error(next, points);
-        if next_error < error {
-            let gain = error - next_error;
-            (p, error) = (next, next_error);
-            damping = (damping * 0.3).max(1e-12);
-            if gain <= 1e-15 * error {
-                break;
-            }
-        } else {
-            damping *= 8.0;
-            if damping > 1e12 {
-                break;
-            }
-        }
-    }
-    (p, error)
+/// Levenberg–Marquardt for de logistiske parametrene `(c, b, midpoint)`.
+fn logistic_fit(start: [f64; 3], points: &Points) -> ([f64; 3], f64) {
+    lm::levenberg_marquardt(
+        start,
+        points,
+        |p, x| logistic(p[0], p[1], p[2], x),
+        |p, x| {
+            let s = logistic(1.0, p[1], p[2], x);
+            let slope = p[0] * s * (1.0 - s);
+            [s, slope * (x - p[2]), -slope * p[1]]
+        },
+    )
 }
 
 /// Logistisk regresjon `y = c / (1 + a·e^(−b·(x − x0)))` med `c > 0`. Krever `y > 0` og minst
@@ -499,7 +580,7 @@ pub fn logistic_regression(points: &Points) -> Result<Fit, RegressionError> {
             let c = factor * top;
             let (slope, intercept) = line(&transformed(points, |(x, y)| (x, (c / y - 1.0).ln())));
             let start = [c, -slope, -intercept / slope];
-            start.iter().all(|v| v.is_finite()).then(|| levenberg_marquardt(start, points))
+            start.iter().all(|v| v.is_finite()).then(|| logistic_fit(start, points))
         })
         .filter(|(p, error)| error.is_finite() && p[0] > 0.0 && p.iter().all(|v| v.is_finite()))
         .min_by(|x, y| x.1.total_cmp(&y.1))
@@ -560,6 +641,77 @@ mod tests {
         near(a, 0.6, 1e-14);
         near(b, 2.2, 1e-14);
         near(f.r_squared, 0.6, 1e-14);
+    }
+
+    #[test]
+    fn proportional_and_inverse() {
+        // y = 2,5x
+        let f = proportional_regression(&data(&XS, |x| 2.5 * x)).unwrap();
+        assert_eq!(f.curve, Curve::Proportional { k: 2.5 });
+        near(f.r_squared, 1.0, 1e-14);
+        expr_matches(&f);
+        // k = Σxy/Σx² = (2 + 8 + 15)/(1 + 4 + 9) = 25/14
+        let f = proportional_regression(&[(1.0, 2.0), (2.0, 4.0), (3.0, 5.0)]).unwrap();
+        let Curve::Proportional { k } = f.curve else { panic!() };
+        near(k, 25.0 / 14.0, 1e-15);
+        // y = 12/x, også med negative x.
+        let f = inverse_proportional_regression(&data(&[-3.0, -1.0, 1.0, 2.0, 4.0], |x| 12.0 / x))
+            .unwrap();
+        let Curve::InverseProportional { k } = f.curve else { panic!() };
+        near(k, 12.0, 1e-13);
+        near(f.r_squared, 1.0, 1e-14);
+        expr_matches(&f);
+        // k = Σ(y/x)/Σ(1/x²) = (6 + 1,5)/(1 + 1/4)
+        let f = inverse_proportional_regression(&[(1.0, 6.0), (2.0, 3.0)]).unwrap();
+        let Curve::InverseProportional { k } = f.curve else { panic!() };
+        near(k, 6.0, 1e-15);
+        let f = inverse_proportional_regression(&[(1.0, 5.0), (2.0, 4.0)]).unwrap();
+        let Curve::InverseProportional { k } = f.curve else { panic!() };
+        near(k, 7.0 / 1.25, 1e-15);
+    }
+
+    /// R² er sentrert (`1 − SSres/Σ(y − ȳ)²`) for alle modeller, også gjennom origo, og kan bli
+    /// negativ når modellen treffer dårligere enn snittet.
+    #[test]
+    fn r_squared_is_centered_also_through_the_origin() {
+        // y = x + 10: linjen gjennom origo bommer mye mer enn den vannrette linjen y = ȳ.
+        let points = data(&[1.0, 2.0, 3.0, 4.0], |x| x + 10.0);
+        let f = proportional_regression(&points).unwrap();
+        let Curve::Proportional { k } = f.curve else { panic!() };
+        let mean = 12.5;
+        let sse: f64 = points.iter().map(|p| (p.1 - k * p.0).powi(2)).sum();
+        let sst: f64 = points.iter().map(|p| (p.1 - mean).powi(2)).sum();
+        near(f.r_squared, 1.0 - sse / sst, 1e-12);
+        assert!(f.r_squared < 0.0, "{}", f.r_squared);
+        // Gjennom origo med god tilpasning.
+        let f = proportional_regression(&[(1.0, 2.1), (2.0, 3.9), (3.0, 6.2)]).unwrap();
+        assert!(f.r_squared > 0.99 && f.r_squared < 1.0);
+    }
+
+    #[test]
+    fn natural_exponential_is_the_same_curve() {
+        let points = data(&XS, |x| 3.0 * (0.4 * x).exp());
+        let f = natural_exponential_regression(&points).unwrap();
+        let Curve::NaturalExponential { a, k, x0 } = f.curve else { panic!() };
+        assert_eq!(x0, 0.0);
+        near(a, 3.0, 1e-12);
+        near(k, 0.4, 1e-13);
+        expr_matches(&f);
+        let both = exponential_regression(&points).unwrap();
+        assert_eq!(f.r_squared, both.r_squared);
+        // Årstall: skrevet rundt det første året.
+        let years = data(&[2000.0, 2004.0, 2010.0], |x| 5.0 * (0.1 * (x - 2000.0)).exp());
+        let f = natural_exponential_regression(&years).unwrap();
+        let Curve::NaturalExponential { a, x0, .. } = f.curve else { panic!() };
+        assert_eq!(x0, 2000.0);
+        near(a, 5.0, 1e-9);
+        // Bratt over et kort intervall: `b = e^k` blir uendelig, men `k` kan skrives.
+        let steep = [(0.0, 1.0), (0.001, 10.0), (0.002, 100.0)];
+        let f = natural_exponential_regression(&steep).unwrap();
+        let Curve::NaturalExponential { a, k, .. } = f.curve else { panic!() };
+        near(a, 1.0, 1e-9);
+        near(k, 10f64.ln() * 1000.0, 1e-6);
+        near(f.r_squared, 1.0, 1e-12);
     }
 
     #[test]
@@ -644,6 +796,16 @@ mod tests {
             Err(RegressionError::NotPositive)
         );
         assert_eq!(polynomial_regression(&[(1.0, 2.0)], 13), Err(RegressionError::Degree));
+        assert_eq!(proportional_regression(&[(0.0, 2.0)]), Err(RegressionError::TooFewPoints));
+        assert_eq!(proportional_regression(&[]), Err(RegressionError::TooFewPoints));
+        assert_eq!(
+            inverse_proportional_regression(&[(0.0, 2.0), (1.0, 3.0)]),
+            Err(RegressionError::ZeroX)
+        );
+        assert_eq!(
+            natural_exponential_regression(&[(1.0, 0.0), (2.0, 3.0)]),
+            Err(RegressionError::NotPositive)
+        );
         let text = to_text(
             &linear_regression(&[(0.0, -1.0), (1.0, -3.0)]).unwrap().curve.to_expr("x").unwrap(),
         );

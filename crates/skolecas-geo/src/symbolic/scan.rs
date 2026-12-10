@@ -65,6 +65,18 @@ fn scan_into(state: &State, expr: &Expr, bound: &Names, sliders: bool, out: &mut
                         return;
                     }
                 }
+                Some(Reading::Regression(fit::Command::Fit(fit::Model::Custom))) => {
+                    // Navnene i en egen modell er variabelen og konstantene, ikke objekter.
+                    if let Ok((data, model)) = fit::custom_parts(args) {
+                        for a in data {
+                            scan_known(state, a, bound, out);
+                        }
+                        let mut inner = bound.clone();
+                        inner.extend(model.free_symbols());
+                        scan_into(state, model, &inner, false, out);
+                    }
+                    return;
+                }
                 Some(Reading::Regression(_)) => {
                     for a in args {
                         scan_known(state, a, bound, out);

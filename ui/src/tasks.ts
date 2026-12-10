@@ -102,7 +102,8 @@ export function selectTask(id: number) {
   void inTurn(async () => {
     // Om denne er den aktive, avgjøres når det er dens tur: et bytte foran kan ha endret det.
     if (wanted !== id || id === taskList().active) return;
-    await switchNow(() => taskApi.select(id));
+    // Felt utenfor arbeidsflaten og visninger med egen kø stenges før det halvskrevne sendes.
+    await whileLeaving(() => switchNow(() => taskApi.select(id)));
   });
 }
 

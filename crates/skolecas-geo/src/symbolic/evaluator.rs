@@ -476,12 +476,21 @@ impl Evaluator<'_> {
     }
 
     /// Argumentene til en regresjon med innsatte navn, valgene etter semikolon som egen gruppe.
+    /// I en egen modell settes ingen navn inn i modellen: de er variabelen og konstantene.
     fn walk_regression(
         &mut self,
+        model: fit::Model,
         args: &[Expr],
         keep: &Names,
         depth: u32,
     ) -> Result<Vec<Expr>, Message> {
+        if model == fit::Model::Custom {
+            let (data, written) = fit::custom_parts(args)?;
+            let mut walked = self.walk_all(data, &Names::new(), keep, depth)?;
+            let own: Names = written.free_symbols().into_iter().collect();
+            walked.push(Expr::options(vec![self.walk(written, &own, keep, depth)?]));
+            return Ok(walked);
+        }
         let (main, options) = Expr::call_groups("", args);
         let mut walked = self.walk_all(main, &Names::new(), keep, depth)?;
         if let Some(options) = options {
@@ -536,7 +545,7 @@ impl Evaluator<'_> {
         let var = bound.iter().next().cloned().unwrap_or_else(|| "x".to_owned());
         let fit::Command::RSquared = command else {
             let fit::Command::Fit(model) = command else { unreachable!() };
-            let walked = self.walk_regression(args, keep, depth)?;
+            let walked = self.walk_regression(model, args, keep, depth)?;
             return fit::expression(model, &walked, &var);
         };
         // `Forklaringsgrad(f)` eller `Forklaringsgrad(RegLin(l))`: dataene står i regresjonen.
@@ -556,7 +565,7 @@ impl Evaluator<'_> {
                 let Some(fit::Command::Fit(kind)) = fit::claims(name, args, self.lookup) else {
                     return Err(msg!("fit.input"));
                 };
-                let walked = self.walk_regression(args, keep, depth)?;
+                let walked = self.walk_regression(kind, args, keep, depth)?;
                 (fit::points(kind, &walked)?.0, model.clone())
             }
             [data @ .., function] => {

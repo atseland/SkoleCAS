@@ -443,6 +443,7 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
         c if crate::sheet::handles(c) => crate::sheet::rpc(host, c, args),
         c if crate::stats::handles(c) => crate::stats::rpc(host, c, args),
         c if crate::table::handles(c) => crate::table::rpc(host, c, args),
+        c if crate::regression::handles(c) => crate::regression::rpc(host, c, args),
         c if crate::space::handles(c) => crate::space::rpc(&mut host.session, c, args),
         c if crate::conic::handles(c) => crate::conic::rpc(&mut host.session, c, args),
         c if crate::vector_form::handles(c) => crate::vector_form::rpc(&mut host.session, c, args),

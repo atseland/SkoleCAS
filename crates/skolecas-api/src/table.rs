@@ -70,7 +70,8 @@ fn function(o: &GeoObject) -> Option<FunctionDto> {
     })
 }
 
-fn literal(e: &Expr) -> bool {
+/// Et tall skrevet rett ut, eventuelt med minus foran.
+pub(crate) fn literal(e: &Expr) -> bool {
     match e {
         Expr::Number(_) => true,
         Expr::Unary { op: UnaryOp::Neg, expr } => literal(expr),
@@ -112,7 +113,7 @@ fn read_field(c: &Construction, text: &str, invalid: &ErrorDto) -> Result<f64, E
     })
 }
 
-fn field(c: &Construction, text: &str) -> Result<Expr, ErrorDto> {
+pub(crate) fn field(c: &Construction, text: &str) -> Result<Expr, ErrorDto> {
     let invalid = ErrorDto::from(msg!("tableNumber"));
     let value = read_field(c, text, &invalid)?;
     number(value).ok_or(invalid)

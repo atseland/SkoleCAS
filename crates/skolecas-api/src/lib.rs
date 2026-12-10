@@ -60,6 +60,8 @@ mod props;
 mod python;
 mod python_graphics;
 mod region;
+mod regression;
+pub use regression::{DataReply, MODEL_KINDS, ModelFit, ModelKind, ModelOptions};
 mod result;
 mod settings;
 mod settings_rpc;

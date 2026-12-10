@@ -1,6 +1,6 @@
 # Regresjon i CAS-flaten
 
-Status: bestemt av brukeren 2026-12-10, ikke bygget. Erstatter det åpne punktet V6 i gjenstar.md
+Status: bestemt av brukeren 2026-12-10, bygget 2026-12-10 (se «Bygget»). Erstatter det åpne punktet V6 i gjenstar.md
 (F5 i review/2026-12-08/laererinnspill-backlog.md). Drøftet i T3-tråden «Avklaring om regresjon» og
 i orkestratortråden samme dag.
 
@@ -47,10 +47,52 @@ på at y = kx og y = k/x krever kommandoer eller en potensmodell med negativ eks
 - Harmonisk får et automatisk startestimat (frekvens fra dataene, så et lineært steg, så iterasjon)
   og en tydelig melding når den ikke finner en løsning. Krever minst 4 punkter.
 
+## Bygget (2026-12-10)
+- **Kommandoene** (registeret `crates/skolecas-expr/src/commands.rs`): `RegProp`/`FitProp` (y = kx),
+  `RegOmvProp`/`FitInvProp` (y = k/x), `RegEkspE`/`FitExpE` (a·e^(kx)), `RegSin`/`FitSin` (harmonisk)
+  og `RegModell`/`FitModel` (egen modell, `RegModell(data; a x^2 + b ln(x) + c)`), i tillegg til de som
+  fantes. Modellene regnes i `crates/skolecas-num/src/regression/` og kobles til CAS i
+  `crates/skolecas-geo/src/fit.rs`. R² er sentrert for alle modeller (`Forklaringsgrad`/`R2`).
+- **Egen modell:** alle navn utenom x er konstanter, også navn som finnes i dokumentet (konstanten
+  skygger). Modellen må være lineær i konstantene; ellers feilen `fit.notLinear`.
+- **Harmonisk:** frekvenser fra en halv periode over dataene til Nyquist ved median avstand, et lineært
+  steg per frekvens, de fire beste videre til Levenberg–Marquardt. Minst 4 punkter; ellers, og når
+  ingen sinus passer, en feilmelding.
+- **Skyggekode (Q14):** ekte minste kvadrater for eksponentiell (begge formene) og potens ligger i
+  `crates/skolecas-num/src/regression/nonlinear.rs` med tester, ikke koblet til kommandoene eller
+  grensesnittet.
+- **Visningen:** `ui/src/components/RegressionPanel.tsx` og `ui/src/regression.ts`; motorsiden er
+  `crates/skolecas-api/src/regression.rs` (`regression_*`). Forsøkene med modellene regnes i en kopi av
+  konstruksjonen, så R² og den stiplede grafen er de samme som etter «Bruk modellen».
+- **Agentens valg (forslag, ikke vedtatt av brukeren):** komma godtas som desimaltegn i tabellen;
+  punktene sendes mens eleven skriver når feltene er rene tall, ellers når feltet forlates; Enter
+  etter Tab går til x-kolonnen på neste rad, som i et regneark; halvfylte rader sendes ikke, og blir
+  borte ved oppgavebytte og lukking; tømmes tabellen, blir raden `data := {}` stående, så modellene som
+  bygger på den, ikke slettes; «Bruk modellen» gir en kort beskjed med raden, siden loggen er skjult
+  mens visningen er åpen.
+- **Etter review (rettingsrunde 1, agentens forslag, ikke vedtatt av brukeren):** flere enn 1000
+  punkter avvises hele med en feilmelding, og utkastet står; konstanter i egen modell settes aldri inn
+  fra radene over (`a := 100`); lineariteten sjekkes med spredte prøveverdier og i løsningen selv;
+  `RegEkspE` bygges fra helningen; når alle y-verdiene er like, kan modellen brukes og R² vises som
+  «ikke definert»; punktlister med talluttrykk (`1/2`) kan åpnes, og uttrykkene står som de er når en
+  annen rad rettes; en liste et deloppgavemerke holder skjult, er ikke et datasett; tabellen er stengt
+  fra sendingen til et datasettbytte eller en lukking er ferdig, og en avvist skriving stopper
+  lagring, bytte og lukking (som besvarelsen); R² og «Bruk modellen» gjelder bare svaret for data og
+  valg slik de er nå; en linje i et utklipp som ikke kan deles sikkert i x og y (mellomrom som
+  tusenskille), limes ikke inn. R² vises med desimaltegnet til språket (komma på norsk).
+
 ## Åpent
+- Desimaltegn: R² i visningen har komma på norsk, men CAS-svarene, R² i statistikkdialogen og tallene
+  i tabellen når et datasett åpnes på nytt, har punktum (motoren skriver punktum). Brukerens valg om
+  hele grensesnittet skal vise komma.
+- En avvist skriving stopper lagring, oppgave- og dokumentbytte og tilbakepilen til den er rettet.
+  Etter en innliming langt over 1000 rader må radene slettes én og én. Brukerens valg om det trengs en
+  raskere vei ut (f.eks. «Forkast utkastet»).
 - Q6: hva som skjer med statistikkdialogen i regnearket (`SheetStatsDialog.tsx`).
 - Inngang C (punkter i grafikken).
 - Om ekte minste kvadrater skal bli standard eller et valg (Q14), etter test mot ekte oppgaver.
+- Markering fra punktet i grafikken til raden i tabellen. Tabell → graf er bygget (ringen rundt punktet);
+  den andre veien krever at punktene i en liste kan velges hver for seg, et nytt mønster.
 
 ## Clean room
 GeoGebras offentlige manual er lest for atferd (hvilke modeller, datakrav, R²), ikke kildekode.

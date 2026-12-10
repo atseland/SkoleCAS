@@ -29,6 +29,7 @@ const EXAM: &str = "skolecas-api/src/exam/record.rs";
 const SHEET: &str = "skolecas-api/src/sheet.rs";
 const STATS: &str = "skolecas-api/src/stats.rs";
 const TABLE: &str = "skolecas-api/src/table.rs";
+const REGRESSION: &str = "skolecas-api/src/regression.rs";
 const TOOLS: &str = "skolecas-api/src/custom_tools.rs";
 const ANIMATE: &str = "skolecas-api/src/animate.rs";
 const PERSPECTIVES: &str = "skolecas-api/src/perspectives.rs";
@@ -176,6 +177,11 @@ const TYPES: &[Entry] = &[
     out(TABLE, "ManualTable", "ManualTable"),
     out(TABLE, "ManualReply", "ManualReply"),
     out(TABLE, "Numbers", "NumberFields"),
+    listed(REGRESSION, "ModelKind", "RegressionModel", "REGRESSION_MODELS"),
+    input(REGRESSION, "ModelOptions", "RegressionOptions"),
+    out(REGRESSION, "ModelFit", "ModelFit"),
+    out(REGRESSION, "DataReply", "RegressionDataReply"),
+    out(REGRESSION, "ModelsReply", "RegressionModelsReply"),
     out(TOOLS, "Scope", "ToolScope"),
     out(TOOLS, "InputInfo", "ToolPart"),
     out(TOOLS, "ToolInfo", "CustomTool"),

@@ -247,12 +247,22 @@ pub enum VectorOp {
 /// Regresjonskommandoene.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RegressionOp {
+    /// `y = k·x`
+    Proportional,
     Linear,
+    /// `y = k/x`
+    InverseProportional,
     Polynomial,
     Exponential,
+    /// `y = a·e^(k·x)`
+    NaturalExponential,
     Power,
     Logarithmic,
     Logistic,
+    /// `y = a·sin(b·x + c) + d`
+    Sine,
+    /// Elevens egen modell, lineær i konstantene.
+    Custom,
     RSquared,
 }
 
@@ -992,12 +1002,17 @@ pub static COMMANDS: &[Command] = &[
     row(Op::Vector(VectorOp::Unit), (1, 1), &[nb("Enhetsvektor"), en("UnitVector")]),
     row(Op::Vector(VectorOp::Position), (1, 1), &[nb("Vektor"), en("Vector")]),
     // Regresjon.
+    row(Op::Regression(R::Proportional), (1, ANY), &[nb("RegProp"), en("FitProp")]),
     row(Op::Regression(R::Linear), (1, ANY), &[nb("RegLin"), en("FitLine")]),
+    row(Op::Regression(R::InverseProportional), (1, ANY), &[nb("RegOmvProp"), en("FitInvProp")]),
     row(Op::Regression(R::Polynomial), (1, ANY), &[nb("RegPoly"), en("FitPoly")]),
     row(Op::Regression(R::Exponential), (1, ANY), &[nb("RegEksp"), en("FitExp")]),
+    row(Op::Regression(R::NaturalExponential), (1, ANY), &[nb("RegEkspE"), en("FitExpE")]),
     row(Op::Regression(R::Power), (1, ANY), &[nb("RegPot"), en("FitPow")]),
     row(Op::Regression(R::Logarithmic), (1, ANY), &[nb("RegLog"), en("FitLog")]),
     row(Op::Regression(R::Logistic), (1, ANY), &[nb("RegLogistisk"), en("FitLogistic")]),
+    row(Op::Regression(R::Sine), (1, ANY), &[nb("RegSin"), en("FitSin")]),
+    row(Op::Regression(R::Custom), (2, ANY), &[nb("RegModell"), en("FitModel")]),
     row(Op::Regression(R::RSquared), (1, 2), &[nb("Forklaringsgrad"), both("R2"), en("RSquared")]),
     // Kommandoer som endrer objekter.
     row(Op::Action(A::Color), (2, 4), &[nb("Farge"), en("SetColor")]),

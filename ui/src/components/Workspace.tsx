@@ -4,6 +4,7 @@ import { t } from "../i18n";
 import { ANALYSIS_ICONS } from "../objectActions";
 import { keyboardOpen } from "../keyboard";
 import { setPropertiesFor } from "../selection";
+import { closeRegression, openRegression } from "../regression";
 import { documentState } from "../state";
 import {
   app,
@@ -29,6 +30,7 @@ import GraphicsView from "./GraphicsView";
 import ProbabilityPanel from "./ProbabilityPanel";
 import ProtocolPanel from "./ProtocolPanel";
 import SheetPanel from "./SheetPanel";
+import RegressionPanel from "./RegressionPanel";
 import TablePanel from "./TablePanel";
 
 // three.js lastes først når 3D-panelet vises.
@@ -52,6 +54,9 @@ function Content(props: { panel: PanelId }) {
         </Show>
         <Show when={drill() === "protocol"}>
           <ProtocolPanel />
+        </Show>
+        <Show when={drill() === "regression"}>
+          <RegressionPanel />
         </Show>
       </Match>
       <Match when={props.panel === "calculator"}>
@@ -80,6 +85,7 @@ const ICON = {
   table: ANALYSIS_ICONS.table,
   protocol: "M10 6h10M10 12h10M10 18h10M4 5l1.5-1v4M4 12h2l-2 3h2",
   graphics: "M3 4h18v16H3zM6 16c3-8 5-8 6-4s3 4 6-4",
+  regression: "M4 20 20 6M6 15h.01M9 14h.01M11 10h.01M15 10h.01M17 6h.01",
 };
 const Glyph = (props: { d: string }) => (
   <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
@@ -96,7 +102,15 @@ function Header(props: { panel: PanelId }) {
   return (
     <Panelhode
       title={title()}
-      back={opened() ? { label: t("panel.cas"), onClick: () => setDrill(undefined) } : undefined}
+      back={
+        opened()
+          ? {
+              label: t("panel.cas"),
+              // Regresjon lukkes først når tabellen er skrevet (`closeRegression`).
+              onClick: () => (opened() === "regression" ? void closeRegression() : setDrill(undefined)),
+            }
+          : undefined
+      }
     >
       <Show when={["cas", "sheet"].includes(props.panel)}>
         <AngleBadge />
@@ -108,6 +122,11 @@ function Header(props: { panel: PanelId }) {
           <button type="button" class="tekstknapp" aria-pressed="false" onClick={() => setDrill("table")}>
             <Glyph d={ICON.table} />
             {t("panel.table")}
+          </button>
+          {/* Regresjon tegner i grafikken i planet. */}
+          <button type="button" class="tekstknapp" aria-pressed="false" onClick={() => openRegression()}>
+            <Glyph d={ICON.regression} />
+            {t("panel.regression")}
           </button>
         </Show>
         <button
