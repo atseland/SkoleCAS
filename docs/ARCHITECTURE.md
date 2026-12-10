@@ -140,6 +140,14 @@ var underveis da oppgaven ble byttet, treffer ikke den nye. Grensesnittet bytter
 gangen, med arbeidsflaten `inert` til den nye vises (`ui/src/tasks.ts`), og CAS-utkastene står per
 oppgave og flate.
 
+**Deloppgavemerker (B9 fase 2).** En CAS-rad med bare `b)` er et merke (`skolecas-api/src/subtasks.rs`
+eier regelen, grupperingen og neste bokstav). Merket er vanlig inndata: `cas_rows::compute` tolker
+det ikke, gir det ikke svar og setter `CasRowDto::subtask` (og `note` `cas.subtaskAgain` når bokstaven
+alt står over i loggen); `check_row` slipper det gjennom, og `sync` tar fra en rad som skrives om til
+et merke objektet den viste. `Session::subtasks` grupperer radene i begge logger (2D før 3D) og gir
+neste bokstav; den følger med `ui_snapshot` til knappen «Ny deloppgave d)» og
+<kbd>Alt</kbd>+<kbd>D</kbd> (`event.code === "KeyD"`, `CasController.newSubtask`).
+
 Delansvar i `Session` og `Host` som har egne invarianter, ligger bak egne typer med private felt:
 klikkverktøyet som er i bruk (`session/active.rs`: høyst ett, og alle valg i planet går gjennom
 `Session::plane_pick`), filen dokumentet hører til og hva som er lagret (`FileStatus` i
