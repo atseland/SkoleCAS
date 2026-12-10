@@ -188,9 +188,10 @@ describe("Besvarelsen", () => {
     // Merket kommer tilbake, og eleven skriver et nytt svar før beskjeden er borte.
     await t.casType("a)");
     await field("a").fill("Nytt");
-    await t.until(async () => (await undo.count()) === 0, "tilbudet er trukket");
     const answerA = async () => (await t.rpc("answer_view")).sections.find((s) => s.letter === "a")?.answer;
     await t.until(async () => (await answerA()) === "Nytt", "det nye svaret i motoren");
+    // Beskjeden ville ellers stått i over 10 s; tilbudet er trukket med en gang.
+    assert.equal(await undo.count(), 0, "tilbudet er trukket");
   });
 
   it("feltet følger bokstaven: får plassen en annen bokstav, står ikke markøren der", async () => {
