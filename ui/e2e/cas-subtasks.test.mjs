@@ -41,6 +41,28 @@ describe("Deloppgavemerker i CAS", () => {
     assert.equal(await t.casLine(3).locator(".nr").innerText(), "3");
     assert.match(await t.casLine(3).locator(".cas-subtask-again").innerText(), /^a\) står allerede i rad 1\./);
     assert.equal(await t.casLine(1).locator(".cas-subtask-again").count(), 0);
+    if (process.env.SHOTS) await t.page.locator(".cas-panel").screenshot({ path: process.env.SHOTS });
+  });
+
+  it("Enter rett etter Alt+D legger raden under merket, ikke over det", async () => {
+    await t.casType("x + 1");
+    await composer().fill("x + 2");
+    // Begge tastene sendes før motoren svarer på den første.
+    await composer().evaluate((field) => {
+      const key = (init) => field.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+      key({ key: "∂", code: "KeyD", altKey: true });
+      key({ key: "Enter", code: "Enter" });
+    });
+    await rowsAre(["x + 1", "a)", "x + 2"], "merket og så raden");
+    // To raske Alt+D gir to bokstaver.
+    await composer().evaluate((field) => {
+      for (let i = 0; i < 2; i++) {
+        field.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "∂", code: "KeyD", altKey: true, bubbles: true, cancelable: true }),
+        );
+      }
+    });
+    await rowsAre(["x + 1", "a)", "x + 2", "b)", "c)"], "b) og c)");
   });
 
   it("Alt+D og knappen legger til neste merke, også når det trykkes raskt", async () => {

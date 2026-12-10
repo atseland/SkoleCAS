@@ -302,7 +302,11 @@ export function createCasController(): CasCtx {
     void evaluations(async () => {
       const letter = subtasks().next;
       if (born !== documentEpoch() || !letter || !onScreen()) return;
-      await evaluate(count() + 1, `${letter})`, "exact", true, true);
+      const row = count() + 1;
+      const status = await evaluate(row, `${letter})`, "exact", true, true);
+      // Det som ventet i køen på feltet nederst (Enter rett etter Alt+D), hører nå til raden under
+      // merket. Flyttingen fra `rowShift` venter mens en utregning pågår, så den gjøres her.
+      if (status === "ok") for (const op of waiting) if (op.row >= row) op.row++;
     }).catch(fail);
   }
 

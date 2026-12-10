@@ -88,6 +88,35 @@ fn a_row_with_an_object_turned_into_a_marker_lets_the_object_go_and_undo_brings_
     assert_eq!(s.cas_rows()[0].subtask.as_deref(), Some("a"));
 }
 
+fn inputs(s: &Session) -> Vec<String> {
+    s.cas_rows().into_iter().map(|r| r.input).collect()
+}
+
+#[test]
+fn deleting_renaming_and_removing_rows_leave_the_marker_alone() {
+    let mut s = Session::new();
+    for text in ["A := (1, 2)", "a)", "x + 1", "$3 + 1"] {
+        put(&mut s, text);
+    }
+    // Rad 1 slettes: merket rykker opp, og `$3` blir `$2`.
+    assert!(s.cas_delete(1));
+    assert_eq!(inputs(&s), ["a)", "x + 1", "$2 + 1"]);
+    assert_eq!(s.subtasks().groups[0].rows, rows(Plane, &[2, 3]));
+    // Et objekt som heter a, får nytt navn og slettes uten at merket `a)` røres.
+    put(&mut s, "a := (3, 4)");
+    let id = s.objects().iter().find(|o| o.name.as_deref() == Some("a")).expect("a").id;
+    let patch = skolecas_api::ObjectPatch { name: Some("b".into()), ..Default::default() };
+    assert!(matches!(s.update_objects(&[id], &patch), skolecas_api::InputResult::Ok { .. }));
+    assert_eq!(inputs(&s), ["a)", "x + 1", "$2 + 1", "b := (3, 4)"]);
+    assert!(s.delete_object(id));
+    assert_eq!(inputs(&s)[..3], ["a)", "x + 1", "$2 + 1"]);
+    assert_eq!(s.cas_rows()[0].subtask.as_deref(), Some("a"));
+    // Merket selv kan slettes som en vanlig rad.
+    assert!(s.cas_delete(1));
+    assert_eq!(inputs(&s)[..2], ["x + 1", "$1 + 1"]);
+    assert!(s.subtasks().groups.iter().all(|g| g.letter.is_none()));
+}
+
 fn rows(surface: SurfaceKind, numbers: &[usize]) -> Vec<SubtaskRow> {
     numbers.iter().map(|&row| SubtaskRow { surface, row }).collect()
 }
