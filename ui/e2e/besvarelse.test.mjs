@@ -234,6 +234,11 @@ describe("Besvarelsen", () => {
     await pressedAre(["false", "true"], "rad 2 inne");
     await t.idle();
     assert.equal(await focused(), "Ta rad 2 ut av besvarelsen", "fokus på knappen");
+    // Raden står mellom hentingene, men viser det nye når den skrives om.
+    await t.casField(1).fill("3 + 3");
+    await t.casField(1).press("Enter");
+    const first = panel().locator(".answer-row").first();
+    await t.until(async () => /3\s*\+\s*3/.test(await first.innerText()) && (await first.innerText()).includes("6"), "rad 1 skrevet om");
   });
 
   it("figuren vises for deloppgaven, og utsnittet kan justeres og lagres", async () => {
