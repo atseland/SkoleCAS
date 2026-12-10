@@ -69,6 +69,13 @@ function sameRow(a: CasRow, b: CasRow): boolean {
   return plain(a) === plain(b);
 }
 
+/** Hurtigtasten for ny deloppgave, som `aria-keyshortcuts`. */
+export const NEW_SUBTASK_SHORTCUT = "Alt+D";
+
+/** Alt+D, matchet på tasten (`KeyD`): ⌥D gir `∂` som `event.key` på Mac (P6). */
+export const isNewSubtaskKey = (event: KeyboardEvent) =>
+  event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.code === "KeyD";
+
 /** Utregninger fra panelet som pågår; de styrer utkastene selv (`evaluate`, `append`). */
 let evaluating = 0;
 /** «Flytt til 3D» venter på motoren; et klikk til nå ville flyttet raden som rykket opp. */
@@ -76,12 +83,12 @@ let moving = false;
 
 /**
  * Finn ut hvor rader er satt inn eller tatt bort mellom to utlistinger (gliderne som settes inn
- * over raden som spurte, verktøy som lager rader nederst, og angre av dem). `undefined` når antallet
- * er det samme, eller når radene ikke lar seg legge oppå hverandre.
+ * over raden som spurte, verktøy som lager rader nederst, og angre av dem), også i en tom logg.
+ * `undefined` når antallet er det samme, eller når radene ikke lar seg legge oppå hverandre.
  */
 export function rowShift(before: CasRow[], after: CasRow[]): RowShift | undefined {
   const delta = after.length - before.length;
-  if (delta === 0 || before.length === 0) return undefined;
+  if (delta === 0) return undefined;
   const [short, long] = delta > 0 ? [before, after] : [after, before];
   const size = Math.abs(delta);
   // Fra nederst: en ny rad nederst er den vanlige.
@@ -99,15 +106,18 @@ export function movedRow(row: number, { at, delta }: RowShift): number | undefin
 }
 
 const shiftListeners = new Set<(shift: RowShift) => void>();
-let listed: CasRow[] = [];
-// Radene på en annen flate er ikke «før» og «etter» for hverandre, så forskjellen regnes ikke ut over byttet.
-onNewDocument(() => (listed = []));
-onSurfaceChange(() => (listed = []));
+/** Radene sist, og oppgaven de hørte til; `undefined` før første utlisting og etter et bytte. */
+let listed: { rows: CasRow[]; task: number } | undefined;
+// Radene i et annet dokument, på en annen flate eller i en annen oppgave er ikke «før» og «etter»
+// for hverandre, så forskjellen regnes ikke ut over byttet.
+onNewDocument(() => (listed = undefined));
+onSurfaceChange(() => (listed = undefined));
 createRoot(() =>
   createEffect(
     on(casRows, (rows) => {
-      const shift = rowShift(listed, rows);
-      listed = rows;
+      const task = untrack(() => taskList().active);
+      const shift = listed?.task === task ? rowShift(listed.rows, rows) : undefined;
+      listed = { rows, task };
       if (!shift || evaluating > 0) return;
       // Utkastene følger raden de hører til.
       updateDrafts(taskList().active, documentState().surface, (all) => {
@@ -157,6 +167,8 @@ export interface CasCtx {
   next: (from: number, mode: CasMode) => void;
   /** Regn ut `source` i en ny rad nederst; et uferdig utkast i komponisten blir stående. */
   append: (source: string, mode: CasMode) => void;
+  /** Legg neste ledige deloppgavemerke (`d)`) til nederst (Alt+D). */
+  newSubtask: () => void;
   /** Sett `text` i inntastingen nederst og markøren etter den; står det alt et utkast der, settes den inn ved markøren. */
   fillComposer: (text: string) => void;
   keys: (event: KeyboardEvent, row: number) => void;
@@ -283,6 +295,34 @@ export function createCasController(): CasCtx {
    * Regn ut `source` i en ny rad nederst, som blir den aktive. Et uferdig utkast i komponisten
    * flyttes ett hakk ned, så det ikke havner på den nye raden.
    */
+  /**
+   * Alt+D og «Ny deloppgave»: motoren legger neste ledige merke (`d)`) til nederst (P3) og sier
+   * hvilken rad det ble; grensesnittet sender ikke noe radnummer (review F1). Kallet venter på sin
+   * tur i køen, så to raske trykk gir to bokstaver. Det som hørte til feltet nederst (utkastet,
+   * feilen på det og det som venter i køen, som Enter rett etter Alt+D), flyttes ned under merket.
+   */
+  function newSubtask() {
+    const born = documentEpoch();
+    void evaluations(async () => {
+      if (born !== documentEpoch()) return;
+      const inComposer = onScreen() && current() === count() + 1;
+      evaluating++;
+      const result = await change(onHome(() => api.casAddSubtask())).finally(() => evaluating--);
+      if (!result || born !== documentEpoch()) return;
+      if (result.status === "error") return void (onScreen() && inform(() => errorText(result), "error"));
+      // Lytteren på radene venter mens en utregning pågår, så flyttingen gjøres her (review F4).
+      // Utkastene og køen hører til panelets flate, også når en annen flate vises nå.
+      const shift: RowShift = { at: result.row.row - 1, delta: 1 };
+      setDrafts((all) => {
+        const next: Drafts = {};
+        for (const [key, text] of Object.entries(all)) next[movedRow(Number(key), shift)!] = text;
+        return next;
+      });
+      listener(shift);
+      if (inComposer && onScreen()) focusRow(count() + 1);
+    }).catch(fail);
+  }
+
   function append(source: string, mode: CasMode) {
     const row = count() + 1;
     const pending = drafts()[row];
@@ -371,6 +411,12 @@ export function createCasController(): CasCtx {
 
   function keys(event: KeyboardEvent, row: number) {
     if (event.isComposing) return;
+    // Alt+D: ny deloppgave. Tasten, ikke tegnet: ⌥D gir ∂ på Mac (P6).
+    if (isNewSubtaskKey(event)) {
+      event.preventDefault();
+      newSubtask();
+      return;
+    }
     if (createSlidersKey(event, error()?.row === row ? error() : undefined, () => void show(row, true, true))) {
       return;
     }
@@ -583,6 +629,7 @@ export function createCasController(): CasCtx {
     run,
     next,
     append,
+    newSubtask,
     fillComposer,
     keys,
     reference,

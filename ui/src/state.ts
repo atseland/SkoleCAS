@@ -17,7 +17,7 @@ import { warnUser } from "./toast";
 import { coalescing } from "./queue";
 import { inMotion, setAnimating, setDragging } from "./calm";
 import type { Shelves } from "./customToolsApi";
-import type { TaskList } from "./generated/dto";
+import type { Subtasks, TaskList } from "./generated/dto";
 
 // Bare denne modulen skriver innholdet; resten leser.
 const [objects, setObjects] = createSignal<ObjectDto[]>([]);
@@ -40,7 +40,9 @@ const [revision, setRevision] = createSignal(0);
 const [taskList, setTaskList] = createSignal<TaskList>({ tasks: [], active: 0, restorable: null });
 // Et kall gjelder oppgaven som er valgt da det sendes; motoren avviser det etter et bytte.
 onTaskSource(() => untrack(() => taskList().active));
-export { objects, casRows, documentState, revision, taskList, setTaskList };
+/** Deloppgavene i den valgte oppgaven og neste ledige merke (P3). Kommer med øyeblikksbildet. */
+const [subtasks, setSubtasks] = createSignal<Subtasks>({ groups: [], next: "a" });
+export { objects, casRows, documentState, revision, taskList, setTaskList, subtasks };
 
 /** Meld fra om noe som gikk galt, og loggfør det. */
 export function fail(reason: unknown) {
@@ -90,6 +92,7 @@ const reload = coalescing(async () => {
       known.tools = next.toolsStamp;
       setDocumentState(next.document);
       setTaskList(next.tasks);
+      setSubtasks(next.subtasks);
       setRevision((r) => r + 1);
       if (!onlyMoved || !inMotion()) setCalm(revision());
     });

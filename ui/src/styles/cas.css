@@ -228,6 +228,41 @@
   padding-bottom: 4px;
 }
 
+/* Et deloppgavemerke (`b)`, P3) er en overskrift: fet tekstskrift i matteblått og en strek under,
+   uten svar og uten skillelinje til raden under. */
+.cas-row.cas-merke {
+  padding-top: 16px;
+  border-bottom: 0;
+}
+
+.cas-row.cas-merke .inn {
+  border-bottom: 1px solid color-mix(in srgb, var(--matte) 45%, transparent);
+  border-radius: var(--radius-s) var(--radius-s) 0 0;
+  color: var(--matte);
+  font: 700 18px/1.3 var(--font-tekst);
+}
+
+.cas-row.cas-merke .cas-subtask-again {
+  margin: 4px 0 0 10px;
+}
+
+/* «Rad 5» til venstre og «Ny deloppgave d)» til høyre over feltet (U5). */
+.komponist .etikettrad {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cas-new-subtask kbd {
+  margin-left: 4px;
+  padding: 0 4px;
+  border: 1px solid var(--linje);
+  border-radius: 4px;
+  color: var(--blekk-dempet);
+  font: 400 11px/1.4 var(--font-mono);
+}
+
 .komponist > .nestesteg {
   margin: 0 0 8px;
   padding: 0;

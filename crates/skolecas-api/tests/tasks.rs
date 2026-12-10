@@ -242,6 +242,38 @@ fn rename_and_move_change_the_list_and_make_it_unsaved() {
 }
 
 #[test]
+fn a_new_task_continues_the_number_at_the_end_of_the_selected_tasks_name() {
+    let mut host = Host::new(None);
+    let first = id_of(&mut host, "Oppgave 1");
+    let add_after = |host: &mut Host, name: &str| {
+        let id = id_of(host, "Oppgave 1");
+        rpc(host, "task_rename", json!({ "id": id, "name": name }));
+        rpc(host, "task_add", json!({}));
+        let added = list(host)["tasks"][1]["name"].as_str().unwrap().to_owned();
+        let added_id = id_of(host, &added);
+        rpc(host, "task_delete", json!({ "id": added_id }));
+        rpc(host, "task_rename", json!({ "id": id, "name": "Oppgave 1" }));
+        added
+    };
+    assert_eq!(add_after(&mut host, "Oppgave 3"), "Oppgave 4");
+    assert_eq!(add_after(&mut host, "3.22"), "3.23");
+    assert_eq!(add_after(&mut host, "3.9"), "3.10");
+    assert_eq!(add_after(&mut host, "Oppgave 09"), "Oppgave 10");
+    assert_eq!(add_after(&mut host, "Innlevering 1"), "Innlevering 2");
+    // Uten tall til slutt: «Oppgave n» som før.
+    assert_eq!(add_after(&mut host, "Geometri"), "Oppgave 2");
+    // For stort tall eller for langt navn: også som før.
+    assert_eq!(add_after(&mut host, "99999999999999999999999"), "Oppgave 2");
+    assert_eq!(add_after(&mut host, &format!("{}9", "x".repeat(99))), "Oppgave 2");
+    // Navnet er unikt: er det neste tatt, prøves det etter.
+    rpc(&mut host, "task_rename", json!({ "id": first, "name": "5" }));
+    rpc(&mut host, "task_add", json!({ "name": "6" }));
+    select(&mut host, "5");
+    rpc(&mut host, "task_add", json!({}));
+    assert_eq!(names(&mut host), ["5", "7", "6"]);
+}
+
+#[test]
 fn settings_are_shared_by_every_task() {
     let mut host = Host::new(None);
     rpc(&mut host, "task_add", json!({}));

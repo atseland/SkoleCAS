@@ -129,6 +129,28 @@ fn default_name(language: &str, taken: &[&str]) -> String {
         .unwrap_or_else(|| name(first))
 }
 
+/// Navnet etter `previous` når det slutter på et tall: «Oppgave 3» gir «Oppgave 4», «3.22» gir
+/// «3.23» og «3.9» gir «3.10» (agentens forslag, godtatt av brukeren 2026-12-10). Er navnet tatt,
+/// prøves de neste tallene. `None` når navnet ikke slutter på et tall, eller tallet blir for langt.
+fn next_name(previous: &str, taken: &[&str]) -> Option<String> {
+    let digits = previous.chars().rev().take_while(char::is_ascii_digit).count();
+    let (stem, number) = previous.split_at(previous.len() - digits);
+    // Tomt (ingen sifre) eller for stort til u64 gir ingen.
+    let number: u64 = number.parse().ok()?;
+    // Blant `taken.len() + 1` tall er minst ett ledig.
+    for step in 1..=taken.len() as u64 + 1 {
+        // Ledende nuller beholdes: «Oppgave 09» gir «Oppgave 10», «1.01» gir «1.02».
+        let name = format!("{stem}{:0digits$}", number.checked_add(step)?);
+        if name.chars().count() > MAX_TASK_NAME_CHARS {
+            return None;
+        }
+        if !taken.contains(&name.as_str()) {
+            return Some(name);
+        }
+    }
+    None
+}
+
 fn clean_name(name: &str) -> Result<String, Message> {
     let name = name.trim();
     if name.is_empty() {
@@ -252,7 +274,10 @@ impl Host {
             Some(name) => clean_name(name)?,
             None => {
                 let taken: Vec<&str> = self.tasks.list.iter().map(|s| s.name.as_str()).collect();
-                default_name(self.language().code(), &taken)
+                // Den nye fanen kommer etter den aktive og fortsetter tallet i navnet dens.
+                let previous = &self.tasks.list[self.tasks.active].name;
+                next_name(previous, &taken)
+                    .unwrap_or_else(|| default_name(self.language().code(), &taken))
             }
         };
         let mut session = self.fresh_session();

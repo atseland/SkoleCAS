@@ -327,7 +327,8 @@ pub(crate) fn write(
         .into_iter()
         .zip(results)
         .map(|(row, result)| CasRow {
-            graphics: row.shown_name(c).map(str::to_owned),
+            // Med objektet et merke holder skjult (`Row::parked`), så koblingen følger fila.
+            graphics: row.graphics.and_then(|id| c.get(id)).map(|o| o.name.clone()),
             input: row.input,
             mode: doc_mode(row.mode),
             interpretation: row.interpretation,

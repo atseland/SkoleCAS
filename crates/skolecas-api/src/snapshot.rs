@@ -10,7 +10,7 @@ use skolecas_expr::Message;
 
 use crate::errors::Reason;
 
-use crate::{CasRowDto, DocumentState, ErrorDto, Host, ObjectDto, TaskList, ToolShelves};
+use crate::{CasRowDto, DocumentState, ErrorDto, Host, ObjectDto, Subtasks, TaskList, ToolShelves};
 
 /// Merkene på listene spørreren har fra før; tom tekst betyr ingen.
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -30,6 +30,8 @@ pub struct Snapshot {
     /// CAS-radene, eller ingenting når spørreren har dem.
     pub cas_rows: Option<Vec<CasRowDto>>,
     pub cas_stamp: String,
+    /// Deloppgavene i den valgte oppgaven og neste ledige merke (P3).
+    pub subtasks: Subtasks,
     /// Verktøyene brukeren har laget, eller ingenting når spørreren har dem.
     pub tools: Option<ToolShelves>,
     pub tools_stamp: String,
@@ -54,6 +56,7 @@ impl Host {
             tasks: self.task_list(),
             cas_rows,
             cas_stamp,
+            subtasks: self.session.subtasks(),
             tools,
             tools_stamp,
         })
