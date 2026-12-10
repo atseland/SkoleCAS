@@ -236,7 +236,11 @@ export interface CasRow {
    * ingenting å vise, så grensesnittet skjuler øyet.
    */
   numberOnly?: boolean;
-  /** Navnet raden definerer for senere rader. */
+  /**
+   * Navnet raden definerer for senere rader. En rad uten navn som viser et objekt med synlig
+   * navnelapp i grafikken (`(1, 2)` blir `A`), definerer også navnet, og svaret står som
+   * `A = (1, 2)` (`cas_names`).
+   */
   defines?: string;
   /** Raden er en likning som er regnet ut uten å bli løst; grensesnittet merker den «Likning». */
   equation?: boolean;

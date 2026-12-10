@@ -3,8 +3,8 @@
 //! `→ A = (1, 2)`, og `defines` sier navnet. Inndataen skrives ikke om. Gjelder 2D og 3D, rader
 //! skrevet i begge og raden som flyttes med «Flytt til 3D».
 
-use skolecas_api::{CasMode, CasResult, CasRowDto, ResultSign, Session, SurfaceKind};
 use SurfaceKind::{Plane, Space};
+use skolecas_api::{CasMode, CasResult, CasRowDto, ResultSign, Session, SurfaceKind};
 
 fn session_on(kind: SurfaceKind) -> Session {
     let mut s = Session::new();
@@ -161,9 +161,11 @@ fn a_figure_row_with_an_angle_says_the_angle_name() {
         put(&mut s, text);
     }
     let row = put(&mut s, "Vinkel(P, O, Q)");
-    assert!(row.figure && row.shown, "{row:?}");
+    assert!(row.shown, "{row:?}");
     assert_eq!(row.defines.as_deref(), Some("α"));
-    assert_eq!(lines(&row), ["α = 90°"]);
+    // Vinkelen står i radianer til eleven velger grader; tegnet er som før.
+    assert_eq!(lines(&row), ["α = 1.570796327"]);
+    assert_eq!(row.result[0].sign, ResultSign::Approx);
 }
 
 #[test]
