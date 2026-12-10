@@ -19,7 +19,9 @@ const [documentState, setDocumentState] = createSignal<DocumentState>({
   canUndo: false,
   canRedo: false,
   generation: 0,
+  documentGeneration: 0,
   revision: 0,
+  surface: "plane",
 });
 /** Øker hver gang innholdet kan ha endret seg. */
 const [revision, setRevision] = createSignal(0);
@@ -63,7 +65,7 @@ const reload = coalescing(async () => {
     const next = await api.snapshot({ ...known });
     batch(() => {
       // Før innholdet vises, så ingenting fra forrige dokument treffer det.
-      enterDocument(next.document.generation);
+      enterDocument(next.document.documentGeneration);
       setObjects(next.objects);
       if (next.casRows) setCasRows(next.casRows);
       if (next.tools) setShelves(next.tools);

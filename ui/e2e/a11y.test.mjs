@@ -128,7 +128,7 @@ function keyboardTests() {
   });
 
   it("flytter punkter i 3D fra objektlisten, også i høyden", async () => {
-    await seed(["P = (1, 1, 0)"]);
+    await seed(["P = (1, 1, 0)"], "space");
     await t.app("3D");
     await t.page.locator(".space[data-quality]").waitFor();
     await t.page.locator(".space canvas").focus();
@@ -166,7 +166,7 @@ function keyboardTests() {
     await focusIs(/^Arkiv:/, "fokus tilbake");
   });
 
-  for (const app of ["CAS", "Sannsynlighet", "Kalkulator", "3D"]) {
+  for (const app of ["2D", "Sannsynlighet", "Kalkulator", "3D"]) {
     it(`har synlig fokus og ingen tastaturfeller i ${app}`, async () => {
       await seed(["f(x) = x^2", "A = (1, 1)", "a = 2"]);
       await t.app(app);
@@ -316,7 +316,7 @@ function visualTests() {
     it(`taper ikke innhold ved ${width} × ${height} (forstørret visning)`, async () => {
       await t.page.setViewportSize({ width, height });
       await seed(["f(x) = x^2 - 3", "A = (1, 2)"]);
-      for (const name of ["CAS", "Sannsynlighet", "Kalkulator", "3D"]) {
+      for (const name of ["2D", "Sannsynlighet", "Kalkulator", "3D"]) {
         await t.app(name);
         const over = await t.page.evaluate(
           () => document.scrollingElement.scrollWidth - window.innerWidth,

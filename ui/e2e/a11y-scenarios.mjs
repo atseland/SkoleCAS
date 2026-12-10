@@ -98,7 +98,9 @@ const SEED = [
   "L = {1, 2, 3}",
 ];
 
-export async function seed(lines = SEED) {
+/** Skriver `lines` på flaten `surface` («plane» eller «space») og laster siden på nytt; fanen velger flate igjen. */
+export async function seed(lines = SEED, surface = "plane") {
+  await t.setSurface(surface);
   for (const text of lines) await t.rpc("eval_input", { text });
   await reload();
 }
@@ -147,7 +149,7 @@ export const SCENARIOS = {
     await check(name);
   },
   "3D": async (name) => {
-    await seed(["P = (1, 2, 3)", "Q = (-1, 0, 1)", "z = x^2/4 + y^2/4"]);
+    await seed(["P = (1, 2, 3)", "Q = (-1, 0, 1)", "z = x^2/4 + y^2/4"], "space");
     await t.app("3D");
     await t.page.locator(".space[data-quality]").waitFor();
     await check(name);
@@ -157,7 +159,7 @@ export const SCENARIOS = {
     await t.rpc("cas_eval", { row: 2, text: "1/3 + 1/4", mode: "exact" });
     await t.rpc("cas_eval", { row: 3, text: "f(x) := x^2", mode: "exact" });
     await reload();
-    await t.app("CAS");
+    await t.app("2D");
     await t.page.locator(".cas-row output").first().waitFor();
     await check(name);
   },
@@ -299,7 +301,7 @@ export const SCENARIOS = {
     await check(name);
   },
   "Dialog substituer": async (name) => {
-    await t.app("CAS");
+    await t.app("2D");
     await t.page.getByRole("combobox", { name: /^CAS-inntasting for rad/ }).last().fill("x^2 + 1");
     await t.page.getByRole("group", { name: /^Neste steg/ }).getByRole("button", { name: "Flere", exact: true }).click();
     await t.page.getByRole("menu", { name: "Flere" }).getByRole("menuitem", { name: "Substituer", exact: true }).click();
@@ -311,7 +313,7 @@ export const SCENARIOS = {
   "Beskjeder og merknader": async (name) => {
     await t.rpc("cas_eval", { row: 1, text: "p(x) := x^2", mode: "exact" });
     await reload();
-    await t.app("CAS");
+    await t.app("2D");
     await t.page.locator(".cas-tag", { hasText: "Definisjon" }).waitFor();
     await check(`${name}: CAS`);
     await t.app("Sannsynlighet");

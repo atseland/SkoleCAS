@@ -101,6 +101,7 @@ export type Command =
   | "set_app_settings"
   | "set_settings"
   | "set_slider"
+  | "set_surface"
   | "set_view_state"
   | "sheet_address"
   | "sheet_bold"

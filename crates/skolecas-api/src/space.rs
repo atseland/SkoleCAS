@@ -71,11 +71,11 @@ impl Session {
         }
         let (quality, curve_px) = quality.quality();
         scene.items = axes(&view, AxisOptions { axes: true, grid: true, frame: false });
-        let mut items = self.construction.space_items(&view, &quality, curve_px);
+        let mut items = self.surface.construction.space_items(&view, &quality, curve_px);
         self.dress_space_items(&mut items);
         scene.items.extend(items);
         // Punktene et påbegynt verktøy kommer til å lage.
-        let pending = self.active.space().into_iter().flat_map(SpaceToolSession::pending);
+        let pending = self.surface.active.space().into_iter().flat_map(SpaceToolSession::pending);
         for [x, y] in pending {
             let style = Style3 { dashed: true, opacity: 0.6, ..Style3::color("--geo-ink") };
             scene.items.extend(skolecas_space::Item3::point(
@@ -96,11 +96,12 @@ impl Session {
                 Item3::Label { object, text, .. } => (object, Some(text)),
                 Item3::Mesh { object, .. } | Item3::Polyline { object, .. } => (object, None),
             };
-            let Some(found) = object.and_then(|id| self.construction.get(ObjectId(id))) else {
+            let Some(found) = object.and_then(|id| self.surface.construction.get(ObjectId(id)))
+            else {
                 continue;
             };
             if let Some(text) = text {
-                *text = labels::text(&self.construction, found);
+                *text = labels::text(&self.surface.construction, found);
             }
             if found.style.look.unselectable {
                 *object = None;
@@ -117,7 +118,7 @@ impl Session {
         units_per_px: f64,
         gesture: Option<u64>,
     ) -> bool {
-        if !self.construction.is_free_point3(ObjectId(id)) {
+        if !self.surface.construction.is_free_point3(ObjectId(id)) {
             return self.move_point(id, x, y, units_per_px, gesture);
         }
         if ![x, y, z].iter().all(|v| v.is_finite()) {
@@ -127,8 +128,11 @@ impl Session {
         self.continue_gesture(gesture.map(|g| (id, g)));
         // Raden som viser punktet, får de nye koordinatene.
         self.grouped(|s| {
-            let moved =
-                s.construction.drag_point3(ObjectId(id), [round(x), round(y), round(z)]).is_ok();
+            let moved = s
+                .surface
+                .construction
+                .drag_point3(ObjectId(id), [round(x), round(y), round(z)])
+                .is_ok();
             if moved {
                 s.follow_points();
             }
@@ -144,15 +148,15 @@ impl Session {
             && click.units_per_px > 0.0
             && click.ground.is_none_or(|g| g.iter().all(|v| v.is_finite()));
         let Some(tool) = toolbox::space_tool(&click.tool).filter(|_| valid) else {
-            self.active.clear();
+            self.surface.active.clear();
             return self.tool_result(Ok(ToolOutcome::Ignored));
         };
         let decimals = pixel_decimals(click.units_per_px);
-        self.cas_tool = Some(decimals);
+        self.surface.cas_tool = Some(decimals);
         let round = rounding(click.units_per_px);
         self.as_cas_row(decimals, false, |s| {
-            let outcome = s.active.resume_space(tool).click(
-                &mut s.construction,
+            let outcome = s.surface.active.resume_space(tool).click(
+                &mut s.surface.construction,
                 SpaceClick {
                     target: click.object.map(ObjectId),
                     ground: click.ground.map(|g| g.map(&round)),
@@ -165,13 +169,15 @@ impl Session {
 
     /// Tallet et 3D-verktøy venter på. `None` når ingen av dem venter.
     pub(crate) fn space_tool_value(&mut self, text: &str) -> Option<ToolResult> {
-        self.active.space().filter(|t| t.awaiting_value())?;
+        self.surface.active.space().filter(|t| t.awaiting_value())?;
         self.end_gesture();
-        let decimals = self.cas_tool.unwrap_or(2);
+        let decimals = self.surface.cas_tool.unwrap_or(2);
         Some(self.as_cas_row(decimals, false, |s| {
-            let parsed = s.construction.parse(text);
-            let outcome = match (s.active.space_mut(), parsed) {
-                (Some(session), Ok(expr)) => session.provide_value(&mut s.construction, expr),
+            let parsed = s.surface.construction.parse(text);
+            let outcome = match (s.surface.active.space_mut(), parsed) {
+                (Some(session), Ok(expr)) => {
+                    session.provide_value(&mut s.surface.construction, expr)
+                }
                 (None, _) => Err(skolecas_geo::GeoError::NoPendingValue),
                 (_, Err(e)) => Err(skolecas_geo::GeoError::InvalidExpression(e.message)),
             };
@@ -206,6 +212,12 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Json) -> Result<Js
     #[derive(Deserialize)]
     struct ClickArgs {
         click: SpaceToolClick,
+    }
+    // Et forsinket 3D-kall etter et flatebytte skal ikke lage eller flytte objekter i 2D.
+    if matches!(command, "space_move_point" | "space_tool_click")
+        && session.selected_surface() != crate::SurfaceKind::Space
+    {
+        return Err(msg!("rpc.notSpace"));
     }
     match command {
         "scene3" => arguments::<SceneArgs>(args).and_then(|a| {

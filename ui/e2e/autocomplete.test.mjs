@@ -132,7 +132,7 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
   });
 
   it("virker i CAS-radene, kalkulatoren og formellinjen", async () => {
-    await t.app("CAS");
+    await t.app("2D");
     const row = combo("CAS-inntasting for rad 1");
     await suggest(row, "Fakt");
     await row.press("Enter");
@@ -244,7 +244,7 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
   });
 
   it("setter eksempler inn i feltet hjelpen ble åpnet fra", async () => {
-    await t.app("CAS");
+    await t.app("2D");
     const row = combo("CAS-inntasting for rad 1");
     await row.fill("Utvid");
     await row.press("F1");

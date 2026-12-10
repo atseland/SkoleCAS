@@ -618,10 +618,17 @@ pub struct DocumentState {
     pub dirty: bool,
     pub can_undo: bool,
     pub can_redo: bool,
-    /// Skiller dokumentet fra det forrige; nytt etter «Ny», «Åpne» og gjenoppretting.
+    /// Skiller innholdet på flaten fra det forrige; hver flate har sitt eget nummer, nytt etter
+    /// «Ny», «Åpne» og gjenoppretting.
     pub generation: u64,
-    /// Nummeret på innholdet slik det er nå.
+    /// Skiller dokumentet fra det forrige; nytt bare etter «Ny», «Åpne» og gjenoppretting, ikke
+    /// ved flatebytte. Grensesnittet nullstiller dokumenttilstanden når den endres.
+    pub document_generation: u64,
+    /// Nummeret på innholdet slik det er nå, på flaten som er valgt.
     pub revision: u64,
+    /// Flaten som er valgt (`set_surface`). `generation`, `revision`, `can_undo` og `can_redo`
+    /// gjelder den.
+    pub surface: crate::SurfaceKind,
 }
 
 /// Svaret fra kalkulatoren: eksakt form og desimaltall.

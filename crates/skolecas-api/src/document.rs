@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use skolecas_doc::{
     AngleUnit, CasOutput, CasRow, Document, Interpretation, LabelMode, LineDash, ObjectRecord,
-    PointStyle as DocPoint, Style as DocStyle, UnknownFields,
+    PointStyle as DocPoint, Style as DocStyle, SurfaceContent, UnknownFields,
 };
 use skolecas_expr::Message;
 use skolecas_expr::msg;
@@ -17,7 +17,7 @@ use skolecas_geo::{
 
 use crate::cas_rows::Row;
 use crate::settings::DocSettings;
-use crate::{CasMode, CasRowDto};
+use crate::{CasMode, CasRowDto, SurfaceKind};
 
 /// Geometrikjernens egen del av en objektpost.
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -300,15 +300,30 @@ fn object_record(record: Record) -> ObjectRecord {
     }
 }
 
-/// Fyll dokumentet med innholdet i konstruksjonen. `results` er svarene på CAS-radene.
+/// Innholdet til flaten `kind` i dokumentet.
+pub(crate) fn content(document: &Document, kind: SurfaceKind) -> &SurfaceContent {
+    match kind {
+        SurfaceKind::Plane => &document.plane,
+        SurfaceKind::Space => &document.space,
+    }
+}
+
+pub(crate) fn content_mut(document: &mut Document, kind: SurfaceKind) -> &mut SurfaceContent {
+    match kind {
+        SurfaceKind::Plane => &mut document.plane,
+        SurfaceKind::Space => &mut document.space,
+    }
+}
+
+/// Fyll flaten med innholdet i konstruksjonen. `results` er svarene på CAS-radene.
 pub(crate) fn write(
     c: &Construction,
     results: &[CasRowDto],
-    document: &mut Document,
+    surface: &mut SurfaceContent,
 ) -> Result<(), Message> {
     let records = c.export().map_err(Reason::reason)?;
-    document.objects = records.into_iter().map(object_record).collect();
-    document.cas_rows = rows(c)
+    surface.objects = records.into_iter().map(object_record).collect();
+    surface.cas_rows = rows(c)
         .into_iter()
         .zip(results)
         .map(|(row, result)| CasRow {
@@ -325,9 +340,14 @@ pub(crate) fn write(
             unknown: UnknownFields::new(),
         })
         .collect();
-    crate::sheet::write(c, document)?;
+    Ok(())
+}
+
+/// Regnearket og sannsynlighetspanelet, som hører til planet.
+pub(crate) fn write_panels(plane: &Construction, document: &mut Document) -> Result<(), Message> {
+    crate::sheet::write(plane, document)?;
     document.probability =
-        c.panel_state(crate::probability::PANEL).and_then(|s| serde_json::from_str(s).ok());
+        plane.panel_state(crate::probability::PANEL).and_then(|s| serde_json::from_str(s).ok());
     Ok(())
 }
 
@@ -394,9 +414,9 @@ fn check_looks(c: &Construction, records: &[Record]) -> Result<(), Message> {
     Ok(())
 }
 
-/// Gjenskap konstruksjonen i et dokument.
-pub(crate) fn read(document: &Document) -> Result<Construction, Message> {
-    read_content(document).map_err(|reason| match document.format {
+/// Gjenskap konstruksjonen til flaten `kind` i et dokument.
+pub(crate) fn read(document: &Document, kind: SurfaceKind) -> Result<Construction, Message> {
+    read_content(document, kind).map_err(|reason| match document.format {
         newer if newer.minor_is_newer() => {
             msg!("file.newerContent", format = newer.to_string(), reason = reason)
         }
@@ -404,9 +424,10 @@ pub(crate) fn read(document: &Document) -> Result<Construction, Message> {
     })
 }
 
-fn read_content(document: &Document) -> Result<Construction, Message> {
-    let records = document.objects.iter().map(record).collect::<Result<Vec<_>, _>>()?;
-    let rows = document
+fn read_content(document: &Document, kind: SurfaceKind) -> Result<Construction, Message> {
+    let surface = content(document, kind);
+    let records = surface.objects.iter().map(record).collect::<Result<Vec<_>, _>>()?;
+    let rows = surface
         .cas_rows
         .iter()
         .map(|r| {
@@ -422,21 +443,25 @@ fn read_content(document: &Document) -> Result<Construction, Message> {
         .collect();
     let settings = DocSettings::of(document);
     let degrees = document.settings.angle_unit == AngleUnit::Degrees;
-    let mut c = Construction::import_with(&records, rows, degrees).map_err(Reason::reason)?;
+    let mut c = Construction::import_in(kind.dimension(), &records, rows, degrees)
+        .map_err(Reason::reason)?;
     // Filen viser til objektene med navn; i minnet holder radene id-en.
     let by_id = self::rows(&c).iter().map(text_row).collect();
     c.set_rows(by_id);
     c.clear_history();
     settings.configure(&mut c);
-    if let Some(state) = &document.probability {
-        let state = crate::probability::with_points(state.clone());
-        c.set_panel_state(crate::probability::PANEL, state.to_string());
-        c.clear_history();
+    // Regneark og sannsynlighet hører til planet.
+    if kind == SurfaceKind::Plane {
+        if let Some(state) = &document.probability {
+            let state = crate::probability::with_points(state.clone());
+            c.set_panel_state(crate::probability::PANEL, state.to_string());
+            c.clear_history();
+        }
+        crate::sheet::read(document, &mut c)?;
     }
-    crate::sheet::read(document, &mut c)?;
     // Vilkår kan vise til celler, så de kommer sist.
-    restore_conditions(&mut c, &document.objects)?;
-    restore_colors(&mut c, &document.objects)?;
+    restore_conditions(&mut c, &surface.objects)?;
+    restore_colors(&mut c, &surface.objects)?;
     Ok(c)
 }
 
@@ -462,12 +487,12 @@ mod tests {
         let before = fs::read(&path).unwrap();
         let one = || Expr::Number(Number::from(1));
         let deep = (0..1600).fold(one(), |sum, _| Expr::binary(BinaryOp::Add, sum, one()));
-        session.construction.add_named("a", Definition::Expression(deep)).unwrap();
+        session.surface.construction.add_named("a", Definition::Expression(deep)).unwrap();
         let error = session.save_to(path.clone()).unwrap_err().to_string();
         assert!(error.contains("ikke lagret") && error.contains("«a»"), "{error}");
         assert_eq!(fs::read(&path).unwrap(), before);
         // Sikkerhetskopien skrives likevel, så innholdet finnes på disk.
-        assert_eq!(session.to_document().unwrap().objects.len(), 1);
+        assert_eq!(session.to_document().unwrap().plane.objects.len(), 1);
         let _ = fs::remove_file(path);
     }
 }

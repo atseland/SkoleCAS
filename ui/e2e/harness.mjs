@@ -253,6 +253,8 @@ export async function start({ args = [] } = {}) {
 
   const objects = () => rpc("objects");
   const named = async (name) => (await objects()).find((o) => o.name === name);
+  /** Velg flaten motoren arbeider på: «plane» (2D) eller «space» (3D). Svaret er dokumenttilstanden. */
+  const setSurface = (surface) => rpc("set_surface", { surface });
 
   /**
    * Vent til grensesnittet er ledig: ingen kall eller utsatte sendinger underveis, og skjermen
@@ -487,7 +489,7 @@ export async function start({ args = [] } = {}) {
   /** Gå til CAS-flaten om den ikke står framme. */
   async function casOpen() {
     await idle();
-    if (!(await page.locator(".cas-panel").count())) await app("CAS");
+    if (!(await page.locator(".cas-panel").count())) await app("2D");
   }
 
   /** Skriv `text` på rad `row` og trykk `key`. Venter ikke på svaret. */
@@ -796,6 +798,7 @@ export async function start({ args = [] } = {}) {
     rpc,
     objects,
     named,
+    setSurface,
     idle,
     until,
     press,

@@ -62,7 +62,7 @@ test("send lager punktlister og polylinje, utsnittet følger plottet, ett angre 
   assert.ok(Math.abs((view.ymin + view.ymax) / 2 - 5.5) < 1e-6, JSON.stringify(view));
 
   // Hver serie står som en rad i CAS (0R R1), og radene vises i delappen.
-  await app.app("CAS");
+  await app.app("2D");
   await app.page.locator(".cas-row").nth(2).waitFor();
   const inputs = (await app.rpc("cas_rows")).map((r) => r.input);
   assert.deepEqual(inputs.map((i) => i.split(" :=")[0]), ["måling", "målingLinje", "data1"]);
@@ -78,7 +78,7 @@ test("send lager punktlister og polylinje, utsnittet følger plottet, ett angre 
   // PunktPå på polylinjen og RegLin på listen virker etterpå.
   await app.page.reload();
   await app.idle();
-  await app.app("CAS");
+  await app.app("2D");
   await app.type("P = PunktPå(målingLinje, 0.5)");
   await app.type("R = RegLin(måling)");
   assert.ok(await app.named("P"));

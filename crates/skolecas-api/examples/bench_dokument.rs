@@ -77,7 +77,7 @@ fn large_document() -> Document {
     }
     let sample = h.session.to_document().expect("dokument");
     let template = |name: &str| -> ObjectRecord {
-        sample.objects.iter().find(|o| o.name == name).expect("prøve").clone()
+        sample.plane.objects.iter().find(|o| o.name == name).expect("prøve").clone()
     };
     let [a, s, m, n, c] = ["A", "s", "M", "n", "c"].map(template);
     let mut objects: Vec<ObjectRecord> = Vec::with_capacity(5_000);
@@ -113,7 +113,7 @@ fn large_document() -> Document {
         push(n.clone(), format!("n_{g}"), format!("n_{g} = {g} + 0.5"), Vec::new());
     }
     let mut document = sample.clone();
-    document.objects = objects;
+    document.plane.objects = objects;
     for r in 1..=1000 {
         document.spreadsheet.insert(format!("A{r}"), r.to_string());
         for (col, left) in ["B", "C", "D", "E", "F", "G", "H", "I", "J"]

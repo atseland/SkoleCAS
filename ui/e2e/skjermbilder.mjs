@@ -32,7 +32,7 @@ try {
   await t.type("f(x) = x^2 - 2");
   await t.type("g(x) = sin(x)");
   if (names.includes("CAS")) {
-    await t.app("CAS");
+    await t.app("2D");
     // Rad 1 og 2 er f og g over.
     for (const [row, text] of [[3, "h(x) := x^3 - 3x"], [4, "Derivert(h)"], [5, "Løs(h(x) = 0)"]]) {
       const field = t.page.getByRole("combobox", { name: new RegExp(`CAS-inntasting for rad ${row}$`) });
@@ -78,7 +78,7 @@ try {
   };
   // CAS med en aktiv rad og neste steg.
   if (names.includes("CAS")) {
-    await t.app("CAS");
+    await t.app("2D");
     await t.page.getByRole("combobox", { name: /CAS-inntasting for rad 2$/ }).focus();
     await shot("cas-aktiv-lys");
   }

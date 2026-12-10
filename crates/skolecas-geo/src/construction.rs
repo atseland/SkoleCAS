@@ -318,6 +318,10 @@ pub enum Dimension {
     Space,
 }
 
+/// Første id på 3D-flaten (2^40, godt under det JavaScript regner eksakt). Planets id-er er
+/// mindre, i praksis alltid.
+pub const SPACE_FIRST_ID: u64 = 1 << 40;
+
 /// En dynamisk konstruksjon.
 #[derive(Debug, Clone, Default)]
 pub struct Construction {
@@ -348,11 +352,20 @@ impl Construction {
         Self::default()
     }
 
-    /// En tom konstruksjon for 3D-flaten.
+    /// En tom konstruksjon for 3D-flaten. Id-ene starter på [`SPACE_FIRST_ID`], så en id aldri
+    /// finnes på begge flater.
     pub fn new_space() -> Self {
-        let mut c = Self::default();
+        let mut c = Self { next_id: SPACE_FIRST_ID, ..Self::default() };
         c.state.dimension = Dimension::Space;
         c
+    }
+
+    /// En tom konstruksjon for flaten `dimension`.
+    pub fn new_in(dimension: Dimension) -> Self {
+        match dimension {
+            Dimension::Plane => Self::new(),
+            Dimension::Space => Self::new_space(),
+        }
     }
 
     /// En konstruksjon å prøve en inntasting i uten å røre den ekte: kladden til `state`, med

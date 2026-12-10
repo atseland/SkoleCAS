@@ -69,7 +69,7 @@ impl Backup {
             }
             return Ok(());
         }
-        let revision = session.revision();
+        let revision = session.document_revision();
         if self.written == Some(revision) || suspect == Some(revision) {
             return Ok(());
         }

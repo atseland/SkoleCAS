@@ -46,7 +46,8 @@ pub struct FormatVersion {
 }
 
 impl FormatVersion {
-    pub const CURRENT: FormatVersion = FormatVersion { major: 1, minor: 1 };
+    /// 2.0: to flater, `plane` og `space`, hver med objekter og CAS-rader (docs/to-flater.md).
+    pub const CURRENT: FormatVersion = FormatVersion { major: 2, minor: 0 };
 
     /// Er dette en nyere underversjon av gjeldende format? Den kan ha innhold appen ikke kjenner.
     pub fn minor_is_newer(self) -> bool {
@@ -72,11 +73,10 @@ impl fmt::Display for FormatVersion {
 pub struct Document {
     pub format: FormatVersion,
     pub metadata: Metadata,
-    /// I konstruksjonsrekkefølge: et objekt kommer etter dem det bygger på.
-    #[serde(deserialize_with = "limits::objects")]
-    pub objects: Vec<ObjectRecord>,
-    #[serde(deserialize_with = "limits::cas_rows")]
-    pub cas_rows: Vec<CasRow>,
+    /// 2D-flaten. Regneark, Python, statistikk og sannsynlighet hører til den.
+    pub plane: SurfaceContent,
+    /// 3D-flaten.
+    pub space: SurfaceContent,
     /// Rå inntasting per celle, med A1-adresser som nøkler.
     #[serde(deserialize_with = "limits::cells")]
     pub spreadsheet: BTreeMap<String, String>,
@@ -98,6 +98,19 @@ pub struct Document {
     /// Filene i Python-delappen. Teksten ligger i arkivet (`python/<navn>`), ikke i JSON-en.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub python: Option<PythonProgram>,
+    #[serde(flatten)]
+    pub unknown: UnknownFields,
+}
+
+/// Innholdet på én flate: objektene og CAS-loggen.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct SurfaceContent {
+    /// I konstruksjonsrekkefølge: et objekt kommer etter dem det bygger på.
+    #[serde(deserialize_with = "limits::objects")]
+    pub objects: Vec<ObjectRecord>,
+    #[serde(deserialize_with = "limits::cas_rows")]
+    pub cas_rows: Vec<CasRow>,
     #[serde(flatten)]
     pub unknown: UnknownFields,
 }

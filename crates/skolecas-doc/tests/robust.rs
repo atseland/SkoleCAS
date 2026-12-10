@@ -53,7 +53,14 @@ fn refused(what: &str, bytes: &[u8]) {
 fn document_with(field: &str, item: &str, count: usize) -> String {
     let mut items = format!("{item},").repeat(count);
     items.pop();
-    format!(r#"{{"format":{{"major":1}},"{field}":[{items}]}}"#)
+    format!(r#"{{"format":{{"major": 2}},"{field}":[{items}]}}"#)
+}
+
+/// Som [`document_with`], men listen står på en flate.
+fn surface_with(surface: &str, field: &str, item: &str, count: usize) -> String {
+    let mut items = format!("{item},").repeat(count);
+    items.pop();
+    format!(r#"{{"format":{{"major": 2}},"{surface}":{{"{field}":[{items}]}}}}"#)
 }
 
 // Ressursgrenser ved lesing og lagring.
@@ -61,15 +68,16 @@ fn document_with(field: &str, item: &str, count: usize) -> String {
 #[test]
 fn small_files_that_expand_to_much_memory_are_refused() {
     // Mellomrom pakkes nesten bort.
-    let padded = format!(r#"{{"format":{{"major":1}}{}}}"#, " ".repeat(100 << 20));
+    let padded = format!(r#"{{"format":{{"major": 2}}{}}}"#, " ".repeat(100 << 20));
     let bytes = packed(&padded);
     assert!(bytes.len() < 1 << 20);
     refused("utpakket størrelse", &bytes);
-    refused("tomme objekter", &packed(&document_with("objects", "{}", 150_000)));
-    refused("tomme rader", &packed(&document_with("casRows", "{}", 50_000)));
+    refused("tomme objekter", &packed(&surface_with("plane", "objects", "{}", 150_000)));
+    refused("tomme objekter i 3D", &packed(&surface_with("space", "objects", "{}", 150_000)));
+    refused("tomme rader", &packed(&surface_with("plane", "casRows", "{}", 50_000)));
     refused("mange verdier", &packed(&document_with("dynamics", "0", 4_000_000)));
     let cells: Vec<String> = (0..600_000).map(|k| format!(r#""k{k}":"""#)).collect();
-    let sheet = format!(r#"{{"format":{{"major":1}},"spreadsheet":{{{}}}}}"#, cells.join(","));
+    let sheet = format!(r#"{{"format":{{"major": 2}},"spreadsheet":{{{}}}}}"#, cells.join(","));
     refused("mange celler", &packed(&sheet));
 }
 
@@ -88,7 +96,13 @@ fn what_cannot_be_opened_is_not_saved() {
     let path = dir.0.join("fil.skcas");
     save(&Document::new("god"), &path).unwrap();
     let before = fs::read(&path).unwrap();
-    let many = Document { objects: vec![ObjectRecord::default(); 150_000], ..Document::new("t") };
+    let many = Document {
+        plane: SurfaceContent {
+            objects: vec![ObjectRecord::default(); 150_000],
+            ..Default::default()
+        },
+        ..Document::new("t")
+    };
     let error = save(&many, &path).unwrap_err().to_string();
     assert!(error.contains("for stor"), "{error}");
     assert_eq!(fs::read(&path).unwrap(), before);
@@ -98,9 +112,10 @@ fn what_cannot_be_opened_is_not_saved() {
 fn a_large_but_reasonable_document_still_opens() {
     let objects = vec![ObjectRecord::default(); 20_000];
     let cells = (0..100_000).map(|k| (format!("A{k}"), "1".to_owned())).collect();
-    let document = Document { objects, spreadsheet: cells, ..Document::new("t") };
+    let plane = SurfaceContent { objects, ..Default::default() };
+    let document = Document { plane, spreadsheet: cells, ..Document::new("t") };
     let back = from_bytes(&to_bytes(&document).unwrap()).unwrap();
-    assert_eq!(back.objects.len(), 20_000);
+    assert_eq!(back.plane.objects.len(), 20_000);
     assert_eq!(back.spreadsheet.len(), 100_000);
 }
 

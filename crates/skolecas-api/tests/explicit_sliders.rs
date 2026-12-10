@@ -13,8 +13,9 @@ fn texts(s: &Session) -> Vec<String> {
     s.objects().into_iter().map(|o| o.text).collect()
 }
 
-/// Filen er lagret av versjonen som laget glidere uten å spørre: `f(x)=a x^2+b` og
-/// `P = (a, f(a))` med gliderne `a` og `b`.
+/// Filen har innholdet fra versjonen som laget glidere uten å spørre: `f(x)=a x^2+b` og
+/// `P = (a, f(a))` med gliderne `a` og `b`. Den er flyttet til filformat 2.0 (flaten `plane`),
+/// siden eldre filer ikke leses lenger.
 fn old_file() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/auto_sliders.skcas")
 }

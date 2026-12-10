@@ -16,7 +16,7 @@ describe("Differensiallikninger og matriser", () => {
   const lines = async (name) => (await t.drawn(name, "polyline")).map((i) => i.points);
 
   it("løser en differensiallikning med startverdi i CAS", async () => {
-    await t.app("CAS");
+    await t.app("2D");
     const field = t.page.getByRole("combobox", { name: "CAS-inntasting for rad 1" });
     await field.fill("LøsODE(y' = 2y, y(0) = 3)");
     await field.press("Enter");

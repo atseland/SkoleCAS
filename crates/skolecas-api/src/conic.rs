@@ -411,10 +411,10 @@ impl Session {
         let found = |c: &Construction| {
             c.get(id).filter(|o| matches!(o.value, GeoValue::Conic(_))).map(|o| o.style.clone())
         };
-        let Some(mut style) = found(&self.construction) else { return false };
+        let Some(mut style) = found(&self.surface.construction) else { return false };
         self.end_gesture();
         style.look.general_form = general;
-        self.construction.set_style(id, style).is_ok()
+        self.surface.construction.set_style(id, style).is_ok()
     }
 }
 

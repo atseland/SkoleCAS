@@ -34,46 +34,47 @@ impl Session {
     /// en CAS-rad alt gir en verdi.
     pub(crate) fn begin_rows(&mut self) -> Before {
         self.end_gesture();
-        self.construction.begin_group();
-        let rows = document::rows(&self.construction);
-        self.construction.reserve_names(cas_rows::defined_names(&rows));
+        self.surface.construction.begin_group();
+        let rows = document::rows(&self.surface.construction);
+        self.surface.construction.reserve_names(cas_rows::defined_names(&rows));
         Before {
-            ids: self.construction.objects().map(|o| o.id).collect(),
-            definitions: cas_rows::shown_definitions(&self.construction, &rows),
+            ids: self.surface.construction.objects().map(|o| o.id).collect(),
+            definitions: cas_rows::shown_definitions(&self.surface.construction, &rows),
         }
     }
 
     /// Avslutt handlingen: nye objekter ingen rad eier, får en rad, og rader som viser et objekt
     /// som har fått ny definisjon, skrives om.
     pub(crate) fn end_rows(&mut self, before: Before) {
-        self.construction.reserve_names(Default::default());
+        self.surface.construction.reserve_names(Default::default());
         let made: Vec<ObjectId> = self
+            .surface
             .construction
             .objects()
             .map(|o| o.id)
             .filter(|id| !before.ids.contains(id))
             .collect();
-        let rows = document::rows(&self.construction);
+        let rows = document::rows(&self.surface.construction);
         // Endrer bare radene, så det kan ikke feile på objektene.
         let _ = self.change_rows(rows, |c, rows| {
             cas_rows::follow_definitions(c, rows, &before.definitions);
             cas_rows::give_rows(c, rows, &made);
             Ok(())
         });
-        self.construction.end_group();
+        self.surface.construction.end_group();
     }
 
     /// Gjør `act` slik at automatiske navn hopper over navn CAS-radene definerer, uten at det den
     /// lager får rader. Er navnene alt reservert (inne i `with_rows`), gjør den ingenting ekstra.
     pub(crate) fn avoiding_row_names<T>(&mut self, act: impl FnOnce(&mut Self) -> T) -> T {
-        let own = self.construction.reserved_names_is_empty();
+        let own = self.surface.construction.reserved_names_is_empty();
         if own {
-            let rows = document::rows(&self.construction);
-            self.construction.reserve_names(cas_rows::defined_names(&rows));
+            let rows = document::rows(&self.surface.construction);
+            self.surface.construction.reserve_names(cas_rows::defined_names(&rows));
         }
         let out = act(self);
         if own {
-            self.construction.reserve_names(Default::default());
+            self.surface.construction.reserve_names(Default::default());
         }
         out
     }

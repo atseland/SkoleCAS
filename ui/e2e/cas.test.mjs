@@ -33,7 +33,7 @@ describe("CAS og kalkulator i nettleseren", () => {
   const enter = (row, text, key = "Enter") => t.casEnter(row, text, key);
 
   it("regner ut CAS-rader, og $1 følger raden over", async () => {
-    await t.app("CAS");
+    await t.app("2D");
     await enter(1, "1/3 + 1/4");
     await expect(["7/12"], "rad 1");
     await t.until(async () => (await focused()) === "CAS-inntasting for rad 2", "neste rad");
@@ -65,7 +65,7 @@ describe("CAS og kalkulator i nettleseren", () => {
   });
 
   it("merker raden «Definisjon» eller «Likning», uten forklaringstekst under svaret", async () => {
-    await t.app("CAS");
+    await t.app("2D");
     const tag = (row) => line(row).locator(".cas-tag");
     await enter(1, "f(x) := 2x + 1");
     await tag(1).waitFor();
@@ -79,7 +79,7 @@ describe("CAS og kalkulator i nettleseren", () => {
   });
 
   it("spør «Mente du:» for x, y og z, og husker valget gjennom lagring", async () => {
-    await t.app("CAS");
+    await t.app("2D");
     const ask = (row) => line(row).getByRole("group", { name: "Mente du:" });
     await enter(1, "a = 3");
     await enter(2, "a + 1");
@@ -130,7 +130,7 @@ describe("CAS og kalkulator i nettleseren", () => {
 
   // Q13 (2026-12-09): `==` skrevet for hånd er sjekken; `=` på en lukket likning er nektet.
   it("== svarer sann eller usann, og = på en lukket likning nektes med «Sjekk i stedet»", async () => {
-    await t.app("CAS");
+    await t.app("2D");
     await enter(1, "a := 5");
     await enter(2, "a == 3");
     await line(2).locator("output").getByText("usann").first().waitFor();
@@ -150,7 +150,7 @@ describe("CAS og kalkulator i nettleseren", () => {
   });
 
   it("lappen byttes mellom definisjon og likning, og kan nås med tastatur", async () => {
-    await t.app("CAS");
+    await t.app("2D");
     await enter(1, "a = 3");
     await enter(2, "a + 1");
     // Raden spør først (Q11); eleven velger Definer, og lappen kan så byttes.
@@ -173,7 +173,7 @@ describe("CAS og kalkulator i nettleseren", () => {
   });
 
   it("husker definisjoner, løser andregradslikningen og substituerer", async () => {
-    await t.app("CAS");
+    await t.app("2D");
     await enter(1, "a := 5");
     await expect(["a = 5"], "definisjonen");
     await field(2).fill("x^2 - a x + 6 = 0");
@@ -205,7 +205,7 @@ describe("CAS og kalkulator i nettleseren", () => {
   });
 
   it("lager glidere av en CAS-rad bare når knappen i feilen trykkes", async () => {
-    await t.app("CAS");
+    await t.app("2D");
     await enter(1, "q(x) := a x^2 + b");
     await expect(["q(x) = a*x^2 + b"], "definisjonen");
     await line(1).getByRole("button", { name: /Vis i grafikk/ }).click();
@@ -220,7 +220,7 @@ describe("CAS og kalkulator i nettleseren", () => {
   });
 
   it("en rad med navn som mangler, spør med «Lag glidere» uten at øyet trykkes (S1)", async () => {
-    await t.app("CAS");
+    await t.app("2D");
     await enter(1, "q(x) := a x^2 + b");
     await expect(["q(x) = a*x^2 + b"], "definisjonen");
     assert.equal((await t.objects()).length, 0);
@@ -245,7 +245,7 @@ describe("CAS og kalkulator i nettleseren", () => {
   });
 
   it("lager glidere av en CAS-rad med Skift+Enter, fra avkrysningsboksen og fra feltet", async () => {
-    await t.app("CAS");
+    await t.app("2D");
     await enter(1, "q(x) := a x^2 + b");
     await expect(["q(x) = a*x^2 + b"], "definisjonen");
     // Enter lager ingen glidere (S1); raden spør med knappen og sier hvilken tast som trykker den.
@@ -280,7 +280,7 @@ describe("CAS og kalkulator i nettleseren", () => {
   // Med en rad per objekt (0R) har nesten alle navn en rad. Punktene et verktøy lager («Nye
   // punkter» under raden), har ingen egen rad, og en rad som bruker dem, merkes «Fra figuren» (B1).
   it("merker CAS-svar som bruker punkter fra figuren, også når punktet flyttes", async () => {
-    await t.app("CAS");
+    await t.app("2D");
     assert.equal(await t.casConstruct("Sirkel", [0, 0], [2, 0]), 1, "raden fra sirkelverktøyet");
     await enter(2, "Avstand(A, B)");
     const second = (wanted, what) => t.until(async () => (await outputs())[1] === wanted, what);
@@ -312,7 +312,7 @@ describe("CAS og kalkulator i nettleseren", () => {
   });
 
   it("viser en funksjon i grafikken med en gang, og den følger raden", async () => {
-    await t.app("CAS");
+    await t.app("2D");
     await enter(1, "p(x) := x^2 - 1");
     await expect(["p(x) = x^2 - 1"], "definisjonen");
     // Uten at eleven trykker vis.
@@ -417,7 +417,7 @@ describe("CAS og kalkulator i nettleseren", () => {
   });
 
   it("viser en delt forskrift med krøllparentes, og f(a) velger biten", async () => {
-    await t.app("CAS");
+    await t.app("2D");
     await enter(1, "f(x) := x^2 - 1, x < -1; 1 - x^2, -1 <= x < 1; x^2 - 1, x >= 1");
     await t.until(async () => (await rows()).length >= 1 && (await rows())[0].status === "ok", "rad 1");
     const shown = line(1).locator("output math");
@@ -430,7 +430,7 @@ describe("CAS og kalkulator i nettleseren", () => {
   });
 
   it("viser et likningssett med klamme og betingelsen for parameteren", async () => {
-    await t.app("CAS");
+    await t.app("2D");
     await enter(1, "Løs(a x + y = 2, x - y = 0; x, y)");
     await t.until(async () => (await rows()).length >= 1 && (await rows())[0].status === "ok", "rad 1");
     const set = line(1).locator(".cas-input-set math");
@@ -467,7 +467,7 @@ describe("CAS og kalkulator i nettleseren", () => {
   });
 
   it("Numerisk under Neste steg legger desimalformen i en ny rad og lar raden og svaret stå", async () => {
-    await t.app("CAS");
+    await t.app("2D");
     await enter(1, "1/3 + 1/4");
     await expect(["7/12"], "rad 1");
     await t.casMenuItem(1, "Numerisk ≈");
@@ -480,7 +480,7 @@ describe("CAS og kalkulator i nettleseren", () => {
   });
 
   it("sirkelverktøyet i grafikken gir én rad som eier sirkelen, og slettes raden, går sirkelen", async () => {
-    await t.app("CAS");
+    await t.app("2D");
     // Kolonnen i CAS har de seks kjerneverktøyene fra Geometri (resten: se cas-tools.test.mjs).
     const column = t.page.getByRole("toolbar", { name: "Konstruksjonsverktøy" });
     assert.deepEqual((await column.getByRole("button").allTextContents()).slice(0, 6), [
@@ -522,7 +522,7 @@ describe("CAS og kalkulator i nettleseren", () => {
   });
 
   it("neste steg på en tidligere rad flytter ikke utkastet i inntastingen til den nye raden", async () => {
-    await t.app("CAS");
+    await t.app("2D");
     await enter(1, "x^2 - 4");
     await t.until(async () => (await rows()).length === 1, "rad 1");
     await field(2).fill("1 +");
@@ -534,7 +534,7 @@ describe("CAS og kalkulator i nettleseren", () => {
   });
 
   it("S⇔D bytter svaret mellom eksakt og desimal, og angre virker", async () => {
-    await t.app("CAS");
+    await t.app("2D");
     // Tre desimaler, så ≈ 11,211 er svaret i desimalform.
     const before = (await t.rpc("view_state")).settings;
     await t.rpc("set_settings", { settings: { ...before, rounding: { mode: "decimals", digits: 3 } } });

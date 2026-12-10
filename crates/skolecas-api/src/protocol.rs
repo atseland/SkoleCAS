@@ -197,32 +197,35 @@ fn html_text(text: &str) -> String {
 impl Session {
     /// Hvor mange steg konstruksjonen har.
     fn step_count(&self) -> usize {
-        self.construction.len()
+        self.surface.construction.len()
     }
 
     /// Objektene som ikke vises fordi de kommer etter steget som spilles av.
     pub(crate) fn step_hidden(&self) -> BTreeSet<ObjectId> {
-        match self.protocol_step {
-            Some(step) => self.construction.topological_order().into_iter().skip(step).collect(),
+        match self.surface.protocol_step {
+            Some(step) => {
+                self.surface.construction.topological_order().into_iter().skip(step).collect()
+            }
             None => BTreeSet::new(),
         }
     }
 
     /// Vis konstruksjonen til og med steg `step`, eller hele. Gir steget som vises.
     pub fn set_protocol_step(&mut self, step: Option<usize>) -> Option<usize> {
-        self.protocol_step = step.map(|s| s.min(self.step_count()));
-        self.protocol_step
+        self.surface.protocol_step = step.map(|s| s.min(self.step_count()));
+        self.surface.protocol_step
     }
 
     pub fn protocol(&self) -> Protocol {
         let _format = self.format_scope();
         let steps = self
+            .surface
             .construction
             .topological_order()
             .into_iter()
             .enumerate()
             .filter_map(|(i, id)| {
-                let object = self.construction.get(id)?;
+                let object = self.surface.construction.get(id)?;
                 let dto: ObjectDto = self.object(id.0)?;
                 let value = in_brief(dto.result, dto.exact_value, dto.decimal_value);
                 Some(ProtocolStep {
@@ -239,7 +242,7 @@ impl Session {
                 })
             })
             .collect();
-        Protocol { steps, current: self.protocol_step.map(|s| s.min(self.step_count())) }
+        Protocol { steps, current: self.surface.protocol_step.map(|s| s.min(self.step_count())) }
     }
 
     /// Forklaringen som en Markdown-tabell eller en selvstendig HTML-side.

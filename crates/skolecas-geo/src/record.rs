@@ -148,8 +148,8 @@ impl Construction {
         Construction::import_in(Dimension::Plane, records, rows, degrees)
     }
 
-    /// Som [`Construction::import_with`], men gjenskaper en konstruksjon i `dimension`: objektene
-    /// leses i det rommet (to flater, se `docs/to-flater.md`).
+    /// Som [`Construction::import_with`], for flaten `dimension`: objektene leses i det rommet
+    /// (to flater, se `docs/to-flater.md`), og id-ene nummereres fra flatens første id.
     pub fn import_in(
         dimension: Dimension,
         records: &[Record],
@@ -169,17 +169,25 @@ impl Construction {
             }
         };
         let ctx = reading_context(records)?;
-        let mut c = match dimension {
-            Dimension::Plane => Construction::new(),
-            Dimension::Space => Construction::new_space(),
-        };
+        let mut c = Construction::new_in(dimension);
         c.set_degrees(degrees);
         // Uten angrelogg: ellers kopieres hele konstruksjonen for hvert objekt.
         c.loading = true;
         let mut used = BTreeSet::new();
-        let mut next = records.len() as u64;
+        // Id-ene nummereres etter `order`, fra flatens første id.
+        let base = c.next_id;
+        // Id-ene holder seg i flatens eget intervall: planets under 2^40, rommets under 2^53 (det
+        // JavaScript regner eksakt). En `order` som ville gitt en id utenfor, får en ny id.
+        let limit = match dimension {
+            Dimension::Plane => crate::SPACE_FIRST_ID,
+            Dimension::Space => 1 << 53,
+        };
+        let mut next = base.saturating_add(records.len() as u64);
         for record in records {
-            let mut id = record.order;
+            let mut id = if record.order == 0 { 0 } else { base.saturating_add(record.order) };
+            if id >= limit {
+                id = 0;
+            }
             if id == 0 || !used.insert(id) {
                 next += 1;
                 id = next;

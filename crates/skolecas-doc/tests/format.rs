@@ -90,48 +90,61 @@ fn full_document() -> Document {
             app_version: "9.8.7".into(),
             unknown: later("metadata"),
         },
-        objects: vec![
-            ObjectRecord {
-                name: "M".into(),
-                kind: "point".into(),
-                definition: "M = (1, 2)".into(),
-                tool_definition: Some(json!({"tool": "Midpoint", "args": ["A", "B"]})),
-                style: Style {
-                    color: "#ff0000".into(),
-                    thickness: 4.5,
-                    point_size: 11.0,
-                    line_dash: LineDash::DashDot,
-                    fill_opacity: 0.75,
-                    label_visible: false,
-                    label_mode: LabelMode::NameAndValue,
-                    layer: 3,
-                    hidden: true,
-                    auxiliary: true,
-                    fixed: true,
-                    dash_auto: false,
-                    point_style: PointStyle::Cross,
-                    condition: Some("a > 2".into()),
-                    unselectable: true,
-                    unknown: later("stil"),
+        space: SurfaceContent {
+            objects: vec![ObjectRecord {
+                name: "S".into(),
+                kind: "plane3".into(),
+                definition: "S: x + y + z = 1".into(),
+                ..ObjectRecord::default()
+            }],
+            cas_rows: vec![CasRow { input: "x + y + z = 1".into(), ..CasRow::default() }],
+            unknown: later("flate"),
+        },
+        plane: SurfaceContent {
+            unknown: UnknownFields::new(),
+            objects: vec![
+                ObjectRecord {
+                    name: "M".into(),
+                    kind: "point".into(),
+                    definition: "M = (1, 2)".into(),
+                    tool_definition: Some(json!({"tool": "Midpoint", "args": ["A", "B"]})),
+                    style: Style {
+                        color: "#ff0000".into(),
+                        thickness: 4.5,
+                        point_size: 11.0,
+                        line_dash: LineDash::DashDot,
+                        fill_opacity: 0.75,
+                        label_visible: false,
+                        label_mode: LabelMode::NameAndValue,
+                        layer: 3,
+                        hidden: true,
+                        auxiliary: true,
+                        fixed: true,
+                        dash_auto: false,
+                        point_style: PointStyle::Cross,
+                        condition: Some("a > 2".into()),
+                        unselectable: true,
+                        unknown: later("stil"),
+                    },
+                    caption: Some("Midtpunktet".into()),
+                    unknown: later("objekt"),
                 },
-                caption: Some("Midtpunktet".into()),
-                unknown: later("objekt"),
-            },
-            ObjectRecord { name: "f".into(), ..ObjectRecord::default() },
-        ],
-        cas_rows: vec![CasRow {
-            input: "solve(x^2 = 2)".into(),
-            graphics: None,
-            interpretation: Some(Interpretation::Definition),
-            flipped: true,
-            mode: CasMode::Numeric,
-            output: Some(CasOutput {
-                text: "x = 1.41".into(),
-                latex: Some(r"x = 1.41".into()),
-                unknown: later("svar"),
-            }),
-            unknown: later("rad"),
-        }],
+                ObjectRecord { name: "f".into(), ..ObjectRecord::default() },
+            ],
+            cas_rows: vec![CasRow {
+                input: "solve(x^2 = 2)".into(),
+                graphics: None,
+                interpretation: Some(Interpretation::Definition),
+                flipped: true,
+                mode: CasMode::Numeric,
+                output: Some(CasOutput {
+                    text: "x = 1.41".into(),
+                    latex: Some(r"x = 1.41".into()),
+                    unknown: later("svar"),
+                }),
+                unknown: later("rad"),
+            }],
+        },
         spreadsheet: BTreeMap::from([("A1".into(), "2".into()), ("B7".into(), "=A1^2".into())]),
         spreadsheet_layout: Some(json!({"widths": {"A": 120}})),
         views: Views {
@@ -214,11 +227,11 @@ fn default_and_new_documents_round_trip() {
 #[test]
 fn json_uses_the_agreed_names() {
     let value = serde_json::to_value(full_document()).unwrap();
-    assert_eq!(value["format"], json!({"major": 1, "minor": 1}));
-    assert_eq!(value["casRows"][0]["mode"], "numeric");
+    assert_eq!(value["format"], json!({"major": 2, "minor": 0}));
+    assert_eq!(value["plane"]["casRows"][0]["mode"], "numeric");
     assert_eq!(value["layout"]["subApp"], "3d");
     assert_eq!(value["settings"]["language"], "nn");
-    assert_eq!(value["objects"][0]["toolDefinition"]["tool"], "Midpoint");
+    assert_eq!(value["plane"]["objects"][0]["toolDefinition"]["tool"], "Midpoint");
 }
 
 #[test]
@@ -235,9 +248,9 @@ fn archive_has_readme_and_deflated_document() {
 
 #[test]
 fn big_document_round_trips_quickly() {
-    let template = full_document().objects.remove(0);
+    let template = full_document().plane.objects.remove(0);
     let mut document = Document::new("Stor");
-    document.objects = (0..10_000)
+    document.plane.objects = (0..10_000)
         .map(|i| ObjectRecord {
             name: format!("P_{i}"),
             definition: format!("P_{i} = ({i}, {})", i * 7 % 1000),
@@ -270,7 +283,7 @@ fn corrupted_files_give_errors() {
     }
 
     // Skadet innhold i et ellers lesbart arkiv.
-    let json = br#"{"format":{"major":1}}"#;
+    let json = br#"{"format":{"major": 2}}"#;
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
     let stored = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
     zip.start_file("document.json", stored).unwrap();
@@ -293,7 +306,7 @@ fn bad_contents_give_errors() {
         assert!(matches!(from_bytes(&file_with(&value)), Err(DocError::Invalid(_))), "{value}");
     }
 
-    let wrong_type = json!({"format": {"major": 1}, "objects": 5});
+    let wrong_type = json!({"format": {"major": 2}, "plane": {"objects": 5}});
     assert!(matches!(from_bytes(&file_with(&wrong_type)), Err(DocError::Json(_))));
 
     assert!(matches!(load("/finnes/ikke.skcas"), Err(DocError::Io { .. })));
@@ -302,11 +315,11 @@ fn bad_contents_give_errors() {
 #[test]
 fn newer_major_version_is_refused_in_norwegian() {
     // Innholdet kan ha en helt annen form; versjonen sjekkes først.
-    let future = json!({"format": {"major": 2, "minor": 4}, "objects": "noe helt annet"});
+    let future = json!({"format": {"major": 3, "minor": 4}, "plane": "noe helt annet"});
     let error = from_bytes(&file_with(&future)).unwrap_err();
     assert!(matches!(error, DocError::NewerVersion { .. }), "{error:?}");
     let message = error.to_string();
-    assert!(message.contains("nyere versjon") && message.contains("2.4"), "{message}");
+    assert!(message.contains("nyere versjon") && message.contains("3.4"), "{message}");
 }
 
 #[test]
@@ -315,14 +328,14 @@ fn unknown_fields_and_choices_from_newer_minor_versions_are_ignored() {
     value["format"]["minor"] = json!(9);
     value["nyttFelt"] = json!({"a": 1});
     value["metadata"]["forfatter"] = json!("x");
-    value["objects"][0]["style"]["skygge"] = json!(true);
-    value["objects"][0]["style"]["lineDash"] = json!("wavy");
+    value["plane"]["objects"][0]["style"]["skygge"] = json!(true);
+    value["plane"]["objects"][0]["style"]["lineDash"] = json!("wavy");
     value["views"]["graphics"]["gridType"] = json!("hex");
     value["layout"]["subApp"] = json!("statistikk");
     value["settings"]["language"] = json!("se");
     let document = from_bytes(&file_with(&value)).unwrap();
-    assert_eq!(document.format, FormatVersion { major: 1, minor: 9 });
-    assert_eq!(document.objects[0].style.line_dash, LineDash::Solid);
+    assert_eq!(document.format, FormatVersion { major: 2, minor: 9 });
+    assert_eq!(document.plane.objects[0].style.line_dash, LineDash::Solid);
     assert_eq!(document.views.graphics.grid_type, GridType::Major);
     assert_eq!(document.layout.sub_app, SubApp::Cas);
     assert_eq!(document.settings.language, Language::Nb);
@@ -336,18 +349,18 @@ fn unknown_fields_and_choices_from_newer_minor_versions_are_ignored() {
 #[test]
 fn a_cas_row_remembers_how_it_is_read() {
     let mut document = full_document();
-    document.cas_rows[0].interpretation = Some(Interpretation::Equation);
+    document.plane.cas_rows[0].interpretation = Some(Interpretation::Equation);
     let back = from_bytes(&to_bytes(&document).unwrap()).unwrap();
-    assert_eq!(back.cas_rows[0].interpretation, Some(Interpretation::Equation));
+    assert_eq!(back.plane.cas_rows[0].interpretation, Some(Interpretation::Equation));
     // Uten valg skrives ikke feltet, og en fil uten feltet åpnes som før.
     let mut plain = serde_json::to_value(full_document()).unwrap();
-    plain["casRows"][0].as_object_mut().unwrap().remove("interpretation");
-    assert_eq!(from_bytes(&file_with(&plain)).unwrap().cas_rows[0].interpretation, None);
+    plain["plane"]["casRows"][0].as_object_mut().unwrap().remove("interpretation");
+    assert_eq!(from_bytes(&file_with(&plain)).unwrap().plane.cas_rows[0].interpretation, None);
     let value = serde_json::to_value(&back).unwrap();
-    assert_eq!(value["casRows"][0]["interpretation"], json!("equation"));
+    assert_eq!(value["plane"]["casRows"][0]["interpretation"], json!("equation"));
     // Et valg fra en nyere versjon som denne ikke kjenner, gir standardlesingen.
-    plain["casRows"][0]["interpretation"] = json!("noeNytt");
-    assert_eq!(from_bytes(&file_with(&plain)).unwrap().cas_rows[0].interpretation, None);
+    plain["plane"]["casRows"][0]["interpretation"] = json!("noeNytt");
+    assert_eq!(from_bytes(&file_with(&plain)).unwrap().plane.cas_rows[0].interpretation, None);
 }
 
 #[test]
@@ -377,19 +390,36 @@ fn removed_graph_and_geometry_sub_apps_open_in_cas() {
 
 #[test]
 fn missing_fields_get_defaults() {
-    let value = json!({"format": {"major": 1}, "objects": [{"definition": "a = 1"}]});
+    let value = json!({"format": {"major": 2}, "plane": {"objects": [{"definition": "a = 1"}]}});
     let document = from_bytes(&file_with(&value)).unwrap();
-    assert_eq!(document.objects[0].style, Style::default());
+    assert_eq!(document.plane.objects[0].style, Style::default());
     assert_eq!(document.settings, Settings::default());
 }
 
 #[test]
-fn older_versions_are_migrated() {
-    let old = json!({"format": {"major": 0, "minor": 3}, "metadata": {"title": "Gammel"}});
-    assert_eq!(migrate(old.clone()).unwrap()["format"], json!({"major": 1, "minor": 1}));
-    let document = from_bytes(&file_with(&old)).unwrap();
-    assert_eq!(document.format, FormatVersion::CURRENT);
-    assert_eq!(document.metadata.title, "Gammel");
+fn older_versions_are_refused() {
+    // Før 2.0 hadde dokumentet én flate (`objects` og `casRows` på øverste nivå). Slike filer
+    // leses ikke (docs/to-flater.md).
+    for major in [0, 1] {
+        let old = json!({"format": {"major": major, "minor": 3}, "metadata": {"title": "Gammel"}});
+        let error = from_bytes(&file_with(&old)).unwrap_err();
+        assert!(matches!(error, DocError::Invalid(_)), "{error:?}");
+        assert!(error.to_string().contains(&format!("{major}.3")), "{error}");
+    }
+}
+
+#[test]
+fn both_surfaces_are_written_and_read_apart() {
+    let document = full_document();
+    let value = serde_json::to_value(&document).unwrap();
+    assert_eq!(value["plane"]["objects"][0]["name"], "M");
+    assert_eq!(value["space"]["objects"][0]["name"], "S");
+    assert_eq!(value["space"]["casRows"][0]["input"], "x + y + z = 1");
+    assert!(value.get("objects").is_none() && value.get("casRows").is_none());
+    let back = from_bytes(&to_bytes(&document).unwrap()).unwrap();
+    assert_eq!(back.space, document.space);
+    assert_eq!(back.plane, document.plane);
+    assert_ne!(back.plane.objects, back.space.objects);
 }
 
 #[test]
@@ -406,7 +436,7 @@ fn saving_replaces_the_file_and_leaves_no_temp_files() {
     bad.views.graphics.viewport.xmin = f64::NAN;
     assert!(matches!(save(&bad, &path), Err(DocError::Invalid(_))));
     let mut bad = full_document();
-    bad.objects[0].style.thickness = f32::INFINITY;
+    bad.plane.objects[0].style.thickness = f32::INFINITY;
     assert!(matches!(save(&bad, &path), Err(DocError::Invalid(_))));
     assert_eq!(load(&path).unwrap(), full_document());
 
@@ -474,7 +504,7 @@ fn markdown_export_escapes_table_syntax() {
             flipped: false,
             unknown: UnknownFields::new(),
         },
-        full_document().cas_rows.remove(0),
+        full_document().plane.cas_rows.remove(0),
     ];
     assert_eq!(
         export_cas_rows_markdown(&rows, &[], skolecas_doc::Language::Nb),
@@ -529,14 +559,14 @@ fn documents_without_python_have_no_python_field_or_entries() {
     let bytes = to_bytes(&Document::default()).unwrap();
     let zip = ZipArchive::new(Cursor::new(&bytes)).unwrap();
     assert!(zip.file_names().all(|n| !n.is_ok_and(|n| n.starts_with("python"))));
-    let old = json!({"format": {"major": 1, "minor": 0}});
+    let old = json!({"format": {"major": 2, "minor": 0}});
     assert_eq!(from_bytes(&file_with(&old)).unwrap().python, None);
 }
 
 #[test]
 fn python_files_missing_from_the_archive_are_dropped() {
     // En eldre app som ikke kjenner `python/` beholder navnene, men taper oppføringene.
-    let value = json!({"format": {"major": 1}, "python": {"files": ["main.py", "data.csv"]}});
+    let value = json!({"format": {"major": 2}, "python": {"files": ["main.py", "data.csv"]}});
     let bytes =
         zip_with(&[("document.json", value.to_string().as_bytes()), ("python/data.csv", b"1,2")]);
     let files = from_bytes(&bytes).unwrap().python.unwrap().files;
@@ -557,7 +587,7 @@ fn bad_python_files_are_refused() {
     ] {
         let document = program(&[(name, "")]);
         assert!(matches!(to_bytes(&document), Err(DocError::Invalid(_))), "{name}");
-        let value = json!({"format": {"major": 1}, "python": {"files": [name]}});
+        let value = json!({"format": {"major": 2}, "python": {"files": [name]}});
         let bytes = zip_with(&[("document.json", value.to_string().as_bytes())]);
         assert!(matches!(from_bytes(&bytes), Err(DocError::Invalid(_))), "{name}");
     }
@@ -575,11 +605,11 @@ fn too_many_or_too_large_python_files_are_refused() {
     let many: Vec<_> = (0..=MAX_PYTHON_FILES).map(|n| format!("f{n}.py")).collect();
     let files: Vec<_> = many.iter().map(|n| (n.as_str(), "")).collect();
     assert!(matches!(to_bytes(&program(&files)), Err(DocError::TooLarge(_))));
-    let value = json!({"format": {"major": 1}, "python": {"files": many}});
+    let value = json!({"format": {"major": 2}, "python": {"files": many}});
     let bytes = zip_with(&[("document.json", value.to_string().as_bytes())]);
     assert!(matches!(from_bytes(&bytes), Err(DocError::Json(_))));
     // En oppføring som er større enn den skal, stoppes ved lesing også når arkivet lyver.
-    let value = json!({"format": {"major": 1}, "python": {"files": ["main.py"]}});
+    let value = json!({"format": {"major": 2}, "python": {"files": ["main.py"]}});
     let bytes = zip_with(&[
         ("document.json", value.to_string().as_bytes()),
         ("python/main.py", big.as_bytes()),

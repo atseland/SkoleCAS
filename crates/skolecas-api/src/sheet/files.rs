@@ -38,10 +38,13 @@ impl Host {
     ) -> Result<Option<ErrorDto>, Message> {
         self.require_reading()?;
         self.same_document(document)?;
-        deep::run(&mut self.session, |session| match session.sheet_import_csv(at, text) {
-            Ok(()) => Ok(None),
-            Err(notice) if notice.code == "decimalCommaCells" => Ok(Some(notice)),
-            Err(error) => Err(error.into()),
+        // Regnearket hører til planet, også når 3D er valgt.
+        deep::run(&mut self.session, |session| {
+            match session.on_plane(|plane| plane.sheet_import_csv(at, text)) {
+                Ok(()) => Ok(None),
+                Err(notice) if notice.code == "decimalCommaCells" => Ok(Some(notice)),
+                Err(error) => Err(error.into()),
+            }
         })?
     }
 }
@@ -92,9 +95,9 @@ pub(crate) fn export_file(
     };
     // Merket først i filen gjør at regneark leser den som UTF-8.
     let text = {
-        let host = lock(host);
+        let mut host = lock(host);
         host.same_document(document)?;
-        format!("\u{feff}{}", host.session.sheet_csv())
+        format!("\u{feff}{}", host.session.on_plane(|plane| plane.sheet_csv()))
     };
     crate::appdata::write(&path, text.as_bytes())?;
     done(true)

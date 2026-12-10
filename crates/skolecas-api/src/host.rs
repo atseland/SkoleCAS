@@ -152,7 +152,7 @@ impl Host {
         self.document_replaced();
         // Gjenopprettet innhold har ingen fil ennå, så lagring spør hvor.
         self.session.mark_unsaved();
-        self.backup.restored(self.session.revision());
+        self.backup.restored(self.session.document_revision());
         self.warn_if_newer();
         Ok(())
     }
@@ -168,7 +168,7 @@ impl Host {
     /// samme innholdet.
     pub(crate) fn abandon_changes(&mut self) -> Result<(), Message> {
         self.discard_autosave()?;
-        self.backup.skip(self.session.revision());
+        self.backup.skip(self.session.document_revision());
         Ok(())
     }
 

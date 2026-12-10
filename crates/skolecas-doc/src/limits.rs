@@ -66,10 +66,13 @@ pub(crate) fn check_json(json: &[u8]) -> Result<(), DocError> {
     at_most(values(json), MAX_VALUES, msg!("file.tooManyValues"))
 }
 
-/// Antallene som kan sjekkes før dokumentet skrives.
+/// Antallene som kan sjekkes før dokumentet skrives. Grensene for objekter og rader gjelder per
+/// flate.
 pub(crate) fn check_counts(document: &Document) -> Result<(), DocError> {
-    at_most(document.objects.len(), MAX_OBJECTS, msg!("file.tooManyObjects"))?;
-    at_most(document.cas_rows.len(), MAX_CAS_ROWS, msg!("file.tooManyRows"))?;
+    for surface in [&document.plane, &document.space] {
+        at_most(surface.objects.len(), MAX_OBJECTS, msg!("file.tooManyObjects"))?;
+        at_most(surface.cas_rows.len(), MAX_CAS_ROWS, msg!("file.tooManyRows"))?;
+    }
     at_most(document.spreadsheet.len(), MAX_CELLS, msg!("file.tooManyCells"))?;
     document.python.as_ref().map_or(Ok(()), PythonProgram::validate)
 }

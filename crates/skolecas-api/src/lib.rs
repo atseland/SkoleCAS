@@ -96,7 +96,7 @@ pub use python_graphics::{
     MAX_POINTS as PYTHON_MAX_POINTS, PythonSent, PythonSeries, PythonSeriesDto, PythonThinned,
     SeriesKind,
 };
-pub use session::{Session, SweepPhase};
+pub use session::{Session, SurfaceKind, SweepPhase};
 pub use settings::{
     AppSettings, DocSettings, LayoutState, PanelSize, ViewAck, ViewState, ViewUpdate,
 };

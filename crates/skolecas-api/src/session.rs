@@ -3,7 +3,6 @@
 use crate::errors::Reason;
 use skolecas_expr::Message;
 use skolecas_expr::msg;
-use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
 use skolecas_doc::{Document, Interpretation};
@@ -25,49 +24,38 @@ use crate::{
     PickDto, SuggestionDto, SuggestionResult, ToolClick, ToolResult, ToolStatus, Viewport,
     document, draw, grid, object,
 };
-use active::ActiveTool;
 pub use slider::SweepPhase;
 use storage::FileStatus;
+pub use surface::SurfaceKind;
+pub(crate) use surface::{Gesture, Surface};
 pub(crate) use tools::Pointed;
 
 /// Hvor nær pekeren må være et objekt, i piksler.
 const HIT_PX: f64 = 10.0;
 
-/// En pågående drabevegelse. Alle stegene i den angres samlet.
-struct Gesture {
-    /// Objektet og bevegelsens nummer.
-    key: (u64, u64),
-    /// Forskyvningen som er utført så langt, for objekter som dras.
-    applied: (f64, f64),
-}
-
+/// Det som hører til hele dokumentet, står her; det som hører til én flate, i [`Surface`].
 pub struct Session {
-    pub(crate) construction: Construction,
-    /// Klikkverktøyet som er i bruk.
-    pub(crate) active: ActiveTool,
-    /// Det siste verktøyklikket kom fra CAS, med desimalene en piksel gir der. Tallet verktøyet
-    /// så venter på (radius, vinkel, tekst), gir da også en rad.
-    pub(crate) cas_tool: Option<u8>,
-    gesture: Option<Gesture>,
+    /// Flaten som er valgt (`selected`). Alle kommandoer virker på den.
+    pub(crate) surface: Surface,
+    /// Den andre flaten, parkert til `set_surface` bytter dem.
+    parked: Surface,
+    selected: SurfaceKind,
     /// Filen dokumentet hører til, og hva som er lagret.
     file: FileStatus,
     /// Tittel, tidsstempler og visningsvalg fra det åpne dokumentet.
     pub(crate) frame: Document,
     cas: SymbolicCas,
-    row_memo: RefCell<cas_rows::Memo>,
-    /// Felt fra nyere filformater i det som skrives på nytt av konstruksjonen.
+    /// Felt fra nyere filformater i det som skrives på nytt av konstruksjonene.
     preserved: Preserved,
     /// Valgene nye dokumenter får.
     pub(crate) defaults: DocSettings,
-    /// Øker når valg i dokumentet endres utenom konstruksjonen.
+    /// Øker når valg i dokumentet endres utenom konstruksjonene.
     pub(crate) frame_revision: u64,
-    /// Skiller innholdet fra det forrige, se [`crate::ViewState::generation`].
-    pub(crate) generation: u64,
+    /// Skiller dokumentet fra det forrige; nytt bare når dokumentet byttes ut (`Ny`, `Åpne`,
+    /// gjenoppretting), ikke ved flatebytte. Utsnitt- og oppsettoppdateringer og «Lagre som»
+    /// sjekkes mot denne. Flatenes egen `generation` gjelder innholdet.
+    pub(crate) document_generation: u64,
     pub(crate) defer: Option<DeferPolicy>,
-    draw_cache: RefCell<DrawCache>,
-    pub(crate) traces: crate::trace::Traces,
-    /// Steget i konstruksjonsforklaringen grafikkfeltet viser fram til.
-    pub(crate) protocol_step: Option<usize>,
     /// Navngitte perspektiver som hører til dokumentet.
     pub(crate) perspectives: Vec<crate::Perspective>,
     pub(crate) tools: crate::custom_tools::Tools,
@@ -119,32 +107,81 @@ impl Default for Session {
 
 impl Session {
     pub fn new() -> Self {
-        let construction = Construction::new();
         let defaults = DocSettings::default();
         let mut session = Session {
-            file: FileStatus::untouched(construction.revision()),
-            construction,
-            active: ActiveTool::default(),
-            cas_tool: None,
-            gesture: None,
+            file: FileStatus::untouched(0),
+            surface: Surface::new(SurfaceKind::Plane),
+            parked: Surface::new(SurfaceKind::Space),
+            selected: SurfaceKind::Plane,
             frame: settings::fresh_document(&defaults),
             cas: SymbolicCas::default(),
-            row_memo: RefCell::default(),
             preserved: Preserved::default(),
             defaults,
             frame_revision: 0,
-            generation: settings::next_generation(),
+            document_generation: settings::next_generation(),
             defer: None,
-            draw_cache: RefCell::default(),
-            traces: Default::default(),
-            protocol_step: None,
             perspectives: Vec::new(),
             tools: Default::default(),
             clipboard: Default::default(),
             language: Default::default(),
         };
+        session.file = FileStatus::untouched(session.document_revision());
         session.sync_search_view();
         session
+    }
+
+    /// Flaten som er valgt.
+    pub fn selected_surface(&self) -> SurfaceKind {
+        self.selected
+    }
+
+    /// Velg flaten alle kommandoene virker på. Bevegelsen som pågikk, avsluttes først. `true` når
+    /// valget endret noe.
+    pub fn set_surface(&mut self, kind: SurfaceKind) -> bool {
+        if kind == self.selected {
+            return false;
+        }
+        self.end_gesture();
+        self.swap_surface(kind);
+        true
+    }
+
+    /// Bytter flate uten å avslutte bevegelsen. Brukes når en 2D-kommando skal virke på planet
+    /// mens 3D er valgt (`rpc::owning_rows`); en bevegelse i 3D skal overleve det.
+    pub(crate) fn swap_surface(&mut self, kind: SurfaceKind) {
+        if kind != self.selected {
+            std::mem::swap(&mut self.surface, &mut self.parked);
+            self.selected = kind;
+        }
+    }
+
+    /// Flaten `kind`, den valgte eller den parkerte.
+    pub(crate) fn surface_of(&self, kind: SurfaceKind) -> &Surface {
+        if kind == self.selected { &self.surface } else { &self.parked }
+    }
+
+    /// Kjør `work` med planet valgt, og la valget stå som det var etterpå, også etter en panic.
+    /// Regneark, Python, statistikk og tabellen hører til 2D, uansett hvilken flate som er valgt.
+    pub(crate) fn on_plane<R>(&mut self, work: impl FnOnce(&mut Session) -> R) -> R {
+        let chosen = self.selected;
+        self.swap_surface(SurfaceKind::Plane);
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(self)));
+        self.swap_surface(chosen);
+        result.unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+    }
+
+    pub(crate) fn surface_mut_of(&mut self, kind: SurfaceKind) -> &mut Surface {
+        if kind == self.selected { &mut self.surface } else { &mut self.parked }
+    }
+
+    /// Begge flatene, for det som gjelder hele dokumentet.
+    pub(crate) fn surfaces_mut(&mut self) -> [&mut Surface; 2] {
+        [&mut self.surface, &mut self.parked]
+    }
+
+    /// Objektene på flaten `kind`.
+    pub fn construction_of(&self, kind: SurfaceKind) -> &Construction {
+        &self.surface_of(kind).construction
     }
 
     /// Skriv svar, eksporter og filer på dette språket.
@@ -152,93 +189,108 @@ impl Session {
         if language != self.language {
             self.language = language;
             // Etikettene i tegnelisten kan ha ord i seg.
-            self.draw_cache.get_mut().clear();
+            for surface in self.surfaces_mut() {
+                surface.draw_cache.get_mut().clear();
+            }
         }
     }
 
     /// Objektene i dokumentet.
     pub fn construction(&self) -> &Construction {
-        &self.construction
+        &self.surface.construction
     }
 
     /// Objektene, for endringer fra funksjoner i egne filer. En pågående drabevegelse avsluttes.
     pub(crate) fn construction_mut(&mut self) -> &mut Construction {
         self.end_gesture();
-        &mut self.construction
+        &mut self.surface.construction
     }
 
     /// Nummeret på bevegelsen som pågår.
     pub(crate) fn gesture_number(&self) -> Option<u64> {
-        self.gesture.as_ref().map(|g| g.key.1)
+        self.surface.gesture.as_ref().map(|g| g.key.1)
     }
 
     /// Avslutt en pågående drabevegelse før noe annet skjer.
     pub(crate) fn end_gesture(&mut self) {
-        if self.gesture.take().is_some() {
-            self.construction.end_group();
+        if self.surface.gesture.take().is_some() {
+            self.surface.construction.end_group();
         }
     }
 
     /// Gjør `act` som ett angresteg også uten en pågående gest: verdien og radene som følger den,
     /// angres sammen (M11). Med en gest er alt alt ett steg.
     pub(crate) fn grouped<T>(&mut self, act: impl FnOnce(&mut Self) -> T) -> T {
-        let own = self.gesture.is_none();
+        let own = self.surface.gesture.is_none();
         if own {
-            self.construction.begin_group();
+            self.surface.construction.begin_group();
         }
         let out = act(self);
         if own {
-            self.construction.end_group();
+            self.surface.construction.end_group();
         }
         out
     }
 
     pub(crate) fn continue_gesture(&mut self, key: Option<(u64, u64)>) {
-        if self.gesture.as_ref().map(|g| g.key) == key {
+        if self.surface.gesture.as_ref().map(|g| g.key) == key {
             return;
         }
         self.end_gesture();
         if let Some(key) = key {
-            self.construction.begin_gesture(self.defer);
-            self.gesture = Some(Gesture { key, applied: (0.0, 0.0) });
+            self.surface.construction.begin_gesture(self.defer);
+            self.surface.gesture = Some(Gesture { key, applied: (0.0, 0.0) });
         }
     }
 
     /// Konstruksjonen, klar for en endring i panelets tilstand.
     pub(crate) fn panel_construction(&mut self) -> &mut Construction {
         self.end_gesture();
-        &mut self.construction
+        &mut self.surface.construction
     }
 
     /// Rydd etter en panic: alt som varer lenger enn én endring, forkastes. En bevegelse som
     /// pågikk, går tilbake til der den begynte.
     pub(crate) fn recover_after_panic(&mut self) {
-        self.gesture = None;
-        self.construction.abandon_groups();
-        self.active.clear();
-        self.protocol_step = None;
-        *self.draw_cache.get_mut() = DrawCache::default();
-        *self.row_memo.get_mut() = cas_rows::Memo::default();
+        for surface in self.surfaces_mut() {
+            surface.gesture = None;
+            surface.construction.abandon_groups();
+            surface.active.clear();
+            surface.protocol_step = None;
+            *surface.draw_cache.get_mut() = DrawCache::default();
+            *surface.row_memo.get_mut() = cas_rows::Memo::default();
+        }
     }
 
     pub fn undo(&mut self) -> bool {
         self.end_gesture();
-        self.construction.undo()
+        self.surface.construction.undo()
     }
 
     pub fn redo(&mut self) -> bool {
         self.end_gesture();
-        self.construction.redo()
+        self.surface.construction.redo()
     }
 
     pub fn dirty(&self) -> bool {
-        !self.file.holds(self.revision())
+        !self.file.holds(self.document_revision())
     }
 
-    /// Nummeret på gjeldende innhold.
+    /// Nummeret på gjeldende innhold på den valgte flaten.
     pub fn revision(&self) -> u64 {
         // Endrede innstillinger teller i de øverste bitene.
-        self.construction.revision() + (self.frame_revision << 40)
+        self.surface.construction.revision() + (self.frame_revision << 40)
+    }
+
+    /// Nummeret på hele dokumentets innhold: begge flatene og valgene. Er det samme nummer, er
+    /// innholdet det samme. Lagring og sikkerhetskopi bruker dette, ikke [`Self::revision`].
+    pub fn document_revision(&self) -> u64 {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let mut hasher = DefaultHasher::new();
+        let plane = self.construction_of(SurfaceKind::Plane).revision();
+        let space = self.construction_of(SurfaceKind::Space).revision();
+        (plane, space, self.frame_revision).hash(&mut hasher);
+        hasher.finish()
     }
 
     pub fn path(&self) -> Option<&Path> {
@@ -252,17 +304,19 @@ impl Session {
         DocumentState {
             name: from_path.or(from_title),
             dirty: self.dirty(),
-            can_undo: self.construction.can_undo(),
-            can_redo: self.construction.can_redo(),
-            generation: self.generation,
+            can_undo: self.surface.construction.can_undo(),
+            can_redo: self.surface.construction.can_redo(),
+            generation: self.surface.generation,
+            document_generation: self.document_generation,
             revision: self.step(),
+            surface: self.selected,
         }
     }
 
     fn dto(&self, id: ObjectId) -> Option<ObjectDto> {
         let _format = self.format_scope();
-        let o = self.construction.get(id)?;
-        Some(object::dto(&self.construction, o, &self.cas))
+        let o = self.surface.construction.get(id)?;
+        Some(object::dto(&self.surface.construction, o, &self.cas))
     }
 
     pub fn object(&self, id: u64) -> Option<ObjectDto> {
@@ -272,7 +326,11 @@ impl Session {
     pub fn objects(&self) -> Vec<ObjectDto> {
         let _format = self.format_scope();
         let cas = &self.cas;
-        self.construction.objects().map(|o| object::dto(&self.construction, o, cas)).collect()
+        self.surface
+            .construction
+            .objects()
+            .map(|o| object::dto(&self.surface.construction, o, cas))
+            .collect()
     }
 
     pub(crate) fn ok(&self, id: ObjectId) -> InputResult {
@@ -283,13 +341,14 @@ impl Session {
     }
 
     pub(crate) fn parse(&self, text: &str) -> Result<Expr, Box<InputResult>> {
-        let parsed =
-            self.construction.parse(text).and_then(|expr| match crate::errors::ambiguity(&expr) {
+        let parsed = self.surface.construction.parse(text).and_then(|expr| {
+            match crate::errors::ambiguity(&expr) {
                 Some(message) => {
                     Err(skolecas_expr::ParseError { message, span: Span::new(0, text.len()) })
                 }
                 None => Ok(expr),
-            });
+            }
+        });
         parsed.map_err(|e| {
             let Span { start, end } = e.span;
             Box::new(InputResult::Error {
@@ -319,9 +378,9 @@ impl Session {
         };
         let own = defined_name(&expr).map(str::to_owned);
         // Spor følger også verdier som settes ved inntasting.
-        self.protocol_step = None;
+        self.surface.protocol_step = None;
         self.record_traces();
-        let result = self.avoiding_row_names(|s| s.construction.input_with(expr, sliders));
+        let result = self.avoiding_row_names(|s| s.surface.construction.input_with(expr, sliders));
         self.record_traces();
         match result {
             Ok(ids) => match ids.first() {
@@ -335,13 +394,13 @@ impl Session {
     /// Slett objektet og alt som avhenger av det.
     pub fn delete_object(&mut self, id: u64) -> bool {
         self.end_gesture();
-        self.construction.delete(ObjectId(id)).is_ok()
+        self.surface.construction.delete(ObjectId(id)).is_ok()
     }
 
     /// Kopi av et objekt, med nytt navn.
     pub fn duplicate_object(&mut self, id: u64) -> InputResult {
         self.end_gesture();
-        match self.construction.duplicate(ObjectId(id)) {
+        match self.surface.construction.duplicate(ObjectId(id)) {
             Ok(copy) => self.ok(copy),
             Err(e) => input_error(geo_error(&e, None), ""),
         }
@@ -349,13 +408,13 @@ impl Session {
 
     /// Flytt en glider. Kall med samme `gesture` angres samlet.
     pub fn set_slider(&mut self, id: u64, value: f64, gesture: Option<u64>) -> bool {
-        if self.construction.get(ObjectId(id)).is_none_or(|o| o.slider.is_none()) {
+        if self.surface.construction.get(ObjectId(id)).is_none_or(|o| o.slider.is_none()) {
             return false;
         }
         self.continue_gesture(gesture.map(|g| (id, g)));
         self.record_traces();
         let moved = self.grouped(|s| {
-            let moved = s.construction.set_number(ObjectId(id), value).is_ok();
+            let moved = s.surface.construction.set_number(ObjectId(id), value).is_ok();
             if moved {
                 s.follow_points();
             }
@@ -374,7 +433,7 @@ impl Session {
         units_per_px: f64,
         gesture: Option<u64>,
     ) -> bool {
-        let Some(object) = self.construction.get(ObjectId(id)) else {
+        let Some(object) = self.surface.construction.get(ObjectId(id)) else {
             return false;
         };
         if !(x.is_finite() && y.is_finite()) || !object.is_draggable_point() {
@@ -385,7 +444,7 @@ impl Session {
         self.continue_gesture(gesture.map(|g| (id, g)));
         self.record_traces();
         let moved = self.grouped(|s| {
-            let moved = s.construction.drag_point(ObjectId(id), round(x), round(y)).is_ok();
+            let moved = s.surface.construction.drag_point(ObjectId(id), round(x), round(y)).is_ok();
             if moved {
                 s.follow_points();
             }
@@ -397,19 +456,24 @@ impl Session {
 
     /// Forskyv et objekt til `(dx, dy)` fra der drabevegelsen begynte.
     pub fn drag_object(&mut self, id: u64, dx: f64, dy: f64, gesture: u64) -> bool {
-        if !(dx.is_finite() && dy.is_finite()) || !self.construction.is_movable(ObjectId(id)) {
+        if !(dx.is_finite() && dy.is_finite())
+            || !self.surface.construction.is_movable(ObjectId(id))
+        {
             return false;
         }
         self.continue_gesture(Some((id, gesture)));
-        let applied = self.gesture.as_ref().map_or((0.0, 0.0), |g| g.applied);
+        let applied = self.surface.gesture.as_ref().map_or((0.0, 0.0), |g| g.applied);
         self.record_traces();
-        let moved =
-            self.construction.drag_object(ObjectId(id), dx - applied.0, dy - applied.1).is_ok();
+        let moved = self
+            .surface
+            .construction
+            .drag_object(ObjectId(id), dx - applied.0, dy - applied.1)
+            .is_ok();
         if moved {
             self.follow_points();
         }
         self.record_traces();
-        if moved && let Some(g) = &mut self.gesture {
+        if moved && let Some(g) = &mut self.surface.gesture {
             g.applied = (dx, dy);
         }
         moved
@@ -417,7 +481,7 @@ impl Session {
 
     /// Objektet nærmest punktet, innenfor pekerens rekkevidde.
     pub fn pick(&self, x: f64, y: f64, units_per_px: f64) -> Option<PickDto> {
-        let c = &self.construction;
+        let c = &self.surface.construction;
         // Steg som ikke spilles av ennå, kan ikke treffes.
         let hidden = self.step_hidden();
         let id = *c.hit_test(x, y, HIT_PX * units_per_px).iter().find(|id| !hidden.contains(id))?;
@@ -443,21 +507,22 @@ impl Session {
         let mut list = grid::grid_with(vp, options);
         // Sporene ligger under objektene.
         if view == "graphics" {
-            self.traces.note_viewport(vp);
+            self.surface.traces.note_viewport(vp);
         }
         let hidden = self.step_hidden();
         let visible = |id| !hidden.contains(&id);
-        list.items.extend(self.traces.items(&self.construction, vp, visible));
-        let mut cache = self.draw_cache.borrow_mut();
-        let mut cache = cache.view(&self.construction, view);
-        list.items.extend(draw::objects(&self.construction, vp, &mut cache, visible));
+        list.items.extend(self.surface.traces.items(&self.surface.construction, vp, visible));
+        let mut cache = self.surface.draw_cache.borrow_mut();
+        let mut cache = cache.view(&self.surface.construction, view);
+        list.items.extend(draw::objects(&self.surface.construction, vp, &mut cache, visible));
         list
     }
 
     // Forslag.
 
     pub fn suggestions(&self, id: u64) -> Vec<SuggestionDto> {
-        self.construction
+        self.surface
+            .construction
             .suggestions(ObjectId(id))
             .into_iter()
             .filter_map(|s| SUGGESTIONS.iter().find(|(k, _)| *k == s))
@@ -475,15 +540,17 @@ impl Session {
         let id = ObjectId(id);
         let (from, to) = WHOLE_LINE;
         let created = self
+            .surface
             .construction
             .apply_suggestion(id, *suggestion, from, to)
             .map_err(Reason::reason)?
             .len();
-        let (found, incomplete) = self.construction.suggestion_count_checked(id, *suggestion);
+        let (found, incomplete) =
+            self.surface.construction.suggestion_count_checked(id, *suggestion);
         Ok(SuggestionResult {
             created,
             found,
-            searched: self.construction.suggestion_limit(id, *suggestion),
+            searched: self.surface.construction.suggestion_limit(id, *suggestion),
             incomplete,
         })
     }
@@ -500,6 +567,7 @@ pub(crate) use owned::MAKES_OBJECTS;
 mod rows;
 mod slider;
 mod storage;
+mod surface;
 #[cfg(test)]
 mod tests;
 mod tools;

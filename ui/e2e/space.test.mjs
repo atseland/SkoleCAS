@@ -310,6 +310,8 @@ describe("3D", () => {
     await t.rpc("new_document");
     assert.equal((await t.objects()).length, 0);
     assert.equal((await t.rpc("open")).done, true);
+    // Et åpnet dokument starter på planet i motoren; grensesnittet velger flaten fra den lagrede fanen.
+    await t.setSurface("space");
     assert.deepEqual(
       [(await t.objects()).map((o) => [o.name, o.kind, o.text]), await shape()],
       saved,

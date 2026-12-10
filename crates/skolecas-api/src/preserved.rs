@@ -31,7 +31,8 @@ use skolecas_doc::{CasMode, CasRow, Document, ObjectRecord, UnknownFields};
 use skolecas_geo::spreadsheet::CellFormat;
 use skolecas_geo::{Construction, ObjectId};
 
-use crate::document::tool_parts;
+use crate::SurfaceKind;
+use crate::document::{self, tool_parts};
 
 struct KeptObject {
     kind: String,
@@ -54,8 +55,12 @@ struct KeptRow {
 /// Det som må huskes fra dokumentet som ble lastet.
 #[derive(Default)]
 pub(crate) struct Preserved {
+    /// Id-ene er ulike på de to flatene (3D starter på 2^40), så ett oppslag rekker.
     objects: HashMap<ObjectId, KeptObject>,
-    rows: Vec<KeptRow>,
+    /// Per flate, i rekkefølgen til [`SurfaceKind::ALL`].
+    rows: [Vec<KeptRow>; 2],
+    /// Ukjente felt på flaten selv.
+    surfaces: [UnknownFields; 2],
 }
 
 impl KeptObject {
@@ -126,61 +131,72 @@ impl KeptRow {
 }
 
 impl Preserved {
-    /// Husk det ukjente i `source`, som `construction` er laget av.
-    pub(crate) fn of(source: &Document, construction: &Construction) -> Preserved {
-        let objects = source
-            .objects
-            .iter()
-            .filter_map(|record| {
-                let kept = KeptObject::of(record)?;
-                Some((construction.find(&record.name)?, kept))
-            })
-            .collect();
-        let rows = source
-            .cas_rows
-            .iter()
-            .enumerate()
-            .filter_map(|(at, row)| KeptRow::of(at, row))
-            .collect();
-        Preserved { objects, rows }
+    /// Husk det ukjente i `source`, som flatene i `constructions` (2D, så 3D) er laget av.
+    pub(crate) fn of(source: &Document, constructions: [&Construction; 2]) -> Preserved {
+        let mut kept = Preserved::default();
+        for (n, kind) in SurfaceKind::ALL.into_iter().enumerate() {
+            let content = document::content(source, kind);
+            kept.objects.extend(content.objects.iter().filter_map(|record| {
+                let object = KeptObject::of(record)?;
+                Some((constructions[n].find(&record.name)?, object))
+            }));
+            kept.rows[n] = content
+                .cas_rows
+                .iter()
+                .enumerate()
+                .filter_map(|(at, row)| KeptRow::of(at, row))
+                .collect();
+            kept.surfaces[n].clone_from(&content.unknown);
+        }
+        kept
     }
 
-    /// Legg det ukjente tilbake i `out`, som er skrevet av `construction`. `loaded` er dokumentet
-    /// økten holder på, med regnearket slik det ble lastet.
+    /// Legg det ukjente tilbake i `out`, som er skrevet av `constructions`. `loaded` er
+    /// dokumentet økten holder på, med regnearket slik det ble lastet.
     pub(crate) fn restore(
         &self,
         loaded: &Document,
-        construction: &Construction,
+        constructions: [&Construction; 2],
         out: &mut Document,
     ) {
-        if !self.objects.is_empty() {
-            for record in &mut out.objects {
-                let kept = construction.find(&record.name).and_then(|id| self.objects.get(&id));
-                if let Some(kept) = kept {
-                    kept.restore(record);
+        for (n, kind) in SurfaceKind::ALL.into_iter().enumerate() {
+            let content = document::content_mut(out, kind);
+            for (name, value) in &self.surfaces[n] {
+                content.unknown.entry(name.clone()).or_insert_with(|| value.clone());
+            }
+            if !self.objects.is_empty() {
+                for record in &mut content.objects {
+                    let id = constructions[n].find(&record.name);
+                    if let Some(kept) = id.and_then(|id| self.objects.get(&id)) {
+                        kept.restore(record);
+                    }
                 }
             }
-        }
-        // Rader som står der de sto, først; så dem som har flyttet seg.
-        let mut unused: Vec<&KeptRow> = Vec::new();
-        let mut taken = vec![false; out.cas_rows.len()];
-        for kept in &self.rows {
-            match out.cas_rows.get_mut(kept.at).filter(|row| kept.matches(row)) {
-                Some(row) => {
-                    kept.restore(row);
-                    taken[kept.at] = true;
-                }
-                None => unused.push(kept),
-            }
-        }
-        for kept in unused {
-            let free = out.cas_rows.iter().zip(&taken).position(|(row, t)| !t && kept.matches(row));
-            if let Some(at) = free {
-                kept.restore(&mut out.cas_rows[at]);
-                taken[at] = true;
-            }
+            restore_rows(&self.rows[n], &mut content.cas_rows);
         }
         restore_layout(loaded, out);
+    }
+}
+
+/// Rader som står der de sto, først; så dem som har flyttet seg.
+fn restore_rows(kept_rows: &[KeptRow], rows: &mut [CasRow]) {
+    let mut unused: Vec<&KeptRow> = Vec::new();
+    let mut taken = vec![false; rows.len()];
+    for kept in kept_rows {
+        match rows.get_mut(kept.at).filter(|row| kept.matches(row)) {
+            Some(row) => {
+                kept.restore(row);
+                taken[kept.at] = true;
+            }
+            None => unused.push(kept),
+        }
+    }
+    for kept in unused {
+        let free = rows.iter().zip(&taken).position(|(row, t)| !t && kept.matches(row));
+        if let Some(at) = free {
+            kept.restore(&mut rows[at]);
+            taken[at] = true;
+        }
     }
 }
 
