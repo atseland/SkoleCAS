@@ -61,7 +61,7 @@ describe("PDF fra webviewen (fase 0)", () => {
       const id = ipc.transformCallback((raw) => {
         if (raw && "message" in raw) done(raw.message?.ok ?? `feil: ${JSON.stringify(raw.message?.error)}`);
       });
-      const viewport = { xmin: -4, xmax: 4, ymin: -3, ymax: 5, width_px: 480, height_px: 360 };
+      const viewport = { xmin: -4, xmax: 4, ymin: -3, ymax: 5, widthPx: 480, heightPx: 360 };
       ipc
         .invoke("engine", { command: "render_svg", args: { view: "graphics", viewport, scale: 1 }, reply: `__CHANNEL__:${id}` })
         .catch((e) => done(`feil: ${String(e)}`));
