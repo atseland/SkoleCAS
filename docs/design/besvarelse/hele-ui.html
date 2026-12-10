@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="nb"><head><meta charset="utf-8">
+<!-- Skisse av hele grensesnittet med oppgavefaner, deloppgavemerker og besvarelse (docs/besvarelse.md).
+     Bare HTML og JS uten avhengigheter; ikke kode i appen. Fargene er appens lyse tema (tokens.css). -->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  #fit { width: 100%; overflow: hidden; }
+  .app {
+    --papir: #f4f6fa; --flate: #fff; --blekk: #0d2044; --dempet: #4a5672; --matte: #0e766d; --mflate: #e3f4f2;
+    --kant: #dde3ee; --varsel: #b45309; --feil: #b42318;
+    --tekst: "Atkinson Hyperlegible Next", Verdana, system-ui, sans-serif;
+    --mono: "Atkinson Hyperlegible Mono", ui-monospace, Menlo, monospace;
+    --mat: "STIX Two Text", "Cambria Math", "Times New Roman", serif;
+    width: 1180px; height: 760px; background: var(--papir); color: var(--blekk); font-family: var(--tekst);
+    font-size: 13px; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column;
+    transform-origin: 0 0; border: 1px solid var(--kant);
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  /* toppfelt */
+  .top { height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 14px; }
+  .logo { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 16px; }
+  .logo i { width: 26px; height: 26px; border-radius: 7px; background: var(--blekk); display: inline-block; position: relative; }
+  .logo i::after { content: "Λ"; color: #5ccabf; position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-size: 14px; }
+  .file { line-height: 1.15; padding: 0 6px; white-space: nowrap; } .file b { font-size: 13px; } .file small { display: block; color: var(--dempet); font-size: 11px; }
+  .areas { display: flex; gap: 2px; margin: 0 auto; }
+  .areas button { border: 1px solid transparent; background: none; border-radius: 999px; padding: 5px 8px; font-weight: 600; color: var(--dempet); }
+  .areas button.on { border-color: var(--matte); background: var(--mflate); color: var(--blekk); }
+  .tools { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .icon { border: 0; background: none; font-size: 16px; color: var(--dempet); padding: 4px 6px; }
+  .pill { border: 1px solid var(--kant); background: var(--flate); border-radius: 999px; padding: 5px 12px; font-weight: 600; }
+  .pill.on { border-color: var(--matte); background: var(--mflate); }
+  .sep { width: 1px; height: 22px; background: var(--kant); }
+  /* oppgavefaner */
+  .tasks { display: flex; align-items: flex-end; gap: 4px; padding: 0 14px; border-bottom: 1px solid var(--kant); }
+  .task { border: 1px solid var(--kant); border-bottom: 0; background: transparent; border-radius: 9px 9px 0 0; padding: 6px 14px; color: var(--dempet); font-weight: 600; position: relative; top: 1px; }
+  .task.on { background: var(--flate); color: var(--blekk); border-color: var(--kant); border-bottom: 1px solid var(--flate); }
+  .task .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--varsel); margin-left: 6px; vertical-align: 1px; }
+  .task.add { border-style: dashed; padding: 6px 11px; }
+  .tasks .right { margin-left: auto; display: flex; gap: 6px; padding-bottom: 6px; }
+  .seg { display: inline-flex; border: 1px solid var(--kant); border-radius: 999px; overflow: hidden; background: var(--flate); }
+  .seg button { border: 0; background: none; padding: 4px 12px; font-weight: 600; color: var(--dempet); }
+  .seg button.on { background: var(--mflate); color: var(--blekk); }
+  .primary { border: 1px solid var(--blekk); background: var(--blekk); color: #fff; border-radius: 999px; padding: 4px 13px; font-weight: 600; }
+  /* arbeidsflate */
+  .body { flex: 1; display: flex; gap: 10px; padding: 10px; min-height: 0; }
+  .card { background: var(--flate); border: 1px solid var(--kant); border-radius: 14px; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+  .card > header { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--kant); font-weight: 800; font-size: 15px; }
+  .card > header small { font-weight: 400; font-size: 11.5px; color: var(--dempet); }
+  .scroll { overflow: auto; flex: 1; }
+  .hint { color: var(--dempet); font-size: 11.5px; line-height: 1.45; }
+  kbd { font-family: var(--mono); font-size: 10.5px; border: 1px solid var(--kant); border-radius: 4px; padding: 0 3px; background: var(--papir); }
+  /* CAS */
+  .cas { width: 360px; flex: none; }
+  .crow { display: grid; grid-template-columns: 22px 1fr 22px; gap: 4px; padding: 7px 12px; border-bottom: 1px solid var(--kant); }
+  .crow .nr { font-family: var(--mono); font-size: 11px; color: var(--dempet); padding-top: 1px; }
+  .crow .in { font-family: var(--mono); font-size: 12.5px; }
+  .crow .out { grid-column: 2; font-family: var(--mat); font-size: 15px; margin-top: 3px; }
+  .crow .out.err { font-family: var(--tekst); font-size: 12px; color: var(--feil); }
+  .crow .eye { color: var(--dempet); font-size: 13px; }
+  .crow.mark { border-bottom: 0; padding-top: 11px; padding-bottom: 3px; }
+  .crow.mark .in { font-family: var(--tekst); font-weight: 800; color: var(--matte); font-size: 14px; display: flex; gap: 8px; align-items: center; }
+  .crow.mark .in::after { content: ""; flex: 1; border-top: 1.5px solid var(--matte); opacity: .4; }
+  .tag3d { font-family: var(--tekst); font-size: 10px; border: 1px solid var(--kant); border-radius: 4px; padding: 0 3px; color: var(--dempet); margin-left: 4px; }
+  .composer { border-top: 1px solid var(--kant); padding: 8px 12px 10px; }
+  .composer label { font-weight: 700; font-size: 12px; display: flex; justify-content: space-between; }
+  .composer .field { margin-top: 5px; display: flex; gap: 6px; align-items: center; border: 2px solid var(--matte); border-radius: 12px; padding: 4px 4px 4px 10px; }
+  .composer input { flex: 1; border: 0; outline: none; font-family: var(--mono); font-size: 12.5px; background: none; color: var(--blekk); }
+  .go { width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--blekk); color: #fff; }
+  .chip { border: 1px solid var(--kant); background: var(--papir); border-radius: 8px; padding: 2px 8px; font-size: 11.5px; font-weight: 600; }
+  /* grafikk */
+  .graph { flex: 1; min-width: 220px; }
+  .graph svg { width: 100%; height: 100%; display: block; }
+  /* besvarelse */
+  .ans { width: 400px; flex: none; }
+  .ans .status { font-size: 11.5px; font-weight: 600; color: var(--varsel); }
+  .ans .status.ok { color: var(--matte); }
+  .doc { font-family: var(--mat); font-size: 14.5px; line-height: 1.4; padding: 4px 14px 14px; }
+  .del { border-top: 1px solid var(--kant); padding-top: 9px; margin-top: 9px; }
+  .del:first-child { border-top: 0; margin-top: 0; }
+  .del h4 { font-family: var(--tekst); margin: 0 0 5px; font-size: 13.5px; display: flex; justify-content: space-between; align-items: center; }
+  .del h4 .miss { font-weight: 600; font-size: 11px; color: var(--varsel); }
+  .work { display: grid; grid-template-columns: 1fr 132px; gap: 10px; align-items: start; }
+  .eq { display: grid; grid-template-columns: 30px 1fr 16px; align-items: baseline; margin: 2px 0; }
+  .eq .n { font-family: var(--tekst); font-size: 10.5px; color: var(--dempet); }
+  .eq .o { color: var(--dempet); font-size: 13.5px; }
+  .eq.off .x { opacity: .35; text-decoration: line-through; }
+  .tog { border: 0; background: none; color: var(--matte); font-size: 11px; padding: 0; }
+  .eq.off .tog { color: var(--dempet); }
+  .fig { position: relative; }
+  .fig svg { width: 132px; height: 104px; border: 1px solid var(--kant); border-radius: 8px; display: block; }
+  .fig button { position: absolute; right: 4px; bottom: 4px; border: 1px solid var(--kant); background: #ffffffe6; border-radius: 6px; font-family: var(--tekst); font-size: 10px; padding: 1px 5px; }
+  .answer { margin-top: 7px; min-height: 34px; padding: 6px 8px; border: 1px dashed #b9c3d6; border-radius: 8px; outline: none; font-family: var(--tekst); font-size: 13px; }
+  .answer:empty::before { content: "Skriv svaret ditt her …"; color: var(--dempet); }
+  .answer:focus { border: 1.5px solid var(--matte); }
+  /* python */
+  .py { flex: 1; }
+  .code { font-family: var(--mono); font-size: 12.5px; line-height: 1.6; padding: 10px 14px; white-space: pre; }
+  .code .k { color: #7c3aed; } .code .c { color: var(--dempet); }
+  .console { width: 380px; flex: none; }
+  /* regneark */
+  table.sheet { border-collapse: collapse; font-size: 12px; margin: 10px; }
+  table.sheet td, table.sheet th { border: 1px solid var(--kant); padding: 4px 10px; min-width: 64px; }
+  table.sheet th { background: var(--papir); color: var(--dempet); font-weight: 600; }
+  /* PDF */
+  .pdfwrap { flex: 1; display: flex; gap: 12px; min-height: 0; }
+  .pdfside { width: 260px; flex: none; padding: 14px; gap: 10px; display: flex; flex-direction: column; }
+  .pdfside label { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; font-weight: 700; }
+  .pdfside input[type=text] { font: inherit; font-weight: 400; font-size: 13px; padding: 5px 8px; border: 1px solid var(--kant); border-radius: 8px; color: var(--blekk); }
+  .pdfside .check { flex-direction: row; align-items: center; font-weight: 400; gap: 6px; }
+  .pages { flex: 1; overflow: auto; padding: 4px 6px; }
+  .page { width: 520px; margin: 0 auto 14px; background: #fff; border: 1px solid var(--kant); box-shadow: 0 2px 10px #0d20441a; padding: 26px 34px; }
+  .page .meta { font-family: var(--tekst); font-size: 10px; color: var(--dempet); display: flex; justify-content: space-between; border-bottom: 1px solid var(--kant); padding-bottom: 5px; margin-bottom: 10px; }
+  .page h2 { font-family: var(--tekst); font-size: 15px; margin: 0 0 4px; }
+  .page .doc { padding: 0; }
+  .page .answer { border: 0; padding: 0; min-height: 0; font-family: var(--mat); font-size: 14.5px; }
+  .page .answer:empty::before { content: "(ikke besvart)"; color: var(--varsel); font-style: italic; }
+  .page .orphan { display: none; }
+  .appendix { font-family: var(--mono); font-size: 11px; line-height: 1.55; }
+  .orphan { margin-top: 10px; border: 1px solid #f3d3a6; background: #fff8ee; border-radius: 8px; padding: 7px 9px; font-family: var(--tekst); font-size: 12px; }
+  .orphan b { color: var(--varsel); }
+  .placeholder { flex: 1; display: grid; place-items: center; color: var(--dempet); }
+</style></head><body>
+<div id="fit"><div class="app" id="app"></div></div>
+<script>
+const TASKS = [
+  { name: "Oppgave 1",
+    rows: [
+      { in: "a)" },
+      { in: "f(x) := x^2 - 4x + 3", out: "f(x) := x² − 4x + 3", obj: ["f"] },
+      { in: "Løs(f(x) = 0)", out: "→ {x = 1, x = 3}", obj: ["A", "C"] },
+      { in: "b)" },
+      { in: "Ekstremalpunkt(f)", out: "→ B = (2, −1)", obj: ["B"] },
+      { in: "Løs(f'(x) = 0", out: "Mangler en avsluttende parentes.", err: true },
+      { in: "c)" },
+      { in: "Integral(f(x), 1, 3)", out: "→ −4/3", obj: ["area"] },
+    ],
+    answers: { a: "Nullpunktene er x = 1 og x = 3 (rad 3)." },
+    orphan: null,
+    py: "# Oppgave 1 c) Simulering\nfrom random import random\n\ntreff = 0\nfor i in range(10000):\n    x, y = 1 + 2*random(), -1*random()\n    if y > x**2 - 4*x + 3:\n        treff += 1\nprint(treff / 10000 * 2)",
+  },
+  { name: "Oppgave 2",
+    rows: [
+      { in: "u := (3, 4)", out: "u := (3, 4)", obj: ["u"] },
+      { in: "a)" },
+      { in: "Lengde(u)", out: "→ 5" },
+      { in: "b)" },
+      { in: "P := (1, 2, 3)", out: "P := (1, 2, 3)", d3: true },
+      { in: "Avstand(P, (0, 0, 0))", out: "→ √14", d3: true },
+    ],
+    answers: { a: "|u| = 5.", b: "Avstanden fra origo er √14 ≈ 3,74." },
+    orphan: { letter: "c", text: "Vinkelen er 53,1°." },
+    py: "# Oppgave 2\nimport math\nprint(math.hypot(3, 4))",
+  },
+  { name: "Oppgave 3", rows: [], answers: {}, orphan: null, py: "" },
+];
+const AREAS = ["CAS", "Graf", "Geometri", "3D", "Regneark", "Python", "Sannsynlighet", "Kalkulator"];
+const st = { task: 0, area: "CAS", answer: true, view: "arbeid", log: false, off: {}, cand: "1234", subject: "Matematikk R1", date: "10.12.2026" };
+const MARK = /^\s*([a-z])\)\s*$/i;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+function groups(t) {
+  const order = [], by = {};
+  let cur = "";
+  t.rows.forEach((r, i) => {
+    const m = MARK.exec(r.in);
+    if (m) { cur = m[1].toLowerCase(); if (!(cur in by)) { by[cur] = []; order.push(cur); } return; }
+    if (!(cur in by)) { by[cur] = []; order.unshift(cur); }
+    by[cur].push({ ...r, nr: i + 1 });
+  });
+  return { order, by };
+}
+const isOff = (ti, r) => (st.off[ti + ":" + r.nr] ?? !!r.err);
+function missing(ti) {
+  const t = TASKS[ti], g = groups(t);
+  return g.order.filter(k => k && !(t.answers[k] || "").trim());
+}
+
+// figur: f(x) = x^2 - 4x + 3 i et vindu tilpasset objektene
+function figure(objs, big) {
+  const W = big ? 600 : 132, H = big ? 560 : 104;
+  if (!objs.length) return `<svg viewBox="0 0 ${W} ${H}"><text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="10" fill="#4a5672">Ingen figur</text></svg>`;
+  if (objs.includes("u")) {
+    const sx = x => 14 + x * 22, sy = y => H - 12 - y * 20;
+    return `<svg viewBox="0 0 ${W} ${H}"><line x1="0" y1="${sy(0)}" x2="${W}" y2="${sy(0)}" stroke="#c7cfdd"/><line x1="${sx(0)}" y1="0" x2="${sx(0)}" y2="${H}" stroke="#c7cfdd"/>
+      <line x1="${sx(0)}" y1="${sy(0)}" x2="${sx(3)}" y2="${sy(4)}" stroke="#0e766d" stroke-width="2"/><circle cx="${sx(3)}" cy="${sy(4)}" r="3" fill="#0e766d"/><text x="${sx(1.2)}" y="${sy(2.4)}" font-size="11" font-style="italic" fill="#0e766d">u</text></svg>`;
+  }
+  const [x0, x1, y0, y1] = big ? [-2, 6, -3, 7] : objs.includes("B") ? [0, 4, -1.6, 3.4] : [-0.5, 4.5, -1.8, 4];
+  const sx = x => (x - x0) / (x1 - x0) * W, sy = y => H - (y - y0) / (y1 - y0) * H;
+  const f = x => x * x - 4 * x + 3;
+  let d = "";
+  for (let i = 0; i <= 80; i++) { const x = x0 + (x1 - x0) * i / 80; d += (i ? "L" : "M") + sx(x).toFixed(1) + " " + sy(f(x)).toFixed(1); }
+  let s = `<svg viewBox="0 0 ${W} ${H}">`;
+  const grid = big ? 1 : 1;
+  for (let x = Math.ceil(x0); x <= x1; x += grid) s += `<line x1="${sx(x)}" y1="0" x2="${sx(x)}" y2="${H}" stroke="#eef1f6"/>`;
+  for (let y = Math.ceil(y0); y <= y1; y += grid) s += `<line x1="0" y1="${sy(y)}" x2="${W}" y2="${sy(y)}" stroke="#eef1f6"/>`;
+  s += `<line x1="0" y1="${sy(0)}" x2="${W}" y2="${sy(0)}" stroke="#9aa6bb"/><line x1="${sx(0)}" y1="0" x2="${sx(0)}" y2="${H}" stroke="#9aa6bb"/>`;
+  if (objs.includes("area")) {
+    let a = `M${sx(1)} ${sy(0)}`; for (let i = 0; i <= 30; i++) { const x = 1 + 2 * i / 30; a += `L${sx(x)} ${sy(f(x))}`; } a += `L${sx(3)} ${sy(0)}Z`;
+    s += `<path d="${a}" fill="#0e766d33"/>`;
+  }
+  s += `<path d="${d}" fill="none" stroke="#0e766d" stroke-width="${big ? 2.5 : 1.8}"/>`;
+  const pt = (x, y, n) => `<circle cx="${sx(x)}" cy="${sy(y)}" r="${big ? 4.5 : 3}" fill="#0d2044"/><text x="${sx(x) + 4}" y="${sy(y) - 5}" font-size="${big ? 14 : 10}" font-style="italic" fill="#0d2044">${n}</text>`;
+  if (objs.includes("A")) s += pt(1, 0, "A") + pt(3, 0, "C");
+  if (objs.includes("B")) s += pt(2, -1, "B");
+  return s + `<text x="${sx(big ? 5 : 4)}" y="${sy(f(big ? 5 : 3.9)) + (big ? 0 : 12)}" font-size="${big ? 15 : 10}" font-style="italic" fill="#0e766d">f</text></svg>`;
+}
+
+function topbar() {
+  return `<div class="top">
+    <div class="logo"><i></i>SkoleCAS</div>
+    <div class="file"><b>Eksamen R1</b> ▾<small>Lagret</small></div>
+    <div class="areas">${AREAS.map(a => `<button data-area="${a}" class="${a === st.area ? "on" : ""}">${a}</button>`).join("")}</div>
+    <div class="tools"><button class="icon" title="Angre">↶</button><button class="icon" title="Gjør om">↷</button><span class="sep"></span>
+      <button class="pill ${st.answer ? "on" : ""}" id="tAns" title="Vis besvarelsen ved siden av arbeidet">Besvarelse</button>
+      <button class="icon" style="font-size:13px;font-weight:600;color:var(--blekk)">Visning ▾</button></div>
+  </div>`;
+}
+function taskbar() {
+  return `<div class="tasks">
+    ${TASKS.map((t, i) => `<button class="task ${i === st.task ? "on" : ""}" data-task="${i}" title="Dobbeltklikk for å gi nytt navn">${t.name}${missing(i).length ? '<span class="dot" title="Mangler svar"></span>' : ""}</button>`).join("")}
+    <button class="task add" id="addTask" title="Ny oppgave">+</button>
+    <div class="right"><span class="seg"><button data-view="arbeid" class="${st.view === "arbeid" ? "on" : ""}">Arbeid</button><button data-view="pdf" class="${st.view === "pdf" ? "on" : ""}">Forhåndsvis PDF</button></span>
+      <button class="primary" id="export">Eksporter PDF …</button></div>
+  </div>`;
+}
+function casPanel(t) {
+  const next = String.fromCharCode(97 + groups(t).order.filter(Boolean).length);
+  return `<section class="card cas"><header>CAS <small>${esc(t.name)}</small></header><div class="scroll">
+    ${t.rows.map((r, i) => MARK.test(r.in)
+      ? `<div class="crow mark"><span class="nr">${i + 1}</span><span class="in">${esc(r.in)}</span></div>`
+      : `<div class="crow"><span class="nr">${i + 1}</span><span class="in">${esc(r.in)}${r.d3 ? '<span class="tag3d">3D</span>' : ""}</span><span class="eye">${r.obj ? "◉" : ""}</span>
+         ${r.out && r.out !== r.in ? `<span class="out ${r.err ? "err" : ""}">${esc(r.out)}</span>` : ""}</div>`).join("")
+     || `<div class="crow"><span></span><span class="hint">Tom oppgave. Skriv <b>a)</b> for å starte en deloppgave.</span></div>`}
+  </div><div class="composer"><label>Rad ${t.rows.length + 1} <button class="chip" id="nextMark" title="Alt+D">Ny deloppgave ${next}) <kbd>Alt+D</kbd></button></label>
+    <div class="field"><input id="casIn" placeholder="Skriv et uttrykk, eller b) for ny deloppgave"><button class="go" id="casGo">↑</button></div></div></section>`;
+}
+function graphPanel(t) {
+  const objs = t.rows.flatMap(r => r.obj || []);
+  return `<section class="card graph"><header>Grafikk <small>alt i ${esc(t.name)}</small></header><div class="scroll" style="overflow:hidden">${figure(objs, true)}</div></section>`;
+}
+function answerDoc(ti, printing) {
+  const t = TASKS[ti], g = groups(t), miss = missing(ti);
+  let h = "";
+  for (const k of g.order) {
+    const rows = g.by[k];
+    if (!k && !rows.length) continue;
+    const shown = rows.filter(r => !(printing && isOff(ti, r)));
+    const objs = rows.filter(r => !isOff(ti, r)).flatMap(r => r.obj || []);
+    // det deloppgaven bygger på: f fra a) tas med i b) og c)
+    const deps = k && k !== "a" && t === TASKS[0] ? ["f"] : [];
+    h += `<div class="del"><h4>${k ? k + ")" : '<span style="font-weight:600;color:var(--dempet)">Før første deloppgave</span>'}${k && miss.includes(k) && !printing ? '<span class="miss">Mangler svar</span>' : ""}</h4>
+      <div class="work"><div>${shown.map(r => `<div class="eq ${isOff(ti, r) ? "off" : ""}"><span class="n">(${r.nr})${r.d3 ? '<span class="tag3d">3D</span>' : ""}</span>
+        <span class="x">${esc(r.in)}${r.out && r.out !== r.in && !r.err ? `<br><span class="o">${esc(r.out)}</span>` : r.err ? `<br><span class="o" style="color:var(--feil)">feil i raden</span>` : ""}</span>
+        ${printing ? "" : `<button class="tog" data-off="${ti}:${r.nr}" title="${isOff(ti, r) ? "Ta med i besvarelsen" : "Ta ut av besvarelsen"}">${isOff(ti, r) ? "○" : "●"}</button>`}</div>`).join("")}</div>
+        ${objs.length ? `<div class="fig">${figure([...deps, ...objs], false)}${printing ? "" : '<button title="Flytt og zoom figuren for denne deloppgaven">Juster</button>'}</div>` : "<div></div>"}</div>
+      ${k ? `<div class="answer" contenteditable="${printing ? "false" : "true"}" data-ans="${ti}:${k}">${esc(t.answers[k] || "")}</div>` : ""}</div>`;
+  }
+  if (t.orphan && !printing) h += `<div class="orphan"><b>Svar uten deloppgave (${t.orphan.letter})</b>: «${esc(t.orphan.text)}» Merket ${t.orphan.letter}) finnes ikke lenger. <button class="chip">Slett</button></div>`;
+  return h || `<p class="hint" style="font-family:var(--tekst)">Ingen deloppgaver ennå. Skriv <b>a)</b> i CAS.</p>`;
+}
+function answerPanel() {
+  const miss = missing(st.task);
+  return `<section class="card ans"><header>Besvarelse <span class="status ${miss.length ? "" : "ok"}">${miss.length ? "Mangler svar: " + miss.map(k => k + ")").join(", ") : "Alle deloppgaver har svar"}</span></header>
+    <div class="scroll doc">${answerDoc(st.task, false)}</div></section>`;
+}
+function pdfView() {
+  const pages = TASKS.map((t, i) => `<div class="page"><div class="meta"><span>Kandidat ${esc(st.cand)} · ${esc(st.subject)}</span><span>${esc(st.date)} · side ${i + 1}</span></div>
+    <h2>${esc(t.name)}</h2><div class="doc">${answerDoc(i, true)}</div></div>`).join("");
+  const log = st.log ? `<div class="page"><div class="meta"><span>Kandidat ${esc(st.cand)} · ${esc(st.subject)}</span><span>Vedlegg</span></div><h2>Vedlegg: CAS-logg</h2>
+    <div class="appendix">${TASKS.map(t => `<b>${esc(t.name)}</b><br>${t.rows.map((r, i) => `${i + 1}  ${esc(r.in)}${r.out && r.out !== r.in ? "   " + esc(r.out) : ""}`).join("<br>")}`).join("<br><br>")}</div></div>` : "";
+  return `<div class="pdfwrap"><section class="card pdfside">
+    <b style="font-size:14px">Topptekst</b>
+    <label>Kandidatnummer<input type="text" data-f="cand" value="${esc(st.cand)}"></label>
+    <label>Fag<input type="text" data-f="subject" value="${esc(st.subject)}"></label>
+    <label>Dato<input type="text" data-f="date" value="${esc(st.date)}"></label>
+    <label class="check"><input type="checkbox" id="log" ${st.log ? "checked" : ""}> Legg ved CAS-loggen</label>
+    <div class="hint">Rader merket ○ og rader med feil er ikke med. Deloppgaver uten svar får «(ikke besvart)».</div>
+    <div class="hint">${TASKS.map((t, i) => missing(i).length ? `${esc(t.name)}: mangler ${missing(i).map(k => k + ")").join(", ")}` : "").filter(Boolean).join("<br>")}</div>
+  </section><div class="pages">${pages}${log}</div></div>`;
+}
+function workspace() {
+  const t = TASKS[st.task];
+  if (st.view === "pdf") return pdfView();
+  let main;
+  if (st.area === "CAS") main = casPanel(t) + graphPanel(t);
+  else if (st.area === "Python") main = `<section class="card py"><header>Python <small>${esc(t.name)} · én fil, ingen faner</small></header><div class="scroll code">${hl(t.py) || '<span class="c"># Tom. Python hører til denne oppgaven.</span>'}</div></section>`;
+  else if (st.area === "Regneark") main = `<section class="card py"><header>Regneark <small>${esc(t.name)}</small></header><div class="scroll"><table class="sheet"><tr><th></th><th>A</th><th>B</th><th>C</th></tr>${[1,2,3,4,5].map(n => `<tr><th>${n}</th><td>${st.task === 0 ? n : ""}</td><td>${st.task === 0 ? n*n - 4*n + 3 : ""}</td><td></td></tr>`).join("")}</table><p class="hint" style="margin:0 12px">Hver oppgave har sitt eget regneark.</p></div></section>`;
+  else main = `<section class="card placeholder"><div>${st.area} er som i dag, men innholdet hører til ${esc(t.name)}.</div></section>`;
+  return main + (st.answer ? answerPanel() : "");
+}
+function hl(code) { return esc(code).replace(/^(#.*)$/gm, '<span class="c">$1</span>').replace(/\b(from|import|for|in|if|print)\b/g, '<span class="k">$1</span>'); }
+
+function render() {
+  const app = document.getElementById("app");
+  app.innerHTML = topbar() + taskbar() + `<div class="body">${workspace()}</div>`;
+}
+function addRow(text) {
+  const t = TASKS[st.task];
+  if (!text.trim()) return;
+  const m = MARK.exec(text);
+  t.rows.push(m ? { in: m[1].toLowerCase() + ")" } : { in: text, out: "→ …" });
+  render(); document.getElementById("casIn")?.focus();
+}
+function nextMark() {
+  const t = TASKS[st.task];
+  addRow(String.fromCharCode(97 + groups(t).order.filter(Boolean).length) + ")");
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("button, [data-task]"); if (!b) return;
+  if (b.dataset.area) { st.area = b.dataset.area; st.view = "arbeid"; }
+  else if (b.dataset.task !== undefined) st.task = +b.dataset.task;
+  else if (b.dataset.view) st.view = b.dataset.view;
+  else if (b.dataset.off) { const [ti, nr] = b.dataset.off.split(":"); const r = groups(TASKS[ti]).order.flatMap(k => groups(TASKS[ti]).by[k]).find(r => r.nr == nr); st.off[b.dataset.off] = !isOff(+ti, r); }
+  else if (b.id === "tAns") st.answer = !st.answer;
+  else if (b.id === "addTask") { TASKS.push({ name: "Oppgave " + (TASKS.length + 1), rows: [], answers: {}, orphan: null, py: "" }); st.task = TASKS.length - 1; }
+  else if (b.id === "nextMark") return nextMark();
+  else if (b.id === "casGo") return addRow(document.getElementById("casIn").value);
+  else if (b.id === "export") { alert("Lagre som … «Eksamen R1.pdf»"); return; }
+  else return;
+  render();
+});
+document.addEventListener("dblclick", e => {
+  const b = e.target.closest("[data-task]"); if (!b) return;
+  const n = prompt("Navn på oppgaven", TASKS[+b.dataset.task].name); if (n) { TASKS[+b.dataset.task].name = n; render(); }
+});
+document.addEventListener("input", e => {
+  const a = e.target.dataset?.ans;
+  if (a) { const [ti, k] = a.split(":"); TASKS[ti].answers[k] = e.target.textContent;
+    const dot = document.querySelectorAll(".task")[ti]; const has = missing(+ti).length;
+    dot.querySelector(".dot")?.remove(); if (has) dot.insertAdjacentHTML("beforeend", '<span class="dot"></span>');
+    const s = document.querySelector(".ans .status"); if (s && +ti === st.task) { const m = missing(+ti); s.className = "status " + (m.length ? "" : "ok"); s.textContent = m.length ? "Mangler svar: " + m.map(k => k + ")").join(", ") : "Alle deloppgaver har svar"; }
+    return; }
+  const f = e.target.dataset?.f; if (f) { st[f] = e.target.value; document.querySelectorAll(".page .meta span:first-child").forEach(s => s.textContent = `Kandidat ${st.cand} · ${st.subject}`); }
+});
+document.addEventListener("change", e => { if (e.target.id === "log") { st.log = e.target.checked; render(); } });
+document.addEventListener("keydown", e => {
+  if (e.altKey && e.code === "KeyD") { e.preventDefault(); nextMark(); }
+  if (e.key === "Enter" && e.target.id === "casIn") addRow(e.target.value);
+});
+function fit() {
+  const w = document.getElementById("fit").clientWidth, s = Math.min(1, w / 1180), app = document.getElementById("app");
+  app.style.transform = `scale(${s})`; document.getElementById("fit").style.height = 760 * s + "px";
+}
+addEventListener("resize", fit);
+render(); fit();
+</script>
+</body></html>
