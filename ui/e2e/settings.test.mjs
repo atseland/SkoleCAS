@@ -98,8 +98,8 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
       for (const name of ["3D", "Sannsynlighet", "Kalkulator"]) {
         await box.getByRole("checkbox", { name, exact: true }).uncheck();
       }
-      await box.getByRole("checkbox", { name: "CAS", exact: true }).dispatchEvent("click");
-      assert.equal(await box.getByRole("checkbox", { name: "CAS", exact: true }).isChecked(), true);
+      await box.getByRole("checkbox", { name: "2D", exact: true }).dispatchEvent("click");
+      assert.equal(await box.getByRole("checkbox", { name: "2D", exact: true }).isChecked(), true);
       await box.getByRole("button", { name: "Avbryt" }).click();
       await t.closed(box);
     } finally {
@@ -273,7 +273,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await t.page.keyboard.press("Control+o");
     await t.until(async () => (await t.objects()).length === 1, "åpningen");
     // Delappen og utsnittet kommer tilbake.
-    await t.tabs().getByRole("tab", { name: "CAS", exact: true, selected: true }).waitFor();
+    await t.tabs().getByRole("tab", { name: "2D", exact: true, selected: true }).waitFor();
     // Koordinatene regnes ut når pekeren flyttes, så utsnittet må være på plass først.
     await t.idle();
     const box = await t.canvas().boundingBox();
@@ -475,7 +475,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await t.idle();
     assert.equal((await t.objects()).length, 0);
     // Eksamen starter i CAS, også når dokumentet før lå i Graf.
-    await t.tabs().getByRole("tab", { name: "CAS", exact: true, selected: true }).waitFor();
+    await t.tabs().getByRole("tab", { name: "2D", exact: true, selected: true }).waitFor();
     await t.show("CAS");
 
     // Eksisterende filer kan verken velges i menyen eller åpnes gjennom motoren.

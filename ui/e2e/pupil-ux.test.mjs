@@ -95,7 +95,7 @@ describe("Elev- og lærerflyt", () => {
   });
 
   it("forklarer en tom løsningsmengde og en likning som ikke er løst", async () => {
-    await t.app("CAS");
+    await t.app("2D");
     const field = (row) => t.page.getByRole("combobox", { name: `Rad ${row}`, exact: false });
     const enter = async (row, text) => {
       await field(row).fill(text);
@@ -151,7 +151,7 @@ describe("Elev- og lærerflyt", () => {
     };
 
     // Utforsk viste hintet under raden; i CAS står det bare i kalkulatoren (under).
-    await t.app("CAS");
+    await t.app("2D");
     const field = t.page.getByRole("combobox", { name: "Rad 1", exact: false });
     await field.fill("Løs(x^2 = -4)");
     await t.idle();
@@ -266,7 +266,7 @@ describe("Elev- og lærerflyt", () => {
     }
 
     await size(800, 600);
-    await t.app("CAS");
+    await t.app("2D");
     const cas = await t.page.locator(".workspace > .panel-cas").boundingBox();
     assert.ok(cas.width >= 300, `CAS er hovedfeltet i CAS (${cas.width} px)`);
 

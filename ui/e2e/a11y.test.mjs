@@ -166,7 +166,7 @@ function keyboardTests() {
     await focusIs(/^Arkiv:/, "fokus tilbake");
   });
 
-  for (const app of ["CAS", "Sannsynlighet", "Kalkulator", "3D"]) {
+  for (const app of ["2D", "Sannsynlighet", "Kalkulator", "3D"]) {
     it(`har synlig fokus og ingen tastaturfeller i ${app}`, async () => {
       await seed(["f(x) = x^2", "A = (1, 1)", "a = 2"]);
       await t.app(app);
@@ -316,7 +316,7 @@ function visualTests() {
     it(`taper ikke innhold ved ${width} × ${height} (forstørret visning)`, async () => {
       await t.page.setViewportSize({ width, height });
       await seed(["f(x) = x^2 - 3", "A = (1, 2)"]);
-      for (const name of ["CAS", "Sannsynlighet", "Kalkulator", "3D"]) {
+      for (const name of ["2D", "Sannsynlighet", "Kalkulator", "3D"]) {
         await t.app(name);
         const over = await t.page.evaluate(
           () => document.scrollingElement.scrollWidth - window.innerWidth,

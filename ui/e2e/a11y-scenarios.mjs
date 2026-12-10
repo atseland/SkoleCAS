@@ -157,7 +157,7 @@ export const SCENARIOS = {
     await t.rpc("cas_eval", { row: 2, text: "1/3 + 1/4", mode: "exact" });
     await t.rpc("cas_eval", { row: 3, text: "f(x) := x^2", mode: "exact" });
     await reload();
-    await t.app("CAS");
+    await t.app("2D");
     await t.page.locator(".cas-row output").first().waitFor();
     await check(name);
   },
@@ -299,7 +299,7 @@ export const SCENARIOS = {
     await check(name);
   },
   "Dialog substituer": async (name) => {
-    await t.app("CAS");
+    await t.app("2D");
     await t.page.getByRole("combobox", { name: /^CAS-inntasting for rad/ }).last().fill("x^2 + 1");
     await t.page.getByRole("group", { name: /^Neste steg/ }).getByRole("button", { name: "Flere", exact: true }).click();
     await t.page.getByRole("menu", { name: "Flere" }).getByRole("menuitem", { name: "Substituer", exact: true }).click();
@@ -311,7 +311,7 @@ export const SCENARIOS = {
   "Beskjeder og merknader": async (name) => {
     await t.rpc("cas_eval", { row: 1, text: "p(x) := x^2", mode: "exact" });
     await reload();
-    await t.app("CAS");
+    await t.app("2D");
     await t.page.locator(".cas-tag", { hasText: "Definisjon" }).waitFor();
     await check(`${name}: CAS`);
     await t.app("Sannsynlighet");

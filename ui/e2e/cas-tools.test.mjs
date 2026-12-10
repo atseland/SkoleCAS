@@ -12,7 +12,7 @@ describe("verktøyene i CAS-flaten", () => {
   after(() => t?.stop());
   beforeEach(async () => {
     await t.reset();
-    await t.app("CAS");
+    await t.app("2D");
   });
   afterEach(async () => {
     await t.idle();

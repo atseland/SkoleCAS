@@ -43,7 +43,7 @@ describe("Tall og vinkler i alle delapper", () => {
     await t.page.getByRole("alert").getByText(HELP("1.03")).waitFor();
     assert.equal((await t.objects()).length, 0);
 
-    await t.app("CAS");
+    await t.app("2D");
     await enter(cas(1), "2,5*4");
     await t.page.getByText(HELP("2.5")).waitFor();
 
@@ -70,7 +70,7 @@ describe("Tall og vinkler i alle delapper", () => {
     await t.until(async () => (await signsOf("a")) === "equals,approx", "to former for objektet");
     assert.equal((await t.named("a")).result[1].value.text, "1343.916379");
 
-    await t.app("CAS");
+    await t.app("2D");
     await enter(cas(2), "1000*1.03^10");
     const first = t.page.locator(".cas-row").nth(1);
     // Brukerens valg 2026-12-07: en CAS-rad med desimaltall svarer med desimaltall.
@@ -97,7 +97,7 @@ describe("Tall og vinkler i alle delapper", () => {
     await badge("grader").waitFor();
     await t.until(async () => (await t.named("b")).decimalValue?.text === "0.5", "grader i objektet");
 
-    await t.app("CAS");
+    await t.app("2D");
     await badge("grader").waitFor();
     // Rad 1 er `b = sin(30)`; regnestykket står på rad 2.
     await enter(cas(2), "sin(30)");
@@ -109,11 +109,11 @@ describe("Tall og vinkler i alle delapper", () => {
     await t.page.locator('output[data-exact="1/2"]').waitFor();
     // Byttet i kalkulatoren gjelder også de andre.
     await t.press(t.page.getByRole("button", { name: "Radianer", exact: true }));
-    await t.app("CAS");
+    await t.app("2D");
     assert.equal(await badge("grader").count(), 0);
     await t.until(async () => (await t.rpc("cas_rows"))[1]?.output?.text !== "1/2", "radianer");
 
-    for (const app of ["3D", "CAS"]) {
+    for (const app of ["3D", "2D"]) {
       await t.app(app);
       assert.equal(await badge("grader").count(), 0);
     }

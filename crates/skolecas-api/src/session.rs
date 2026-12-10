@@ -307,6 +307,7 @@ impl Session {
             can_undo: self.surface.construction.can_undo(),
             can_redo: self.surface.construction.can_redo(),
             generation: self.surface.generation,
+            document_generation: self.document_generation,
             revision: self.step(),
             surface: self.selected,
         }

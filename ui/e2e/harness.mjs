@@ -489,7 +489,7 @@ export async function start({ args = [] } = {}) {
   /** Gå til CAS-flaten om den ikke står framme. */
   async function casOpen() {
     await idle();
-    if (!(await page.locator(".cas-panel").count())) await app("CAS");
+    if (!(await page.locator(".cas-panel").count())) await app("2D");
   }
 
   /** Skriv `text` på rad `row` og trykk `key`. Venter ikke på svaret. */

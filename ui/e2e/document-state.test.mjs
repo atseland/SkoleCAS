@@ -149,7 +149,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
   // Utkast og dokumentbytte.
 
   it("tar ikke med utkast fra CAS og algebrafeltet til et nytt dokument", async () => {
-    await t.app("CAS");
+    await t.app("2D");
     await casField(1).fill("123 + 4");
     await newDocument();
     assert.equal(await casField(1).inputValue(), "");
@@ -240,7 +240,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
   // Escape, angring og beskjeder.
 
   it("sletter ikke en ny CAS-rad med Escape, og kan angre forkastet redigering", async () => {
-    await t.app("CAS");
+    await t.app("2D");
     await casField(1).fill("x^2 - 2x - 3 = 0");
     await key("Escape");
     await key("Escape");
@@ -352,7 +352,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
       await field.fill("1");
       await t.until(async () => (await error.count()) === 0, "at feilen fjernes");
     };
-    await t.app("CAS");
+    await t.app("2D");
     await enter(casField(1), "2 +");
     await atField(casField(1));
     await t.app("Kalkulator");
@@ -365,7 +365,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
   // Merknaden i Utforsk om definisjoner som bare står i CAS (`.cas-only`) er borte med Utforsk;
   // øyet på raden er veien til å vise og skjule dem.
   it("skjuler og viser en CAS-definisjon med øyet på raden", async () => {
-    await t.app("CAS");
+    await t.app("2D");
     await enter(casField(1), "p(x) := x^2");
     await t.page.locator(".cas-row").first().locator(".cas-tag", { hasText: "Definisjon" }).waitFor();
     // En funksjon fra CAS tegnes med en gang.
