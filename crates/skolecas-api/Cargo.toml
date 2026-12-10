@@ -21,6 +21,8 @@ ttf-parser = { version = "=0.25.1", default-features = false, features = ["std"]
 gif = { version = "=0.14.2", default-features = false, features = ["std", "color_quant"] }
 # Skriftene i eksporterte bilder, se docs/lisenser-skrifter.md.
 epaint_default_fonts = "=0.35.0"
+# Sjekker PDF-en webviewen skrev ut (sider og skrifter) før den skrives til fil.
+lopdf = { version = "=0.48.0", default-features = false }
 # Tallene i lagrede filer må leses tilbake bit for bit.
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 

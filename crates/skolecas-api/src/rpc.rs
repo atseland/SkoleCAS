@@ -38,6 +38,10 @@ pub trait FileChooser {
     fn save_python_path(&self, suggested: &str) -> Option<PathBuf> {
         self.save_path(suggested)
     }
+    /// Det webviewen viser, skrevet ut som PDF (besvarelsen, `export_pdf`). Bare skallet kan det.
+    fn print_pdf(&self) -> Result<Vec<u8>, Message> {
+        Err(msg!("export.pdfUnavailable"))
+    }
 }
 
 pub use crate::files::FILE_COMMANDS;
@@ -239,6 +243,11 @@ fn check_task(host: &Host, command: &str, args: &mut Value) -> Result<(), Messag
     let id = arguments::<u64>(found)?;
     // Eksamen og appvalgene gjelder hele appen; en eksamenshendelse (f.eks. at vinduet ble forlatt)
     // skal loggføres selv om den kommer midt i et bytte.
+    // Besvarelsen (topptekst, vedlegg og PDF) gjelder hele dokumentet, men bare det som er åpent:
+    // et kall fra alle oppgavene i det godtas, et fra et dokument som er byttet ut, ikke.
+    if crate::delivery::handles(command) || command == "export_pdf" {
+        return if host.is_task_of_document(id) { Ok(()) } else { Err(msg!("task.notActive")) };
+    }
     let whole_document = crate::tasks::handles(command)
         || command.starts_with("exam_")
         || [
@@ -422,6 +431,7 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
         c if crate::python::handles(c) => crate::python::rpc(host, c, args),
         c if crate::tasks::handles(c) => crate::tasks::rpc(host, c, args),
         c if crate::answers::handles(c) => crate::answers::rpc(host, c, args),
+        c if crate::delivery::handles(c) => crate::delivery::rpc(host, c, args),
         c if crate::trace::handles(c) => crate::trace::rpc(&mut host.session, c, args),
         c if crate::protocol::handles(c) => crate::protocol::rpc(&mut host.session, c, args),
         c if crate::perspectives::handles(c) => crate::perspectives::rpc(host, c, args),

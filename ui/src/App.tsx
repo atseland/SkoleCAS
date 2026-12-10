@@ -19,6 +19,8 @@ import { answersOpen } from "./choices";
 import Header from "./components/Header";
 import RecoveryDialog from "./components/RecoveryDialog";
 import TaskTabs from "./components/TaskTabs";
+import DeliveryPreview, { DeliveryPrint } from "./components/DeliveryPreview";
+import { deliveryMode } from "./delivery";
 import { switchingTask } from "./tasks";
 import Toasts from "./components/Toasts";
 import ToolValueDialog from "./components/ToolValueDialog";
@@ -81,14 +83,17 @@ export default function App() {
       closeKeyboard();
       return;
     }
+    // I «Forhåndsvis PDF» står arbeidet skjult under: snarveiene for det (verktøy, angring) virker
+    // ikke, filsnarveiene og hjelpen gjør.
+    const previewing = deliveryMode() === "pdf";
     // Escape avbryter det verktøyet holder på med, deretter går den tilbake til «Flytt».
-    if (event.key === "Escape" && !event.defaultPrevented && tool() !== "move") {
+    if (event.key === "Escape" && !event.defaultPrevented && !previewing && tool() !== "move") {
       event.preventDefault();
       void cancel().then((had) => had || setTool("move"));
       return;
     }
     // Kjerneverktøy 1–6 der verktøykolonnen vises; i felt og menyer er sifrene vanlige tegn.
-    if (hasColumn() && graphicsShown() && /^[1-6]$/.test(event.key) && !(event.metaKey || event.ctrlKey || event.altKey)) {
+    if (!previewing && hasColumn() && graphicsShown() && /^[1-6]$/.test(event.key) && !(event.metaKey || event.ctrlKey || event.altKey)) {
       const into = event.target;
       const typing = writes(into) || into instanceof HTMLInputElement || into instanceof HTMLSelectElement;
       if (!typing && !(into instanceof Element && into.closest('[role="menu"], [role="dialog"]'))) {
@@ -120,7 +125,7 @@ export default function App() {
       return;
     }
     // Tekstfelt har sin egen angring.
-    if (writes(event.target)) return;
+    if (previewing || writes(event.target)) return;
     if (key === "z") (event.shiftKey ? redo : undo)();
     else if (key === "y") redo();
     else return;
@@ -149,10 +154,15 @@ export default function App() {
       <Header />
       <TaskTabs />
       {/* Mens en annen oppgave hentes, viser arbeidsflaten ennå den forrige: den tar ikke imot noe. */}
-      <div class="body" inert={switchingTask()} aria-busy={switchingTask()}>
+      <div
+        class="body"
+        classList={{ previewing: deliveryMode() === "pdf" }}
+        inert={switchingTask()}
+        aria-busy={switchingTask()}
+      >
         {/* Ligger over arbeidsflaten, så ingenting flytter seg. */}
         <Toasts />
-        <div class="content">
+        <div class="content" inert={deliveryMode() === "pdf"}>
           {/* Et nytt dokument og en annen flate (2D/3D) får en ny arbeidsflate. Mellom fanebyttet og
               svaret fra motoren står den tom: innholdet er ennå den forrige flatens. */}
           <Show when={surfaceReady() && `${documentEpoch()}.${surfaceEpoch()}`} keyed>
@@ -163,7 +173,12 @@ export default function App() {
         <Show when={answersOpen() && documentEpoch()} keyed>
           {(_) => <AnswerPanel />}
         </Show>
+        {/* «Forhåndsvis PDF» ligger over arbeidet, som står urørt under. */}
+        <Show when={deliveryMode() === "pdf" && documentEpoch()} keyed>
+          {(_) => <DeliveryPreview />}
+        </Show>
       </div>
+      <DeliveryPrint />
       <ToolValueDialog />
       <CloseDialog />
       <RecoveryDialog />

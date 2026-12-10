@@ -29,6 +29,8 @@ pub const MAX_TASKS: usize = 200;
 pub const MAX_TASK_NAME_CHARS: usize = 100;
 /// Største Python-program, utpakket (UTF-8).
 pub const MAX_PYTHON_FILE_BYTES: u64 = 1 << 20;
+/// Lengste felt i toppteksten (kandidatnummer, fag, dato), i tegn.
+pub const MAX_HEADER_CHARS: usize = 100;
 /// Lengste tekstsvar til én deloppgave, i tegn.
 pub const MAX_ANSWER_CHARS: usize = 20_000;
 /// Flest svar og figurutsnitt i en oppgave: én per bokstav a–z og ett for radene før første
@@ -84,6 +86,10 @@ pub(crate) fn check_json(json: &[u8]) -> Result<(), DocError> {
 /// rader gjelder per flate i hver oppgave.
 pub(crate) fn check_counts(document: &Document) -> Result<(), DocError> {
     at_most(document.tasks.len(), MAX_TASKS, msg!("file.tooManyTasks"))?;
+    let header = &document.header;
+    for field in [&header.candidate, &header.subject, &header.date] {
+        at_most(field.chars().count(), MAX_HEADER_CHARS, msg!("file.headerTooLong"))?;
+    }
     for (index, task) in document.tasks.iter().enumerate() {
         check_task(task)?;
         if let Some(program) = &task.python {

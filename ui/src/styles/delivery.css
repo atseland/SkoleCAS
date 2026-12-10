@@ -1,0 +1,330 @@
+/* Besvarelsen som PDF (components/DeliveryPages.tsx, DeliveryPreview.tsx). Sidene er faste A4-bokser
+   med egne marger og topptekst; samme regler gir forhåndsvisningen og PDF-en. Arket er papir: svart
+   på hvitt, uansett tema. */
+/* Sentrert med `margin-inline: auto` på sidene, som faller tilbake til venstre når vinduet er
+   smalere enn arket (sentrering med `align-items` ville skjøvet venstre kant ut av rulleområdet). */
+.d-pages {
+  display: flex;
+  box-sizing: border-box;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  width: max-content;
+  min-width: 100%;
+  padding: 16px;
+}
+
+.d-page {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 210mm;
+  height: 297mm;
+  padding: 12mm 17mm 14mm;
+  overflow: hidden;
+  background: #fff;
+  color: #111;
+  margin-inline: auto;
+  box-shadow: 0 2px 10px #0d20441a;
+  font: 11pt/1.45 var(--font-tekst);
+}
+
+.d-meta {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6mm;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #c8cdd6;
+  color: #4a5160;
+  font-size: 8.5pt;
+}
+
+.d-meta-left,
+.d-meta-right {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.d-meta-right {
+  flex: 0 1 auto;
+  text-align: right;
+}
+
+.d-pageno {
+  white-space: nowrap;
+}
+
+/* Kroppen er plassen innholdet deles på; blokkene har luft som padding, ikke marg, så høyden som
+   måles er den som skrives ut. */
+.d-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.d-body > * {
+  margin: 0;
+}
+
+.d-task {
+  padding-bottom: 3mm;
+  font-size: 15pt;
+  font-weight: 700;
+}
+
+.d-letter,
+.d-orphan,
+.d-log-task {
+  padding: 4mm 0 1.5mm;
+  font-size: 12pt;
+  font-weight: 700;
+}
+
+.d-orphan {
+  color: #92400e;
+}
+
+.d-work {
+  display: flex;
+  align-items: flex-start;
+  gap: 6mm;
+  padding-bottom: 2mm;
+}
+
+.d-rows {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.d-figure {
+  flex: none;
+  width: 264px;
+  height: 208px;
+}
+
+/* En rad som er for bred ved siden av figuren: figuren står under radene. */
+.d-work.d-stacked {
+  flex-direction: column;
+}
+
+.d-work.d-stacked .d-rows {
+  width: 100%;
+}
+
+.d-figure svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.d-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  padding: 1mm 0;
+}
+
+.d-nr {
+  flex: none;
+  min-width: 2.6em;
+  color: #4a5160;
+  font-size: 9pt;
+}
+
+.d-nr .tag3d {
+  margin-left: 4px;
+}
+
+.d-math {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 12pt;
+  white-space: nowrap;
+}
+
+.d-math .math {
+  font-family: var(--font-matte);
+}
+
+.d-note {
+  margin: 0;
+  color: #4a5160;
+  font-family: var(--font-tekst);
+  font-size: 9.5pt;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.d-failed {
+  color: #b42318;
+  font-family: var(--font-tekst);
+  font-size: 10pt;
+}
+
+.d-answer {
+  padding: 0.6mm 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.d-missing {
+  color: #b45309;
+  font-style: italic;
+}
+
+.d-log .d-row {
+  padding: 0.5mm 0;
+}
+
+.d-log .d-math {
+  font-size: 10.5pt;
+}
+
+/* Forhåndsvisningen ligger over arbeidsflaten, som står urørt under (ingen ny størrelse, ingen tapt
+   tilstand). */
+.body.previewing > .content,
+.body.previewing > .answer-panel {
+  visibility: hidden;
+}
+
+.delivery-preview {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  background: var(--papir);
+}
+
+.delivery-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 10px;
+  width: 260px;
+  padding: 14px;
+  overflow: auto;
+  border: 1px solid var(--linje);
+  border-radius: var(--radius-m);
+  background: var(--flate);
+  color: var(--blekk);
+}
+
+.delivery-side h2 {
+  margin: 0;
+  font: 700 14px/1.3 var(--font-tekst);
+}
+
+.delivery-side label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font: 700 12px/1.3 var(--font-tekst);
+}
+
+.delivery-side input[type="text"] {
+  padding: 5px 8px;
+  border: 1px solid var(--kontur);
+  border-radius: var(--radius-s);
+  background: var(--flate);
+  color: var(--blekk);
+  font: 400 14px/1.3 var(--font-tekst);
+}
+
+.delivery-side label.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  font-weight: 400;
+}
+
+.delivery-side .hint {
+  margin: 0;
+  color: var(--blekk-dempet);
+  font: 12px/1.4 var(--font-tekst);
+}
+
+.delivery-side .delivery-error {
+  margin: 0;
+  color: var(--penn);
+  font: 12px/1.4 var(--font-tekst);
+}
+
+.delivery-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  border-radius: var(--radius-m);
+  background: var(--linje);
+}
+
+/* Faneraden: visningsvalget og eksporten til høyre (skissen). */
+.task-row .fyll {
+  flex: 1;
+}
+
+.task-row .delivery-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.task-row .delivery-actions .segment {
+  padding: 2px;
+}
+
+.task-row .delivery-actions .segment button,
+.task-row .delivery-actions .tekstknapp {
+  min-height: 32px;
+  font-size: 14px;
+}
+
+/* Kopien som skrives ut: lagt ut (og målt) i vanlig flyt, men uten høyde på skjermen, og den eneste
+   som vises i PDF-en. */
+.delivery-print {
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.delivery-print .d-pages {
+  display: block;
+  padding: 0;
+}
+
+@media print {
+  html.delivery-printing,
+  html.delivery-printing body {
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  html.delivery-printing body > :not(.delivery-print) {
+    display: none !important;
+  }
+
+  html.delivery-printing .delivery-print {
+    height: auto;
+    overflow: visible;
+  }
+
+  .d-page {
+    box-shadow: none;
+    break-after: page;
+  }
+
+  .d-page:last-child {
+    break-after: auto;
+  }
+}

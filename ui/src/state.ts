@@ -191,7 +191,9 @@ export const newGesture = () => ++lastGesture;
 
 // Animasjonen lever utenfor radene, så den fortsetter når panelet skjules.
 const running = new Map<number, number>();
-const releasing = new Map<number, () => void>();
+const releasing = new Map<number, () => Promise<void>>();
+/** Slutten på animasjoner som er stoppet: det siste bildet sendes og gesten avsluttes. */
+const settling = new Set<Promise<void>>();
 const [playing, setPlaying] = createSignal<ReadonlySet<number>>(new Set<number>());
 export { playing };
 const publish = () =>
@@ -217,12 +219,22 @@ export function pause(id: number) {
   if (frame === undefined) return;
   cancelAnimationFrame(frame);
   running.delete(id);
-  releasing.get(id)?.();
+  const settled = releasing.get(id)?.();
   releasing.delete(id);
+  if (settled) {
+    settling.add(settled);
+    void settled.finally(() => settling.delete(settled));
+  }
   publish();
 }
 
 export const pauseAll = () => [...running.keys()].forEach(pause);
+
+/** Stopp alle animasjoner og vent til det siste de sendte, er utført. */
+export async function stopAnimations() {
+  pauseAll();
+  await Promise.all([...settling]);
+}
 onNewDocument(pauseAll);
 // Glideren som går, hører til flaten den står på; i den andre finnes den ikke.
 onSurfaceChange(pauseAll);
@@ -239,7 +251,7 @@ export function play(id: number) {
     frames = [];
     phase = (await api.sweepSlider(id, phase, waiting, gesture)) ?? phase;
   });
-  releasing.set(id, () => void release(send, gesture));
+  releasing.set(id, () => release(send, gesture));
   let previous: number | undefined;
   let refreshed = performance.now();
   const tick = (now: number) => {

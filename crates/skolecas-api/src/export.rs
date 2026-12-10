@@ -64,13 +64,17 @@ impl Session {
         Ok(svg::render(&list, vp, scale, request.transparent))
     }
 
-    /// CAS-radene på den valgte flaten som en Markdown-tabell.
+    /// CAS-radene på den valgte flaten som Markdown-tabeller, med deloppgavemerkene som
+    /// overskrifter.
     pub fn export_markdown(&self) -> Result<String, Message> {
-        let marks: Vec<Option<Message>> =
-            self.cas_rows().into_iter().map(|r| r.from_figure.map(Message::from)).collect();
+        let (marks, subtasks): (Vec<Option<Message>>, Vec<Option<String>>) = self
+            .cas_rows()
+            .into_iter()
+            .map(|r| (r.from_figure.map(Message::from), r.subtask))
+            .unzip();
         let document = self.to_task()?;
         let rows = &crate::document::content(&document, self.selected_surface()).cas_rows;
-        Ok(export_cas_rows_markdown(rows, &marks, self.language))
+        Ok(export_cas_rows_markdown(rows, &marks, &subtasks, self.language))
     }
 
     /// Objektene på den valgte flaten som CSV.

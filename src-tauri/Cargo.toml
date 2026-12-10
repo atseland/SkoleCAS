@@ -14,7 +14,9 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2.7", features = [] }
 
 [dependencies]
-tauri = { version = "2.13", features = [] }
+# Låst til minor-versjon: `pdf.rs` bruker `with_webview` og pekerne webviewen gir, som kan endres
+# mellom minor-versjoner.
+tauri = { version = "~2.13", features = [] }
 tauri-plugin-dialog = "2.9"
 # Åpner lenkene i Om-visningen (`open_notice_link`) i nettleseren.
 tauri-plugin-opener = "2"
@@ -25,9 +27,18 @@ serde.workspace = true
 serde_json.workspace = true
 skolecas-api.workspace = true
 
-# «Avslutt» fra Dock, se `src/quit_macos.rs`.
+# «Avslutt» fra Dock (`src/quit_macos.rs`) og PDF-utskriften (`src/pdf.rs`). Versjonene er de wry
+# alt bruker.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
+objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "WKWebView", "objc2-app-kit"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSPrintInfo", "NSPrintOperation", "NSWindow", "NSView", "NSResponder"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSURL", "NSString", "NSDictionary", "NSGeometry"] }
+
+# PDF-utskriften i WebView2 (`src/pdf.rs`). Versjonene er de wry alt bruker.
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows = "0.62"
 
 [dev-dependencies]
 # Testene av lukking starter eksamen; eksamensmodus er ellers avskrudd (se `contract::EXAM_MODE_ENABLED`).

@@ -66,6 +66,8 @@ pub(crate) struct Tasks {
     /// `revision` slik den sist ble lagret eller åpnet; `None` når listen ikke er lagret.
     saved: Option<u64>,
     pub(crate) header: Header,
+    /// CAS-loggen legges ved PDF-en (Q8).
+    pub(crate) cas_log_attached: bool,
     /// Tittelen og tidsstemplene fra filen.
     pub(crate) metadata: Metadata,
     /// Felt fra en nyere versjon på toppnivået i filen; skrives tilbake uendret.
@@ -85,6 +87,7 @@ impl Tasks {
             revision: 0,
             saved: Some(0),
             header: Header::default(),
+            cas_log_attached: false,
             // Med tidsstemplene satt til nå.
             metadata: Document::new("").metadata,
             unknown: UnknownFields::new(),
@@ -93,7 +96,7 @@ impl Tasks {
         }
     }
 
-    fn changed(&mut self) {
+    pub(crate) fn changed(&mut self) {
         self.revision += 1;
     }
 
@@ -229,6 +232,13 @@ impl Host {
     /// `rpc::call`). Id-ene brukes aldri på nytt (`next_task_id`), så en ukjent id er aldri den valgte.
     pub(crate) fn is_other_task(&self, id: u64) -> bool {
         id != self.tasks.list[self.tasks.active].id
+    }
+
+    /// Hører oppgaven `id` til dokumentet som er åpent (også den sist slettede)? Id-er brukes aldri
+    /// om igjen, så en id fra et dokument som er byttet ut, gir nei.
+    pub(crate) fn is_task_of_document(&self, id: u64) -> bool {
+        self.tasks.list.iter().any(|slot| slot.id == id)
+            || self.tasks.deleted.as_ref().is_some_and(|deleted| deleted.slot.id == id)
     }
 
     pub fn task_list(&self) -> TaskList {
@@ -369,13 +379,14 @@ impl Host {
         Ok(self.task_list())
     }
 
-    /// Nummeret på hele dokumentets innhold: alle oppgavene, rekkefølgen, navnene og
-    /// toppteksten. Er det samme nummer, er innholdet det samme. Hvilken oppgave som er valgt,
+    /// Nummeret på hele dokumentets innhold: alle oppgavene, rekkefølgen, navnene, toppteksten
+    /// og vedleggsvalget. Er det samme nummer, er innholdet det samme. Hvilken oppgave som er valgt,
     /// teller ikke.
     pub fn document_revision(&self) -> u64 {
         let mut hasher = DefaultHasher::new();
         let header = &self.tasks.header;
         (&header.candidate, &header.subject, &header.date).hash(&mut hasher);
+        self.tasks.cas_log_attached.hash(&mut hasher);
         for (slot, (name, session)) in self.tasks.list.iter().zip(self.sessions()) {
             (slot.id, name, session.document_revision()).hash(&mut hasher);
         }
@@ -392,6 +403,7 @@ impl Host {
         let mut document = Document {
             metadata: self.tasks.metadata.clone(),
             header: self.tasks.header.clone(),
+            cas_log_attached: self.tasks.cas_log_attached,
             unknown: self.tasks.unknown.clone(),
             ..Document::default()
         };
@@ -446,6 +458,7 @@ impl Host {
             tasks.list.push(Slot { id, name, session: Some(session) });
         }
         tasks.header = document.header.clone();
+        tasks.cas_log_attached = document.cas_log_attached;
         tasks.metadata = document.metadata.clone();
         tasks.unknown = document.unknown.clone();
         let first = tasks.list[0].session.take().expect("ny økt");

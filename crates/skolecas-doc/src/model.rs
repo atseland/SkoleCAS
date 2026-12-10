@@ -46,11 +46,12 @@ pub struct FormatVersion {
 }
 
 impl FormatVersion {
-    /// 3.1: svarene og figurutsnittene per deloppgave (`Task::answers`, `Task::figures`) og
+    /// 3.2: valget om CAS-loggen legges ved PDF-en (`Document::cas_log_attached`), Q8. 3.1: svarene
+    /// og figurutsnittene per deloppgave (`Task::answers`, `Task::figures`) og
     /// ●/○ på CAS-radene (`CasRow::included`), docs/besvarelse.md P4 og P5. 3.0: dokumentet har
     /// en liste med oppgaver, og hver har det et 2.0-dokument hadde (P2). 2.0: to flater, `plane`
     /// og `space` (docs/to-flater.md).
-    pub const CURRENT: FormatVersion = FormatVersion { major: 3, minor: 1 };
+    pub const CURRENT: FormatVersion = FormatVersion { major: 3, minor: 2 };
 
     /// Er dette en nyere underversjon av gjeldende format? Den kan ha innhold appen ikke kjenner.
     pub fn minor_is_newer(self) -> bool {
@@ -78,6 +79,9 @@ pub struct Document {
     pub metadata: Metadata,
     /// Toppteksten i besvarelsen.
     pub header: Header,
+    /// CAS-loggen legges ved PDF-en, etter oppgavene (Q8).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub cas_log_attached: bool,
     /// Valgene, felles for alle oppgavene (avrunding, vinkelenhet, språket filen ble lagret med).
     pub settings: Settings,
     /// Oppgavene, i den rekkefølgen fanene står.
@@ -87,7 +91,8 @@ pub struct Document {
     pub unknown: UnknownFields,
 }
 
-/// Toppteksten på hver side i besvarelsen. Tom til eleven fyller den inn.
+/// Toppteksten på hver side i besvarelsen (K11). Tom til eleven fyller den inn. Hvert felt har
+/// høyst [`crate::MAX_HEADER_CHARS`] tegn.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Header {

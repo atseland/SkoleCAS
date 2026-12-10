@@ -42,6 +42,26 @@ pub fn background() -> bool {
         && std::env::var_os("SKOLECAS_E2E_BACKGROUND").is_some_and(|v| v == "1")
 }
 
+/// Svaret neste filvelger gir i stedet for å vises (`e2e_next_path`). Bare i bygg med featuren
+/// `e2e-webdriver`, som aldri sendes ut: en test kan ikke styre systemets filvelger.
+#[cfg(feature = "e2e-webdriver")]
+static NEXT_PATH: std::sync::Mutex<Option<Option<PathBuf>>> = std::sync::Mutex::new(None);
+
+/// Svaret neste filvelger skal gi, hvis en test har satt det: en sti, eller `None` for «Avbryt».
+/// Gjelder én velger.
+#[cfg(feature = "e2e-webdriver")]
+pub fn next_path() -> Option<Option<PathBuf>> {
+    NEXT_PATH.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take()
+}
+
+/// e2e: neste filvelger (lagre eller åpne) svarer `path` uten å vises; `null` er «Avbryt».
+#[cfg(feature = "e2e-webdriver")]
+#[tauri::command]
+pub fn e2e_next_path(path: Option<String>) {
+    *NEXT_PATH.lock().unwrap_or_else(std::sync::PoisonError::into_inner) =
+        Some(path.map(PathBuf::from));
+}
+
 /// Datamappa denne kjøringen laget, så `cleanup` aldri sletter en mappe som fantes fra før.
 static DATA_DIR: OnceLock<PathBuf> = OnceLock::new();
 

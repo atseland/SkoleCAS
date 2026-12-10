@@ -145,6 +145,11 @@ impl FileChooser for Watched<'_> {
     fn save_python_path(&self, suggested: &str) -> Option<PathBuf> {
         self.show(|c| c.save_python_path(suggested))
     }
+
+    // Ingen dialog: webviewen skriver ut uten panel.
+    fn print_pdf(&self) -> Result<Vec<u8>, Message> {
+        self.chooser.print_pdf()
+    }
 }
 
 /// Dokumentvalgene uten teksten eleven kan ha skrevet inn i dem.

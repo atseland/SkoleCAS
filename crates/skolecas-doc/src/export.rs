@@ -25,12 +25,15 @@ fn markdown_cell(text: &str) -> String {
     out
 }
 
-/// CAS-radene som en Markdown-tabell på språket `language`. Radnumrene svarer til
+/// CAS-radene som Markdown-tabeller på språket `language`. Radnumrene svarer til
 /// `$n`-referansene. `from_figure` er merket til hver rad («Fra figuren: a = 1»); det står under
-/// svaret, så svaret ikke står uten det det bygger på.
+/// svaret, så svaret ikke står uten det det bygger på. `subtasks` gir bokstaven til radene som er
+/// deloppgavemerker (`b)`); de blir en overskrift, og tabellen fortsetter under den med samme
+/// nummerering.
 pub fn export_cas_rows_markdown(
     rows: &[CasRow],
     from_figure: &[Option<Message>],
+    subtasks: &[Option<String>],
     language: Language,
 ) -> String {
     let text = |message: Message| markdown_cell(&message.in_language(language.code()));
@@ -40,8 +43,22 @@ pub fn export_cas_rows_markdown(
         msg!("export.cas.mode"),
         msg!("export.cas.result"),
     ];
-    let mut out = format!("| {} |\n|---|---|---|---|\n", headings.map(text).join(" | "));
+    let head = format!("| {} |\n|---|---|---|---|\n", headings.map(text).join(" | "));
+    let mut out = String::new();
+    let mut open = false;
     for (index, row) in rows.iter().enumerate() {
+        if let Some(Some(letter)) = subtasks.get(index) {
+            if !out.is_empty() {
+                out.push('\n');
+            }
+            let _ = writeln!(out, "### {})\n", markdown_cell(letter));
+            open = false;
+            continue;
+        }
+        if !open {
+            out.push_str(&head);
+            open = true;
+        }
         let mode = text(match row.mode {
             CasMode::Exact => msg!("export.cas.exact"),
             CasMode::Numeric => msg!("export.cas.numeric"),
@@ -62,6 +79,9 @@ pub fn export_cas_rows_markdown(
         // Skriving til en `String` kan ikke feile.
         let _ =
             writeln!(out, "| {} | {} | {mode} | {result} |", index + 1, markdown_cell(&row.input),);
+    }
+    if out.is_empty() {
+        out = head;
     }
     out
 }

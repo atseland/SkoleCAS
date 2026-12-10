@@ -5,12 +5,14 @@ import { createSignal, Index, onCleanup, Show } from "solid-js";
 import { onNewDocument } from "../documentScope";
 import type { Task } from "../generated/dto";
 import { t } from "../i18n";
+import { deliveryMode, exportPdf, setDeliveryMode, type DeliveryMode } from "../delivery";
 import { taskList } from "../state";
 import { addTask, deleteTask, renameTask, selectTask, settledTask, switchingTask } from "../tasks";
 import { leftWithWindow } from "../windowFocus";
 import Dialog from "./Dialog";
 import "../styles/tasks.css";
 import "../styles/answers.css";
+import "../styles/delivery.css";
 
 export default function TaskTabs() {
   const [editing, setEditing] = createSignal<number>();
@@ -149,6 +151,24 @@ export default function TaskTabs() {
           <path d="M12 5v14M5 12h14" />
         </svg>
       </button>
+      <span class="fyll" />
+      {/* Arbeid eller sidene slik de leveres (K10, U3), og eksporten som hovedhandling. */}
+      <div class="delivery-actions">
+        <div class="segment" role="group" aria-label={t("delivery.view")}>
+          {(["work", "pdf"] as DeliveryMode[]).map((mode) => (
+            <button
+              type="button"
+              aria-pressed={deliveryMode() === mode}
+              onClick={() => setDeliveryMode(mode)}
+            >
+              {t(mode === "work" ? "delivery.work" : "delivery.preview")}
+            </button>
+          ))}
+        </div>
+        <button type="button" class="tekstknapp primar" onClick={() => void exportPdf()}>
+          {t("delivery.export")}
+        </button>
+      </div>
       <Show when={asking()}>
         {(task) => (
           <Dialog title={t("tasks.confirmTitle", { name: task().name })} onCancel={() => setAsking(undefined)}>

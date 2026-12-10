@@ -1,7 +1,7 @@
 // Oppgavefanene i den ekte appen (WKWebView): hver oppgave har sin egen CAS-logg, regneark,
-// Python og angring, og arbeidsflaten bygges på nytt ved byttet. Lagring, åpning og sikkerhetskopi
-// går gjennom systemets filvelger, som appen ikke har noen testkrok for; de er dekket av
-// Rust-testene (crates/skolecas-api/tests/tasks.rs) og e2e/tasks.test.mjs.
+// Python og angring, og arbeidsflaten bygges på nytt ved byttet. Lagring og åpning av to oppgaver
+// er sjekket i pdf.test.mjs (testkroken `e2e_next_path`); sikkerhetskopien i Rust-testene
+// (crates/skolecas-api/tests/tasks.rs) og e2e/tasks.test.mjs.
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { mkdirSync, writeFileSync } from "node:fs";
