@@ -470,37 +470,47 @@ fn transformed(points: &Points, f: impl Fn((f64, f64)) -> (f64, f64)) -> Vec<(f6
     points.iter().map(|&p| f(p)).collect()
 }
 
-/// Eksponentialregresjon `y = a·b^x`. Krever `y > 0`.
-pub fn exponential_regression(points: &Points) -> Result<Fit, RegressionError> {
+/// Linjen gjennom `(x, ln y)`: helningen og `ln a` i `x = x0` som funksjon av `x0`. Krever `y > 0`.
+fn log_line(points: &Points) -> Result<(f64, impl Fn(f64) -> f64), RegressionError> {
     check(points, 2)?;
     if points.iter().any(|p| p.1 <= 0.0) {
         return Err(RegressionError::NotPositive);
     }
     let (slope, mx, my) = centered_line(&transformed(points, |(x, y)| (x, y.ln())));
-    // ln a, verdien i `x0`.
-    let at = |x0: f64| my - slope * (mx - x0);
+    Ok((slope, move |x0: f64| my - slope * (mx - x0)))
+}
+
+/// Eksponentialregresjon `y = a·b^x`. Krever `y > 0`.
+pub fn exponential_regression(points: &Points) -> Result<Fit, RegressionError> {
+    let (slope, at) = log_line(points)?;
     Ok(fit(exponential_curve(points, at, slope), points))
 }
 
 /// Eksponentialregresjon på formen `y = a·e^(k·x)`: samme tilpasning som
-/// [`exponential_regression`], med `k = ln b`. Krever `y > 0`.
+/// [`exponential_regression`], med `k` lik helningen selv. Den går ikke veien om `b = e^k`, som
+/// kan bli uendelig selv om kurven kan skrives (bratte kurver over korte intervaller).
 pub fn natural_exponential_regression(points: &Points) -> Result<Fit, RegressionError> {
-    let Fit { curve: Curve::Exponential { a, b, x0 }, r_squared } = exponential_regression(points)?
-    else {
-        unreachable!("eksponentialregresjonen gir en eksponentialkurve")
-    };
-    Ok(Fit { curve: Curve::NaturalExponential { a, k: b.ln(), x0 }, r_squared })
+    let (k, at) = log_line(points)?;
+    let (x0, ln_a) = exponential_start(points, at);
+    Ok(fit(Curve::NaturalExponential { a: ln_a.exp(), k, x0 }, points))
 }
 
-/// Skrivemåten `a·b^(x − x0)` for en eksponentialkurve med `ln a` i `x = x0` gitt av `ln_a_at`:
+/// Hvor en eksponentialkurve med `ln a` i `x = x0` gitt av `ln_a_at` skrives fra, og `ln a` der:
 /// `x0` er 0 med mindre dataene ligger langt fra origo eller `a` ville blitt uleselig.
-fn exponential_curve(points: &Points, ln_a_at: impl Fn(f64) -> f64, ln_b: f64) -> Curve {
+fn exponential_start(points: &Points, ln_a_at: impl Fn(f64) -> f64) -> (f64, f64) {
     let x0 = if far_from_origin(points) || ln_a_at(0.0).abs() > READABLE {
         start_point(points)
     } else {
         0.0
     };
-    Curve::Exponential { a: ln_a_at(x0).exp(), b: ln_b.exp(), x0 }
+    (x0, ln_a_at(x0))
+}
+
+/// Skrivemåten `a·b^(x − x0)` for en eksponentialkurve med `ln a` i `x = x0` gitt av `ln_a_at`
+/// (se [`exponential_start`]).
+fn exponential_curve(points: &Points, ln_a_at: impl Fn(f64) -> f64, ln_b: f64) -> Curve {
+    let (x0, ln_a) = exponential_start(points, ln_a_at);
+    Curve::Exponential { a: ln_a.exp(), b: ln_b.exp(), x0 }
 }
 
 /// Skrivemåten `a·(x/x0)^b` for en potenskurve med `ln a` i `x = x0` gitt av `ln_a_at`: `x0` er 1
@@ -695,6 +705,13 @@ mod tests {
         let Curve::NaturalExponential { a, x0, .. } = f.curve else { panic!() };
         assert_eq!(x0, 2000.0);
         near(a, 5.0, 1e-9);
+        // Bratt over et kort intervall: `b = e^k` blir uendelig, men `k` kan skrives.
+        let steep = [(0.0, 1.0), (0.001, 10.0), (0.002, 100.0)];
+        let f = natural_exponential_regression(&steep).unwrap();
+        let Curve::NaturalExponential { a, k, .. } = f.curve else { panic!() };
+        near(a, 1.0, 1e-9);
+        near(k, 10f64.ln() * 1000.0, 1e-6);
+        near(f.r_squared, 1.0, 1e-12);
     }
 
     #[test]
