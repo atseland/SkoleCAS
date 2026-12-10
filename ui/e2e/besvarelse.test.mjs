@@ -2,6 +2,8 @@
 // panelet og overlever oppgavebytte uten at feltet forlates, et slettet merke gir «Svar uten
 // deloppgave», ●/○ kan angres, og figuren kan justeres.
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { start } from "./harness.mjs";
 
@@ -26,6 +28,50 @@ describe("Besvarelsen", () => {
   const tabs = () => t.page.getByRole("tablist", { name: "Oppgave", exact: true });
   const tab = (name) => tabs().getByRole("tab", { name, exact: true });
   const dots = (name) => tab(name).locator(".task-missing").count();
+
+  it("feltet står og beholder fokus mens svaret sendes", async () => {
+    await t.casTypeAll("a)", "2 + 3");
+    await openPanel();
+    await field("a").click();
+    await t.page.keyboard.type("Summen");
+    // Lenger enn pausen før sending; panelet henter besvarelsen på nytt etterpå.
+    await t.until(async () => (await t.rpc("answer_view")).sections[0]?.answer === "Summen", "sendt");
+    await t.idle();
+    await t.page.keyboard.type(" er 5.");
+    assert.equal(await field("a").inputValue(), "Summen er 5.");
+    assert.equal(
+      await t.page.evaluate(() => document.activeElement?.getAttribute("aria-label")),
+      "Svar på a)",
+      "markøren er i feltet",
+    );
+  });
+
+  it("svaret som ikke er sendt ennå, kommer med når dokumentet lagres", async () => {
+    await t.casTypeAll("a)", "2 + 3");
+    await openPanel();
+    await t.rpc("test_set_dialog_path", { name: "svar.skcas" });
+    await field("a").click();
+    await t.page.keyboard.type("Lagret svar");
+    // Rett til lagring fra feltet, før svaret er sendt av seg selv.
+    await t.page.keyboard.press("Control+s");
+    await t.until(async () => existsSync(join(t.work, "svar.skcas")), "fila");
+    await t.until(async () => !(await t.rpc("document_state")).dirty, "lagret");
+    assert.equal((await t.rpc("answer_view")).sections[0].answer, "Lagret svar", "svaret er i dokumentet som ble lagret");
+  });
+
+  it("panelet står i alle arbeidsområdene", async () => {
+    await t.casTypeAll("a)", "1 + 1");
+    await openPanel();
+    for (const name of ["3D", "Regneark", "Python", "Sannsynlighet", "Kalkulator", "2D"]) {
+      await t.app(name);
+      await t.idle();
+      assert.ok(await panel().isVisible(), `panelet i ${name}`);
+      assert.ok(await field("a").isVisible(), `svarfeltet i ${name}`);
+    }
+    // Lukkes det, er det lukket overalt.
+    await t.page.getByRole("button", { name: "Besvarelse", exact: true }).click();
+    await t.until(async () => (await panel().count()) === 0, "panelet lukket");
+  });
 
   it("svaret står der etter oppgavebytte, også når feltet ikke ble forlatt", async () => {
     await t.casTypeAll("a)", "2 + 3");

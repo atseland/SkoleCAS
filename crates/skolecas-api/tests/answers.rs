@@ -265,6 +265,31 @@ fn rows_in_3d_stand_under_the_same_letter_after_the_2d_rows() {
     assert_eq!(surfaces, [SurfaceKind::Plane, SurfaceKind::Space]);
 }
 
+/// Panelet står i 2D og sender ●/○ for en 3D-rad med `surface`; valget angres i 3D, ikke i 2D.
+#[test]
+fn include_on_a_3d_row_from_2d_is_undone_in_3d() {
+    let mut host = Host::new(None);
+    for text in ["a)", "1 + 1"] {
+        put(&mut host.session, text);
+    }
+    host.session.set_surface(SurfaceKind::Space);
+    put(&mut host.session, "a)");
+    put(&mut host.session, "2 + 2");
+    host.session.set_surface(SurfaceKind::Plane);
+    let included = |host: &mut Host| -> Vec<bool> {
+        view(host).sections[0].rows.iter().map(|r| r.included).collect()
+    };
+    assert_eq!(included(&mut host), [true, true]);
+    let args = json!({ "row": 2, "input": "2 + 2", "included": false, "surface": "space" });
+    rpc(&mut host, "cas_include", args);
+    assert_eq!(included(&mut host), [true, false]);
+    assert_eq!(host.session.selected_surface(), SurfaceKind::Plane, "2D er fortsatt valgt");
+    rpc(&mut host, "undo", json!({ "surface": "space" }));
+    assert_eq!(included(&mut host), [true, true]);
+    rpc(&mut host, "redo", json!({ "surface": "space" }));
+    assert_eq!(included(&mut host), [true, false]);
+}
+
 fn figure(host: &mut Host, letter: Option<&str>) -> Value {
     let args = json!({ "letter": letter, "widthPx": 300.0, "heightPx": 200.0 });
     rpc(host, "answer_figure", args)

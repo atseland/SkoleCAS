@@ -2,7 +2,7 @@
 // design/besvarelse/hele-ui.html): den valgte oppgaven med én seksjon per deloppgave, ●/○ per rad,
 // figuren med «Juster», svarfeltet og «Svar uten deloppgave». Motoren regner ut alt
 // (`answer_view`); panelet viser det og sender elevens valg.
-import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, For, Index, on, onCleanup, Show } from "solid-js";
 import {
   answerApi,
   confirmationCount,
@@ -77,9 +77,11 @@ export default function AnswerPanel() {
         <Show when={empty()}>
           <p class="hint">{t("answers.none")}</p>
         </Show>
-        <For each={view()?.sections ?? []}>
-          {(section) => <Section section={section} />}
-        </For>
+        {/* Etter plass, ikke etter objekt: hver henting gir nye objekter, og svarfeltet eleven
+            skriver i (og figuren) skal stå, ikke bygges på nytt. */}
+        <Index each={view()?.sections ?? []}>
+          {(section) => <Section section={section()} />}
+        </Index>
         <For each={view()?.orphans ?? []}>
           {(orphan) => (
             <div class="answer-orphan" role="note">
