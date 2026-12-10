@@ -85,6 +85,8 @@ describe("PDF fra webviewen (fase 0)", () => {
             #pdf-side { position: static; }
             #pdf-side-2 { display: block; break-before: page; padding: 20mm; }
             * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+            #pdf-side math, #pdf-side math * { background: none !important; outline: none !important;
+              box-shadow: none !important; border: 0 !important; }
           }`;
         document.head.append(style);
         const page = document.createElement("div");
