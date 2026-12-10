@@ -27,7 +27,7 @@ const fn file(name: &'static str, access: Access, run: Run) -> FileSpec {
     FileSpec { name, access, run }
 }
 
-const FILES: [FileSpec; 16] = [
+const FILES: [FileSpec; 17] = [
     file("anim_save", Writes, |host, _, _, chooser| animate::save(host, chooser)),
     file("customtool_export", Writes, custom_tools::export_file),
     file("customtool_import", Reads, custom_tools::import_file),
@@ -39,6 +39,8 @@ const FILES: [FileSpec; 16] = [
     file("export_csv", Writes, export::call_file),
     file("exam_save_log", Writes, export::call_file),
     file("export_protocol", Writes, export::call_file),
+    // Utskriften gjør skallet (`FileChooser::print_pdf`); her er reglene og skrivingen.
+    file("export_pdf", Writes, export_pdf),
     file("sheet_import_csv", Reads, sheet::files::import_file),
     file("sheet_export_csv", Writes, sheet::files::export_file),
     file("python_open_file", Reads, python::open_file),
@@ -142,5 +144,49 @@ fn open(
         },
     };
     lock(host).open(path)?;
+    done(true)
+}
+
+#[derive(Deserialize)]
+struct Pdf {
+    /// Revisjonen i besvarelsen grensesnittet viser (`delivery_view`).
+    revision: String,
+}
+
+/// Er dokumentet det samme som da visningen med `revision` ble laget? Webviewen skriver ut det den
+/// viser, så en endring etterpå ville ikke kommet med.
+fn same_delivery(host: &Mutex<Host>, revision: &str) -> Result<(), Message> {
+    if lock(host).delivery_revision() == revision {
+        Ok(())
+    } else {
+        Err(msg!("export.pdfOutdated"))
+    }
+}
+
+/// Besvarelsen som PDF (docs/besvarelse.md, fase 4). Webviewen skriver ut til en midlertidig fil
+/// (`FileChooser::print_pdf`); filen skrives her, så en utskrift som feiler, ikke ødelegger en fil
+/// som fantes. Låsen holdes ikke mens filvelgeren og utskriften pågår.
+fn export_pdf(
+    host: &Mutex<Host>,
+    _: &str,
+    args: Value,
+    chooser: &dyn FileChooser,
+) -> Result<Value, Message> {
+    let a: Pdf = arguments(args)?;
+    same_delivery(host, &a.revision)?;
+    let name = {
+        let host = lock(host);
+        host.document_state().name.unwrap_or_else(|| host.untitled())
+    };
+    let Some(path) = chooser.save_path(&format!("{name}.pdf")) else {
+        return done(false);
+    };
+    same_delivery(host, &a.revision)?;
+    let bytes = chooser.print_pdf()?;
+    same_delivery(host, &a.revision)?;
+    if !bytes.starts_with(b"%PDF-") {
+        return Err(msg!("export.pdfFailed", text = "%PDF-"));
+    }
+    crate::appdata::write(&path, &bytes)?;
     done(true)
 }

@@ -20,6 +20,7 @@ mod coalesce;
 mod engine;
 mod exam;
 mod menu;
+mod pdf;
 mod policy;
 #[cfg(target_os = "macos")]
 mod quit_macos;
@@ -117,11 +118,19 @@ impl Dialogs<'_> {
     }
 
     fn pick(&self, (name, extensions): policy::Filter) -> Option<PathBuf> {
+        #[cfg(feature = "e2e-webdriver")]
+        if let Some(path) = selftest::next_path() {
+            return path;
+        }
         let dialog = self.0.dialog().file().add_filter(name, extensions);
         self.shown(|| dialog.blocking_pick_file())?.into_path().ok()
     }
 
     fn pick_save(&self, (name, extensions): policy::Filter, suggested: &str) -> Option<PathBuf> {
+        #[cfg(feature = "e2e-webdriver")]
+        if let Some(path) = selftest::next_path() {
+            return path;
+        }
         let dialog = self.0.dialog().file().add_filter(name, extensions).set_file_name(suggested);
         self.shown(|| dialog.blocking_save_file())?.into_path().ok()
     }
@@ -154,6 +163,16 @@ impl FileChooser for Dialogs<'_> {
 
     fn save_python_path(&self, suggested: &str) -> Option<PathBuf> {
         self.pick_save(filter(suggested, self.language()), suggested)
+    }
+
+    /// Webviewen skriver ut til en midlertidig fil, som leses og fjernes.
+    fn print_pdf(&self) -> Result<Vec<u8>, skolecas_api::Message> {
+        let window = self.0.get_webview_window(MAIN_WINDOW).ok_or(msg!("export.pdfUnavailable"))?;
+        let temp = pdf::temp_path();
+        let printed = pdf::print(&window, &temp)
+            .and_then(|()| std::fs::read(&temp).map_err(|e| e.to_string()));
+        let _ = std::fs::remove_file(&temp);
+        printed.map_err(|text| msg!("export.pdfFailed", text = text))
     }
 }
 
@@ -550,6 +569,8 @@ pub fn run() {
             print_page,
             set_zoom,
             open_notice_link,
+            #[cfg(feature = "e2e-webdriver")]
+            selftest::e2e_next_path,
             selftest::selftest_config,
             selftest::selftest_log,
             selftest::selftest_report
@@ -563,7 +584,9 @@ pub fn run() {
             check_before_closing,
             print_page,
             set_zoom,
-            open_notice_link
+            open_notice_link,
+            #[cfg(feature = "e2e-webdriver")]
+            selftest::e2e_next_path
         ])
     };
     menu::install(builder)

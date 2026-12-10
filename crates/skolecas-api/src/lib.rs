@@ -21,6 +21,8 @@ mod appdata;
 mod backup;
 mod base64;
 mod deep;
+mod delivery;
+pub use delivery::{DeliveryRow, DeliverySection, DeliveryTask, DeliveryView, HeaderDto};
 mod raster;
 pub use animate::{Animatable, AnimationFormat, AnimationRequest, Progress as AnimationProgress};
 mod dynamics;

@@ -682,6 +682,58 @@ export interface Figure {
   adjusted: boolean;
 }
 
+/** Toppteksten på hver side (K11). */
+export interface DeliveryHeader {
+  candidate: string;
+  subject: string;
+  date: string;
+}
+
+/** En CAS-rad i PDF-en. */
+export interface DeliveryRow {
+  surface: SurfaceKind;
+  /** Raden slik CAS-loggen viser den. */
+  row: CasRow;
+}
+
+/** En deloppgave i PDF-en. */
+export interface DeliverySection {
+  /** `None` for radene før første merke. */
+  letter: string | null;
+  /** Radene som er med (●), 2D før 3D. */
+  rows: DeliveryRow[];
+  /**
+   * Elevens svar; `None` for radene uten bokstav. Tomt eller bare mellomrom gir «(ikke
+   * besvart)» (K9), se `missing`.
+   */
+  answer: string | null;
+  missing: boolean;
+  /** Figuren som SVG, `FIGURE_W` × `FIGURE_H`; `None` når deloppgaven ikke har noe å tegne. */
+  figure: string | null;
+}
+
+/** En oppgave i PDF-en. */
+export interface DeliveryTask {
+  name: string;
+  sections: DeliverySection[];
+  /** Svar uten merke (P4); de kommer med, merket. */
+  orphans: OrphanAnswer[];
+  /** Hele CAS-loggen, også rader som er ute (○), 2D før 3D. Tom når loggen ikke legges ved. */
+  log: DeliveryRow[];
+}
+
+/** Alt PDF-en og forhåndsvisningen viser. */
+export interface DeliveryView {
+  /**
+   * Innholdet visningen er laget av (`Host::document_revision`). `export_pdf` avviser en
+   * utskrift av en eldre visning.
+   */
+  revision: string;
+  header: DeliveryHeader;
+  casLogAttached: boolean;
+  tasks: DeliveryTask[];
+}
+
 export interface Snapshot {
   objects: ObjectDto[];
   document: DocumentState;

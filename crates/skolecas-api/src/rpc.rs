@@ -38,6 +38,10 @@ pub trait FileChooser {
     fn save_python_path(&self, suggested: &str) -> Option<PathBuf> {
         self.save_path(suggested)
     }
+    /// Det webviewen viser, skrevet ut som PDF (besvarelsen, `export_pdf`). Bare skallet kan det.
+    fn print_pdf(&self) -> Result<Vec<u8>, Message> {
+        Err(msg!("export.pdfUnavailable"))
+    }
 }
 
 pub use crate::files::FILE_COMMANDS;
@@ -422,6 +426,7 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
         c if crate::python::handles(c) => crate::python::rpc(host, c, args),
         c if crate::tasks::handles(c) => crate::tasks::rpc(host, c, args),
         c if crate::answers::handles(c) => crate::answers::rpc(host, c, args),
+        c if crate::delivery::handles(c) => crate::delivery::rpc(host, c, args),
         c if crate::trace::handles(c) => crate::trace::rpc(&mut host.session, c, args),
         c if crate::protocol::handles(c) => crate::protocol::rpc(&mut host.session, c, args),
         c if crate::perspectives::handles(c) => crate::perspectives::rpc(host, c, args),

@@ -48,6 +48,9 @@ export type Command =
   | "customtool_update"
   | "delete_object"
   | "delete_reporting"
+  | "delivery_set_header"
+  | "delivery_set_log"
+  | "delivery_view"
   | "document_state"
   | "drag_object"
   | "drag_slider"
@@ -64,6 +67,7 @@ export type Command =
   | "exam_summary"
   | "export_csv"
   | "export_markdown"
+  | "export_pdf"
   | "export_png"
   | "export_protocol"
   | "export_svg"
@@ -173,6 +177,7 @@ export const FILE_COMMANDS: readonly Command[] = [
   "export_csv",
   "exam_save_log",
   "export_protocol",
+  "export_pdf",
   "sheet_import_csv",
   "sheet_export_csv",
   "python_open_file",

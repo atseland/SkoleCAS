@@ -96,6 +96,7 @@ fn full_document() -> Document {
             date: "2027-05-20".into(),
             unknown: later("topptekst"),
         },
+        cas_log_attached: true,
         settings: Settings {
             rounding: Rounding { mode: RoundingMode::SignificantFigures, digits: 5 },
             angle_unit: AngleUnit::Radians,
@@ -279,7 +280,9 @@ fn default_and_new_documents_round_trip() {
 #[test]
 fn json_uses_the_agreed_names() {
     let value = serde_json::to_value(full_document()).unwrap();
-    assert_eq!(value["format"], json!({"major": 3, "minor": 1}));
+    assert_eq!(value["format"], json!({"major": 3, "minor": 2}));
+    assert_eq!(value["casLogAttached"], true);
+    assert_eq!(value["header"]["date"], "2027-05-20");
     let task = &value["tasks"][0];
     assert_eq!(task["answers"]["a"], "x = 2 – æøå");
     assert_eq!(task["figures"]["b"], json!({"xmin": -1.0, "xmax": 4.0, "ymin": -2.0, "ymax": 3.0}));
@@ -532,6 +535,18 @@ fn refusal(task: Value) -> DocError {
 }
 
 #[test]
+fn a_header_that_is_too_long_is_refused_on_open_and_on_save() {
+    let long = "x".repeat(MAX_HEADER_CHARS + 1);
+    let file =
+        json!({"format": {"major": 3, "minor": 2}, "header": {"subject": long}, "tasks": [{}]});
+    let error = from_bytes(&file_with(&file)).expect_err("avvist");
+    assert!(matches!(&error, DocError::TooLarge(m) if m.is("file.headerTooLong")), "{error:?}");
+    let mut bad = Document { tasks: vec![Task::default()], ..Document::default() };
+    bad.header.candidate = long;
+    assert!(matches!(to_bytes(&bad), Err(DocError::TooLarge(m)) if m.is("file.headerTooLong")));
+}
+
+#[test]
 fn answers_that_could_not_be_saved_again_are_refused_on_open() {
     // Et svar under noe annet enn en bokstav kunne verken vises eller slettes; fila avvises med
     // nøkkelen i meldingen i stedet for at teksten forsvinner.
@@ -644,11 +659,31 @@ fn markdown_export_escapes_table_syntax() {
         full_task().plane.cas_rows.remove(0),
     ];
     assert_eq!(
-        export_cas_rows_markdown(&rows, &[], skolecas_doc::Language::Nb),
+        export_cas_rows_markdown(&rows, &[], &[], skolecas_doc::Language::Nb),
         "| # | Inndata | Modus | Resultat |\n|---|---|---|---|\n\
          | 1 | abs(x) \\| 2\\*x\\_1<br>y | Eksakt |  |\n\
          | 2 | solve(x^2 = 2) | Numerisk | x = 1.41 |\n"
     );
+}
+
+#[test]
+fn markdown_export_shows_a_subtask_marker_as_a_heading() {
+    let row = |input: &str| CasRow { input: input.into(), ..full_task().plane.cas_rows.remove(0) };
+    let rows = [row("1+1"), row("b)"), row("2+2")];
+    let subtasks = [None, Some("b".to_owned()), None];
+    let out = export_cas_rows_markdown(&rows, &[], &subtasks, skolecas_doc::Language::Nb);
+    let head = "| # | Inndata | Modus | Resultat |\n|---|---|---|---|\n";
+    // Merket teller i nummereringen (som `$n`), men står som overskrift, ikke som en rad uten svar.
+    assert_eq!(
+        out,
+        format!(
+            "{head}| 1 | 1+1 | Numerisk | x = 1.41 |\n\n### b)\n\n{head}| 3 | 2+2 | Numerisk | x = 1.41 |\n"
+        )
+    );
+    assert!(!out.contains("| 2 |"), "{out}");
+    // Et merke øverst gir ingen tom tabell foran overskriften.
+    let out = export_cas_rows_markdown(&rows[1..], &[], &subtasks[1..], skolecas_doc::Language::Nb);
+    assert!(out.starts_with("### b)\n\n| #"), "{out}");
 }
 
 #[test]

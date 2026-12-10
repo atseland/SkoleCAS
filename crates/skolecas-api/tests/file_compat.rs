@@ -161,7 +161,7 @@ fn unknown_fields_survive_open_and_save() {
     let saved = read(&path);
     assert_kept(&saved, PLACES);
     // Filen merkes med formatet den skrives i, og feltene overlever også neste runde.
-    assert_eq!(saved["format"], json!({"major": 3, "minor": 1}));
+    assert_eq!(saved["format"], json!({"major": 3, "minor": 2}));
     let mut again = Host::new(None);
     again.open(path.clone()).unwrap();
     assert!(again.take_notices().iter().all(|n| n.kind != NoticeKind::NewerFormat));
