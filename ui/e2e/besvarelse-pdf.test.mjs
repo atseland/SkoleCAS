@@ -99,7 +99,9 @@ describe("PDF-forhåndsvisningen", () => {
 
   it("mange og brede rader deles på sider og holder seg innenfor sidebredden", async () => {
     const wide = Array.from({ length: 14 }, (_, i) => `x_${i + 1}`).join(" + ");
-    const rows = ["a)", `${wide} + ${wide}`];
+    // Svært bred: får ikke plass ved siden av figuren (punktet A), og heller ikke alene uten å krympes.
+    const widest = Array.from({ length: 90 }, (_, i) => `y_${i + 1}`).join(" + ");
+    const rows = ["a)", "A := (1, 2)", `${wide} + ${wide}`, widest];
     for (let i = 1; i <= 40; i++) rows.push(`${i} + ${i}`);
     for (const [i, text] of rows.entries()) await t.rpc("cas_eval", { row: i + 1, text, mode: "exact" });
     await t.rpc("answer_set", { letter: "a", text: "Ord ".repeat(1500).trim() });
@@ -108,19 +110,29 @@ describe("PDF-forhåndsvisningen", () => {
       all.map((page) => {
         const body = page.querySelector(".d-body");
         const box = body.getBoundingClientRect();
-        const outside = [...body.querySelectorAll(".d-row, .d-answer")].filter((e) => {
+        const outside = [...body.querySelectorAll(".d-row, .d-answer, .d-figure")].filter((e) => {
           const r = e.getBoundingClientRect();
           return r.right > box.right + 1 || r.bottom > box.bottom + 1;
         }).length;
-        return { overflow: body.scrollHeight > body.clientHeight + 1, outside, rows: body.querySelectorAll(".d-row").length };
+        // Klippet inne i raden: innholdet er bredere enn raden.
+        const clipped = [...body.querySelectorAll(".d-row")].filter((e) => e.scrollWidth > e.clientWidth + 1).length;
+        return {
+          overflow: body.scrollHeight > body.clientHeight + 1,
+          outside,
+          clipped,
+          stacked: body.querySelectorAll(".d-stacked .d-figure[role=img]").length,
+          rows: body.querySelectorAll(".d-row").length,
+        };
       }),
     );
     assert.ok(layout.length >= 3, `${layout.length} sider`);
     for (const [n, page] of layout.entries()) {
       assert.equal(page.overflow, false, `side ${n + 1} flyter over`);
       assert.equal(page.outside, 0, `side ${n + 1} har noe utenfor`);
+      assert.equal(page.clipped, 0, `side ${n + 1} har en rad som er klippet`);
     }
-    assert.equal(layout.reduce((sum, page) => sum + page.rows, 0), 41, "alle radene er med, ingen to ganger");
+    assert.equal(layout[0].stacked, 1, "figuren står under de brede radene");
+    assert.equal(layout.reduce((sum, page) => sum + page.rows, 0), 43, "alle radene er med, ingen to ganger");
   });
 
   it("«Skriv ut …» viser merket som overskrift og beholder nummereringen", async () => {
@@ -133,5 +145,87 @@ describe("PDF-forhåndsvisningen", () => {
     assert.equal(await list.locator(":scope > li").count(), 4, "merkene har sitt nummer");
     await t.press(t.page.locator(".print-actions").getByRole("button", { name: "Lukk" }));
     await t.page.locator(".print-view").waitFor({ state: "detached" });
+  });
+
+  it("et felt som nettopp er sendt, skrives ikke tilbake før visningen har den nye toppteksten", async () => {
+    await t.casTypeAll("a)", "2 + 3");
+    await preview();
+    // Visningen henger etter: den har ennå den gamle (tomme) toppteksten.
+    await t.page.route("**/rpc", async (route) => {
+      if (JSON.parse(route.request().postData()).command !== "delivery_view") return route.fallback();
+      const response = await route.fetch();
+      const reply = await response.json();
+      reply.ok.header = { candidate: "", subject: "", date: "" };
+      await route.fulfill({ response, json: reply });
+    });
+    try {
+      await headerField("Kandidatnummer").fill("1234");
+      await t.until(async () => (await t.rpc("delivery_view")).header.candidate === "1234", "kandidaten sendt");
+      await t.idle();
+      await headerField("Fag").fill("R1");
+      await t.until(async () => (await t.rpc("delivery_view")).header.subject === "R1", "faget sendt");
+      assert.equal((await t.rpc("delivery_view")).header.candidate, "1234", "kandidaten står");
+      assert.equal(await headerField("Kandidatnummer").inputValue(), "1234");
+    } finally {
+      await t.page.unrouteAll({ behavior: "wait" });
+    }
+  });
+
+  it("feltene i toppteksten tar ikke imot tekst mens oppgaven byttes", async () => {
+    await twoTasks();
+    await preview();
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    await t.page.route("**/rpc", async (route) => {
+      if (JSON.parse(route.request().postData()).command !== "task_select") return route.fallback();
+      await held;
+      await route.fallback();
+    });
+    try {
+      await tab("Oppgave 1").click();
+      const field = headerField("Fag");
+      await t.until(() => field.evaluate((e) => e.readOnly), "stengt under byttet");
+      release();
+      await t.until(async () => (await tab("Oppgave 1").getAttribute("aria-selected")) === "true", "oppgave 1");
+      await t.until(async () => !(await field.evaluate((e) => e.readOnly)), "åpent igjen");
+    } finally {
+      release();
+      await t.page.unrouteAll({ behavior: "wait" });
+    }
+  });
+
+  it("i forhåndsvisningen angrer ikke Ctrl+Z i det skjulte arbeidet, og sifrene velger ikke verktøy", async () => {
+    await t.casTypeAll("1 + 1", "2 + 2");
+    await t.idle();
+    await preview();
+    const before = (await t.rpc("cas_rows")).length;
+    await t.page.locator(".delivery-scroll").focus();
+    await t.page.keyboard.press("Control+z");
+    await t.page.keyboard.press("Meta+z");
+    await t.page.keyboard.press("2");
+    await t.idle();
+    assert.equal((await t.rpc("cas_rows")).length, before, "ingenting er angret");
+    assert.equal(await t.page.locator(".body > .content").getAttribute("inert"), "", "arbeidet tar ikke imot noe");
+    // I «Arbeid» virker angringen som før.
+    await t.page.getByRole("button", { name: "Arbeid", exact: true }).click();
+    await t.page.locator("body").press("Control+z");
+    await t.until(async () => (await t.rpc("cas_rows")).length < before, "angret i arbeidet");
+  });
+
+  it("vedlegget viser feilmeldingene og punktene CAS laget, som under raden i CAS", async () => {
+    await t.app("2D");
+    assert.equal(await t.casConstruct("Sirkel", [0, 0], [2, 0]), 1, "raden fra sirkelverktøyet");
+    await t.casTypeAll("2 +");
+    await t.idle();
+    const [circle, broken] = await t.rpc("cas_rows");
+    assert.ok(circle.newPoints, "raden har nye punkter");
+    assert.equal(broken.status, "error");
+    await preview();
+    await t.page.getByRole("checkbox", { name: "Legg ved CAS-loggen" }).check();
+    await t.until(async () => (await pageTexts()).some((text) => /Vedlegg: CAS-logg/.test(text)), "vedlegget");
+    const appendix = (await pageTexts()).find((text) => /Vedlegg: CAS-logg/.test(text));
+    assert.match(appendix, /Nye punkter:/);
+    assert.ok(appendix.includes(broken.error.message), `feilmeldingen «${broken.error.message}» står i vedlegget`);
+    assert.equal(await pages().locator("button").count(), 0, "ingen knapper på sidene");
   });
 });

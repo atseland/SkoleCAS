@@ -25,6 +25,7 @@ import { leavingDocument } from "../documentScope";
 import { calmRevision, fail, refresh } from "../state";
 import { inform } from "../toast";
 import AdjustFigure from "./AdjustFigure";
+import { deliveryMode } from "../delivery";
 import Formula from "./Formula";
 import ResultLines from "./ResultLines";
 import "../styles/answers.css";
@@ -65,7 +66,7 @@ export default function AnswerPanel() {
   };
 
   return (
-    <section class="answer-panel" aria-label={t("answers.title")}>
+    <section class="answer-panel" aria-label={t("answers.title")} inert={deliveryMode() === "pdf"}>
       <header class="answer-head">
         <h2>{t("answers.title")}</h2>
         <Show when={view() && view()!.sections.some((s) => s.letter)}>

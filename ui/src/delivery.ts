@@ -4,11 +4,11 @@
 // toppteksten som ikke er sendt ennå. Sidene lages av components/DeliveryPages.tsx, og den samme
 // komponenten med samme CSS gir forhåndsvisningen og PDF-en.
 import { createSignal } from "solid-js";
-import { flushEdits, onNewDocument, onPendingEdits } from "./documentScope";
+import { flushEdits, leavingDocument, onNewDocument, onPendingEdits } from "./documentScope";
 import type { DeliveryHeader, DeliveryView } from "./generated/dto";
 import { t } from "./i18n";
 import { checkBeforeClosing } from "./python/store";
-import { change, refresh } from "./state";
+import { change, refresh, stopAnimations } from "./state";
 import { inform, warnUser } from "./toast";
 import { call, logError } from "./transport";
 
@@ -27,22 +27,32 @@ const SEND_MS = 400;
 
 /** Toppteksten som er skrevet, men ikke bekreftet av motoren. */
 const [draft, setDraft] = createSignal<DeliveryHeader>();
+/**
+ * Den motoren sist bekreftet. Visningen (`saved`) kan ennå være eldre, så et nytt utkast bygger på
+ * denne; ellers kunne et felt som nettopp ble sendt, blitt skrevet tilbake til det gamle.
+ */
+const [confirmed, setConfirmed] = createSignal<DeliveryHeader>();
 /** Motoren avviste sist (f.eks. for langt); utkastet står til eleven endrer det. */
 const [failure, setFailure] = createSignal<unknown>();
 export { failure as headerFailure };
 let timer: ReturnType<typeof setTimeout> | undefined;
 let sending: Promise<void> | undefined;
 
-/** Toppteksten som vises: utkastet, ellers den fra motoren. */
-export const shownHeader = (saved: DeliveryHeader): DeliveryHeader => draft() ?? saved;
+/** Toppteksten som vises: utkastet, ellers den motoren sist bekreftet, ellers den fra visningen. */
+export const shownHeader = (saved: DeliveryHeader): DeliveryHeader => draft() ?? confirmed() ?? saved;
 
-/** Eleven har skrevet i et felt i toppteksten; `saved` er den motoren sist ga. */
-export function writeHeader(saved: DeliveryHeader, field: keyof DeliveryHeader, text: string) {
+/**
+ * Eleven har skrevet i et felt i toppteksten; `saved` er den visningen sist ga. Under et bytte av
+ * oppgave eller dokument stenges feltene (`leavingDocument`), og det som likevel kommer, tas ikke imot.
+ */
+export function writeHeader(saved: DeliveryHeader, field: keyof DeliveryHeader, text: string): boolean {
+  if (leavingDocument()) return false;
   checkBeforeClosing();
-  setDraft({ ...(draft() ?? saved), [field]: text });
+  setDraft({ ...shownHeader(saved), [field]: text });
   setFailure(undefined);
   clearTimeout(timer);
   timer = setTimeout(() => void flushHeader().catch(() => undefined), SEND_MS);
+  return true;
 }
 
 /** Send toppteksten nå og vent til motoren har den. Feiler når den avvises; da står den igjen. */
@@ -61,6 +71,7 @@ export async function flushHeader(): Promise<void> {
   } finally {
     sending = undefined;
   }
+  setConfirmed(header);
   // Skrev eleven videre underveis, står det nyere utkastet og sendes for seg.
   if (draft() === header && !timer) setDraft(undefined);
   void refresh();
@@ -76,6 +87,7 @@ onNewDocument(() => {
   clearTimeout(timer);
   timer = undefined;
   setDraft(undefined);
+  setConfirmed(undefined);
   setFailure(undefined);
 });
 
@@ -83,7 +95,7 @@ onNewDocument(() => {
  * Besvarelsen som skrives ut nå. Sidene monteres utenfor appen (`DeliveryPrint`), og `ready` kalles
  * når de er delt i sider.
  */
-export const [printing, setPrinting] = createSignal<{ view: DeliveryView; ready: () => void }>();
+export const [printing, setPrinting] = createSignal<{ view: DeliveryView; ready: (pages: number) => void }>();
 
 let exporting = false;
 
@@ -92,17 +104,19 @@ export async function exportPdf(): Promise<void> {
   if (exporting) return;
   exporting = true;
   try {
-    // Svar og topptekst som ikke er sendt, skal være med.
+    // Glidere som går, stoppes, og det siste de sendte er med; det samme med svar og topptekst
+    // som ikke er sendt. Ellers kunne dokumentet endre seg under utskriften (`export.pdfOutdated`).
+    await stopAnimations();
     await flushEdits();
     const view = await deliveryApi.view();
-    await new Promise<void>((ready) => setPrinting({ view, ready }));
+    const pages = await new Promise<number>((ready) => setPrinting({ view, ready }));
     // Bare under utskriften: A4 uten marger (sidene har egne marger), og bare sidene vises.
     const page = document.createElement("style");
     page.textContent = "@page { size: A4; margin: 0 }";
     document.head.append(page);
     document.documentElement.classList.add("delivery-printing");
     try {
-      const { done } = await call<{ done: boolean }>("export_pdf", { revision: view.revision });
+      const { done } = await call<{ done: boolean }>("export_pdf", { revision: view.revision, pages });
       if (done) inform(() => t("delivery.exported"));
     } finally {
       page.remove();

@@ -13,6 +13,7 @@ import {
 } from "../delivery";
 import type { DeliveryHeader, DeliveryView } from "../generated/dto";
 import { t, type Key } from "../i18n";
+import { leavingDocument } from "../documentScope";
 import { calmRevision, fail } from "../state";
 import DeliveryPages from "./DeliveryPages";
 
@@ -61,6 +62,7 @@ export default function DeliveryPreview() {
                 maxLength={MAX_HEADER}
                 value={header()[field]}
                 disabled={!view()}
+                readOnly={leavingDocument()}
                 onInput={(event) => view() && writeHeader(view()!.header, field, event.currentTarget.value)}
               />
             </label>

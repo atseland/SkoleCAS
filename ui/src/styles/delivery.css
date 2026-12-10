@@ -1,11 +1,16 @@
 /* Besvarelsen som PDF (components/DeliveryPages.tsx, DeliveryPreview.tsx). Sidene er faste A4-bokser
    med egne marger og topptekst; samme regler gir forhåndsvisningen og PDF-en. Arket er papir: svart
    på hvitt, uansett tema. */
+/* Sentrert med `margin-inline: auto` på sidene, som faller tilbake til venstre når vinduet er
+   smalere enn arket (sentrering med `align-items` ville skjøvet venstre kant ut av rulleområdet). */
 .d-pages {
   display: flex;
+  box-sizing: border-box;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   gap: 16px;
+  width: max-content;
+  min-width: 100%;
   padding: 16px;
 }
 
@@ -20,6 +25,7 @@
   overflow: hidden;
   background: #fff;
   color: #111;
+  margin-inline: auto;
   box-shadow: 0 2px 10px #0d20441a;
   font: 11pt/1.45 var(--font-tekst);
 }
@@ -36,13 +42,18 @@
   font-size: 8.5pt;
 }
 
-.d-meta span:first-child {
+.d-meta-left,
+.d-meta-right {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.d-meta span:last-child {
-  flex: none;
+.d-meta-right {
+  flex: 0 1 auto;
+  text-align: right;
+}
+
+.d-pageno {
   white-space: nowrap;
 }
 
@@ -94,6 +105,15 @@
   height: 208px;
 }
 
+/* En rad som er for bred ved siden av figuren: figuren står under radene. */
+.d-work.d-stacked {
+  flex-direction: column;
+}
+
+.d-work.d-stacked .d-rows {
+  width: 100%;
+}
+
 .d-figure svg {
   display: block;
   width: 100%;
@@ -129,6 +149,15 @@
 
 .d-math .math {
   font-family: var(--font-matte);
+}
+
+.d-note {
+  margin: 0;
+  color: #4a5160;
+  font-family: var(--font-tekst);
+  font-size: 9.5pt;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .d-failed {

@@ -11,9 +11,10 @@
 // enn en side.
 import { createEffect, createRoot, on, onCleanup, Show, type JSX } from "solid-js";
 import type { DeliveryHeader, DeliveryRow, DeliveryTask, DeliveryView } from "../generated/dto";
-import { t } from "../i18n";
+import { errorText, t } from "../i18n";
 import { rowLines } from "../lists";
 import Formula from "./Formula";
+import Note from "./Note";
 import ResultLines from "./ResultLines";
 import "../styles/delivery.css";
 
@@ -52,25 +53,38 @@ function Row(props: { row: DeliveryRow }) {
           <Formula latex={latex()} text={row().input} />
         </Show>
         <Show when={failed()}>
-          <span class="d-out d-failed">{t("answers.rowError")}</span>
+          <span class="d-out d-failed">{row().error ? errorText(row().error!) : t("answers.rowError")}</span>
         </Show>
         <Show when={!failed() && row().result.length > 0}>
           <span class="d-out">
             <ResultLines lines={rowLines(row())} />
           </span>
         </Show>
+        {/* Beskjedene CAS viser under raden, uten knappene. */}
+        <Show when={row().fromFigure}>{(note) => <Note class="d-note" note={note()} />}</Show>
+        <Show when={row().newPoints}>{(note) => <Note class="d-note" note={note()} />}</Show>
+        <Show when={row().note}>{(note) => <Note class="d-note" note={note()} />}</Show>
       </span>
     </div>
   );
 }
 
-/** Radene til venstre og figuren til høyre (skissen). `figure` er en tom plass i en fortsettelse. */
-function work(rows: HTMLElement[], figure: string | null | "space"): HTMLElement {
+/**
+ * Radene til venstre og figuren til høyre (skissen). `figure` er en tom plass i en fortsettelse;
+ * `name` er figurens navn for skjermlesere.
+ */
+function work(rows: HTMLElement[], figure: string | null | "space", name = ""): HTMLElement {
   return el(
     <div class="d-work">
       <div class="d-rows">{rows}</div>
       <Show when={figure}>
-        {(svg) => (svg() === "space" ? <div class="d-figure" /> : <div class="d-figure" innerHTML={svg()} />)}
+        {(svg) =>
+          svg() === "space" ? (
+            <div class="d-figure d-figure-space" aria-hidden="true" />
+          ) : (
+            <div class="d-figure" role="img" aria-label={name} innerHTML={svg()} />
+          )
+        }
       </Show>
     </div>,
   );
@@ -89,7 +103,8 @@ function taskBlocks(task: DeliveryTask): Block[] {
     if (section.letter) blocks.push({ node: el(<h3 class="d-letter">{section.letter})</h3>), keep: true });
     if (section.rows.length || section.figure) {
       const rows = section.rows.map((row) => el(<Row row={row} />));
-      blocks.push({ node: work(rows, section.figure), split: "rows" });
+      const name = section.letter ? t("answers.figure", { letter: section.letter }) : t("answers.figureFirst");
+      blocks.push({ node: work(rows, section.figure, name), split: "rows" });
     }
     if (!section.letter) continue;
     if (section.missing) blocks.push({ node: el(<p class="d-answer d-missing">{t("delivery.notAnswered")}</p>) });
@@ -119,11 +134,23 @@ async function fontsLoaded() {
   await document.fonts.ready;
 }
 
-/** Krymp radene i `node` som er bredere enn plassen (de klippes aldri). */
+const tooWide = (row: HTMLElement) => row.scrollWidth > row.clientWidth + 1;
+
+/**
+ * Få radene i `node` innenfor plassen; de klippes aldri. Er en rad for bred ved siden av figuren,
+ * flyttes figuren under radene, og det som ennå er for bredt, krympes til det får plass.
+ */
 function fitWidth(node: HTMLElement) {
-  for (const row of node.querySelectorAll<HTMLElement>(".d-row")) {
-    if (row.scrollWidth > row.clientWidth + 1) {
-      row.style.zoom = String(Math.max(0.3, (row.clientWidth / row.scrollWidth) * 0.98));
+  const rows = () => [...node.querySelectorAll<HTMLElement>(".d-row")];
+  if (node.classList.contains("d-work") && node.querySelector(".d-figure") && rows().some(tooWide)) {
+    node.classList.add("d-stacked");
+  }
+  for (const row of rows()) {
+    let zoom = Number(row.style.zoom || 1);
+    // Målt på nytt for hvert steg: bredden som er til rådighet, endres med zoomen.
+    while (tooWide(row) && zoom > 0.02) {
+      zoom *= Math.min(0.95, (row.clientWidth / row.scrollWidth) * 0.98);
+      row.style.zoom = String(zoom);
     }
   }
 }
@@ -192,7 +219,9 @@ function splitRows(block: Block, overflows: () => boolean): Block | undefined {
     moved.unshift(last);
   }
   if (moved.length && !overflows()) {
-    return { node: work(moved, block.node.querySelector(".d-figure") ? "space" : null), split: "rows" };
+    // Står figuren ved siden av, holdes plassen dens også i fortsettelsen; står den under, ikke.
+    const beside = block.node.querySelector(".d-figure") && !block.node.classList.contains("d-stacked");
+    return { node: work(moved, beside ? "space" : null), split: "rows" };
   }
   rows.append(...moved);
   return undefined;
@@ -232,8 +261,8 @@ export default function DeliveryPages(props: {
   view: DeliveryView;
   /** Toppteksten som vises; i forhåndsvisningen også det som ennå ikke er sendt. */
   header: () => DeliveryHeader;
-  /** Kalles når sidene er delt opp. */
-  onReady?: () => void;
+  /** Kalles med antall sider når sidene er delt opp. */
+  onReady?: (pages: number) => void;
 }) {
   let host!: HTMLDivElement;
   let dispose: (() => void) | undefined;
@@ -249,7 +278,7 @@ export default function DeliveryPages(props: {
       () => props.view,
       async (view) => {
         // Samme innhold (også samme topptekst og vedleggsvalg) gir de samme sidene.
-        if (view.revision === laid) return props.onReady?.();
+        if (view.revision === laid) return props.onReady?.(host.childElementCount);
         const mine = ++run;
         await fontsLoaded();
         if (mine !== run) return;
@@ -265,9 +294,13 @@ export default function DeliveryPages(props: {
             const page = el(
               <div class="d-page" data-page={n}>
                 <div class="d-meta">
-                  <span>{headerLeft(props.header())}</span>
-                  <span>
-                    {[props.header().date.trim(), t("delivery.page", { n })].filter(Boolean).join(" · ")}
+                  <span class="d-meta-left">{headerLeft(props.header())}</span>
+                  {/* En lang dato brytes; sidetallet står alltid helt. */}
+                  <span class="d-meta-right">
+                    <Show when={props.header().date.trim()}>
+                      {(date) => <span class="d-date">{date()} · </span>}
+                    </Show>
+                    <span class="d-pageno">{t("delivery.page", { n })}</span>
                   </span>
                 </div>
                 <div class="d-body" ref={body} />
@@ -277,7 +310,7 @@ export default function DeliveryPages(props: {
           });
         });
         laid = view.revision;
-        props.onReady?.();
+        props.onReady?.(host.childElementCount);
       },
     ),
   );
