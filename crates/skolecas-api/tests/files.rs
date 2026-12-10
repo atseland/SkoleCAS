@@ -191,7 +191,7 @@ fn notices(host: &mut Host) -> Vec<Value> {
 
 #[test]
 fn files_from_older_versions_are_refused_with_a_message() {
-    // Filformat 2.0 (to flater) leser ikke filer fra før det (brukerens valg 2026-12-10).
+    // Filformat 2.0 (to flater) leser ikke filer fra før det (Q6 i docs/to-flater.md).
     for format in [json!({ "major": 1 }), json!({ "major": 0, "minor": 3 })] {
         let dir = TempDir::new();
         let path = document_file(

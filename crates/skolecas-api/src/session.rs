@@ -137,9 +137,17 @@ impl Session {
             return false;
         }
         self.end_gesture();
-        std::mem::swap(&mut self.surface, &mut self.parked);
-        self.selected = kind;
+        self.swap_surface(kind);
         true
+    }
+
+    /// Bytter flate uten å avslutte bevegelsen. Brukes når en 2D-kommando skal virke på planet
+    /// mens 3D er valgt (`rpc::owning_rows`); en bevegelse i 3D skal overleve det.
+    pub(crate) fn swap_surface(&mut self, kind: SurfaceKind) {
+        if kind != self.selected {
+            std::mem::swap(&mut self.surface, &mut self.parked);
+            self.selected = kind;
+        }
     }
 
     /// Flaten `kind`, den valgte eller den parkerte.

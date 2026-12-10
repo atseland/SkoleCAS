@@ -217,12 +217,12 @@ fn owning_rows(host: &mut Host, command: &str, args: Value) -> Result<Value, Mes
         return owning_rows_here(host, command, args);
     }
     let chosen = host.session.selected_surface();
-    host.session.set_surface(SurfaceKind::Plane);
+    host.session.swap_surface(SurfaceKind::Plane);
     // Også en panic skal la valget stå som det var.
     let reply = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         owning_rows_here(host, command, args)
     }));
-    host.session.set_surface(chosen);
+    host.session.swap_surface(chosen);
     reply.unwrap_or_else(|panic| std::panic::resume_unwind(panic))
 }
 

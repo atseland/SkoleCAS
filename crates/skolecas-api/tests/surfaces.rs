@@ -124,8 +124,8 @@ fn undo_has_its_own_log_per_surface() {
     assert!(s.document_state().can_undo);
     assert!(s.undo());
     assert!(names(&s).is_empty());
-    // ...og 3D-flatens gjentak ligger fortsatt hos 3D.
-    assert!(!s.document_state().can_redo || s.redo());
+    // 2D har sitt eget gjentak, og 3D-flatens gjentak ligger fortsatt hos 3D.
+    assert!(s.document_state().can_redo);
     on(&mut s, SurfaceKind::Space);
     assert!(s.document_state().can_redo);
     assert!(s.redo());
@@ -243,7 +243,61 @@ fn plane_only_commands_work_while_the_space_is_selected() {
     run(&mut host, "set_surface", json!({ "surface": "space" }));
     // Regnearket hører til 2D, uansett hvilken flate som er valgt.
     run(&mut host, "sheet_set", json!({ "cell": "A1", "text": "3" }));
-    run(&mut host, "set_surface", json!({ "surface": "plane" }));
+    // Flaten som var valgt, er fortsatt valgt etter at kommandoen byttet midlertidig til 2D.
+    let state = run(&mut host, "document_state", json!({}));
+    assert_eq!(state["surface"], "space");
     let cell = run(&mut host, "sheet_cell", json!({ "cell": "A1" }));
     assert!(cell.to_string().contains('3'), "{cell}");
+    run(&mut host, "set_surface", json!({ "surface": "plane" }));
+    assert_eq!(run(&mut host, "sheet_cell", json!({ "cell": "A1" })), cell);
+}
+
+/// En 2D-kommando midt i en bevegelse i 3D bytter flate bare midlertidig: bevegelsen fortsetter
+/// og angres som ett steg.
+#[test]
+fn a_plane_command_does_not_cut_a_gesture_on_the_space() {
+    let mut host = Host::new(None);
+    host.session.set_surface(SurfaceKind::Space);
+    host.session.eval_input_with("f(x) = a x", skolecas_geo::Sliders::Create);
+    let a = host.session.objects().into_iter().find(|o| o.name.as_deref() == Some("a")).unwrap().id;
+    let value = |s: &Session| {
+        let o = s.objects().into_iter().find(|o| o.name.as_deref() == Some("a")).unwrap();
+        o.text
+    };
+    let before = value(&host.session);
+    assert!(host.session.set_slider(a, 2.0, Some(7)));
+    run(&mut host, "sheet_view", json!({ "row": 0, "rows": 3, "col": 0, "cols": 3 }));
+    assert!(host.session.set_slider(a, 3.0, Some(7)));
+    assert_eq!(host.session.selected_surface(), SurfaceKind::Space);
+    assert!(host.session.undo());
+    assert_eq!(value(&host.session), before);
+}
+
+#[test]
+fn the_set_surface_reply_is_the_document_state() {
+    let mut host = Host::new(None);
+    let reply = run(&mut host, "set_surface", json!({ "surface": "space" }));
+    assert_eq!(reply, run(&mut host, "document_state", json!({})));
+}
+
+fn cas_text(result: skolecas_api::CasResult) -> Option<String> {
+    match result {
+        skolecas_api::CasResult::Ok { row } => row.output.map(|o| o.text),
+        skolecas_api::CasResult::Error { .. } => None,
+    }
+}
+
+/// En definisjon i en CAS-rad gjelder bare flaten raden står på.
+#[test]
+fn cas_definitions_do_not_leak_between_surfaces() {
+    let mut s = Session::new();
+    cas_text(s.cas_eval(1, "qa := 5", CasMode::Exact));
+    assert_eq!(cas_text(s.cas_eval(2, "qa + 1", CasMode::Exact)).as_deref(), Some("6"));
+    on(&mut s, SurfaceKind::Space);
+    // I 3D er qa ukjent, så svaret er ikke 6.
+    assert_ne!(cas_text(s.cas_eval(1, "qa + 1", CasMode::Exact)).as_deref(), Some("6"));
+    // Og motsatt: en definisjon i 3D når ikke 2D.
+    cas_text(s.cas_eval(2, "qb := 7", CasMode::Exact));
+    on(&mut s, SurfaceKind::Plane);
+    assert_ne!(cas_text(s.cas_eval(3, "qb + 1", CasMode::Exact)).as_deref(), Some("8"));
 }
