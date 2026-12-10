@@ -719,6 +719,7 @@
   "error.prob.finite": "{symbol} må vere eit endeleg tal.",
   "error.prob.part": "{symbol} må vere eit heilt tal frå 0 til N.",
   "error.cas.unknownRowUnnamed": "Det finst inga tidlegare rad.",
+  "error.cas.cannotMove": "Denne rada kan ikkje flyttast til 3D.",
   "error.export.badSize": "biletet har ein ugyldig storleik",
   "error.export.badBase64": "biletet er ikkje gyldig base64",
   "error.export.notPng": "biletet er ikkje ei PNG-fil",

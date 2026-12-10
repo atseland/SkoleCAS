@@ -380,6 +380,14 @@ impl Construction {
         self.state.dimension
     }
 
+    /// Hører raden `expr` til rommet konstruksjonen tolker i? Det samme som inntastingen sjekker
+    /// først ([`crate::space`]), uten å lage noe: en CAS-rad som bare regnes ut og ikke tegnes,
+    /// går ellers aldri gjennom grensen. Feilen er `plane.spaceValue`, `plane.spaceVector`,
+    /// `space.planePoint` (med `rewrite` når raden kan skrives om) eller `space.planeOnly`.
+    pub fn check_room(&self, expr: &Expr) -> Result<(), GeoError> {
+        crate::space::gate_row(&self.state, expr)
+    }
+
     /// Navnene automatiske navn ikke skal bruke, i tillegg til objektenes egne.
     pub fn reserve_names(&mut self, names: BTreeSet<String>) {
         self.reserved = names;

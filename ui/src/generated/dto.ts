@@ -197,6 +197,11 @@ export interface CasInterpretation {
 /** Valget som er lagret for en CAS-rad som både kan være en definisjon og en likning. */
 export type Interpretation = "definition" | "equation";
 
+/** Tilbudet en rad får når den står på feil flate (to flater, `docs/to-flater.md`). */
+export type RowOffer =
+  | { type: "moveToSpace" }
+  | { type: "rewrite"; text: string };
+
 /** En nummerert rad i CAS-visningen. */
 export interface CasRow {
   /** Radnummeret, fra 1. Brukes i `$n`. */
@@ -296,6 +301,11 @@ export interface CasRow {
    * (`cas_check`). Utledes hver gang, så det lagres ikke.
    */
   canCheck?: boolean;
+  /**
+   * Raden hører til den andre flaten (2D eller 3D), og dette er det raden kan gjøres om til.
+   * Utledes hver gang av feilen raden har, så det lagres ikke.
+   */
+  offer?: RowOffer;
 }
 
 /** Svaret fra `cas_eval`. */

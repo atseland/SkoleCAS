@@ -45,7 +45,7 @@ fn a_new_name_with_a_scalar_value_asks_and_is_drawn_as_a_definition_meanwhile() 
 
 #[test]
 fn a_function_form_or_a_non_scalar_value_is_a_definition_without_asking() {
-    for typed in ["f(x) = 2x + 1", "A = (1, 2)", "v = (1, 2, 3)", "L = {1, 2, 3}", "t = \"hei\""] {
+    for typed in ["f(x) = 2x + 1", "A = (1, 2)", "L = {1, 2, 3}", "t = \"hei\""] {
         let row = after(&[], typed);
         assert_eq!(reading(&row), Some(CasReading::Definition), "{typed}");
         assert!(row.defines.is_some(), "{typed} definerer");
@@ -101,9 +101,13 @@ fn a_left_side_that_is_no_name_or_a_right_side_with_the_name_is_an_equation() {
 
 #[test]
 fn the_app_asks_for_x_y_z_and_for_names_defined_only_below() {
-    for typed in ["x = 3", "y = 2x + 1", "z = 1"] {
+    for typed in ["x = 3", "y = 2x + 1"] {
         assert_eq!(reading(&after(&[], typed)), Some(CasReading::Ask), "{typed}");
     }
+    // z er en koordinat i rommet: i 2D er `z = 1` et romuttrykk, ikke et valg (to flater).
+    let row = after(&[], "z = 1");
+    assert_eq!(reading(&row), None);
+    assert_eq!(row.error.as_ref().map(|e| e.code.as_str()), Some("plane.spaceValue"));
     // Q10 + Q13 (2026-12-09): et navn definert ovenfor gir ikke noe valg, og raden er nektet.
     for above in ["a = 3", "a := 3"] {
         let row = after(&[above], "a = 5");

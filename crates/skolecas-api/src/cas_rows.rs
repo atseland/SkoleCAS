@@ -9,9 +9,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use skolecas_doc::{AngleUnit, AnswerForm, Interpretation, Language, Rounding};
 use skolecas_expr::TopEquality;
 use skolecas_expr::commands::{self, MeasureOp, Op, SpaceOp};
-use skolecas_expr::{Expr, ParseContext, ParseError, Span, is_builtin_function, parse_with};
+use skolecas_expr::{Expr, Param, ParseContext, ParseError, Span, is_builtin_function, parse_with};
 use skolecas_expr::{to_latex, to_text};
-use skolecas_geo::{Construction, Definition as Built, GeoError, ObjectId, ObjectKind, Sliders};
+use skolecas_geo::Sliders;
+use skolecas_geo::{Construction, Definition as Built, Dimension, GeoError, ObjectId, ObjectKind};
 use skolecas_geo::{angles, symbolic};
 
 use crate::cas_engine::{self, shown};
@@ -19,7 +20,7 @@ use crate::cas_engine::{Definition, Definitions, SymbolicCas};
 use crate::cas_sequences;
 use crate::format;
 use crate::result;
-use crate::{CasMode, CasReading, CasRowDto, CasStatus, ErrorDto, InterpretationDto};
+use crate::{CasMode, CasReading, CasRowDto, CasStatus, ErrorDto, InterpretationDto, RowOfferDto};
 use crate::{ResultLine, ResultSign, ValueDto};
 
 /// En CAS-rad slik den skrives.
@@ -416,6 +417,10 @@ fn readable(saved: &Row, expr: &Expr, c: &Construction, locals: &Locals) -> Opti
         let (reading, fallback) =
             if value.free_symbols().contains(name) || statement_of(saved, expr, locals).is_some() {
                 (CasReading::Equation, Interpretation::Equation)
+            } else if is_coordinate_equation(name, c) {
+                // `z = x^2 + y^2` i 3D er en flate og `y = 2x` et plan: koordinatene er ikke navn
+                // å definere, så det er ingenting å spørre om (to flater).
+                (CasReading::Equation, Interpretation::Equation)
             } else if UNKNOWNS.contains(&name.as_str()) || known_name(name, c, locals) {
                 (CasReading::Ask, Interpretation::Equation)
             } else if is_scalar(value, c, locals) {
@@ -448,6 +453,12 @@ fn readable(saved: &Row, expr: &Expr, c: &Construction, locals: &Locals) -> Opti
         (CasReading::Ask, Interpretation::Definition)
     };
     Some(Readable { variable, reading, fallback })
+}
+
+/// Står `name` for en koordinat i rommet konstruksjonen tolker i? I 3D er `x`, `y` og `z` alltid
+/// koordinatene til et plan eller en flate; i 2D kan eleven mene en definisjon, så der spør raden.
+fn is_coordinate_equation(name: &str, c: &Construction) -> bool {
+    c.dimension() == Dimension::Space && UNKNOWNS.contains(&name)
 }
 
 fn known_function(name: &str, c: &Construction, locals: &Locals) -> bool {
@@ -1169,10 +1180,12 @@ fn compute(
         let mut statement = None;
         let mut can_check = false;
         let mut passed = None;
+        let mut references_rows = false;
         let definitions = &sequential;
         let (latex, set, outcome) = match parse_row_read(saved, row, c, &locals) {
             Ok((expr, refs, choice)) => {
                 interpretation = choice;
+                references_rows = !refs.is_empty();
                 statement = statement_of(saved, &expr, &locals);
                 redefined = locals.redefinition(saved, &expr);
                 passed = defines(&saved.input, saved.mode, &expr)
@@ -1196,11 +1209,19 @@ fn compute(
                 let already = redefined
                     .as_ref()
                     .map(|(name, at)| msg!("cas.alreadyDefined", name = name, row = *at));
-                let outcome = match (&already, &full, &sequence) {
+                // Raden hører til det andre rommet: den regnes ikke ut, men står med tilbudet om å
+                // flytte eller skrive den om (`offer`).
+                let wrong_room = room_error(c, saved, &expr);
+                if wrong_room.is_some() {
+                    // Raden regnes ikke ut, så det er ikke noe valg å ta.
+                    interpretation = None;
+                }
+                let outcome = match (&wrong_room, &already, &full, &sequence) {
+                    (Some(message), ..) => Outcome::failed(message.clone()),
                     // Ett navn har én definisjon (R-a): raden regnes ikke ut.
-                    (Some(message), _, _) => Outcome::failed(message.clone()),
-                    (_, _, Some(row)) => run(CasMode::Keep, row.echo(), c, cas, definitions),
-                    (_, Some(full), None)
+                    (_, Some(message), _, _) => Outcome::failed(message.clone()),
+                    (_, _, _, Some(row)) => run(CasMode::Keep, row.echo(), c, cas, definitions),
+                    (_, _, Some(full), None)
                         if figure_row(saved, full, c)
                             && !(answered_by_cas(saved, full, c)
                                 && run(saved.mode, full.clone(), c, cas, definitions)
@@ -1214,7 +1235,7 @@ fn compute(
                         };
                         figure_outcome(saved, kept, c, cas, definitions)
                     }
-                    (_, Some(full), None) => {
+                    (_, _, Some(full), None) => {
                         // En uklar rad står som uløst likning til eleven har valgt: den regnes ikke
                         // ut mot en tidligere definisjon av samme navn.
                         let unasked = unasked_name(&interpretation, full);
@@ -1247,7 +1268,7 @@ fn compute(
                             in_degrees(saved, outcome, c)
                         }
                     }
-                    (_, None, None) => Outcome::failed(msg!("cas.unknownRowUnnamed")),
+                    (_, _, None, None) => Outcome::failed(msg!("cas.unknownRowUnnamed")),
                 };
                 // `=` svarer aldri sann eller usann (Q13): raden nektes, og eleven kan sjekke i stedet.
                 let refused = match (is_figure, &sequence) {
@@ -1361,6 +1382,7 @@ fn compute(
             output = Some(equation);
         }
         let from_figure = figure_message(c, cas, &figure);
+        let offer = offer_of(outcome.error.as_ref(), references_rows);
         marks.push(figure);
         let defined_in =
             redefined.as_ref().map(|(_, at)| *at).or(statement.as_ref().map(|s| s.row));
@@ -1397,9 +1419,43 @@ fn compute(
             undefined_names,
             defined_in,
             can_check,
+            offer,
         });
     }
     (out, results)
+}
+
+/// Feilen når raden hører til det andre rommet enn konstruksjonen tolker i (to flater). Raden
+/// leses slik knappen ber om den (`Løs`, `Deriver` …), så det som bare regnes ut, går gjennom likt
+/// i begge rom (`Løs(x + z = 3; z)`).
+fn room_error(c: &Construction, saved: &Row, expr: &Expr) -> Option<Message> {
+    c.check_room(&cas_engine::with_command(saved.mode, expr)).err().map(|e| e.message())
+}
+
+/// Kan `saved` stå som ny rad sist i `rows` på flaten `c`, uten at rommet nekter den? Ingenting
+/// skrives; `cas_move_to_space` spør før den fjerner raden fra 2D.
+pub(crate) fn fits_room(rows: &[Row], saved: &Row, c: &Construction) -> Result<(), Message> {
+    let row = rows.len() + 1;
+    let locals = locals_before(rows, row, c);
+    let (expr, _) = parse_row(saved, row, c, &locals).map_err(|e| e.error)?;
+    room_error(c, saved, &expr).map_or(Ok(()), Err)
+}
+
+/// Hva eleven kan gjøre med en rad som står på feil flate, utledet av feilen raden har. En rad som
+/// viser til svaret på en annen (`$n`) kan ikke flyttes: nummeret ville peke på en annen rad i
+/// 3D.
+fn offer_of(error: Option<&ErrorDto>, references_rows: bool) -> Option<RowOfferDto> {
+    let error = error?;
+    match error.code.as_str() {
+        "plane.spaceValue" | "plane.spaceVector" if !references_rows => {
+            Some(RowOfferDto::MoveToSpace)
+        }
+        "space.planePoint" => match error.params.get("rewrite") {
+            Some(Param::Text(text)) => Some(RowOfferDto::Rewrite { text: text.clone() }),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 /// Navnene som må bli glidere før rad `row` kan vises, eller før objektet til en vist rad som er
@@ -2039,8 +2095,11 @@ fn is_function_row(saved: &Row, row: usize, rows: &[Row], c: &Construction) -> b
 /// eller en likning uten `y` og `z`: den løses, den tegnes ikke. Om det som lages faktisk kan
 /// tegnes, avgjør [`drawable`].
 fn may_draw(saved: &Row, row: usize, rows: &[Row], c: &Construction) -> bool {
+    let space = c.dimension() == Dimension::Space;
     if is_function_row(saved, row, rows, c) {
-        return true;
+        // En funksjon av én variabel er en kurve i planet; i 3D regnes den ut, men tegnes ikke
+        // (to flater, `docs/to-flater.md`).
+        return !space;
     }
     if cas_engine::command_of(saved.mode).is_some() {
         return false;
@@ -2058,7 +2117,8 @@ fn may_draw(saved: &Row, row: usize, rows: &[Row], c: &Construction) -> bool {
     match value {
         Expr::Equation { .. } | Expr::Relation { .. } => {
             let free = value.free_symbols();
-            free.contains("y") || free.contains("z")
+            // I 3D er `x = 3` et plan; i 2D en likning i x som løses.
+            free.contains("y") || free.contains("z") || (space && free.contains("x"))
         }
         Expr::Call { name, .. } => {
             drawn_by_cas(name)

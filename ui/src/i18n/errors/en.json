@@ -719,6 +719,7 @@
   "error.prob.finite": "{symbol} must be a finite number.",
   "error.prob.part": "{symbol} must be an integer from 0 to N.",
   "error.cas.unknownRowUnnamed": "There is no earlier row.",
+  "error.cas.cannotMove": "This row cannot be moved to 3D.",
   "error.export.badSize": "the image has an invalid size",
   "error.export.badBase64": "the image is not valid base64",
   "error.export.notPng": "the image is not a PNG file",

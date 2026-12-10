@@ -468,6 +468,21 @@ pub struct CasRowDto {
     /// (`cas_check`). Utledes hver gang, så det lagres ikke.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub can_check: bool,
+    /// Raden hører til den andre flaten (2D eller 3D), og dette er det raden kan gjøres om til.
+    /// Utledes hver gang av feilen raden har, så det lagres ikke.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offer: Option<RowOfferDto>,
+}
+
+/// Tilbudet en rad får når den står på feil flate (to flater, `docs/to-flater.md`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum RowOfferDto {
+    /// Raden er et romuttrykk skrevet i 2D («Flytt til 3D»): `cas_move_to_space` flytter den.
+    MoveToSpace,
+    /// Raden er skrevet om til den virker i 3D («Mente du: …», et punkt med to koordinater):
+    /// grensesnittet bytter inndataen til `text` med `cas_eval`, som for alle andre redigeringer.
+    Rewrite { text: String },
 }
 
 /// Hvordan en rad som både kan være en definisjon og en likning, leses.

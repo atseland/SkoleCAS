@@ -24,6 +24,7 @@ export type Command =
   | "cas_eval"
   | "cas_flip"
   | "cas_interpret"
+  | "cas_move_to_space"
   | "cas_rows"
   | "cas_show"
   | "cas_substitution"
