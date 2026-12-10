@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { startApp, SHOTS } from "./app.mjs";
+import { assertWebviewVisible, startApp, SHOTS } from "./app.mjs";
 import { contentIn, cropToPng, decodePng } from "./png.mjs";
 
 let app;
@@ -246,6 +246,7 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
   });
 
   it("A4: 3D med CAS-panelet: flate og punkt fra CAS, romverktøyene i «Verktøy»", async () => {
+    await assertWebviewVisible(b);
     await (await tab("3D")).click();
     await (await b.$(".space[data-quality]")).waitForExist();
     await type("z = x^2 + y^2");
