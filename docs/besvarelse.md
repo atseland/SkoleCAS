@@ -117,11 +117,23 @@ sjekket i den ekte appen.
   bruker avhengighetene i geometrimotoren (`lineage`, i dag `pub(crate)`) og `export_svg` med
   utsnitt; eleven kan flytte og zoome utsnittet.
 - **Fase 4: PDF (K6, K7, K11).** Forhåndsvisning, eksport, topptekst og CAS-loggen som valgfritt
-  vedlegg. Eksporten føres som skrivende filkommando i `files.rs`.
+  vedlegg. Eksporten ligger i skallet (`src-tauri`), ikke i `files.rs` (se fase 0).
+
+## Fase 0: resultat (2026-12-10, agentens anbefaling, ikke vedtatt)
+Webviewens egen utskrift lager PDF uten dialog: på macOS `WKWebView.printOperationWithPrintInfo:`
+med egen `NSPrintInfo` (A4, lagres rett til fil); på Windows `ICoreWebView2_7::PrintToPdf`. Begge
+bruker utskrifts-CSS og deler i sider selv. Avgjørende: matten er MathML satt i STIX Two Math av
+webviewen, og ingen Rust-vei (typst, krilla/svg2pdf) setter den likt med appen.
+- Kjørt på macOS i den ekte appen: 2 A4-sider, sideskift med `break-before: page`, ingen bilder,
+  alle skrifter innebygd, æøå og matte kan søkes i. Windows-koden kompilerer, men er ikke kjørt.
+- For fase 4: alt må holde seg innenfor sidebredden (ellers krymper WebKit hele siden); besvarelsen
+  trenger et eget utskriftsark (knapper og rullekanter må bort); figurteksten bruker `system-ui`
+  (`svg.rs`) og blir ulik på macOS og Windows; macOS trenger en delegate for «ferdig/feilet»;
+  Tauri bør låses til minor-versjon når `with_webview` brukes.
+- Grenen `t3/investigate-vector-pdf-export` (c17fbd92) er en sjekk og flettes ikke.
 
 ## Åpent
-- Hvordan PDF-en lages: utskrift fra webviewen eller i Rust. Avgjøres etter en sjekk av hva Tauri
-  støtter på macOS og Windows, og hvilke skrifter vi kan bygge inn (fase 0 pågår).
+- PDF på Windows: kjøres i VM-en på hermes (docs/windows-test.md) når sjekkgrenen er pushet.
 - Om regneark og Python skal kunne vises i besvarelsen.
 - Hvilke filtyper eksamenssystemet (EPS) tar imot. Udirs liste for gruppeopplasting har pdf, docx og
   ggb; EPS er ikke sjekket.
