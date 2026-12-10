@@ -343,29 +343,29 @@ describe("SkoleCAS i nettleseren", () => {
       await t.until(async () => (await t.rpc("document_state")).generation !== before, "nytt dokument");
     };
 
-    it("starter i CAS, med CAS først i fanene", async () => {
+    it("starter i 2D, med 2D først i fanene", async () => {
       await t.reset({ start: null });
       assert.deepEqual(await apps().allTextContents(), [
-        "CAS",
+        "2D",
         "3D",
         "Regneark",
         "Python",
         "Sannsynlighet",
         "Kalkulator",
       ]);
-      assert.equal(await current(), "CAS");
+      assert.equal(await current(), "2D");
       await t.page.getByRole("combobox", { name: "CAS-inntasting for rad 1" }).waitFor();
     });
 
     // Før: lagret i Graf og åpnet i Graf. Graf er fjernet, så 3D er delappen dokumentet lagres i.
-    it("gir CAS ved «Nytt», men åpner et dokument lagret i 3D i 3D", async () => {
-      await t.type("a = 1");
+    it("gir 2D ved «Nytt», men åpner et dokument lagret i 3D i 3D", async () => {
       await t.app("3D");
       assert.equal(await current(), "3D");
+      await t.type("a = 1");
       await t.rpc("test_set_dialog_path", { name: "rom.skcas" });
       assert.deepEqual(await t.rpc("save", { saveAs: true }), { done: true });
       await newDocument();
-      await t.until(async () => (await current()) === "CAS", "CAS etter «Nytt»");
+      await t.until(async () => (await current()) === "2D", "2D etter «Nytt»");
       await t.page.keyboard.press("Control+o");
       await t.until(async () => (await current()) === "3D", "3D, slik dokumentet ble lagret");
       await t.until(() => t.named("a"), "objektet i dokumentet");
