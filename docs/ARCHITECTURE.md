@@ -133,6 +133,12 @@ utklippet (følger med ved bytte) og sikkerhetskopien. Hver økt har sitt eget
 ulagret-status og «Lagre som» gjelder hele dokumentet (`Host::dirty`, `document_revision`,
 `whole_document`). Den sist slettede oppgaven kan gis tilbake med `task_restore` til dokumentet
 byttes ut; den siste oppgaven kan ikke slettes. Filer i format 2.x avvises (`file.formatTooOld`).
+Oppgave-id-ene brukes aldri på nytt mens appen kjører. Grensesnittet sender id-en til oppgaven som
+vises, med hvert kall som `task` (`ui/src/transport.ts`, holdt fast gjennom køene som `surface`), og
+`rpc::check_task` avviser et kall fra en annen oppgave i dokumentet (`task.notActive`): et kall som
+var underveis da oppgaven ble byttet, treffer ikke den nye. Grensesnittet bytter én oppgave om
+gangen, med arbeidsflaten `inert` til den nye vises (`ui/src/tasks.ts`), og CAS-utkastene står per
+oppgave og flate.
 
 Delansvar i `Session` og `Host` som har egne invarianter, ligger bak egne typer med private felt:
 klikkverktøyet som er i bruk (`session/active.rs`: høyst ett, og alle valg i planet går gjennom
