@@ -1,6 +1,6 @@
 // Filer og appdata: meldingene om skadede filer og dokumenter fra nyere versjoner.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { start } from "./harness.mjs";
@@ -31,6 +31,16 @@ describe("Filer og appdata", () => {
     // Meldingen gis én gang.
     await t.reload();
     assert.equal(await notice().count(), 0);
+  });
+
+  it("avviser en fil i format 2.x med en lesbar melding", async () => {
+    const fixture = new URL("../../crates/skolecas-api/tests/data/format_2_0.skcas", import.meta.url);
+    copyFileSync(fixture, join(t.work, "gammel.skcas"));
+    await t.rpc("test_set_dialog_path", { name: "gammel.skcas" });
+    await t.page.keyboard.press("Control+o");
+    await notice().filter({ hasText: "filformat 2.0 leses ikke lenger" }).waitFor();
+    assert.match(await notice().innerText(), /Ugyldig dokument: filformat 2\.0 leses ikke lenger/);
+    assert.doesNotMatch(await notice().innerText(), /error\.|formatTooOld/);
   });
 
   it("lagrer og åpner et dokument med en lang liste", async () => {
