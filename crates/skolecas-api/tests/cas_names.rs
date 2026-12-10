@@ -187,10 +187,6 @@ fn objects_without_a_label_are_named_in_the_row_too() {
             let main =
                 s.construction_of(kind).objects().find(|o| Some(o.id.0) == row.object).unwrap();
             assert_eq!(row.defines.as_deref(), Some(main.name.as_str()), "{text}: {row:?}");
-            // En ulikhet sier navnet i `defines` fra før; svaret er ulikheten selv.
-            if text.contains('<') {
-                continue;
-            }
             let first = &lines(&row)[0];
             let (name, rest) = (&main.name, first.as_str());
             assert!(
@@ -590,4 +586,141 @@ fn v2_periodic_intersections_fall_back_to_approximate_points() {
     let got = points(&row);
     assert!(!got.is_empty(), "{row:?}");
     assert!(got.iter().all(|(sign, _)| *sign == ResultSign::Approx), "{row:?}");
+}
+
+// --- Rettingsrunde 1 for V1/V2 (F1-F8) ---
+
+/// Rad `text` med en gitt regnemåte (Ctrl/Cmd+Enter er `Numeric`).
+fn put_mode(s: &mut Session, text: &str, mode: CasMode) -> CasRowDto {
+    let n = s.cas_rows().len() + 1;
+    match s.cas_eval(n, text, mode) {
+        CasResult::Ok { row } => *row,
+        CasResult::Error { error, .. } => panic!("{text}: {error:?}"),
+    }
+}
+
+/// Punktlinjene som står med `=`.
+fn exact_points(row: &CasRowDto) -> Vec<String> {
+    points(row).into_iter().filter(|(s, _)| *s == ResultSign::Gives).map(|(_, t)| t).collect()
+}
+
+/// F1: et punkt som får navnet i inndataen (`P := Skjæring(c, l, 1)`) får også eksakte koordinater.
+#[test]
+fn r1_f1_a_point_named_in_the_input_gets_exact_coordinates() {
+    let mut s = session_on(Plane);
+    put(&mut s, "c: x^2 + y^2 = 4");
+    put(&mut s, "l: y = x");
+    let row = put(&mut s, "P := Skjæring(c, l, 1)");
+    assert_eq!(row.defines.as_deref(), Some("P"));
+    let exact = exact_points(&row);
+    assert_eq!(exact.len(), 1, "{row:?}");
+    assert!(exact[0].starts_with("P = (") && exact[0].contains("sqrt(2)"), "{row:?}");
+    assert!(row.output.as_ref().unwrap().text.contains("sqrt(2)"), "{row:?}");
+}
+
+/// F2: to punkter langt fra origo som ligger tett (relativt) kobles til hver sin løsning.
+#[test]
+fn r1_f2_close_points_far_from_the_origin_get_one_solution_each() {
+    let mut s = session_on(Plane);
+    let circle = put(&mut s, "Sirkel((10000000, 0), 2)").defines.unwrap();
+    let line = put(&mut s, "Linje((0, 1), (1, 1))").defines.unwrap();
+    let row = put(&mut s, &format!("Skjæring({circle}, {line})"));
+    let exact = exact_points(&row);
+    assert_eq!(exact.len(), 2, "{row:?}");
+    let value = |t: &String| t.split_once(" = ").unwrap().1.to_owned();
+    assert_ne!(value(&exact[0]), value(&exact[1]), "begge punktene fikk samme løsning: {row:?}");
+    assert!(exact.iter().all(|t| t.contains("sqrt(3)")), "{row:?}");
+}
+
+/// F3: likningene bygges av punktdefinisjonene, ikke flyttallene.
+#[test]
+fn r1_f3_lines_through_named_points_use_the_definitions() {
+    let mut s = session_on(Plane);
+    put(&mut s, "A := (0, 0)");
+    put(&mut s, "B := (1/3, 1)");
+    let line = put(&mut s, "Linje(A, B)").defines.unwrap();
+    put(&mut s, "h: y = 1/2");
+    let row = put(&mut s, &format!("Skjæring({line}, h)"));
+    let exact = exact_points(&row);
+    assert_eq!(exact.len(), 1, "{row:?}");
+    assert!(exact[0].ends_with("= (1/6, 1/2)"), "{row:?}");
+}
+
+#[test]
+fn r1_f3_a_tiny_offset_is_never_rounded_away_behind_an_equals_sign() {
+    let mut s = session_on(Plane);
+    put(&mut s, "A := (1 + 1/10000000000000, 0)");
+    put(&mut s, "B := (1 + 1/10000000000000, 1)");
+    let line = put(&mut s, "Linje(A, B)").defines.unwrap();
+    put(&mut s, "h: y = 2");
+    let row = put(&mut s, &format!("Skjæring({line}, h)"));
+    for (sign, text) in points(&row) {
+        assert!(
+            sign == ResultSign::Approx || text.contains("10000000000001/10000000000000"),
+            "{text}: {row:?}"
+        );
+    }
+}
+
+/// F4: i gradmodus er skrevne likninger i grader, så `y = sin(x)` mot `x = 30` er (30, 1/2).
+#[test]
+fn r1_f4_written_equations_are_read_in_degrees_in_degree_mode() {
+    let mut s = session_on(Plane);
+    let mut settings = s.settings();
+    settings.angle_unit = skolecas_doc::AngleUnit::Degrees;
+    s.set_settings(settings);
+    put(&mut s, "g: y = sin(x)");
+    put(&mut s, "v: x = 30");
+    let row = put(&mut s, "Skjæring(g, v)");
+    assert_eq!(exact_points(&row), ["A = (30, 1/2)"], "{row:?}");
+}
+
+/// F5: er løsningene blandet, vurderes hver for seg.
+#[test]
+fn r1_f5_a_mixed_solution_set_keeps_the_exact_ones() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x*(x^5 - x - 1)");
+    let row = put(&mut s, "Nullpunkt(f)");
+    assert!(exact_points(&row).contains(&"A = (0, 0)".to_owned()), "{row:?}");
+    assert!(
+        points(&row).iter().any(|(s, t)| *s == ResultSign::Approx && t.starts_with("B = (1.16")),
+        "{row:?}"
+    );
+}
+
+/// F6: oppslaget for visningen har et kort budsjett; svaret blir ≈ og husket.
+#[test]
+fn r1_f6_a_slow_exact_lookup_gives_up_quickly() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := (x+1)^10 - (x-2)^10 + x");
+    put(&mut s, "c: x^2 + y^2 = 4");
+    let started = std::time::Instant::now();
+    let row = put(&mut s, "Skjæring(f, c)");
+    assert!(started.elapsed() < std::time::Duration::from_millis(2500), "{:?}", started.elapsed());
+    assert!(!points(&row).is_empty() && exact_points(&row).is_empty(), "{row:?}");
+    let again = std::time::Instant::now();
+    s.cas_rows();
+    assert!(again.elapsed() < std::time::Duration::from_millis(250), "{:?}", again.elapsed());
+}
+
+/// F7: en rad regnet numerisk (Ctrl/Cmd+Enter) viser desimaler, ikke `±sqrt(2)`.
+#[test]
+fn r1_f7_a_numeric_row_shows_no_exact_points() {
+    let mut s = session_on(Plane);
+    put(&mut s, "c: x^2 + y^2 = 4");
+    put(&mut s, "l: y = x");
+    let row = put_mode(&mut s, "Skjæring(c, l)", CasMode::Numeric);
+    assert!(!points(&row).is_empty(), "{row:?}");
+    assert!(row.result.iter().all(|l| !l.value.text.contains("sqrt")), "{row:?}");
+}
+
+/// F8: ulikheter og likninger får navnet på svarlinjen som finnes, ikke en ekstra linje.
+#[test]
+fn r1_f8_inequalities_and_equations_are_named_on_the_existing_line() {
+    for text in ["x^2 + y^2 < 9", "x^4 + y^4 = 4"] {
+        let mut s = session_on(Plane);
+        let row = put(&mut s, text);
+        let name = row.defines.clone().unwrap();
+        assert_eq!(lines(&row), [format!("{name}: {text}")], "{row:?}");
+    }
 }

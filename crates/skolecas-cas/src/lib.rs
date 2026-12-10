@@ -58,6 +58,7 @@ use skolecas_expr::{BinaryOp, EmptyEnv, Expr, Piece, eval_f64, is_builtin_functi
 
 pub use analysis::PointKind;
 pub use angle::{degree_decimal, degree_solutions, periodic_parts, signed_terms};
+pub use budget::with_time_limit;
 pub use command::command_names;
 pub use command::{Mode, Where, command_op, eval_command, eval_graph, is_command};
 pub use condition::{

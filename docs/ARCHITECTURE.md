@@ -90,12 +90,17 @@ sier):
 - Skjæringspunkter, nullpunkter og ekstremalpunkter i 2D får eksakt svar i CAS-raden
   (`skolecas-api/src/cas_points.rs`, brukerens valg 2026-12-10): ligningene bygges fra definisjonene
   (funksjoner, skrevne ligninger, `Sirkel(M, r)`, `Sirkel(M, P)`, `Linje(P, Q)`) og løses med
-  `skolecas_cas::solve`. Bare det strukturerte svaret `Solution::Values { exact: true, conditions: [] }`
-  uten desimaltall teller som eksakt; vist tekst tolkes aldri. Et punkt viser `A = (-1, 0)` når en
-  eksakt løsning stemmer med objektets koordinater, ellers `A ≈ (...)`. Faller løseren ut (`sin(x) = 0`),
-  eller gir den desimaltall (`0.3x - 1`), brukes det numeriske svaret med ≈ som før. Geometriobjektene
-  beholder f64 og grafikken er uendret. 3D-`Skjæring` (`Op::Space`) er ikke berørt, og registeret
-  (`commands.rs`) er uendret.
+  `skolecas_cas::solve`. Punktene i `Sirkel` og `Linje` leses fra definisjonene (`A := (1/3, 1)`), ikke
+  fra f64-verdiene; et punkt uten skrevet koordinatpar gir ≈. I gradmodus leses skrevne ligninger i
+  grader (`angles::radian_form`). Hver løsning vurderes for seg: bare `Solution::Values { exact: true,
+  conditions: [] }` uten desimaltall teller som eksakt, vist tekst tolkes aldri, og de andre får ≈.
+  Løsningene kobles én til én til punktene (nærmeste løsning, toleranse `1e-6` av koordinatstørrelsen
+  og høyst en fjerdedel av avstanden mellom løsningene); er koblingen tvetydig, står ≈. Et punkt viser
+  `A = (-1, 0)` når det er koblet, ellers `A ≈ (...)`, også for punktet raden har navnet på
+  (`P := Skjæring(c, l, 1)`). Raden regnet numerisk (Ctrl/Cmd+Enter) eller i desimalform får ikke
+  eksakte punktlinjer. Oppslaget har 200 ms (`skolecas_cas::with_time_limit`); går det ut, står ≈, og
+  utfallet huskes. Geometriobjektene beholder f64 og grafikken er uendret. 3D-`Skjæring` (`Op::Space`)
+  er ikke berørt, og registeret (`commands.rs`) er uendret.
 - Oppsummeringene (`Sum`, `Produkt`, `Min`, `Maks`, `Snitt`, `Median`, `Kvartil1`/`Kvartil3`,
   `Varians`, `Standardavvik`, `Antall`) er `ListOp`-radene i registeret. De tar én liste eller flere
   ledd og betyr det samme i CAS-raden, algebrafeltet og kalkulatoren, uansett store og små
