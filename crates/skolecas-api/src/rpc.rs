@@ -202,8 +202,49 @@ struct Accept {
 }
 
 /// Utfør en kommando uten filvelger.
-pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, ErrorDto> {
-    Ok(owning_rows(host, command, args)?)
+///
+/// Grensesnittet kan legge `surface` («plane» eller «space») til argumentene: kommandoen virker da
+/// på den flaten, uansett hvilken som er valgt, og valget er uendret etterpå. Flaten settes når
+/// brukeren handler, så et kall som ligger i en kø mens fanen byttes, havner likevel på riktig
+/// flate. Uten `surface` virker kommandoen på den valgte flaten (testene og harnessen).
+/// `set_surface` har selv et argument som heter `surface`, og er ikke bundet av dette.
+pub fn call(host: &mut Host, command: &str, mut args: Value) -> Result<Value, ErrorDto> {
+    let surface = take_surface(command, &mut args)?;
+    Ok(match surface {
+        Some(kind) if is_surface_bound(command) => {
+            on_surface(host, kind, |host| owning_rows(host, command, args))
+        }
+        _ => owning_rows(host, command, args),
+    }?)
+}
+
+/// Tar `surface` ut av argumentene, så kommandoene ikke ser det.
+fn take_surface(command: &str, args: &mut Value) -> Result<Option<SurfaceKind>, Message> {
+    if command == "set_surface" {
+        return Ok(None);
+    }
+    let Some(found) = args.as_object_mut().and_then(|all| all.remove("surface")) else {
+        return Ok(None);
+    };
+    arguments::<SurfaceKind>(found).map(Some)
+}
+
+/// Kommandoene som ikke virker på én flate: de velger flate selv, eller gjelder hele dokumentet og
+/// bytter det ut. De kjøres alltid slik de er, og `surface` er uten virkning.
+fn is_surface_bound(command: &str) -> bool {
+    !is_plane_command(command)
+        && !["set_surface", "cas_move_to_space", "ui_snapshot", "new_document", "recover"]
+            .contains(&command)
+}
+
+/// Kjør `work` med flaten `kind` valgt, og la valget stå som det var etterpå, også etter en panic.
+/// `Host` er ikke en `Session`, så byttet gjøres rundt kallet.
+fn on_surface<R>(host: &mut Host, kind: SurfaceKind, work: impl FnOnce(&mut Host) -> R) -> R {
+    let chosen = host.session.selected_surface();
+    host.session.swap_surface(kind);
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(host)));
+    host.session.swap_surface(chosen);
+    result.unwrap_or_else(|panic| std::panic::resume_unwind(panic))
 }
 
 /// Regneark, Python, statistikk, tabellen og sannsynlighet hører til 2D: kommandoene deres virker
@@ -216,14 +257,7 @@ fn owning_rows(host: &mut Host, command: &str, args: Value) -> Result<Value, Mes
     if !is_plane_command(command) || host.session.selected_surface() == SurfaceKind::Plane {
         return owning_rows_here(host, command, args);
     }
-    // `Host` er ikke en `Session`, så byttet gjøres rundt kallet; en panic lar valget stå som det var.
-    let chosen = host.session.selected_surface();
-    host.session.swap_surface(SurfaceKind::Plane);
-    let reply = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        owning_rows_here(host, command, args)
-    }));
-    host.session.swap_surface(chosen);
-    reply.unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+    on_surface(host, SurfaceKind::Plane, |host| owning_rows_here(host, command, args))
 }
 
 fn owning_rows_here(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
@@ -390,9 +424,11 @@ pub fn prepare_close(
 pub fn call_file(
     host: &Mutex<Host>,
     command: &str,
-    args: Value,
+    mut args: Value,
     chooser: &dyn FileChooser,
 ) -> Result<Value, ErrorDto> {
+    // Filkommandoene gjelder hele dokumentet; `surface` fra grensesnittet har ingen virkning.
+    take_surface(command, &mut args)?;
     let result = crate::guard::catching(host, || {
         // Eksamensreglene for filkommandoer håndheves her, for alle sammen.
         let _running = FileCommand::begin(host, command)?;

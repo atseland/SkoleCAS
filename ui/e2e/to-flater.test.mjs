@@ -203,6 +203,68 @@ describe("To flater: 2D og 3D", () => {
     assert.equal(await t.casField(2).inputValue(), "A = (1, 2) + 1", "det som ble skrevet videre, står i feltet nederst");
   });
 
+  it("hvert kall til motoren sier hvilken flate det gjelder", async () => {
+    const sent = [];
+    await t.page.route("**/rpc", (route) => {
+      const { command, args } = route.request().postDataJSON();
+      if (command === "cas_eval") sent.push([args.text, args.surface]);
+      return route.fallback();
+    });
+    await t.casType("A = (1, 2)");
+    await go("3D");
+    await t.casType("M = (1, 0, 0)");
+    await t.page.unroute("**/rpc");
+    assert.deepEqual(sent, [
+      ["A = (1, 2)", "plane"],
+      ["M = (1, 0, 0)", "space"],
+    ]);
+  });
+
+  it("en utregning som venter i køen når flaten byttes, havner likevel på sin egen flate", async () => {
+    await t.casType("A = (1, 2)");
+    await t.idle();
+    // Rad 1 skrives om og holdes tilbake; rad 2 står da i kø bak den, og flaten byttes før den sendes.
+    const hold = await holdReply("cas_eval");
+    await t.casField(1).fill("A = (1, 3)");
+    await t.casField(1).press("Enter");
+    await hold.arrived;
+    await t.casField(2).fill("B = (5, 6)");
+    await t.casField(2).press("Enter");
+    await tab("3D").click();
+    hold.release();
+    await t.page.locator(".space[data-quality]").waitFor();
+    await t.page.unroute("**/rpc");
+    await t.idle();
+    assert.deepEqual(await inputs(), [], "ingenting havnet i 3D");
+    await go("2D");
+    assert.deepEqual(await inputs(), ["A = (1, 3)", "B = (5, 6)"], "begge radene står i 2D");
+  });
+
+  it("en romrad i 2D tilbyr «Flytt til 3D»: raden går til 3D og er borte i 2D", async () => {
+    await t.casType("(1, 2, 3)", { rejected: true });
+    const move = t.page.getByRole("button", { name: "Flytt til 3D", exact: true });
+    await move.waitFor();
+    await move.click();
+    await t.page.locator(".space[data-quality]").waitFor();
+    await t.idle();
+    assert.equal(await surface(), "space");
+    assert.deepEqual(await inputs(), ["(1, 2, 3)"]);
+    assert.equal(await tab("3D").getAttribute("aria-selected"), "true");
+    await go("2D");
+    assert.deepEqual(await inputs(), [], "2D-raden er borte");
+  });
+
+  it("et plant punkt i 3D tilbyr «Mente du: (2, 1, 0)», og et klikk regner ut det", async () => {
+    await go("3D");
+    await t.casType("(2, 1)", { rejected: true });
+    const rewrite = t.page.getByRole("button", { name: "Mente du: (2, 1, 0)", exact: true });
+    await rewrite.waitFor();
+    await rewrite.click();
+    await t.until(async () => (await inputs()).join() === "(2, 1, 0)", "at raden er skrevet om");
+    assert.equal(await t.page.getByRole("button", { name: /^Mente du/ }).count(), 0, "tilbudet er borte");
+    assert.equal(await surface(), "space");
+  });
+
   it("Verditabell finnes bare i 2D", async () => {
     const table = () => t.page.locator("#panel-cas .panelhode").getByRole("button", { name: "Verditabell", exact: true });
     assert.equal(await table().count(), 1, "2D");

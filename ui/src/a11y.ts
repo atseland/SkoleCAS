@@ -17,13 +17,19 @@ export type { A11yObject, A11yView };
 export type A11yViewId = ViewId | "graphics3d";
 
 export const a11yApi = {
+  // Visningen hører til en flate; utsatte hentinger (timere) skal ikke følge den som vises nå.
   view: (view: A11yViewId, viewport: Viewport) =>
-    call<A11yView>("a11y_view", { view, viewport, language: language() }),
+    call<A11yView>("a11y_view", {
+      view,
+      viewport,
+      language: language(),
+      surface: view === "graphics3d" ? "space" : "plane",
+    }),
   describe: (ids: number[]) => call<string[]>("a11y_describe", { ids, language: language() }),
   speech: (texts: string[]) => call<string[]>("a11y_speech", { texts, language: language() }),
   /** Valg fra tastaturet; `app` er delappen, så valget i CAS gir samme rad som et klikk. */
   toolPick: <T>(app: string, tool: string, id: number, viewport: Viewport) =>
-    call<T>("a11y_tool_pick", { app, tool, id, viewport }),
+    call<T>("a11y_tool_pick", { app, tool, id, viewport, surface: app === "threeD" ? "space" : "plane" }),
 };
 
 // Kunngjøringer.

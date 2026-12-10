@@ -7,6 +7,7 @@ import { api, type ObjectPatch } from "../api";
 import { errorText, t, type Key } from "../i18n";
 import { prefsApi, type ObjectProps } from "../prefsApi";
 import { change, fail, objects } from "../state";
+import { currentSurface, onSurface } from "../transport";
 import { cameras, sizes, viewportOf } from "../viewstate";
 import DecimalInput from "./DecimalInput";
 import { Check, Choice } from "./SettingsPreferences";
@@ -37,10 +38,12 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
 
   /** Endringene sendes i rekkefølge, og det som er skrevet siden sist, tas med i neste pakke. */
   const saves = serial();
+  const home = currentSurface();
   let rangeChanged = false;
   /** Løses til `true` når alt er godtatt av motoren (eller ikke var noe å sende). */
   function commit(): Promise<boolean> {
-    return saves(async () => {
+    // Dialogen hører til flaten den ble åpnet på; en lagring ved lukking (etter et flatebytte) skal dit.
+    return onSurface(home, () => saves(async () => {
       const patch: Record<string, unknown> = {};
       const sent = [...changed];
       for (const key of sent) patch[key] = unwrap(values)[key];
@@ -67,7 +70,7 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
       }
       setProblem(undefined);
       return true;
-    }).catch((reason) => (fail(reason), false));
+    }).catch((reason) => (fail(reason), false)));
   }
   // Ctrl/⌘+S og bytte av dokument venter på det som er skrevet i feltene her. Avvises det, kastes
   // feilen, så lagringen stopper (som for Python-filer); feilen står også i dialogen.

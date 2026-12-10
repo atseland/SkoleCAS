@@ -311,6 +311,26 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
               {t("cas.checkInstead", { text: slot().input.trim() })}
             </button>
           </Show>
+          {/* Raden hører til den andre flaten: flytt den, eller regn ut det motoren foreslår. */}
+          <Show when={slot().offer}>
+            {(offer) => (
+              <button
+                type="button"
+                class="tekstknapp kant cas-offer"
+                onPointerDown={(e) => e.preventDefault()}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  const o = offer();
+                  if (o.type === "moveToSpace") void ctx.moveToSpace(row);
+                  else ctx.rewrite(row, o.text);
+                }}
+              >
+                {offer().type === "moveToSpace"
+                  ? t("cas.offer.moveToSpace")
+                  : t("cas.offer.rewrite", { text: (offer() as { text: string }).text })}
+              </button>
+            )}
+          </Show>
           <CasRowBelow ctx={ctx} row={row} slot={slot} />
           <Show when={current() === row && slot().status === "ok"}>
             <NextSteps ctx={ctx} row={row} saved figure={slot().figure} />

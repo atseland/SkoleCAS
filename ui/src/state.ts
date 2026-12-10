@@ -1,10 +1,17 @@
 // Delt tilstand. Innholdet eies av Rust; her ligger en kopi og valgene for visningen.
-import { batch, createEffect, createRoot, createSignal, on } from "solid-js";
+import { batch, createEffect, createRoot, createSignal, on, untrack } from "solid-js";
 import { reducedMotion } from "./a11y";
 import { api, type CasRow, type DocumentState, type ObjectDto, type Slider, type SweepPhase } from "./api";
 import { enterDocument, enterSurface, onNewDocument, onSurfaceChange } from "./documentScope";
 import { t } from "./i18n";
-import { EngineCrashed, logError, onEngineCrash, onHostFailure, track } from "./transport";
+import {
+  EngineCrashed,
+  logError,
+  onEngineCrash,
+  onHostFailure,
+  onSurfaceSource,
+  track,
+} from "./transport";
 import { warnUser } from "./toast";
 import { coalescing } from "./queue";
 import { inMotion, setAnimating, setDragging } from "./calm";
@@ -23,6 +30,8 @@ const [documentState, setDocumentState] = createSignal<DocumentState>({
   revision: 0,
   surface: "plane",
 });
+// Et kall uten annen beskjed gjelder flaten som vises (se `transport.ts`).
+onSurfaceSource(() => untrack(() => documentState().surface));
 /** Øker hver gang innholdet kan ha endret seg. */
 const [revision, setRevision] = createSignal(0);
 export { objects, casRows, documentState, revision };

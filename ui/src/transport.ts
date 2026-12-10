@@ -3,9 +3,9 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { ENGINE_PANIC, FILE_COMMANDS, type Command } from "./generated/contract";
-import type { EngineError } from "./generated/dto";
+import type { EngineError, SurfaceKind } from "./generated/dto";
 import { errorText, t } from "./i18n";
-import { serial } from "./queue";
+import { carriedThroughQueues, serial } from "./queue";
 
 export const inApp = "__TAURI_INTERNALS__" in window;
 
@@ -100,17 +100,55 @@ function post<T>(command: Command, args: object): Promise<T> {
   return reply;
 }
 
+// Flaten et kall gjelder. Hver motorkommando får den med som `surface`, så motoren kjører den på den
+// flaten uansett hvilken som er valgt der nå (`rpc::call`). Valget (`set_surface`) styrer bare hva
+// `ui_snapshot` viser og hvor bevegelser ender; ingen kommando skal avhenge av det.
+let surfaceSource: () => SurfaceKind = () => "plane";
+/** `get` gir flaten som vises; kall uten annen beskjed gjelder den. Settes av `state.ts`. */
+export const onSurfaceSource = (get: () => SurfaceKind) => void (surfaceSource = get);
+
+let pinned: SurfaceKind | undefined;
+/** Flaten et kall gjelder nå: den `onSurface` har satt, ellers den som vises. */
+export const currentSurface = (): SurfaceKind => pinned ?? surfaceSource();
+
+/**
+ * Kjør `work` slik at motorkommandoene den sender først (før første `await`), gjelder `surface`.
+ * Køene i `queue.ts` gjør dette selv med flaten som gjaldt da oppgaven ble lagt inn, så en sending
+ * som venter, ikke havner på en flate brukeren har gått videre til.
+ */
+export function onSurface<T>(surface: SurfaceKind, work: () => T): T {
+  const before = pinned;
+  pinned = surface;
+  try {
+    return work();
+  } finally {
+    pinned = before;
+  }
+}
+
+carriedThroughQueues(() => {
+  const surface = currentSurface();
+  return (task) => onSurface(surface, task);
+});
+
+/** `set_surface` har selv et argument som heter `surface`; filkommandoene gjelder hele dokumentet. */
+function onItsSurface(command: Command, args: object): object {
+  if (command === "set_surface" || Array.isArray(args) || "surface" in args) return args;
+  return { ...args, surface: currentSurface() };
+}
+
 export function call<T>(command: Command, args: object = {}): Promise<T> {
-  if (!inApp) return post<T>(command, args);
   // Skallets egne kommandoer (`SHELL_COMMANDS`) går ikke til motoren.
-  if (command === "close_window" || command === "check_before_closing")
+  if (inApp && (command === "close_window" || command === "check_before_closing"))
     return reported(invoke<T>(command, args as Record<string, unknown>));
-  if (FILE_COMMANDS.includes(command)) return reported(invoke<T>("file", { command, args }));
+  if (inApp && FILE_COMMANDS.includes(command)) return reported(invoke<T>("file", { command, args }));
+  const sent = onItsSurface(command, args);
+  if (!inApp) return post<T>(command, sent);
   // Motorkommandoer køes i skallet og kjøres på en egen tråd; svaret kommer på kanalen.
   return new Promise<T>((resolve, reject) => {
     const reply = new Channel<{ ok?: T; error?: EngineError }>();
     reply.onmessage = (m) => (m.error != null ? reject(engineError(m.error)) : resolve(m.ok as T));
-    invoke("engine", { command, args, reply }).catch(reject);
+    invoke("engine", { command, args: sent, reply }).catch(reject);
   });
 }
 
