@@ -59,6 +59,8 @@ function sameRow(a: CasRow, b: CasRow): boolean {
 
 /** Utregninger fra panelet som pågår; de styrer utkastene selv (`evaluate`, `append`). */
 let evaluating = 0;
+/** «Flytt til 3D» venter på motoren; et klikk til nå ville flyttet raden som rykket opp. */
+let moving = false;
 
 /**
  * Finn ut hvor rader er satt inn eller tatt bort mellom to utlistinger (gliderne som settes inn
@@ -438,18 +440,30 @@ export function createCasController(): CasCtx {
   }
 
   /**
-   * Gjør den nektede `a = 3` om til `a == 3` (Q13); motoren skriver om teksten som ett angresteg.
-   * `input` er teksten eleven så på knappen: er raden en annen nå, gjør motoren ingenting.
-   */
-  /**
    * «Flytt til 3D»: motoren flytter raden til rommet og velger det. Raden står ikke lenger i 2D, så
    * utkastene under den flyttes opp, og fanen byttes til 3D.
    */
   async function moveToSpace(row: number) {
+    // Ett klikk om gangen: etter første flytting har neste rad rykket opp til samme nummer.
+    if (moving) return;
+    moving = true;
     try {
+      // Raden legges sist i 3D. Et utkast nederst der (rad etter de lagrede) flyttes ned én, så Enter
+      // ikke erstatter den flyttede raden.
+      const before = (await onSurface("space", () => api.casRows())).length;
       await onHome(() => api.casMoveToSpace(row));
+      updateDrafts("space", (all) => {
+        const next: Drafts = {};
+        for (const [key, text] of Object.entries(all)) {
+          const at = Number(key);
+          next[at > before ? at + 1 : at] = text;
+        }
+        return next;
+      });
     } catch (reason) {
       return fail(reason);
+    } finally {
+      moving = false;
     }
     setError(undefined);
     setDrafts((all) => {
@@ -469,6 +483,10 @@ export function createCasController(): CasCtx {
     run(row, "exact", false);
   }
 
+  /**
+   * Gjør den nektede `a = 3` om til `a == 3` (Q13); motoren skriver om teksten som ett angresteg.
+   * `input` er teksten eleven så på knappen: er raden en annen nå, gjør motoren ingenting.
+   */
   async function check(row: number, input: string) {
     const result = await change(onHome(() => api.casCheck(row, input)));
     if (result?.status === "error") setError({ ...result, source: text(row), row });

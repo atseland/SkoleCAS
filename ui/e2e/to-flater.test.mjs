@@ -254,6 +254,31 @@ describe("To flater: 2D og 3D", () => {
     assert.deepEqual(await inputs(), [], "2D-raden er borte");
   });
 
+  it("«Flytt til 3D» legger raden over et uferdig utkast nederst i 3D", async () => {
+    await go("3D");
+    await t.casType("M = (1, 0, 0)");
+    await t.casField(2).fill("N = (0, 1");
+    await go("2D");
+    await t.casType("(1, 2, 3)", { rejected: true });
+    await t.page.getByRole("button", { name: "Flytt til 3D", exact: true }).click();
+    await t.page.locator(".space[data-quality]").waitFor();
+    await t.idle();
+    assert.deepEqual(await inputs(), ["M = (1, 0, 0)", "(1, 2, 3)"]);
+    assert.equal(await t.casField(2).inputValue(), "(1, 2, 3)", "den flyttede raden er ikke dekket av utkastet");
+    assert.equal(await t.casField(3).inputValue(), "N = (0, 1", "utkastet står nederst");
+  });
+
+  it("et dobbeltklikk på «Flytt til 3D» flytter bare én rad", async () => {
+    await t.casType("(1, 2, 3)", { rejected: true });
+    await t.casType("(4, 5, 6)", { rejected: true });
+    await t.page.getByRole("button", { name: "Flytt til 3D", exact: true }).first().dblclick();
+    await t.page.locator(".space[data-quality]").waitFor();
+    await t.idle();
+    assert.deepEqual(await inputs(), ["(1, 2, 3)"]);
+    await go("2D");
+    assert.deepEqual(await inputs(), ["(4, 5, 6)"], "den andre raden står i 2D");
+  });
+
   it("et plant punkt i 3D tilbyr «Mente du: (2, 1, 0)», og et klikk regner ut det", async () => {
     await go("3D");
     await t.casType("(2, 1)", { rejected: true });
