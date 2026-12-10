@@ -68,7 +68,7 @@ describe("PDF fra webviewen (fase 0)", () => {
     });
     assert.match(svg, /^<svg /, svg.slice(0, 200));
 
-    await b.execute(
+    const output = await b.execute(
       (svgText, text) => {
         const style = document.createElement("style");
         style.textContent = `
@@ -92,6 +92,8 @@ describe("PDF fra webviewen (fase 0)", () => {
         const h1 = document.createElement("h1");
         h1.textContent = "Oppgave 1 – prøveside";
         const row = document.querySelectorAll(".cas-row")[0].cloneNode(true);
+        // Knappene i raden (slett, egenskaper …) hører ikke hjemme i besvarelsen.
+        for (const el of row.querySelectorAll("button, .cas-side")) el.remove();
         const figure = document.createElement("div");
         figure.innerHTML = svgText;
         const p = document.createElement("p");
@@ -101,10 +103,12 @@ describe("PDF fra webviewen (fase 0)", () => {
         second.id = "pdf-side-2";
         second.textContent = "Side 2: vedlegg (sideskift med break-before).";
         document.body.append(page, second);
+        return row.querySelector("output")?.outerHTML.slice(0, 3000);
       },
       svg,
       TEXT,
     );
+    console.log(`svaret: ${output}`);
     const ready = await b.executeAsync((done) => document.fonts.ready.then(() => done(document.fonts.status)));
     assert.equal(ready, "loaded");
     // Markering fra inntastingen og fokus gir ellers merker i PDF-en.
