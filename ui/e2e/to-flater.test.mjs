@@ -1,0 +1,180 @@
+// To flater, 2D og 3D: hver med sine egne objekter, sin egen CAS-logg og sin egen angrelogg. Det
+// som er skrevet, merket eller halvveis på den ene flaten, skal ikke følge med til den andre.
+import assert from "node:assert/strict";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
+import { GL, start } from "./harness.mjs";
+
+let t;
+
+describe("To flater: 2D og 3D", () => {
+  before(async () => (t = await start({ args: GL })), { timeout: 600_000 });
+  after(() => t?.stop());
+  beforeEach(() => t.reset());
+  afterEach(async () => {
+    await t.idle();
+    assert.deepEqual(t.errors, [], "feil i konsollen");
+  });
+
+  const tab = (name) => t.tabs().getByRole("tab", { name, exact: true });
+  /** Bytt fane og vent til flaten er tegnet: i 3D er det rommet, i 2D grafikken. */
+  async function go(name) {
+    await t.app(name);
+    if (name === "3D") await t.page.locator(".space[data-quality]").waitFor();
+    else await t.page.locator("#panel-graphics").waitFor();
+    await t.idle();
+  }
+  const surface = async () => (await t.rpc("document_state")).surface;
+  const undoButton = () => t.page.locator(".topbar-actions").getByRole("button", { name: "Angre", exact: true });
+  const redoButton = () => t.page.locator(".topbar-actions").getByRole("button", { name: "Gjør om", exact: true });
+  const lines = () => t.page.locator(".cas-row");
+  const inputs = async () => (await t.casRows()).map((row) => row.input);
+
+  it("en rad skrevet i 2D står ikke i 3D", async () => {
+    await t.casType("A = (1, 2)");
+    assert.deepEqual(await inputs(), ["A = (1, 2)"]);
+    await go("3D");
+    assert.equal(await surface(), "space");
+    assert.deepEqual(await inputs(), [], "loggen i 3D er tom");
+    assert.equal(await lines().count(), 0, "ingen rader vises i 3D");
+    assert.deepEqual(await t.objects(), [], "ingen objekter i rommet");
+    assert.equal(await t.casField(1).inputValue(), "", "inntastingen er tom");
+  });
+
+  it("en rad skrevet i 3D står ikke i 2D, og 2D-raden står der når en går tilbake", async () => {
+    await t.casType("A = (1, 2)");
+    await go("3D");
+    await t.casType("M = (1, 0, 0)");
+    assert.deepEqual(await inputs(), ["M = (1, 0, 0)"]);
+    await go("2D");
+    assert.equal(await surface(), "plane");
+    assert.deepEqual(await inputs(), ["A = (1, 2)"]);
+    assert.equal(await lines().count(), 1);
+    assert.match(await lines().first().innerText(), /A = \(1, 2\)/);
+    // Og tilbake igjen: 3D-raden står der den ble satt.
+    await go("3D");
+    assert.deepEqual(await inputs(), ["M = (1, 0, 0)"]);
+    assert.equal(await lines().count(), 1);
+  });
+
+  it("angre i den ene flaten rører ikke den andre, og knappene følger flaten", async () => {
+    await t.casType("A = (1, 2)");
+    await go("3D");
+    await t.casType("M = (1, 0, 0)");
+    assert.ok(await undoButton().isEnabled(), "3D har noe å angre");
+    assert.ok(await redoButton().isDisabled(), "3D har ikke noe å gjøre om ennå");
+    await undoButton().click();
+    await t.until(async () => (await t.casRows()).length === 0, "3D-raden er angret");
+    assert.ok(await redoButton().isEnabled(), "3D kan gjøre om");
+    await go("2D");
+    // 2D er urørt: raden står der, og angreknappen viser 2D sin logg.
+    assert.deepEqual(await inputs(), ["A = (1, 2)"]);
+    assert.ok(await undoButton().isEnabled(), "2D har noe å angre");
+    assert.ok(await redoButton().isDisabled(), "2D har ikke angret noe");
+    await go("3D");
+    assert.ok(await redoButton().isEnabled(), "3D husker det som ble angret");
+    await redoButton().click();
+    await t.until(async () => (await t.casRows()).length === 1, "3D-raden er tilbake");
+    await go("2D");
+    assert.deepEqual(await inputs(), ["A = (1, 2)"], "gjør om i 3D rørte ikke 2D");
+  });
+
+  it("utvalget og det uferdige utkastet følger ikke med til den andre flaten", async () => {
+    await t.casTypeAll("A = (1, 1)", "B = (2, 1)");
+    await t.casLine(1).click({ modifiers: ["ControlOrMeta"], position: { x: 12, y: 12 } });
+    await t.page.locator(".cas-row.marked").waitFor();
+    // Et uferdig utkast på rad 3, i inntastingen nederst.
+    await t.casField(3).fill("C = (3, 3");
+    await go("3D");
+    assert.equal(await t.page.locator(".cas-row.marked").count(), 0, "ingenting er merket i 3D");
+    await t.casType("M = (1, 0, 0)");
+    await t.casLine(1).click({ modifiers: ["ControlOrMeta"], position: { x: 12, y: 12 } });
+    await t.page.locator(".cas-row.marked").waitFor();
+    await t.casField(2).fill("N = (0, 1");
+    await go("2D");
+    // Merkingen er tømt; utkastet står der det ble skrevet.
+    assert.equal(await t.page.locator(".cas-row.marked").count(), 0, "merkingen følger ikke med tilbake");
+    assert.equal(await t.casField(3).inputValue(), "C = (3, 3", "utkastet i 2D står");
+    await go("3D");
+    assert.equal(await t.casField(2).inputValue(), "N = (0, 1", "utkastet i 3D står");
+    assert.equal(await t.casField(3).count(), 0, "utkastet i 2D vises ikke som rad 3 i 3D");
+  });
+
+  it("et verktøy som er halvveis i 2D, avbrytes på 2D og ikke på 3D", async () => {
+    await t.tool("Linjestykke");
+    await t.click(-2, 0);
+    assert.equal((await t.rpc("document_state")).surface, "plane");
+    await go("3D");
+    await go("2D");
+    // Ingenting er halvveis: verktøyet ble avbrutt på flaten det startet på.
+    assert.equal(await t.rpc("tool_cancel"), false);
+    assert.deepEqual(await t.objects(), []);
+  });
+
+  it("begge fanene starter med grafikken synlig og en delelinje som kan dras", async () => {
+    for (const [name, panel] of [
+      ["2D", "#panel-graphics"],
+      ["3D", "#panel-graphics3d"],
+    ]) {
+      await go(name);
+      assert.equal(await t.page.locator(panel).isVisible(), true, `grafikken i ${name}`);
+      const splitter = t.page.getByRole("separator", { name: "Bredden på panelet" });
+      assert.equal(await splitter.count(), 1, `delelinjen i ${name}`);
+      const width = Number(await splitter.getAttribute("aria-valuenow"));
+      await splitter.focus();
+      await t.page.keyboard.press("ArrowRight");
+      await t.until(async () => Number(await splitter.getAttribute("aria-valuenow")) > width, `bredden i ${name}`);
+      // Dra med musen.
+      const box = await splitter.boundingBox();
+      const before = Number(await splitter.getAttribute("aria-valuenow"));
+      await t.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await t.page.mouse.down();
+      await t.page.mouse.move(box.x + box.width / 2 - 60, box.y + box.height / 2, { steps: 6 });
+      await t.page.mouse.up();
+      await t.until(async () => Number(await splitter.getAttribute("aria-valuenow")) < before, `draget i ${name}`);
+      assert.equal(await t.page.locator(panel).isVisible(), true, `grafikken er med etter dragingen i ${name}`);
+    }
+  });
+
+  it("rask veksling: siste valg vinner, og flatene blandes ikke", async () => {
+    await t.casType("A = (1, 2)");
+    await go("3D");
+    await t.casType("M = (1, 0, 0)");
+    await go("2D");
+    // Uten å vente mellom klikkene.
+    for (const name of ["3D", "2D", "3D", "2D", "3D", "2D"]) await tab(name).click();
+    await t.idle();
+    await t.page.locator("#panel-graphics").waitFor();
+    assert.equal(await surface(), "plane");
+    assert.deepEqual(await inputs(), ["A = (1, 2)"]);
+    assert.equal(await t.page.locator(".space").count(), 0, "ingen 3D-visning i 2D");
+    assert.match(await lines().first().innerText(), /A = \(1, 2\)/);
+    for (const name of ["3D", "2D", "3D"]) await tab(name).click();
+    await t.idle();
+    await t.page.locator(".space[data-quality]").waitFor();
+    assert.equal(await surface(), "space");
+    assert.deepEqual(await inputs(), ["M = (1, 0, 0)"]);
+    assert.equal(await t.page.locator("#panel-graphics").count(), 0, "ingen 2D-grafikk i 3D");
+    assert.match(await lines().first().innerText(), /M = \(1, 0, 0\)/);
+  });
+
+  it("lagre og åpne bevarer begge flatene", async () => {
+    await t.casType("A = (1, 2)");
+    await go("3D");
+    await t.casType("M = (1, 0, 0)");
+    await t.rpc("test_set_dialog_path", { name: "to-flater.skcas" });
+    await t.page.keyboard.press("Control+s");
+    await t.until(async () => !(await t.rpc("document_state")).dirty, "at dokumentet er lagret");
+    await t.rpc("new_document");
+    await t.reload();
+    assert.deepEqual(await inputs(), [], "det nye dokumentet er tomt");
+    await t.page.keyboard.press("Control+o");
+    await t.until(async () => (await t.casRows()).length > 0 || (await surface()) === "space", "at fila er åpnet");
+    // Fanen som var framme da fila ble lagret, er framme igjen, med sin logg.
+    await t.page.locator(".space[data-quality]").waitFor();
+    await t.idle();
+    assert.deepEqual(await inputs(), ["M = (1, 0, 0)"]);
+    await go("2D");
+    assert.deepEqual(await inputs(), ["A = (1, 2)"]);
+    assert.match(await lines().first().innerText(), /A = \(1, 2\)/);
+  });
+});
