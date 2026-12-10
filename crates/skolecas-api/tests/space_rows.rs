@@ -268,7 +268,8 @@ fn spheres_and_planes_answer_with_their_equation() {
     assert_eq!(answer(&mut s, "K := Kule((0, 0, 0), 2)"), (Gives, "x^2 + y^2 + z^2 = 4".into()));
     assert_eq!(
         answer(&mut s, "Kule((1, -2, 0), 1)"),
-        (Gives, "(x - 1)^2 + (y + 2)^2 + z^2 = 1".into())
+        // Kula får navnet «kule1» i grafikken, og raden sier det.
+        (Gives, "kule1: (x - 1)^2 + (y + 2)^2 + z^2 = 1".into())
     );
     assert_eq!(
         answer(&mut s, "p := Plan((0, 0, 1), (1, 0, 1), (0, 1, 1))"),

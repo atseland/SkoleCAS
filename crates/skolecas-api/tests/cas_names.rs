@@ -1,0 +1,470 @@
+//! Navnet grafikken viser, står også i CAS-raden (`cas_names`): et objekt med synlig navnelapp
+//! hører ikke hjemme i en rad som ikke nevner navnet. Raden svarer som en definisjon,
+//! `→ A = (1, 2)`, og `defines` sier navnet. Inndataen skrives ikke om. Gjelder 2D og 3D, rader
+//! skrevet i begge og raden som flyttes med «Flytt til 3D».
+
+use SurfaceKind::{Plane, Space};
+use skolecas_api::{CasMode, CasResult, CasRowDto, ResultSign, Session, SurfaceKind, ViewUpdate};
+use skolecas_doc::ViewportBounds;
+
+fn session_on(kind: SurfaceKind) -> Session {
+    let mut s = Session::new();
+    s.set_surface(kind);
+    s
+}
+
+/// Rad `text` sist på den valgte flaten.
+fn put(s: &mut Session, text: &str) -> CasRowDto {
+    let n = s.cas_rows().len() + 1;
+    match s.cas_eval(n, text, CasMode::Exact) {
+        CasResult::Ok { row } => *row,
+        CasResult::Error { error, .. } => panic!("{text}: {error:?}"),
+    }
+}
+
+/// Teksten i svarlinjene, en per linje.
+fn lines(row: &CasRowDto) -> Vec<String> {
+    row.result.iter().map(|l| l.value.text.clone()).collect()
+}
+
+/// Navn og navnelapp for alle objektene raden eier: `(navn, synlig lapp)`.
+fn owned(s: &Session, kind: SurfaceKind, row: &CasRowDto) -> Vec<(String, bool)> {
+    let c = s.construction_of(kind);
+    row.owns
+        .iter()
+        .filter_map(|id| c.objects().find(|o| o.id.0 == *id))
+        .map(|o| (o.name.clone(), o.style.label_visible && o.style.visible))
+        .collect()
+}
+
+/// Inndata som lager objekter med navnelapp i grafikken: radene må nevne navnene.
+const PLANE_LABELLED: &[&str] = &[
+    "(1, 2)",
+    "(1, 2) + (3, 4)",
+    "(sqrt(2), 1/3)",
+    "x^2",
+    "sin(x)",
+    "Midtpunkt((0, 0), (2, 2))",
+    "Hjørne(Mangekant((5, 5), (6, 5), (5, 6)), 1)",
+    "Skjæring(x^2 - 1, y = 0)",
+    "Skjæring(Sirkel((0, 0), 2), Linje((0, 0), (1, 0)))",
+    "Kurve(t, t^2, t, 0, 1)",
+];
+const SPACE_LABELLED: &[&str] = &[
+    "(1, 2, 3)",
+    "Midtpunkt((0, 0, 0), (2, 2, 2))",
+    "x + y + z = 3",
+    "x = 3",
+    "z = x^2 + y^2",
+    "Kule((0, 0, 0), 2)",
+    "Plan((1, 0, 0), (0, 1, 0), (0, 0, 1))",
+];
+
+/// Inndata som lager objekter uten navnelapp (linjer, vektorer, kjeglesnitt, mangekanter,
+/// ulikheter): svaret er som før, og raden definerer ikke noe navn.
+const PLANE_UNLABELLED: &[&str] = &[
+    "x^2 + y^2 = 9",
+    "y = 2x + 1",
+    "Linje((0, 0), (1, 1))",
+    "Sirkel((0, 0), 2)",
+    "Vektor((1, 2))",
+    "Mangekant((0, 0), (1, 0), (0, 1))",
+    "x^2 + y^2 < 9",
+    "Tangent(1, x^2)",
+];
+const SPACE_UNLABELLED: &[&str] = &["Vektor((1, 2, 3))", "Linje((0, 0, 0), (1, 1, 1))"];
+
+fn check_labelled(kind: SurfaceKind, inputs: &[&str]) {
+    for text in inputs {
+        // Hver rad alene, og alle sammen i én økt (navn tas i bruk av radene før).
+        let mut s = session_on(kind);
+        let row = put(&mut s, text);
+        assert!(row.error.is_none() && row.shown, "{text}: {row:?}");
+        let labelled: Vec<String> =
+            owned(&s, kind, &row).into_iter().filter(|(_, label)| *label).map(|(n, _)| n).collect();
+        assert!(!labelled.is_empty(), "{text}: ingen navnelapp å vise");
+        let shown = lines(&row).join(" | ");
+        for name in &labelled {
+            assert!(shown.contains(name.as_str()), "{text}: navnet {name} står ikke i «{shown}»");
+        }
+        assert_eq!(row.input, *text, "inndataen skrives ikke om");
+        let main = s.construction_of(kind).objects().find(|o| Some(o.id.0) == row.object).unwrap();
+        assert_eq!(row.defines.as_deref(), Some(main.name.as_str()), "{text}");
+    }
+}
+
+#[test]
+fn rows_without_a_name_show_the_name_the_plane_graphics_shows() {
+    check_labelled(Plane, PLANE_LABELLED);
+}
+
+#[test]
+fn rows_without_a_name_show_the_name_the_space_graphics_shows() {
+    check_labelled(Space, SPACE_LABELLED);
+}
+
+#[test]
+fn a_point_answers_as_a_definition_in_the_plane() {
+    let mut s = session_on(Plane);
+    let row = put(&mut s, "(1, 2)");
+    assert_eq!(row.defines.as_deref(), Some("A"));
+    assert_eq!(lines(&row), ["A = (1, 2)"]);
+    assert_eq!(row.result[0].sign, ResultSign::Gives);
+    assert_eq!(row.output.as_ref().unwrap().text, "A = (1, 2)");
+    assert_eq!(row.result[0].value.latex, "A = (1, 2)");
+    assert_eq!(row.input, "(1, 2)");
+    // Navnet kan brukes i raden under.
+    let next = put(&mut s, "A + (1, 1)");
+    assert!(next.error.is_none(), "{next:?}");
+    assert_eq!(lines(&next), ["B = (2, 3)"]);
+}
+
+#[test]
+fn a_point_answers_as_a_definition_in_space() {
+    let mut s = session_on(Space);
+    let row = put(&mut s, "(1, 2, 3)");
+    assert_eq!(row.defines.as_deref(), Some("A"));
+    assert_eq!(lines(&row), ["A = (1, 2, 3)"]);
+    assert_eq!(row.result[0].sign, ResultSign::Gives);
+    assert_eq!(row.input, "(1, 2, 3)");
+    let next = put(&mut s, "Midtpunkt(A, (3, 4, 5))");
+    assert_eq!(lines(&next), ["B = (2, 3, 4)"]);
+}
+
+#[test]
+fn the_exact_and_decimal_lines_keep_their_form_under_the_name() {
+    let mut s = session_on(Plane);
+    let row = put(&mut s, "(sin(30), 1)");
+    let signs: Vec<ResultSign> = row.result.iter().map(|l| l.sign).collect();
+    assert_eq!(signs, [ResultSign::Gives, ResultSign::Approx]);
+    assert_eq!(row.result[0].value.text, "A = (sin(30), 1)");
+    assert!(!row.result[1].value.text.contains('A'), "bare den første linjen får navnet");
+}
+
+#[test]
+fn functions_planes_and_spheres_get_their_name_in_the_form_a_definition_has() {
+    let mut s = session_on(Plane);
+    let f = put(&mut s, "x^2");
+    assert_eq!((f.defines.as_deref(), lines(&f)), (Some("f"), vec!["f(x) = x^2".to_owned()]));
+    let mut s = session_on(Space);
+    let plane = put(&mut s, "x + y + z = 3");
+    assert_eq!(lines(&plane), ["plan1: x + y + z = 3"]);
+    let sphere = put(&mut s, "Kule((0, 0, 0), 2)");
+    assert_eq!(lines(&sphere), ["kule1: x^2 + y^2 + z^2 = 4"]);
+    let surface = put(&mut s, "z = x^2 + y^2");
+    assert_eq!(lines(&surface), ["flate1: z = x^2 + y^2"]);
+}
+
+#[test]
+fn a_figure_row_with_an_angle_says_the_angle_name() {
+    let mut s = session_on(Plane);
+    for text in ["P := (1, 0)", "O := (0, 0)", "Q := (0, 1)"] {
+        put(&mut s, text);
+    }
+    let row = put(&mut s, "Vinkel(P, O, Q)");
+    assert!(row.shown, "{row:?}");
+    assert_eq!(row.defines.as_deref(), Some("α"));
+    // Vinkelen står i radianer til eleven velger grader; tegnet er som før.
+    assert_eq!(lines(&row), ["α = 1.570796327"]);
+    assert_eq!(row.result[0].sign, ResultSign::Approx);
+}
+
+#[test]
+fn objects_without_a_label_leave_the_row_as_it_was() {
+    for (kind, inputs) in [(Plane, PLANE_UNLABELLED), (Space, SPACE_UNLABELLED)] {
+        for text in inputs {
+            let mut s = session_on(kind);
+            let row = put(&mut s, text);
+            assert!(row.error.is_none() && row.shown, "{text}: {row:?}");
+            assert!(
+                owned(&s, kind, &row).iter().all(|(_, label)| !label),
+                "{text}: har en navnelapp og hører hjemme i den andre listen"
+            );
+            assert_eq!(row.defines, None, "{text}");
+        }
+    }
+}
+
+#[test]
+fn a_row_with_a_name_in_the_input_is_not_renamed() {
+    let mut s = session_on(Plane);
+    let row = put(&mut s, "P := (1, 2)");
+    assert_eq!((row.defines.as_deref(), lines(&row)), (Some("P"), vec!["P = (1, 2)".to_owned()]));
+    let row = put(&mut s, "M := Midtpunkt(P, (3, 4))");
+    assert_eq!(row.defines.as_deref(), Some("M"));
+    assert_eq!(lines(&row), ["(2, 3)"], "figurraden sier navnet i inndataen");
+}
+
+#[test]
+fn the_other_solutions_a_row_makes_are_named_too() {
+    let mut s = session_on(Plane);
+    let row = put(&mut s, "Skjæring(Sirkel((0, 0), 2), Linje((0, 0), (1, 0)))");
+    let labelled: Vec<_> = owned(&s, Plane, &row).into_iter().map(|(n, _)| n).collect();
+    assert_eq!(labelled.len(), 2, "to punkter: {labelled:?}");
+    let shown = lines(&row);
+    // Svaret på raden er det første punktet; det andre kommer som egen linje.
+    assert_eq!(shown.len(), 2, "{shown:?}");
+    assert!(shown[0].starts_with(&format!("{} = ", row.defines.as_deref().unwrap())));
+    assert!(labelled.iter().all(|n| shown.iter().any(|l| l.starts_with(&format!("{n} = ")))));
+}
+
+#[test]
+fn roots_answer_with_the_solutions_and_name_the_points_below() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x^2 - 1");
+    let row = put(&mut s, "Nullpunkt(f)");
+    assert_eq!(lines(&row), ["x = -1 ∨ x = 1", "A = (-1, 0)", "B = (1, 0)"]);
+    assert_eq!(row.defines.as_deref(), Some("A"));
+}
+
+#[test]
+fn a_hidden_row_names_nothing_and_a_shown_row_names_again() {
+    let mut s = session_on(Plane);
+    put(&mut s, "(1, 2)");
+    assert!(matches!(s.cas_show(1, false), CasResult::Ok { .. }));
+    let hidden = &s.cas_rows()[0];
+    assert!(!hidden.shown);
+    assert_eq!((hidden.defines.as_deref(), lines(hidden)), (None, vec!["(1, 2)".to_owned()]));
+    assert!(matches!(s.cas_show(1, true), CasResult::Ok { .. }));
+    assert_eq!(lines(&s.cas_rows()[0]), ["A = (1, 2)"]);
+}
+
+#[test]
+fn the_row_moved_with_move_to_3d_shows_the_name_the_3d_graphics_shows() {
+    let mut s = session_on(Plane);
+    put(&mut s, "(1, 2)");
+    let typed = put(&mut s, "(1, 2, 3)");
+    assert!(typed.error.is_some(), "3D-punktet hører til 3D: {typed:?}");
+    s.cas_move_to_space(2).unwrap();
+    assert_eq!(s.selected_surface(), Space);
+
+    let rows = s.cas_rows_of(Space);
+    let moved = &rows[0];
+    assert_eq!(moved.input, "(1, 2, 3)", "inndataen skrives ikke om");
+    let object = s.construction_of(Space).objects().find(|o| Some(o.id.0) == moved.object).unwrap();
+    assert!(object.style.label_visible);
+    assert_eq!(object.name, "A");
+    assert_eq!(moved.defines.as_deref(), Some("A"));
+    assert_eq!(lines(moved), ["A = (1, 2, 3)"]);
+    // 2D beholder sitt eget punkt A; flatene deler ingen navn.
+    assert_eq!(lines(&s.cas_rows_of(Plane)[0]), ["A = (1, 2)"]);
+}
+
+#[test]
+fn a_moved_function_of_space_keeps_the_name_graphics_gives_it() {
+    let mut s = session_on(Plane);
+    let typed = put(&mut s, "x + y + z = 3");
+    assert!(typed.error.is_some(), "{typed:?}");
+    s.cas_move_to_space(1).unwrap();
+    let moved = &s.cas_rows_of(Space)[0];
+    assert_eq!(lines(moved), ["plan1: x + y + z = 3"]);
+    assert_eq!(moved.defines.as_deref(), Some("plan1"));
+}
+
+// Rettingsrunde 1: ett funn, én test.
+
+/// F1: punktene en CAS-kommando tegner følger visningen, så navnelinjene følger den også. Radene
+/// huskes på innholdet, ikke på visningen; navnene legges på ved hver lesing.
+#[test]
+fn f1_the_named_points_follow_the_view_after_a_pan() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := sin(x)");
+    put(&mut s, "Nullpunkt(f)");
+    let before = lines(&s.cas_rows()[1]);
+    let bounds = |xmin: f64| ViewportBounds { xmin, xmax: xmin + 8.0, ymin: -3.0, ymax: 3.0 };
+    let generation = s.view_state().generation;
+    for xmin in [-4.0, 20.0] {
+        let ack = s.set_view_state(ViewUpdate {
+            generation,
+            graphics: Some(bounds(xmin)),
+            ..Default::default()
+        });
+        assert!(ack.accepted);
+    }
+    let after = lines(&s.cas_rows()[1]);
+    assert_ne!(before, after, "punktene i raden står der visningen ble flyttet fra");
+    // Linjene sier det samme som punktene i grafikken.
+    let c = s.construction_of(Plane);
+    let point = c.objects().find(|o| o.name == "A").unwrap();
+    let shown = s.cas_rows()[1].result.iter().any(|l| l.value.text.starts_with("A = "));
+    assert!(shown, "{after:?} {:?}", point.value);
+}
+
+// Rettingsrunde 2.
+
+/// F9: samme punkt, skrevet på ulike måter, gir samme navn i raden som i grafikken. Raden følger
+/// teksten selv om tallene er skrevet annerledes enn grafikken lagrer dem.
+#[test]
+fn f9_a_point_written_in_other_ways_is_still_named() {
+    for text in ["(1.0, 2)", "(1/2, 2)", "(2-1, 2)", "A := (1.0, 2)", "(0.5 + 0.5, 2)"] {
+        let mut s = session_on(Plane);
+        let row = put(&mut s, text);
+        let main = s.construction_of(Plane).objects().find(|o| Some(o.id.0) == row.object).unwrap();
+        let name = main.name.clone();
+        assert_eq!(row.defines.as_deref(), Some(name.as_str()), "{text}: {row:?}");
+        assert!(lines(&row)[0].starts_with(&format!("{name} = ")), "{text}: {row:?}");
+    }
+    // Et punkt som avhenger av et tall raden over definerer.
+    let mut s = session_on(Plane);
+    put(&mut s, "a := 3");
+    let row = put(&mut s, "(a, 2)");
+    assert!(row.defines.is_some() && lines(&row)[0].contains(" = (3, 2)"), "{row:?}");
+    // ... og av en glider.
+    let mut s = session_on(Plane);
+    let _ = s.cas_eval(1, "(b, 2)", CasMode::Exact);
+    let shown = s.cas_show_with(1, true, skolecas_api::Sliders::Create);
+    assert!(matches!(shown, CasResult::Ok { .. }), "{shown:?}");
+    let rows = s.cas_rows();
+    let row = rows.iter().find(|r| r.input == "(b, 2)").unwrap();
+    assert!(row.defines.is_some(), "{row:?}");
+}
+
+/// F2 (runde 2): en annen kommando med de samme argumentene er ikke den samme raden. Grafikken
+/// avviser omskrivingen, og raden sier ikke navnet til punktet fra `Nullpunkt(f)`.
+#[test]
+fn f2b_another_command_with_the_same_arguments_is_not_followed() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x");
+    put(&mut s, "Nullpunkt(f)");
+    let CasResult::Ok { row } = s.cas_eval(2, "Ekstremalpunkt(f)", CasMode::Exact) else {
+        panic!()
+    };
+    let c = s.construction_of(Plane);
+    let still = c.objects().any(|o| o.name == "A" && Some(o.id.0) == row.object);
+    assert!(
+        row.defines.is_none() || !still,
+        "raden sier navnet til punktet fra den gamle raden: {row:?}"
+    );
+    assert!(lines(&row).iter().all(|l| !l.starts_with("A = ")), "{row:?}");
+}
+
+/// F8 (runde 2): et punkt uten eksakt verdi fra motoren står med ≈, ikke avledet fra teksten.
+#[test]
+fn f8b_a_decimal_root_is_marked_approximate() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := 0.3x - 1");
+    let row = put(&mut s, "Nullpunkt(f)");
+    let point = row.result.iter().find(|l| l.value.text.starts_with("A = ")).expect("A");
+    assert_eq!(point.sign, ResultSign::Approx, "{row:?}");
+}
+
+/// F1 (runde 2): hovedpunktet i `Skjæring(f, l)` følger visningen likt med de andre punktene.
+#[test]
+fn f1b_the_main_point_of_an_intersection_follows_the_view() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := sin(x)");
+    put(&mut s, "l: y = 0");
+    put(&mut s, "Skjæring(f, l)");
+    let generation = s.view_state().generation;
+    let bounds = ViewportBounds { xmin: 20.0, xmax: 28.0, ymin: -3.0, ymax: 3.0 };
+    let update = ViewUpdate { generation, graphics: Some(bounds), ..Default::default() };
+    assert!(s.set_view_state(update).accepted);
+    let row = s.cas_rows().into_iter().last().unwrap();
+    let xs: Vec<f64> = lines(&row)
+        .iter()
+        .filter_map(|l| l.split_once("= (")?.1.split(',').next()?.trim().parse().ok())
+        .collect();
+    assert!(!xs.is_empty(), "{row:?}");
+    assert!(xs.iter().all(|x| *x > 19.0), "gamle koordinater i raden: {:?}", lines(&row));
+}
+
+/// F2: en omskriving grafikken avviser (`g(x) := a x^2` uten glider) lar det gamle objektet stå.
+/// Raden sier ikke navnet til det; `defines` kommer fra inndataen.
+#[test]
+fn f2_a_rejected_rewrite_gets_no_name_from_the_old_object() {
+    let mut s = session_on(Plane);
+    put(&mut s, "x^2");
+    let CasResult::Ok { row } = s.cas_eval(1, "g(x) := a x^2", CasMode::Exact) else { panic!() };
+    assert_eq!(row.defines.as_deref(), Some("g"));
+    assert_eq!(lines(&row), ["g(x) = a*x^2"]);
+    assert!(!lines(&row).iter().any(|l| l.starts_with("f(x)")), "{row:?}");
+}
+
+/// F3: `$2` viser til svaret `x = 0` på raden over; det er ikke et punkt. Navnet står på en egen
+/// linje i raden som tegner punktet, ikke foran `x = 0`.
+#[test]
+fn f3_a_row_reference_is_classified_by_what_it_computes() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x");
+    let roots = put(&mut s, "Nullpunkt(f)");
+    assert_eq!(lines(&roots)[0], "x = 0");
+    assert_eq!(lines(&roots).len(), 2);
+    assert!(lines(&roots)[1].starts_with("A = "), "{roots:?}");
+    assert_eq!(roots.defines.as_deref(), Some("A"));
+    // Raden som viser til svaret, regner `x = 0` og tegner ikke punktet en gang til.
+    let reference = put(&mut s, "$2");
+    assert_eq!(lines(&reference), ["x = 0"], "{reference:?}");
+    assert_eq!(reference.defines, None);
+}
+
+/// F4: en rad uten navn i inndataen sier det første synlige navnet, også når hovedobjektet
+/// (mangekanten) ikke har noen navnelapp.
+#[test]
+fn f4_defines_is_the_first_visible_name_of_the_row() {
+    let mut s = session_on(Plane);
+    put(&mut s, "A := (0, 0)");
+    put(&mut s, "B := (4, 0)");
+    let row = put(&mut s, "RegulærMangekant(A, B, 5)");
+    let names: Vec<String> =
+        owned(&s, Plane, &row).into_iter().filter(|(_, label)| *label).map(|(n, _)| n).collect();
+    assert!(!names.is_empty());
+    let first = lines(&row)[0].split(" = ").next().unwrap().to_owned();
+    assert_eq!(row.defines.as_deref(), Some(first.as_str()), "{row:?}");
+    assert!(names.contains(&first), "{names:?}");
+}
+
+/// F5: skrives `Nullpunkt(f)` to ganger, viser hver rad bare punktene den selv tegner.
+#[test]
+fn f5_two_rows_with_the_same_call_do_not_show_each_others_points() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x^2 - 1");
+    put(&mut s, "Nullpunkt(f)");
+    put(&mut s, "Nullpunkt(f)");
+    let named = |row: &CasRowDto| -> Vec<String> {
+        lines(row).into_iter().filter(|l| l.contains(" = (")).collect()
+    };
+    // Bare én av radene tegner punktene om gangen; den andre sier ingenting om dem.
+    let rows = s.cas_rows();
+    assert_eq!((named(&rows[1]).len(), named(&rows[2]).len()), (2, 0), "{rows:?}");
+    assert!(matches!(s.cas_show(2, false), CasResult::Ok { .. }));
+    assert!(matches!(s.cas_show(3, true), CasResult::Ok { .. }));
+    let rows = s.cas_rows();
+    assert_eq!((named(&rows[1]).len(), named(&rows[2]).len()), (0, 2), "{rows:?}");
+    assert_eq!((rows[1].defines.as_deref(), rows[2].defines.as_deref()), (None, Some("A")));
+}
+
+/// F6: punkter uten verdi (f endret til `x^2 + 1`) kommer ikke med i raden.
+#[test]
+fn f6_undefined_points_are_left_out() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x^2 - 1");
+    put(&mut s, "Nullpunkt(f)");
+    let CasResult::Ok { .. } = s.cas_eval(1, "f(x) := x^2 + 1", CasMode::Exact) else { panic!() };
+    let row = &s.cas_rows()[1];
+    assert!(row.result.iter().all(|l| !l.value.text.contains("A =")), "{row:?}");
+    assert!(row.result.iter().all(|l| !l.value.text.contains("B =")), "{row:?}");
+    assert_eq!(row.defines, None);
+}
+
+/// F7: svar som er likninger står som en definisjon av likningen, `navn: likning`, på begge flater.
+#[test]
+fn f7_equation_answers_use_the_colon_form() {
+    let mut s = session_on(Space);
+    assert_eq!(lines(&put(&mut s, "x = 3")), ["plan1: x = 3"]);
+    assert_eq!(lines(&put(&mut s, "Kule((0, 0, 0), 2)")), ["kule1: x^2 + y^2 + z^2 = 4"]);
+    // I 2D har likninger av linjer og kjeglesnitt ingen navnelapp, og svaret er uten navn.
+    let mut s = session_on(Plane);
+    assert_eq!(lines(&put(&mut s, "x^2 + y^2 = 4")), ["x^2 + y^2 = 4"]);
+}
+
+/// F8: punktene fra `Nullpunkt(f)` har ingen eksakt verdi fra motoren, så de står med ≈ (runde 2:
+/// den eksakte formen avledet fra svaret er fjernet; den gjettet på visningsteksten).
+#[test]
+fn f8_points_without_an_exact_value_are_marked_approximate() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x^2 - 2");
+    let row = put(&mut s, "Nullpunkt(f)");
+    let points: Vec<_> = row.result.iter().filter(|l| l.value.text.contains(" = (")).collect();
+    assert_eq!(points.len(), 2, "{row:?}");
+    assert!(points.iter().all(|l| l.sign == ResultSign::Approx), "{row:?}");
+}

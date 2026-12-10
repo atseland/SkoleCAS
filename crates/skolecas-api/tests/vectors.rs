@@ -51,7 +51,8 @@ fn arithmetic_on_vectors_in_space() {
         (&["2 (1, 2, 3) - (1, 1, 1)"], "(1, 3, 5)"),
         (&["(2, 4, 6) / 2"], "(1, 2, 3)"),
         (&["-(1, 2, 3)"], "(-1, -2, -3)"),
-        (&["(1, 2, 3)"], "(1, 2, 3)"),
+        // Punktet får navnet «A» i 3D-grafikken, og raden sier det.
+        (&["(1, 2, 3)"], "A = (1, 2, 3)"),
     ] {
         assert_eq!(space(rows), expected, "{rows:?}");
     }

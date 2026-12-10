@@ -184,7 +184,8 @@ describe("CAS og kalkulator i nettleseren", () => {
     await expect(["a = 7", "x = 1 ∨ x = 6"], "at løsningene følger a");
 
     await enter(3, "x^2 + 1");
-    await expect(["a = 7", "x = 1 ∨ x = 6", "x^2 + 1"], "uttrykket");
+    // Funksjonen får navnet «f» i grafikken, og raden sier navnet.
+    await expect(["a = 7", "x = 1 ∨ x = 6", "f(x) = x^2 + 1"], "uttrykket");
     // Markøren går videre når grensesnittet har fått svaret; først da flyttes den tilbake.
     await t.until(async () => (await focused()) === "CAS-inntasting for rad 4", "rad 4");
     await field(3).focus();

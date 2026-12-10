@@ -1935,11 +1935,79 @@ fn graphics_source(rows: &[Row], row: usize, c: &Construction) -> Result<Expr, G
     answer
 }
 
+/// Er objektet rad `row` (fra 1) viser, det raden sier nå? Skrives en vist rad om til noe
+/// grafikken avviser (`g(x) := a x^2` uten glider a), står det gamle objektet igjen ([`sync`]).
+pub(crate) fn follows_text(c: &Construction, rows: &[Row], row: usize) -> bool {
+    let Some(object) = rows.get(row.wrapping_sub(1)).and_then(|r| r.object(c)) else {
+        return false;
+    };
+    let (Ok(own), Ok(now)) = (graphics_source(rows, row, c), c.definition_expr(object.id)) else {
+        return false;
+    };
+    // Navnet og `navn =` regnes ikke med; en delt forskrift står som en definisjon uten navn.
+    let bare = |e: &Expr| match e {
+        Expr::Assign { .. } => e.assigned_value().unwrap_or(e).clone(),
+        Expr::Equation { lhs, rhs } if matches!(&**lhs, Expr::Symbol(n) if *n == object.name) => {
+            (**rhs).clone()
+        }
+        other => other.clone(),
+    };
+    let unnamed = |e: &Expr| match e {
+        Expr::Assign { params, pieces, .. } => {
+            Expr::Assign { name: String::new(), params: params.clone(), pieces: pieces.clone() }
+        }
+        other => other.clone(),
+    };
+    same_expr(&bare(&own), &bare(&now)) || same_expr(&unnamed(&own), &unnamed(&now))
+}
+
+/// Er `a` og `b` det samme uttrykket slik grafikken lagrer det? Tall som er skrevet ulikt
+/// (`1.0`, `1/1`, `2 - 1`) er like når verdien er det, en kommando er lagret under navnet til
+/// operasjonen den er (`Skjæring(f, l)` som `GrafSkjæring(f, l, 1, -10, 10)`), og løsningsnummer og
+/// søkevindu kommer som tall til slutt. Et annet kommandonavn er en annen rad.
+fn same_expr(a: &Expr, b: &Expr) -> bool {
+    let closed = |e: &Expr| e.free_symbols().is_empty();
+    let value = |e: &Expr| skolecas_expr::eval_f64(e, &skolecas_expr::EmptyEnv).ok();
+    if closed(a)
+        && closed(b)
+        && let (Some(x), Some(y)) = (value(a), value(b))
+    {
+        return (x - y).abs() <= 1e-12 * (1.0 + x.abs().max(y.abs()));
+    }
+    if let (Expr::Call { name: n1, args: a1 }, Expr::Call { name: n2, args: a2 }) = (a, b) {
+        let extra =
+            a2.len() > a1.len() && a2[a1.len()..].iter().all(|e| matches!(e, Expr::Number(_)));
+        return same_command(n1, n2)
+            && (a1.len() == a2.len() || extra)
+            && a1.iter().zip(a2).all(|(x, y)| same_expr(x, y));
+    }
+    let shell = |e: &Expr| e.map_children(|_| Expr::int(0));
+    let (ca, cb) = (a.children(), b.children());
+    shell(a) == shell(b) && ca.len() == cb.len() && ca.iter().zip(cb).all(|(x, y)| same_expr(x, y))
+}
+
+/// Er `a` og `b` samme kommando, skrevet på norsk eller engelsk, eller en kommando og operasjonen
+/// grafikken lagrer den som (`Skjæring` og `GrafSkjæring`)?
+fn same_command(a: &str, b: &str) -> bool {
+    if a == b {
+        return true;
+    }
+    let tag = |op: &Op| match op {
+        // Samme operasjon i grafen og i planet.
+        Op::Construction { tag: "GraphIntersection", .. } => Some("Intersection"),
+        Op::Construction { tag, .. } => Some(*tag),
+        _ => None,
+    };
+    commands::named(a).any(|x| {
+        commands::named(b).any(|y| x.op == y.op || tag(&x.op).is_some() && tag(&x.op) == tag(&y.op))
+    })
+}
+
 /// Objektene teksten i raden lager i tillegg til `main`, og som ingen rad viser: sidene i en
 /// mangekant, hjørnene til en regulær mangekant eller et bilde (`Hjørne(t', 1)`) og de andre
 /// løsningene av samme kall (`Skjæring(c, f, 2)` ved siden av `Skjæring(c, f, 1)`) når raden er
 /// skrevet uten indeksen (`Skjæring(c, f)`). De hører til raden og går med den.
-fn companions(c: &Construction, rows: &[Row], main: ObjectId) -> Vec<ObjectId> {
+pub(crate) fn companions(c: &Construction, rows: &[Row], main: ObjectId) -> Vec<ObjectId> {
     let value = |id: ObjectId| {
         let name = c.get(id)?.name.clone();
         let expr = c.definition_expr(id).ok()?;

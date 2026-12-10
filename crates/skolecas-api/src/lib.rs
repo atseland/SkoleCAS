@@ -31,6 +31,7 @@ pub use protocol::{Format as ProtocolFormat, Protocol, ProtocolStep};
 pub use trace::TraceInfo;
 mod camera;
 mod cas_engine;
+mod cas_names;
 mod cas_rows;
 mod cas_sequences;
 pub mod commands_help;

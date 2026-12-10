@@ -79,6 +79,10 @@ sier):
 - `Session` har metodene bak kommandoene, blant annet `eval_input`, `draw_list`, `undo`/`redo`,
   `cas_eval` (`session/rows.rs`), `tool_click` (`session/tools.rs`) og `save_to`/`open`
   (`session/storage.rs`).
+- Navnet grafikken viser, står også i CAS-raden (`skolecas-api/src/cas_names.rs`): en rad uten navn som
+  viser et objekt med synlig navnelapp (`style.label_visible`) svarer `→ A = (1, 2)` og setter
+  `defines`; inndataen skrives ikke om. Objekter uten navnelapp (linjer, vektorer, kjeglesnitt,
+  mangekanter, ulikheter) er uendret. Gjelder begge flater og raden `cas_move_to_space` flytter.
 - Oppsummeringene (`Sum`, `Produkt`, `Min`, `Maks`, `Snitt`, `Median`, `Kvartil1`/`Kvartil3`,
   `Varians`, `Standardavvik`, `Antall`) er `ListOp`-radene i registeret. De tar én liste eller flere
   ledd og betyr det samme i CAS-raden, algebrafeltet og kalkulatoren, uansett store og små
