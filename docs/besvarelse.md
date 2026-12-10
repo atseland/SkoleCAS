@@ -173,10 +173,11 @@ sjekket i den ekte appen.
     uten overskrift. Figuren er 264×208 px.
   - Forhåndsvisningen dekker arbeidsområdet (som skjules med `visibility`, så det beholder
     tilstanden); valget «Arbeid / Forhåndsvis PDF» står i oppgaveraden.
-  - Kopien som skrives ut, står i vanlig flyt under appen mens eksporten pågår: med
-    `visibility: hidden`, `position: fixed` eller `height: 0` skrev WKWebView ut tomme sider.
-    Den første utskriften i en økt blir også tom i WKWebView; skallet skriver den derfor til en
-    fil som kastes, og skriver så ut på nytt (målt i `ui/e2e-app/pdf.test.mjs`).
+  - Kopien som skrives ut, legges inn mens eksporten pågår (`height: 0` på skjermen). Den første
+    eksporten i en økt ga tomme sider i WKWebView og de neste innholdet; en enkel side som lå inne
+    lenge før utskriften, ble riktig også første gang. Årsaken er ikke funnet. Skallet skriver
+    derfor den første utskriften på macOS til en fil som kastes (målt i `ui/e2e-app`). Eksporten
+    må ikke vente på `requestAnimationFrame`: den kommer ikke når webviewen er skjult.
   - `delivery_*` og `export_pdf` gjelder hele dokumentet i oppgavesjekken (`rpc.rs`).
   - «Skriv ut …» viser også merket som overskrift, med nummeret beholdt.
 

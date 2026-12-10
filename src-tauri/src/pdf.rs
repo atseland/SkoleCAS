@@ -28,8 +28,9 @@ pub(crate) fn temp_path() -> std::path::PathBuf {
 /// Skriv ut det webviewen viser til `path` som PDF, og vent til den er ferdig. Må ikke kalles fra
 /// hovedtråden: utskriften startes der, og denne venter på svaret.
 pub(crate) fn print(window: &tauri::WebviewWindow, path: &Path) -> Result<(), String> {
-    // WKWebView skriver ut blanke sider første gang i en økt (målt i ui/e2e-app, 2026-12-10); de
-    // neste har innholdet. Den første går derfor til en fil som kastes.
+    // Den første eksporten i en økt ga blanke sider i WKWebView, de neste hadde innholdet (målt i
+    // ui/e2e-app, 2026-12-10; en enkel side lagt inn lenge før utskriften ble riktig også første
+    // gang). Årsaken er ikke funnet; den første utskriften går derfor til en fil som kastes.
     #[cfg(target_os = "macos")]
     {
         use std::sync::atomic::{AtomicBool, Ordering};

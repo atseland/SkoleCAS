@@ -257,11 +257,11 @@
   font-size: 14px;
 }
 
-/* Kopien som skrives ut: lagt ut i vanlig flyt under appen (body ruller ikke, så den synes ikke) og
-   den eneste som vises i PDF-en. Den kan ikke skjules på skjermen: med `visibility: hidden`,
-   `position: fixed` utenfor eller `height: 0; overflow: hidden` skrev WKWebView ut tomme sider, også
-   når print-reglene opphevet det. */
+/* Kopien som skrives ut: lagt ut (og målt) i vanlig flyt, men uten høyde på skjermen, og den eneste
+   som vises i PDF-en. */
 .delivery-print {
+  height: 0;
+  overflow: hidden;
   pointer-events: none;
 }
 
@@ -283,6 +283,11 @@
 
   html.delivery-printing body > :not(.delivery-print) {
     display: none !important;
+  }
+
+  html.delivery-printing .delivery-print {
+    height: auto;
+    overflow: visible;
   }
 
   .d-page {

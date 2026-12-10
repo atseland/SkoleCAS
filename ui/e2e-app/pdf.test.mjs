@@ -83,7 +83,7 @@ describe("besvarelsen som PDF i den ekte appen", () => {
 
   it("«Eksporter PDF …» gir A4-sider med topptekst, svar og vedlegg, uten bilder og uten knapper", async () => {
     await until("Oppgave 1", async () => (await (await tab("Oppgave 1")).getAttribute("aria-selected")) === "true");
-    for (const text of ["a)", "2 + 3", "b)", "x^2 = 4"]) await row(text);
+    for (const text of ["a)", "2 + 3", "A := (1, 2)", "b)", "x^2 = 4"]) await row(text);
     await engine("answer_set", { letter: "a", text: "Summen er fem, skrevet med æøå." });
     await (await b.$('button[aria-label="Ny oppgave"]')).click();
     await until("Oppgave 2", async () => (await (await tab("Oppgave 2")).getAttribute("aria-selected")) === "true");
@@ -96,6 +96,9 @@ describe("besvarelsen som PDF i den ekte appen", () => {
     await (await button("Eksporter PDF …")).click();
     await until("PDF-fila", async () => existsSync(target) && statSync(target).size > 0);
     await until("kvitteringen", async () => (await b.$("body").getText()).includes("PDF-en er lagret"));
+    // a) har en figur (punktet A), som skrives ut som vektorgrafikk: se `images` under.
+    const { tasks } = await engine("delivery_view");
+    assert.match(tasks[0].sections.find((s) => s.letter === "a")?.figure ?? "", /<svg/, "figuren til a)");
 
     // Til å se på etterpå, som skjermbildene.
     mkdirSync(SHOTS, { recursive: true });
@@ -130,7 +133,7 @@ describe("besvarelsen som PDF i den ekte appen", () => {
       ["Oppgave 1", "Oppgave 2"],
     );
     await engine("task_select", { id: tasks[0].id });
-    assert.deepEqual(await inputs(), ["a)", "2 + 3", "b)", "x^2 = 4"]);
+    assert.deepEqual(await inputs(), ["a)", "2 + 3", "A := (1, 2)", "b)", "x^2 = 4"]);
     await engine("task_select", { id: tasks[1].id });
     assert.deepEqual(await inputs(), ["a)", "1 + 1"]);
     const view = await engine("delivery_view");
