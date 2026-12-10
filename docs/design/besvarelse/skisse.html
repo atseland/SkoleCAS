@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="nb"><head><meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-size: 13px; }
+  .bar { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+  .tab { border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 10px; background: var(--card); color: var(--foreground); font: inherit; cursor: pointer; }
+  .tab.on { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+  .spacer { flex: 1; }
+  .grid { display: grid; grid-template-columns: 1fr 1.1fr; gap: 8px; }
+  .box { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px; }
+  h3 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted-foreground); font-family: var(--font-sans); }
+  .mark { display: flex; align-items: center; gap: 6px; margin: 8px 0 2px; font-weight: 600; color: var(--primary); font-size: 12px; }
+  .mark::after { content: ""; flex: 1; border-top: 1px solid var(--primary); opacity: .5; }
+  .row { display: grid; grid-template-columns: 20px 1fr 20px; gap: 6px; padding: 4px 0; border-bottom: 1px solid var(--border); }
+  .nr { color: var(--muted-foreground); font-family: var(--font-mono); font-size: 11px; padding-top: 2px; }
+  .in { font-family: var(--font-mono); font-size: 12px; }
+  .out { font-family: var(--font-mono); font-size: 12px; color: var(--info); }
+  .err { color: var(--destructive); }
+  .eye { background: none; border: 0; color: var(--muted-foreground); cursor: pointer; font-size: 12px; padding: 0; }
+  .row.hidden .in, .row.hidden .out { opacity: .45; }
+  .newrow { margin-top: 6px; display: flex; gap: 6px; }
+  .newrow input { flex: 1; font-family: var(--font-mono); font-size: 12px; background: var(--background); color: var(--foreground); border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; }
+  .act { font: inherit; font-size: 11.5px; border: 1px solid var(--border); border-radius: 6px; background: var(--secondary); color: var(--secondary-foreground); padding: 2px 8px; cursor: pointer; }
+  .hint { font-size: 11px; color: var(--muted-foreground); margin-top: 6px; }
+  .doc { font-family: Georgia, serif; font-size: 13.5px; line-height: 1.45; }
+  .doc h2 { font-family: var(--font-sans); font-size: 15px; margin: 0 0 4px; }
+  .del { border-top: 1px solid var(--border); padding-top: 6px; margin-top: 8px; }
+  .del h4 { font-family: var(--font-sans); margin: 0 0 4px; font-size: 13px; }
+  .work { display: grid; grid-template-columns: 1fr 120px; gap: 8px; align-items: start; }
+  .rows { font-family: var(--font-mono); font-size: 12px; }
+  .rows div { display: grid; grid-template-columns: 22px 1fr; }
+  .rows .o { color: var(--info); grid-column: 2; }
+  .rows .n { color: var(--muted-foreground); }
+  svg.fig { width: 120px; height: 96px; border: 1px solid var(--border); border-radius: 6px; }
+  textarea { width: 100%; margin-top: 6px; min-height: 38px; resize: vertical; font: inherit; font-size: 13px; color: var(--foreground); background: var(--background); border: 1px dashed var(--border); border-radius: 6px; padding: 5px 7px; }
+  textarea:focus { outline: 1px solid var(--ring); border-style: solid; }
+  .new { animation: fl 1.4s; }
+  @keyframes fl { 0% { background: var(--warning-surface); } 100% { } }
+</style></head><body>
+
+<div class="bar">
+  <button class="tab on">Oppgave 1</button><button class="tab">Oppgave 2</button><button class="tab">Oppgave 3</button>
+  <span class="spacer"></span><button class="act">Eksporter PDF …</button>
+</div>
+
+<div class="grid">
+  <div class="box">
+    <h3>CAS · eleven regner som før</h3>
+    <div id="cas"></div>
+    <div class="newrow"><input id="inp" value="f(4)"><button class="act" id="add">Legg til rad</button></div>
+    <div class="hint">Skriv <b>b)</b> alene på en rad, eller trykk Alt+D, for å starte neste deloppgave. Øyet tar en rad ut av besvarelsen. Rader med feil er tatt ut fra start.</div>
+  </div>
+  <div class="box doc">
+    <h3>Besvarelse · lages av seg selv</h3>
+    <h2>Oppgave 1</h2>
+    <div id="doc"></div>
+  </div>
+</div>
+
+<script>
+let rows = [
+  { mark: "a)" },
+  { in: "f(x) := x^2 - 2x - 3", out: "→ f(x) = x^2 - 2x - 3", obj: "f" },
+  { in: "Nullpunkt(f)", out: "→ x = -1 ∨ x = 3<br>→ A = (-1, 0), B = (3, 0)", obj: "AB" },
+  { mark: "b)" },
+  { in: "Ekstremalpunkt(f", out: "Mangler en slutt-parentes", err: true, hidden: true },
+  { in: "Ekstremalpunkt(f)", out: "→ C = (1, -4)", obj: "C" },
+  { mark: "c)" },
+  { in: "g(x) := 2x + 1", out: "→ g(x) = 2x + 1", obj: "g" },
+  { in: "Skjæring(f, g)", out: "→ D = (2 - sqrt(8), 5 - 2sqrt(8))<br>→ E = (2 + sqrt(8), 5 + 2sqrt(8))", obj: "DE" },
+];
+const answers = { "a)": "Nullpunktene er x = −1 og x = 3.", "b)": "", "c)": "" };
+const placeholder = { "a)": "", "b)": "Skriv svaret ditt her …", "c)": "Skriv svaret ditt her …" };
+let fresh = -1;
+
+function fig(objs) {
+  const f = Array.from({ length: 61 }, (_, i) => { const x = -3 + i * 0.12; return `${x.toFixed(2)},${(-(x * x - 2 * x - 3)).toFixed(2)}`; }).join(" ");
+  let s = `<line x1="-3" y1="0" x2="5" y2="0" stroke="var(--muted-foreground)" stroke-width=".04"/><line x1="0" y1="-9" x2="0" y2="5" stroke="var(--muted-foreground)" stroke-width=".04"/>`;
+  s += `<polyline points="${f}" fill="none" stroke="var(--chart-1)" stroke-width=".1"/>`;
+  const P = { A: [-1, 0], B: [3, 0], C: [1, -4], D: [-0.83, -0.66], E: [4.83, 10.6] };
+  if (objs.includes("g")) s += `<line x1="-3" y1="5" x2="5" y2="-11" stroke="var(--chart-3)" stroke-width=".1"/>`;
+  for (const k of objs) if (P[k]) s += `<circle cx="${P[k][0]}" cy="${-P[k][1]}" r=".2" fill="var(--chart-2)"/><text x="${P[k][0] + .25}" y="${-P[k][1] - .25}" font-size=".8" fill="var(--foreground)">${k}</text>`;
+  return `<svg class="fig" viewBox="-3 -9 8 13" preserveAspectRatio="xMidYMid meet">${s}</svg>`;
+}
+
+function render() {
+  let n = 0;
+  document.getElementById("cas").innerHTML = rows.map((r, i) => {
+    if (r.mark) return `<div class="mark">${r.mark}</div>`;
+    n++;
+    return `<div class="row ${r.hidden ? "hidden" : ""} ${i === fresh ? "new" : ""}"><span class="nr">${n}</span><div><div class="in">${r.in}</div><div class="out ${r.err ? "err" : ""}">${r.out}</div></div><button class="eye" data-i="${i}" title="${r.hidden ? "Ta med i besvarelsen" : "Ta ut av besvarelsen"}">${r.hidden ? "◌" : "●"}</button></div>`;
+  }).join("");
+  // Grupper per deloppgave.
+  const groups = []; n = 0;
+  rows.forEach((r, i) => {
+    if (r.mark) { groups.push({ mark: r.mark, rows: [], objs: "" }); return; }
+    n++;
+    const g = groups[groups.length - 1];
+    if (!r.hidden) { g.rows.push({ ...r, n, i }); g.objs += r.obj || ""; }
+  });
+  const keep = {};
+  document.querySelectorAll("textarea").forEach((t) => (answers[t.dataset.m] = t.value));
+  document.getElementById("doc").innerHTML = groups.map((g) => {
+    const all = rows.slice(0, rows.findIndex((r) => r.mark === g.mark)).map((r) => r.obj || "").join("") + g.objs;
+    return `<div class="del"><h4>${g.mark}</h4><div class="work"><div class="rows">` +
+      g.rows.map((r) => `<div class="${r.i === fresh ? "new" : ""}"><span class="n">${r.n}</span><span>${r.in}</span><span class="o">${r.out}</span></div>`).join("") +
+      `</div>${fig(all)}</div><textarea data-m="${g.mark}" placeholder="${placeholder[g.mark] || "Skriv svaret ditt her …"}">${answers[g.mark] ?? ""}</textarea></div>`;
+  }).join("");
+  document.querySelectorAll(".eye").forEach((b) => (b.onclick = () => { const r = rows[b.dataset.i]; r.hidden = !r.hidden; fresh = -1; render(); }));
+}
+document.getElementById("add").onclick = () => {
+  const v = document.getElementById("inp").value.trim();
+  if (!v) return;
+  if (/^[a-z]\)$/.test(v)) { rows.push({ mark: v }); answers[v] = ""; }
+  else { rows.push({ in: v, out: v === "f(4)" ? "→ 5" : "→ …" }); fresh = rows.length - 1; }
+  document.getElementById("inp").value = "d)";
+  render();
+};
+render();
+</script>
+</body></html>
