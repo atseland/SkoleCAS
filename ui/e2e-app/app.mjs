@@ -156,12 +156,12 @@ export async function startApp({ startTimeout = 60_000 } = {}) {
 }
 
 /**
- * Feiler tydelig når webviewen er skjult (låst eller sovende skjerm, E25): da kjører ikke
+ * Feiler tydelig når webviewen er skjult (låst eller sovende skjerm): da kjører ikke
  * requestAnimationFrame, WebGL tegner ikke, og et tomt 3D-lerret ville ellers sett ut som en appfeil.
  */
 export async function assertWebviewVisible(browser) {
   const state = await browser.execute(() => document.visibilityState);
   if (state !== "visible") {
-    throw new Error(`webviewen er ${state}: skjermen er låst eller sover, så WebGL tegner ikke (se E25 i docs/gjenstar.md)`);
+    throw new Error(`webviewen er ${state}: skjermen er låst eller sover, så WebGL tegner ikke. Lås opp Macen og kjør på nytt.`);
   }
 }
