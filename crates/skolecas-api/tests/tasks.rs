@@ -259,3 +259,68 @@ fn a_task_command_ignores_the_surface_argument() {
     let reply = rpc(&mut host, "task_add", json!({ "surface": "space" }));
     assert_eq!(reply["tasks"].as_array().unwrap().len(), 2);
 }
+
+#[test]
+fn a_task_with_only_panel_settings_is_not_empty() {
+    let mut host = Host::new(None);
+    rpc(&mut host, "task_add", json!({}));
+    assert_eq!(list(&mut host)["tasks"][1]["empty"], true);
+    let mut probability = host.session.probability_settings();
+    probability.cumulative = true;
+    host.session.set_probability_settings(&probability).unwrap();
+    assert_eq!(list(&mut host)["tasks"][1]["empty"], false, "sannsynlighetspanelet");
+}
+
+#[test]
+fn a_new_task_belongs_to_the_documents_file() {
+    let dir = TempDir::new();
+    let mut host = Host::new(None);
+    let path = dir.join("a.skcas");
+    host.save_to(path.clone()).unwrap();
+    rpc(&mut host, "task_add", json!({}));
+    // «Lagre» skal ikke spørre etter en fil fordi den nye oppgaven er valgt.
+    assert_eq!(host.path(), Some(path.as_path()));
+    assert_eq!(host.document_state().name.as_deref(), Some("a"));
+    assert!(host.dirty(), "listen er endret");
+}
+
+#[test]
+fn new_defaults_do_not_split_the_settings_between_tasks() {
+    let mut host = Host::new(None);
+    rpc(&mut host, "eval_input", json!({ "text": "a = 1" }));
+    rpc(&mut host, "task_add", json!({}));
+    let before = host.session.settings().angle_unit;
+    let mut app = host.app_settings();
+    app.defaults.angle_unit = match before {
+        skolecas_doc::AngleUnit::Degrees => skolecas_doc::AngleUnit::Radians,
+        _ => skolecas_doc::AngleUnit::Degrees,
+    };
+    host.set_app_settings(app).unwrap();
+    assert_eq!(host.session.settings().angle_unit, before, "den tomme oppgaven");
+    select(&mut host, "Oppgave 1");
+    assert_eq!(host.session.settings().angle_unit, before, "oppgaven med innhold");
+}
+
+#[test]
+fn restoring_a_task_respects_the_limit_and_keeps_it_restorable() {
+    let mut host = Host::new(None);
+    rpc(&mut host, "task_add", json!({}));
+    let second = id_of(&mut host, "Oppgave 2");
+    rpc(&mut host, "task_delete", json!({ "id": second }));
+    while list(&mut host)["tasks"].as_array().unwrap().len() < skolecas_doc::MAX_TASKS {
+        rpc(&mut host, "task_add", json!({ "name": "x" }));
+    }
+    assert_eq!(refused(&mut host, "task_restore", json!({})), "task.tooMany");
+    assert_eq!(list(&mut host)["restorable"], "Oppgave 2");
+}
+
+#[test]
+fn a_new_document_has_timestamps() {
+    let dir = TempDir::new();
+    let mut host = Host::new(None);
+    let path = dir.join("t.skcas");
+    host.save_to(path.clone()).unwrap();
+    let saved = skolecas_doc::load(&path).unwrap();
+    assert!(saved.metadata.created > 0);
+    assert!(saved.metadata.created <= saved.metadata.modified);
+}

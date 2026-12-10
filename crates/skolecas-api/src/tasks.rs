@@ -83,7 +83,8 @@ impl Tasks {
             revision: 0,
             saved: Some(0),
             header: Header::default(),
-            metadata: Metadata::default(),
+            // Med tidsstemplene satt til nå.
+            metadata: Document::new("").metadata,
             unknown: UnknownFields::new(),
             generation: crate::settings::next_generation(),
             deleted: None,
@@ -140,12 +141,19 @@ fn clean_name(name: &str) -> Result<String, Message> {
 }
 
 impl Session {
-    /// Har oppgaven noe innhold eleven kan miste: objekter, CAS-rader, celler eller Python?
+    /// Har oppgaven ikke noe eleven kan miste: objekter, CAS-rader, celler og kolonnebredder i
+    /// regnearket, panelinnstillinger (sannsynlighet), egne verktøy, perspektiver eller Python?
     pub(crate) fn is_blank(&self) -> bool {
         SurfaceKind::ALL.iter().all(|kind| {
             let c = self.construction_of(*kind);
-            c.is_empty() && c.rows().is_empty() && c.sheet().cells().next().is_none()
-        }) && self.frame.python.as_ref().is_none_or(|p| p.text.trim().is_empty())
+            c.is_empty()
+                && c.rows().is_empty()
+                && c.sheet().cells().next().is_none()
+                && c.column_widths().is_empty()
+                && c.panel_state(crate::probability::PANEL).is_none()
+        }) && self.tools.document.tools.is_empty()
+            && self.perspectives.is_empty()
+            && self.frame.python.as_ref().is_none_or(|p| p.text.trim().is_empty())
     }
 }
 
@@ -241,7 +249,12 @@ impl Host {
         let mut session = self.fresh_session();
         // Valgene gjelder hele dokumentet.
         session.set_settings(self.session.settings());
-        session.forget_changes();
+        // Filen hører til dokumentet: «Lagre» skal ikke spørre etter en ny bare fordi den nye
+        // oppgaven er valgt.
+        match self.path() {
+            Some(path) => session.kept_in(path.to_owned()),
+            None => session.forget_changes(),
+        }
         let id = self.tasks.take_id();
         let index = self.tasks.active + 1;
         self.tasks.list.insert(index, Slot { id, name, session: Some(session) });
@@ -296,6 +309,10 @@ impl Host {
 
     /// Gi tilbake den sist slettede oppgaven, på plassen den hadde, og velg den.
     pub fn task_restore(&mut self) -> Result<TaskList, Message> {
+        // Sjekkes før angreplassen tømmes, så oppgaven fortsatt kan gis tilbake senere.
+        if self.tasks.deleted.is_some() && self.tasks.list.len() >= MAX_TASKS {
+            return Err(msg!("task.tooMany", max = MAX_TASKS));
+        }
         let Some(Deleted { index, slot }) = self.tasks.deleted.take() else {
             return Err(msg!("task.nothingDeleted"));
         };
