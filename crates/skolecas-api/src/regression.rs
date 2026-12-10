@@ -179,13 +179,13 @@ fn dataset(c: &Construction, id: u64) -> Option<&skolecas_geo::GeoObject> {
     c.get(ObjectId(id)).filter(|o| !hidden.contains(&o.id) && points_of(o).is_some())
 }
 
-/// Tallet i et felt i tabellen. Komma godtas som desimaltegn, slik eleven skriver det. Et
-/// talluttrykk (`1/2`) står som eleven skrev det, så det forblir eksakt.
+/// Tallet i et felt i tabellen. Et talluttrykk (`1/2`, `log(2, 8)`) står som eleven skrev det, så
+/// det forblir eksakt; ellers godtas komma som desimaltegn, slik eleven skriver tall.
 fn number(c: &Construction, text: &str) -> Result<Expr, ErrorDto> {
-    let text = text.trim().replace(',', ".");
-    match c.parse(&text) {
+    let text = text.trim();
+    match c.parse(text) {
         Ok(e) if constant(&e) && !literal(&e) => Ok(e),
-        _ => field(c, &text),
+        _ => field(c, &text.replace(',', ".")),
     }
 }
 

@@ -199,16 +199,16 @@ fn constant_values_fit_with_undefined_r_squared() {
 #[test]
 fn a_list_with_exact_values_can_be_opened_and_stays_exact() {
     let mut s = Session::new();
-    let row = ok(s.cas_eval(1, "data := {(1/2, 2), (1, 4), (3/2, 6)}", CasMode::Exact));
+    let row = ok(s.cas_eval(1, "data := {(1/2, 2), (1, 4), (3/2, log(2, 64))}", CasMode::Exact));
     let id = row.object.unwrap();
     let set = s.regression_datasets().into_iter().find(|d| d.id == id).expect("datasettet");
     assert_eq!(set.rows[0], ["1/2".to_owned(), "2".to_owned()]);
-    // Åpning endrer ingenting; en retting beholder brøkene.
-    assert_eq!(s.cas_rows()[0].input, "data := {(1/2, 2), (1, 4), (3/2, 6)}");
+    // Åpning endrer ingenting; en retting beholder uttrykkene.
+    assert_eq!(s.cas_rows()[0].input, "data := {(1/2, 2), (1, 4), (3/2, log(2, 64))}");
     let mut edited = set.rows.clone();
-    edited[2][1] = "6,5".into();
+    edited[1][1] = "4,5".into();
     s.regression_data_set(Some(id), &edited).unwrap();
-    assert_eq!(s.cas_rows()[0].input, "data := {(1/2, 2), (1, 4), (3/2, 6.5)}");
+    assert_eq!(s.cas_rows()[0].input, "data := {(1/2, 2), (1, 4.5), (3/2, log(2, 64))}");
     let models = s.regression_models(id, &options()).unwrap();
     assert!(models.iter().find(|m| m.kind == ModelKind::Linear).unwrap().fitted);
 }
