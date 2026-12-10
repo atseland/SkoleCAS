@@ -247,7 +247,8 @@ export default function RegressionPanel() {
         if (!disposed) setProblem(() => errorText(error));
         throw new EngineFailure(error);
       }
-      if (disposed) return;
+      // Dokumentet er endret uansett; det som deles med grafikken, endres bare av et åpent panel.
+      if (disposed) return void (await change(Promise.resolve()));
       setProblem();
       synced = ready;
       setDataset(reply.id);
