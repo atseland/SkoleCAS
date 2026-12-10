@@ -253,6 +253,8 @@ export async function start({ args = [] } = {}) {
 
   const objects = () => rpc("objects");
   const named = async (name) => (await objects()).find((o) => o.name === name);
+  /** Velg flaten motoren arbeider på: «plane» (2D) eller «space» (3D). Svaret er dokumenttilstanden. */
+  const setSurface = (surface) => rpc("set_surface", { surface });
 
   /**
    * Vent til grensesnittet er ledig: ingen kall eller utsatte sendinger underveis, og skjermen
@@ -796,6 +798,7 @@ export async function start({ args = [] } = {}) {
     rpc,
     objects,
     named,
+    setSurface,
     idle,
     until,
     press,

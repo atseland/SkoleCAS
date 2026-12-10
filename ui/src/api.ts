@@ -36,6 +36,7 @@ import type {
   Done,
   NumberFields,
   SweepPhase,
+  SurfaceKind,
   GraphicsFrame,
   CalcEntry,
   CalcRun,
@@ -75,6 +76,7 @@ export type {
   Done,
   NumberFields,
   SweepPhase,
+  SurfaceKind,
   GraphicsFrame,
   CalcEntry,
   CalcRun,
@@ -150,6 +152,8 @@ export const api = {
   calcClear: () => call<boolean>("calc_clear"),
   calcRestore: () => call<CalcEntry[]>("calc_restore"),
   documentState: () => call<DocumentState>("document_state"),
+  /** Velg flaten (2D eller 3D); alle andre kommandoer gjelder den valgte flaten. */
+  setSurface: (surface: SurfaceKind) => call<DocumentState>("set_surface", { surface }),
   /** Alt som vises etter en endring; lister merket i `known` utelates når de er uendret. */
   snapshot: (known: Known) => call<Snapshot>("ui_snapshot", { known }),
   newDocument: () => call<void>("new_document"),

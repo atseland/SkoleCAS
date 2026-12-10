@@ -96,6 +96,12 @@ export interface SweepPhase {
   falling: boolean;
 }
 
+/**
+ * Hvilken flate: planet (2D) eller rommet (3D). I kommandoen `set_surface` og i
+ * `DocumentState`.
+ */
+export type SurfaceKind = "plane" | "space";
+
 /** En verdi i en melding. */
 export type ErrorParam = string | ErrorMessage | ErrorParam[];
 
@@ -388,8 +394,13 @@ export interface DocumentState {
   canRedo: boolean;
   /** Skiller dokumentet fra det forrige; nytt etter «Ny», «Åpne» og gjenoppretting. */
   generation: number;
-  /** Nummeret på innholdet slik det er nå. */
+  /** Nummeret på innholdet slik det er nå, på flaten som er valgt. */
   revision: number;
+  /**
+   * Flaten som er valgt (`set_surface`). `generation`, `revision`, `can_undo` og `can_redo`
+   * gjelder den.
+   */
+  surface: SurfaceKind;
 }
 
 /** Svaret fra kalkulatoren: eksakt form og desimaltall. */

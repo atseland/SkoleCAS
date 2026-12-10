@@ -20,6 +20,7 @@ const [documentState, setDocumentState] = createSignal<DocumentState>({
   canRedo: false,
   generation: 0,
   revision: 0,
+  surface: "plane",
 });
 /** Øker hver gang innholdet kan ha endret seg. */
 const [revision, setRevision] = createSignal(0);

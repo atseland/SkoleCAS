@@ -59,6 +59,7 @@ const TYPES: &[Entry] = &[
     out(DTO, "Extremum", "Extremum"),
     out(DTO, "SliderDto", "Slider"),
     out("skolecas-api/src/session/slider.rs", "SweepPhase", "SweepPhase"),
+    out("skolecas-api/src/session/surface.rs", "SurfaceKind", "SurfaceKind"),
     out(MESSAGE, "Param", "ErrorParam"),
     out(MESSAGE, "Message", "ErrorMessage"),
     out(DTO, "ErrorDto", "EngineError"),
