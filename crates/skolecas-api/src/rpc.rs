@@ -243,9 +243,12 @@ fn check_task(host: &Host, command: &str, args: &mut Value) -> Result<(), Messag
     let id = arguments::<u64>(found)?;
     // Eksamen og appvalgene gjelder hele appen; en eksamenshendelse (f.eks. at vinduet ble forlatt)
     // skal loggføres selv om den kommer midt i et bytte.
+    // Besvarelsen (topptekst, vedlegg og PDF) gjelder også hele dokumentet.
     let whole_document = crate::tasks::handles(command)
+        || crate::delivery::handles(command)
         || command.starts_with("exam_")
         || [
+            "export_pdf",
             "ui_snapshot",
             "new_document",
             "recover",

@@ -28,6 +28,24 @@ pub(crate) fn temp_path() -> std::path::PathBuf {
 /// Skriv ut det webviewen viser til `path` som PDF, og vent til den er ferdig. Må ikke kalles fra
 /// hovedtråden: utskriften startes der, og denne venter på svaret.
 pub(crate) fn print(window: &tauri::WebviewWindow, path: &Path) -> Result<(), String> {
+    // WKWebView skriver ut blanke sider første gang i en økt (målt i ui/e2e-app, 2026-12-10); de
+    // neste har innholdet. Den første går derfor til en fil som kastes.
+    #[cfg(target_os = "macos")]
+    {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        static WARMED: AtomicBool = AtomicBool::new(false);
+        if !WARMED.load(Ordering::Relaxed) {
+            let scratch = temp_path();
+            let warmed = print_once(window, &scratch);
+            let _ = std::fs::remove_file(&scratch);
+            warmed?;
+            WARMED.store(true, Ordering::Relaxed);
+        }
+    }
+    print_once(window, path)
+}
+
+fn print_once(window: &tauri::WebviewWindow, path: &Path) -> Result<(), String> {
     let (done, finished) = mpsc::channel::<Result<(), String>>();
     let target = path.to_owned();
     window
