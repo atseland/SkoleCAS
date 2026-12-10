@@ -476,8 +476,9 @@ compile_error!("featuren `e2e-webdriver` er bare for debug-bygg (ikke --release)
 pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        // Bare for `open_notice_link`; grensesnittet har ingen tillatelser i opener.
-        .plugin(tauri_plugin_opener::init());
+        // Bare for `open_notice_link`; grensesnittet har ingen tillatelser i opener, og pluginens
+        // eget skript som fanger lenkeklikk, er slått av.
+        .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build());
     // e2e mot den ekte appen (`ui/e2e-app/`): serveren starter bare når `TAURI_WEBDRIVER_PORT` er satt.
     #[cfg(feature = "e2e-webdriver")]
     let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
