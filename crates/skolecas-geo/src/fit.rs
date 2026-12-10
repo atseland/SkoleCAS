@@ -265,9 +265,16 @@ fn custom_expression(args: &[Expr], var: &str) -> Result<Expr, Message> {
     {
         return Err(msg!("fit.modelUndefined", x = points[i].0));
     }
-    // Lineær i konstantene: verdien for et par tilfeldige valg av konstanter er summen av leddene.
-    for trial in [0.7, -2.3] {
-        let values: Vec<f64> = (0..names.len()).map(|k| trial + 0.61 * k as f64).collect();
+    // Lineær i konstantene: verdien for spredte valg av konstanter er summen av leddene. Valgene
+    // har begge fortegn, små og store tall og desimaler, så ledd som `abs(a + 3)` eller `a^2`, som
+    // ser lineære ut for noen verdier, avsløres; nabokonstantene får motsatt fortegn.
+    for trial in [0.7, -2.3, -7.9, 13.7, -0.37, 101.3, -997.1] {
+        let values: Vec<f64> = (0..names.len())
+            .map(|k| {
+                let sign = if k % 2 == 0 { 1.0 } else { -1.0 };
+                sign * trial * (1.0 + 0.61 * k as f64)
+            })
+            .collect();
         let linear = points.iter().enumerate().all(|(i, p)| {
             let parts = (0..names.len()).map(|k| values[k] * columns[k][i]);
             let expected = offset[i] + parts.clone().sum::<f64>();

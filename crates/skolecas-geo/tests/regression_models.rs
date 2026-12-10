@@ -136,6 +136,12 @@ fn custom_model() {
     one(&mut c, "negativ := {(-1, 2), (1, 3), (2, 4)}");
     let e = refused(&mut c, "RegModell(negativ; a ln(x) + b)");
     assert!(code(&e).contains("fit.modelUndefined"), "{e:?}");
+    // Ser lineær ut for konstanter over −3, men er det ikke (punktene ligger på y = −x).
+    one(&mut c, "synkende := {(1, -1), (2, -2), (3, -3)}");
+    for model in ["abs(a + 3) x", "a^2 x + b", "a b x"] {
+        let e = refused(&mut c, &format!("RegModell(synkende; {model})"));
+        assert!(code(&e).contains("fit.notLinear"), "{model}: {e:?}");
+    }
 }
 
 /// I gradmodus tilpasses og regnes modellen fortsatt i radianer, så kurven treffer punktene.
