@@ -8,6 +8,7 @@
 
 mod command;
 mod forms;
+mod gate;
 mod measure;
 mod nested;
 mod scene;
@@ -26,8 +27,9 @@ use crate::construction::{State, literal, literal_value};
 use crate::expression::{self, Checked, GeoEnv};
 use crate::polynomial;
 use crate::symbolic;
-use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind};
+use crate::{Construction, Definition, Dimension, GeoError, ObjectId, ObjectKind};
 
+pub(crate) use gate::check as gate;
 pub(crate) use measure::{accepts, apply, involves_space};
 pub(crate) use nested::{check as check_nested, value as nested_value};
 pub use tools::{SpaceClick, SpaceTool, SpaceToolSession};
@@ -90,7 +92,8 @@ fn symbol(expr: &Expr) -> Option<&str> {
     }
 }
 
-pub(crate) fn shaped(expr: &Expr) -> Option<Shaped<'_>> {
+/// Formen uttrykket har av oppbygningen alene, uten hensyn til rommet konstruksjonen tolker i.
+pub(crate) fn shaped_syntax(expr: &Expr) -> Option<Shaped<'_>> {
     match expr {
         Expr::Tuple(items) if items.len() == 3 => Some(Shaped::Point(items)),
         Expr::Equation { .. } if expr.free_symbols().contains("z") => Some(Shaped::Equation),
@@ -136,9 +139,22 @@ pub(crate) fn shaped(expr: &Expr) -> Option<Shaped<'_>> {
     }
 }
 
+/// Formen uttrykket har i rommet konstruksjonen tolker i. I rommet er også en likning i `x` og `y`
+/// uten `z` en form: `y = 2x` og `x + y = 4` er plan, `x^2 + y^2 = 4` en sylinder.
+pub(crate) fn shaped<'a>(state: &State, expr: &'a Expr) -> Option<Shaped<'a>> {
+    shaped_syntax(expr).or_else(|| match expr {
+        Expr::Equation { .. }
+            if state.dimension == Dimension::Space && expression::mentions_coordinate(expr) =>
+        {
+            Some(Shaped::Equation)
+        }
+        _ => None,
+    })
+}
+
 /// Skal uttrykket beholdes som det er, uten å bli til en funksjon av `x`?
 pub(crate) fn is_space_value(state: &State, expr: &Expr) -> bool {
-    shaped(expr).is_some() || matches!(expr, Expr::Call { name, args } if claims(state, name, args))
+    shaped(state, expr).is_some() || matches!(expr, Expr::Call { name, args } if claims(state, name, args))
 }
 
 /// Er kallet en 3D-kommando: en egen 3D-kommando, eller en felles kommando brukt på 3D-objekter?
@@ -175,7 +191,7 @@ fn invalid(message: Message) -> GeoError {
 
 /// Typesjekk et 3D-uttrykk. `None` når uttrykket ikke hører til rommet.
 pub(crate) fn check(state: &State, expr: &Expr) -> Option<Result<Checked, GeoError>> {
-    if let Some(shape) = shaped(expr) {
+    if let Some(shape) = shaped(state, expr) {
         return Some(check_shaped(state, expr, shape));
     }
     let Expr::Call { name, args } = expr else { return None };
@@ -191,8 +207,8 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Option<Result<Checked, GeoErr
 
 /// Typen en form i rommet får. Den følger av oppbygningen, også når uttrykket regnes av den
 /// symbolske motoren.
-pub(crate) fn shaped_kind(expr: &Expr) -> Option<ObjectKind> {
-    shaped(expr).map(|shape| kind_of_shape(expr, &shape))
+pub(crate) fn shaped_kind(state: &State, expr: &Expr) -> Option<ObjectKind> {
+    shaped(state, expr).map(|shape| kind_of_shape(expr, &shape))
 }
 
 fn kind_of_shape(expr: &Expr, shape: &Shaped<'_>) -> ObjectKind {
@@ -252,7 +268,7 @@ fn check_shaped(state: &State, expr: &Expr, shape: Shaped<'_>) -> Result<Checked
 /// Verdien til et 3D-objekt med et uttrykk.
 pub(crate) fn evaluate(state: &State, kind: ObjectKind, expr: &Expr) -> Option<SpaceValue> {
     let env = GeoEnv::new(state);
-    if let Some(shape) = shaped(expr) {
+    if let Some(shape) = shaped(state, expr) {
         return Some(match shape {
             Shaped::Point(items) => SpaceValue::Point(value::eval_triple(items, &env)?),
             Shaped::Equation => match recognize(state, expr, &env)?.kind {
@@ -288,7 +304,7 @@ fn recognize(state: &State, expr: &Expr, env: &dyn Env) -> Option<Input3> {
 /// Det kjernen skal tesselere for en flate eller kurve gitt ved et uttrykk.
 pub(crate) fn kind3(state: &State, expr: &Expr, env: &dyn Env) -> Option<Kind3> {
     let owned = |c: [&Expr; 3]| c.map(Expr::clone);
-    Some(match shaped(expr) {
+    Some(match shaped(state, expr) {
         Some(Shaped::Curve { components, param, range }) => Kind3::ParametricCurve {
             components: owned(components),
             param: param.to_owned(),
@@ -309,7 +325,7 @@ pub(crate) fn kind3(state: &State, expr: &Expr, env: &dyn Env) -> Option<Kind3> 
 
 /// Navnene uttrykket må finne blant objektene, når formen binder egne variabler. `None` ellers.
 pub(crate) fn free_names(expr: &Expr) -> Option<BTreeSet<String>> {
-    let (components, bound, ranges): (_, Vec<&str>, Vec<&Expr>) = match (expr, shaped(expr)?) {
+    let (components, bound, ranges): (_, Vec<&str>, Vec<&Expr>) = match (expr, shaped_syntax(expr)?) {
         (Expr::Call { .. }, Shaped::Curve { components, param, range }) => {
             (components, vec![param], range.into_iter().flatten().collect())
         }
@@ -336,7 +352,7 @@ pub(crate) fn rename(
     new: &str,
     bound: &[String],
 ) -> Option<Result<(), GeoError>> {
-    let params: Vec<String> = match (&*expr, shaped(expr)?) {
+    let params: Vec<String> = match (&*expr, shaped_syntax(expr)?) {
         (Expr::Call { .. }, Shaped::Curve { param, .. }) => vec![param.to_owned()],
         (Expr::Call { .. }, Shaped::Surface { params, .. }) => params.map(str::to_owned).to_vec(),
         _ => return None,

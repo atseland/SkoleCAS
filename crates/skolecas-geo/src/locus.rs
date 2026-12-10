@@ -329,6 +329,7 @@ impl Plan {
             degrees: state.degrees,
             sheet: state.sheet.clone(),
             deferred: Deferral::default(),
+            dimension: state.dimension,
             ..State::default()
         }
     }

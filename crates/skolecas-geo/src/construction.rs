@@ -125,6 +125,10 @@ pub(crate) struct State {
     pub(crate) deferred: Deferral,
     /// Hva hvert geometrisk sted sist ble regnet ut av; ikke en del av innholdet.
     pub(crate) loci: BTreeMap<ObjectId, Arc<crate::locus::Memo>>,
+    /// Planet eller rommet; se [`Dimension`]. Fast for konstruksjonen og ikke en del av innholdet.
+    /// Står i tilstanden fordi tolkningen av uttrykk bare får denne; angring bytter tilstand med
+    /// kopier av samme konstruksjon, så verdien endres aldri.
+    pub(crate) dimension: Dimension,
 }
 
 impl PartialEq for State {
@@ -156,6 +160,7 @@ impl State {
             view: self.view,
             sheet: self.sheet.clone(),
             deferred: self.deferred.draft(),
+            dimension: self.dimension,
             ..State::default()
         }
     }
@@ -336,8 +341,6 @@ pub struct Construction {
     /// Navn som er tatt utenfor konstruksjonen (CAS-rader), og som automatiske navn hopper over.
     /// Hører ikke til dokumentet og angres ikke.
     reserved: BTreeSet<String>,
-    /// Planet eller rommet; se [`Dimension`].
-    dimension: Dimension,
 }
 
 impl Construction {
@@ -347,12 +350,14 @@ impl Construction {
 
     /// En tom konstruksjon for 3D-flaten.
     pub fn new_space() -> Self {
-        Self { dimension: Dimension::Space, ..Self::default() }
+        let mut c = Self::default();
+        c.state.dimension = Dimension::Space;
+        c
     }
 
     /// Rommet konstruksjonen tolker i.
     pub fn dimension(&self) -> Dimension {
-        self.dimension
+        self.state.dimension
     }
 
     /// Navnene automatiske navn ikke skal bruke, i tillegg til objektenes egne.

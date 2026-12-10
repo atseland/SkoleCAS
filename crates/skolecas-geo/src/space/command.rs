@@ -15,7 +15,7 @@ use skolecas_space::{
 use super::value::{self, Solid, SpaceValue, Straight};
 use crate::construction::State;
 use crate::expression::{self, Checked, GeoEnv};
-use crate::{GeoError, GeoValue, ObjectKind};
+use crate::{Dimension, GeoError, GeoValue, ObjectKind};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Cmd {
@@ -87,13 +87,23 @@ pub(super) fn is_space_argument(state: &State, arg: &Expr) -> bool {
 /// Kommandoen kallet står for, hvis det er en 3D-kommando.
 pub(super) fn find(state: &State, name: &str, args: &[Expr]) -> Option<Cmd> {
     let cmd = lookup(name)?;
+    // I rommet er alle navn rommet har, romkommandoer, også de planet deler dem med: det finnes
+    // ingen plankonstruksjoner å lese dem som.
+    let in_space = state.dimension == Dimension::Space
+        && commands::find(Owner::Space, name).is_some_and(|row| row.arity.accepts(args.len()));
     (!shared(name)
+        || in_space
         || args.iter().any(|a| is_space_argument(state, a))
         // `Vektor(1, 2, 3)` er en vektor i rommet.
         || (cmd == Cmd::Vector
             && args.len() == 3
             && args.iter().all(|a| type_of(state, a) == Ty::Number)))
     .then_some(cmd)
+}
+
+/// Er kallet vektorkommandoen i rommet (`Vektor(1, 2, 3)`, `Vektor(A, B)`)?
+pub(super) fn is_vector(state: &State, name: &str, args: &[Expr]) -> bool {
+    find(state, name, args) == Some(Cmd::Vector)
 }
 
 /// Slaget argument.

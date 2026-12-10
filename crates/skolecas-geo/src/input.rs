@@ -469,6 +469,8 @@ impl Construction {
         if crate::actions::is_action(call) {
             return Ok(Intent::Action);
         }
+        // Plankommandoer i rommet og romkommandoer i planet nektes før de tolkes som kommandoer.
+        crate::space::gate(&self.state, expr)?;
         // `Normal(μ, σ, x)` er en fordeling, `Vektor(P)` en stedsvektor og `Median` av annet enn
         // tre punkter statistikk; romkommandoer er vanlige uttrykk.
         if !command::takes(&self.state, call, args) {

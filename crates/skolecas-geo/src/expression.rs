@@ -229,6 +229,11 @@ pub(crate) fn uses_coordinates(expr: &Expr) -> bool {
     symbols.contains("x") || symbols.contains("y")
 }
 
+/// Brukes en av koordinatene `x`, `y` eller `z`?
+pub(crate) fn mentions_coordinate(expr: &Expr) -> bool {
+    COORDINATES.iter().any(|c| expr.mentions(c))
+}
+
 /// Likning eller ulikhet i `x` og `y`.
 pub(crate) fn is_region(expr: &Expr) -> bool {
     matches!(expr, Expr::Equation { .. }) || (is_condition(expr) && uses_coordinates(expr))
@@ -265,6 +270,8 @@ pub(crate) fn invalid(message: Message) -> GeoError {
 
 /// Valider et frittstående uttrykk (et objekts definisjon).
 pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
+    // Først: hører uttrykket til rommet konstruksjonen tolker i?
+    crate::space::gate(state, expr)?;
     if symbolic::contains(expr, &StateLookup(state)) {
         return symbolic::check(state, expr);
     }

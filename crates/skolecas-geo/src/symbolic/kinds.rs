@@ -3,9 +3,9 @@
 use super::*;
 
 /// Typen et symbolsk uttrykk får. Den følger av oppbygningen, så den ikke skifter med verdiene.
-fn kind_of(expr: &Expr) -> ObjectKind {
+fn kind_of(state: &State, expr: &Expr) -> ObjectKind {
     // `z = f'(y) + x` er en flate på samme måte som uten `'`.
-    if let Some(kind) = crate::space::shaped_kind(expr) {
+    if let Some(kind) = crate::space::shaped_kind(state, expr) {
         return kind;
     }
     match expr {
@@ -41,7 +41,7 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<expression::Checked, G
     if let Some(name) = found.missing.into_iter().next() {
         return Err(GeoError::UnknownName(name));
     }
-    let kind = lists::static_kind(state, expr).unwrap_or_else(|| kind_of(expr));
+    let kind = lists::static_kind(state, expr).unwrap_or_else(|| kind_of(state, expr));
     if let Expr::Assign { params: Some(_), pieces, .. } = expr
         && pieces.iter().any(|p| crate::matrices::is_matrix_valued(&p.value, &StateLookup(state)))
     {
@@ -107,7 +107,7 @@ pub(crate) fn result_parameter(
             if rhs.free_symbols().iter().all(known));
         return Ok(single.then_some(names.independent));
     }
-    if kind_of(expr) != ObjectKind::Number {
+    if kind_of(state, expr) != ObjectKind::Number {
         return Ok(None);
     }
     let lookup = StateLookup(state);
