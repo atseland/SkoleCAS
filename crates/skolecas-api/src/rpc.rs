@@ -175,6 +175,14 @@ struct Check {
     input: String,
 }
 
+/// ●/○ i besvarelsen: raden, teksten eleven så, og om raden skal være med.
+#[derive(Deserialize)]
+struct Include {
+    row: usize,
+    input: String,
+    included: bool,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Show {
@@ -381,6 +389,10 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
             host.session.cas_move_to_space(arguments::<Row>(args)?.row)?;
             reply(host.document_state())
         }
+        "cas_include" => {
+            let Include { row, input, included } = arguments::<Include>(args)?;
+            reply(host.session.cas_include(row, &input, included))
+        }
         "cas_check" => {
             let Check { row, input } = arguments::<Check>(args)?;
             reply(host.session.cas_check(row, &input))
@@ -409,6 +421,7 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
         c if crate::custom_tools::handles(c) => crate::custom_tools::rpc(host, c, args),
         c if crate::python::handles(c) => crate::python::rpc(host, c, args),
         c if crate::tasks::handles(c) => crate::tasks::rpc(host, c, args),
+        c if crate::answers::handles(c) => crate::answers::rpc(host, c, args),
         c if crate::trace::handles(c) => crate::trace::rpc(&mut host.session, c, args),
         c if crate::protocol::handles(c) => crate::protocol::rpc(&mut host.session, c, args),
         c if crate::perspectives::handles(c) => crate::perspectives::rpc(host, c, args),

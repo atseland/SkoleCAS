@@ -29,6 +29,9 @@ pub struct TaskDto {
     pub name: String,
     /// Oppgaven har ikke noe innhold; den kan slettes uten å spørre.
     pub empty: bool,
+    /// Deloppgavene som mangler tekstsvar (K9), i rekkefølgen de står; fanen får en prikk når
+    /// listen ikke er tom. Regnes også for parkerte oppgaver.
+    pub missing: Vec<String>,
 }
 
 /// Oppgavene i fanerekkefølge og hvilken som er valgt.
@@ -176,6 +179,9 @@ impl Session {
         }) && self.tools.document.tools.is_empty()
             && self.perspectives.is_empty()
             && self.frame.python.as_ref().is_none_or(|p| p.text.trim().is_empty())
+            // Elevens svar er innhold, også når merket det hørte til er borte (P4).
+            && self.frame.answers.is_empty()
+            && self.frame.figures.is_empty()
     }
 }
 
@@ -230,7 +236,12 @@ impl Host {
     pub fn task_list(&self) -> TaskList {
         let tasks = self.tasks.list.iter().map(|slot| {
             let session = slot.session.as_ref().unwrap_or(&self.session);
-            TaskDto { id: slot.id, name: slot.name.clone(), empty: session.is_blank() }
+            TaskDto {
+                id: slot.id,
+                name: slot.name.clone(),
+                empty: session.is_blank(),
+                missing: session.missing_answers(),
+            }
         });
         TaskList {
             tasks: tasks.collect(),

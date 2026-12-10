@@ -35,6 +35,9 @@ pub(crate) struct Row {
     pub interpretation: Option<Interpretation>,
     /// Svaret står i den andre formen enn dokumentets svarform.
     pub flipped: bool,
+    /// Elevens valg om raden er med i besvarelsen (●/○); `None` gir regelen i
+    /// [`crate::answers::included_by_rule`].
+    pub included: Option<bool>,
 }
 
 impl Row {
@@ -2807,6 +2810,7 @@ pub(crate) fn adopt(
         graphics: Some(main),
         interpretation: None,
         flipped: false,
+        included: None,
     });
     Ok(kept)
 }
@@ -3018,6 +3022,7 @@ pub(crate) fn give_rows(c: &Construction, rows: &mut Vec<Row>, made: &[ObjectId]
             graphics: Some(id),
             interpretation: None,
             flipped: false,
+            included: None,
         });
         owned.extend(owned_with(c, rows, id));
     }

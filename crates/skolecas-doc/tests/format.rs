@@ -183,6 +183,7 @@ fn full_task() -> Task {
                 graphics: None,
                 interpretation: Some(Interpretation::Definition),
                 flipped: true,
+                included: Some(false),
                 mode: CasMode::Numeric,
                 output: Some(CasOutput {
                     text: "x = 1.41".into(),
@@ -228,6 +229,11 @@ fn full_task() -> Task {
         python: Some(PythonProgram {
             text: "print('hei æøå')\n".into(), unknown: later("python")
         }),
+        answers: BTreeMap::from([("a".into(), "x = 2 – æøå".into())]),
+        figures: BTreeMap::from([(
+            "b".into(),
+            ViewportBounds { xmin: -1.0, xmax: 4.0, ymin: -2.0, ymax: 3.0 },
+        )]),
         unknown: later("oppgave"),
     }
 }
@@ -273,8 +279,11 @@ fn default_and_new_documents_round_trip() {
 #[test]
 fn json_uses_the_agreed_names() {
     let value = serde_json::to_value(full_document()).unwrap();
-    assert_eq!(value["format"], json!({"major": 3, "minor": 0}));
+    assert_eq!(value["format"], json!({"major": 3, "minor": 1}));
     let task = &value["tasks"][0];
+    assert_eq!(task["answers"]["a"], "x = 2 – æøå");
+    assert_eq!(task["figures"]["b"], json!({"xmin": -1.0, "xmax": 4.0, "ymin": -2.0, "ymax": 3.0}));
+    assert_eq!(task["plane"]["casRows"][0]["included"], false);
     assert_eq!(task["name"], "Oppgave 1 – æøå");
     assert_eq!(task["plane"]["casRows"][0]["mode"], "numeric");
     assert_eq!(task["layout"]["subApp"], "3d");
@@ -596,6 +605,7 @@ fn markdown_export_escapes_table_syntax() {
             graphics: None,
             interpretation: None,
             flipped: false,
+            included: None,
             unknown: UnknownFields::new(),
         },
         full_task().plane.cas_rows.remove(0),

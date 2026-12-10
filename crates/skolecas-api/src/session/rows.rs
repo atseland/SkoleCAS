@@ -131,7 +131,9 @@ impl Session {
             .and_then(|r| r.interpretation);
         let flipped =
             rows.get(row - 1).is_some_and(|r| r.input == text && r.mode == mode && r.flipped);
-        let saved = Row { input: text.clone(), mode, graphics, interpretation, flipped };
+        // ●/○ hører til raden, ikke til teksten: valget står når raden skrives om.
+        let included = rows.get(row - 1).and_then(|r| r.included);
+        let saved = Row { input: text.clone(), mode, graphics, interpretation, flipped, included };
         if let Err(result) = self.check_row(&saved, row, &rows) {
             return *result;
         }
@@ -275,6 +277,31 @@ impl Session {
         match self.change_rows(rows, |_, _| Ok(())) {
             Ok(()) => self.row_result(row),
             Err(e) => input_failure(geo_error(&e, None), &text),
+        }
+    }
+
+    /// Ta rad `row` (fra 1) på den valgte flaten med i besvarelsen (●) eller ut av den (○). Er
+    /// valget det regelen ville gitt (`answers::included_by_rule`), glemmes det, så regelen gjelder
+    /// igjen. `input` er teksten eleven så: står raden ikke lenger slik, endres ingenting, og
+    /// svaret er raden som den står nå. Ett angresteg.
+    pub fn cas_include(&mut self, row: usize, input: &str, included: bool) -> CasResult {
+        self.end_gesture();
+        let mut rows = document::rows(&self.surface.construction);
+        let Some(index) = row.checked_sub(1).filter(|&i| i < rows.len()) else {
+            return input_failure(msg!("cas.unknownRowUnnamed"), "");
+        };
+        if rows[index].input != input || rows[index].is_marker() {
+            return self.row_result(row);
+        }
+        let by_rule = crate::answers::included_by_rule(&self.cas_rows()[index]);
+        let choice = (included != by_rule).then_some(included);
+        if rows[index].included == choice {
+            return self.row_result(row);
+        }
+        rows[index].included = choice;
+        match self.change_rows(rows, |_, _| Ok(())) {
+            Ok(()) => self.row_result(row),
+            Err(e) => input_failure(geo_error(&e, None), input),
         }
     }
 

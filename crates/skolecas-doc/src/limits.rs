@@ -11,7 +11,7 @@ use skolecas_expr::{Message, msg};
 
 use crate::error::LIST_LIMIT;
 use crate::python::PythonProgram;
-use crate::{CasRow, DocError, Document, ObjectRecord, Task};
+use crate::{CasRow, DocError, Document, ObjectRecord, Task, ViewportBounds};
 
 /// Største `.skcas`-fil, pakket.
 pub const MAX_FILE_BYTES: u64 = 40 * 1024 * 1024;
@@ -29,6 +29,11 @@ pub const MAX_TASKS: usize = 200;
 pub const MAX_TASK_NAME_CHARS: usize = 100;
 /// Største Python-program, utpakket (UTF-8).
 pub const MAX_PYTHON_FILE_BYTES: u64 = 1 << 20;
+/// Lengste tekstsvar til én deloppgave, i tegn.
+pub const MAX_ANSWER_CHARS: usize = 20_000;
+/// Flest svar og figurutsnitt i en oppgave: én per bokstav a–z og ett for radene før første
+/// merke, med litt å gå på for nyere versjoner.
+const MAX_ANSWERS: usize = 64;
 
 fn too_large(what: Message) -> DocError {
     DocError::TooLarge(what)
@@ -86,7 +91,11 @@ fn check_task(task: &Task) -> Result<(), DocError> {
         at_most(surface.objects.len(), MAX_OBJECTS, msg!("file.tooManyObjects"))?;
         at_most(surface.cas_rows.len(), MAX_CAS_ROWS, msg!("file.tooManyRows"))?;
     }
-    at_most(task.spreadsheet.len(), MAX_CELLS, msg!("file.tooManyCells"))
+    at_most(task.spreadsheet.len(), MAX_CELLS, msg!("file.tooManyCells"))?;
+    for text in task.answers.values() {
+        at_most(text.chars().count(), MAX_ANSWER_CHARS, msg!("file.answerTooLong"))?;
+    }
+    Ok(())
 }
 
 /// Størrelsen på Python-programmet i oppgave nummer `index` (fra 0).
@@ -163,4 +172,25 @@ pub(crate) fn tasks<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Task>, D::Err
 
 pub(crate) fn cells<'de, D: Deserializer<'de>>(d: D) -> Result<BTreeMap<String, String>, D::Error> {
     d.deserialize_map(Bounded::<BTreeMap<String, String>, MAX_CELLS>(PhantomData))
+}
+
+pub(crate) fn answers<'de, D: Deserializer<'de>>(
+    d: D,
+) -> Result<BTreeMap<String, String>, D::Error> {
+    d.deserialize_map(Bounded::<BTreeMap<String, String>, MAX_ANSWERS>(PhantomData))
+}
+
+/// Utsnittene per bokstav. Et utsnitt som ikke kan leses, eller som ikke er et ekte område,
+/// droppes, så figuren tilpasses objektene i stedet.
+pub(crate) fn figures<'de, D: Deserializer<'de>>(
+    d: D,
+) -> Result<BTreeMap<String, ViewportBounds>, D::Error> {
+    let raw = d.deserialize_map(Bounded::<BTreeMap<String, serde_json::Value>, MAX_ANSWERS>(
+        PhantomData,
+    ))?;
+    Ok(raw
+        .into_iter()
+        .filter_map(|(key, value)| Some((key, ViewportBounds::deserialize(value).ok()?)))
+        .filter(|(_, b)| b.is_area())
+        .collect())
 }

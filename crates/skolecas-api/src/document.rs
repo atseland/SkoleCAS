@@ -83,8 +83,10 @@ fn api_mode(mode: skolecas_doc::CasMode) -> CasMode {
 const SHOWN: char = '|';
 /// Etter navnet i merket: valget mellom definisjon (`d`) og likning (`e`).
 const CHOICE: char = '~';
-/// Sist i merket: svaret står i den andre formen enn dokumentets svarform.
+/// Etter valget: svaret står i den andre formen enn dokumentets svarform.
 const FLIP: char = '^';
+/// Sist i merket, fulgt av `1` eller `0`: elevens valg om raden er med i besvarelsen (●/○).
+const INCLUDE: char = '*';
 
 /// Foran id-en til objektet i merket. Uten står navnet der, slik det er lest fra en fil.
 const BY_ID: char = '#';
@@ -112,6 +114,10 @@ fn tagged(row: &Row, shown: Option<String>) -> TextRow {
     if row.flipped {
         tag.push(FLIP);
     }
+    if let Some(included) = row.included {
+        tag.push(INCLUDE);
+        tag.push(if included { '1' } else { '0' });
+    }
     TextRow { input: row.input.clone(), tag }
 }
 
@@ -119,9 +125,14 @@ pub(crate) fn rows(c: &Construction) -> Vec<Row> {
     c.rows()
         .iter()
         .map(|r| {
-            let (flipped_tag, flipped) = match r.tag.strip_suffix(FLIP) {
+            let (tag, included) = match r.tag.rsplit_once(INCLUDE) {
+                Some((rest, "1")) => (rest, Some(true)),
+                Some((rest, "0")) => (rest, Some(false)),
+                _ => (r.tag.as_str(), None),
+            };
+            let (flipped_tag, flipped) = match tag.strip_suffix(FLIP) {
                 Some(rest) => (rest, true),
-                None => (r.tag.as_str(), false),
+                None => (tag, false),
             };
             let (tag, interpretation) = match flipped_tag.rsplit_once(CHOICE) {
                 Some((tag, "d")) => (tag, Some(Interpretation::Definition)),
@@ -145,6 +156,7 @@ pub(crate) fn rows(c: &Construction) -> Vec<Row> {
                 graphics,
                 interpretation,
                 flipped,
+                included,
             }
         })
         .collect()
@@ -333,6 +345,7 @@ pub(crate) fn write(
             mode: doc_mode(row.mode),
             interpretation: row.interpretation,
             flipped: row.flipped,
+            included: row.included,
             output: result.output.as_ref().map(|o| CasOutput {
                 text: o.text.clone(),
                 latex: Some(o.latex.clone()),
@@ -442,6 +455,7 @@ fn read_content(document: &Task, kind: SurfaceKind) -> Result<Construction, Mess
                 graphics: None,
                 interpretation: r.interpretation,
                 flipped: r.flipped,
+                included: r.included,
             };
             tagged(&row, r.graphics.clone())
         })
@@ -476,6 +490,36 @@ mod tests {
 
     use skolecas_expr::{BinaryOp, Expr, Number};
     use skolecas_geo::Definition;
+
+    /// Hvert valg på raden (vist, d/e, byttet form, ●/○) leses tilbake slik det ble skrevet, i alle
+    /// kombinasjoner.
+    #[test]
+    fn every_row_choice_survives_the_tag() {
+        use super::*;
+        let mut c = Construction::new();
+        let shown = c.add_named("f", Definition::Expression(Expr::Number(Number::from(1)))).ok();
+        let mut written = Vec::new();
+        for graphics in [None, shown] {
+            for interpretation in
+                [None, Some(Interpretation::Definition), Some(Interpretation::Equation)]
+            {
+                for flipped in [false, true] {
+                    for included in [None, Some(true), Some(false)] {
+                        written.push(Row {
+                            input: "x".to_owned(),
+                            mode: CasMode::Numeric,
+                            graphics,
+                            interpretation,
+                            flipped,
+                            included,
+                        });
+                    }
+                }
+            }
+        }
+        c.set_rows(written.iter().map(text_row).collect());
+        assert_eq!(rows(&c), written);
+    }
 
     // Et tre som er dypere enn det som kan leses igjen, kan ikke tastes inn, men lages direkte.
     #[test]
