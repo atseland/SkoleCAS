@@ -1,0 +1,249 @@
+//! To flater: ett dokument har en 2D-flate og en 3D-flate, hver med egen konstruksjon, egne
+//! CAS-rader og egen angrelogg (docs/to-flater.md, spor B bølge 1).
+
+use std::fs;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use serde_json::{Value, json};
+use skolecas_api::rpc::call;
+use skolecas_api::{CasMode, Host, InputResult, Session, SurfaceKind};
+
+const SPACE_FIRST_ID: u64 = 1 << 40;
+
+struct TempDir(PathBuf);
+
+impl TempDir {
+    fn new() -> Self {
+        static COUNTER: AtomicU64 = AtomicU64::new(0);
+        let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!("skolecas-flater-{}-{n}", std::process::id()));
+        let _ = fs::remove_dir_all(&path);
+        fs::create_dir_all(&path).unwrap();
+        TempDir(path)
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn run(host: &mut Host, command: &str, args: Value) -> Value {
+    call(host, command, args).unwrap_or_else(|e| panic!("{command}: {e}"))
+}
+
+fn input(session: &mut Session, text: &str) -> u64 {
+    match session.eval_input(text) {
+        InputResult::Ok { object } => object.id,
+        other => panic!("{text}: {other:?}"),
+    }
+}
+
+fn names(session: &Session) -> Vec<String> {
+    session.objects().into_iter().filter_map(|o| o.name).collect()
+}
+
+fn inputs(session: &Session) -> Vec<String> {
+    session.cas_rows().into_iter().map(|r| r.input).collect()
+}
+
+fn on(session: &mut Session, kind: SurfaceKind) -> &mut Session {
+    session.set_surface(kind);
+    session
+}
+
+#[test]
+fn a_new_session_starts_on_the_plane() {
+    let s = Session::new();
+    assert_eq!(s.selected_surface(), SurfaceKind::Plane);
+    assert_eq!(s.document_state().surface, SurfaceKind::Plane);
+}
+
+#[test]
+fn set_surface_switches_the_surface_and_replies_with_the_state() {
+    let mut host = Host::new(None);
+    let state = run(&mut host, "set_surface", json!({ "surface": "space" }));
+    assert_eq!(state["surface"], "space");
+    assert_eq!(run(&mut host, "document_state", json!({}))["surface"], "space");
+    let state = run(&mut host, "set_surface", json!({ "surface": "plane" }));
+    assert_eq!(state["surface"], "plane");
+    // Samme flate en gang til er ufarlig.
+    let again = run(&mut host, "set_surface", json!({ "surface": "plane" }));
+    assert_eq!(again["surface"], "plane");
+    assert!(call(&mut host, "set_surface", json!({ "surface": "tid" })).is_err());
+}
+
+#[test]
+fn objects_on_one_surface_are_not_seen_on_the_other() {
+    let mut s = Session::new();
+    input(&mut s, "A = (1, 2)");
+    on(&mut s, SurfaceKind::Space);
+    assert!(names(&s).is_empty(), "{:?}", names(&s));
+    input(&mut s, "B = (1, 2, 3)");
+    assert_eq!(names(&s), ["B"]);
+    on(&mut s, SurfaceKind::Plane);
+    assert_eq!(names(&s), ["A"]);
+    // Samme navn kan brukes på begge flater.
+    on(&mut s, SurfaceKind::Space);
+    input(&mut s, "A = (4, 5, 6)");
+    on(&mut s, SurfaceKind::Plane);
+    assert_eq!(names(&s), ["A"]);
+}
+
+#[test]
+fn cas_rows_belong_to_their_own_surface() {
+    let mut s = Session::new();
+    s.cas_eval(1, "1 + 1", CasMode::Exact);
+    assert_eq!(s.cas_rows().len(), 1);
+    on(&mut s, SurfaceKind::Space);
+    assert!(s.cas_rows().is_empty());
+    s.cas_eval(1, "2 + 3", CasMode::Exact);
+    s.cas_eval(2, "4 + 5", CasMode::Exact);
+    assert_eq!(s.cas_rows().len(), 2);
+    on(&mut s, SurfaceKind::Plane);
+    assert_eq!(s.cas_rows().len(), 1);
+    assert_eq!(s.cas_rows_of(SurfaceKind::Space).len(), 2);
+}
+
+#[test]
+fn undo_has_its_own_log_per_surface() {
+    let mut s = Session::new();
+    input(&mut s, "A = (1, 2)");
+    on(&mut s, SurfaceKind::Space);
+    assert!(!s.document_state().can_undo, "3D har ingenting å angre ennå");
+    input(&mut s, "B = (1, 2, 3)");
+    assert!(s.document_state().can_undo);
+    assert!(s.undo());
+    assert!(names(&s).is_empty());
+    assert!(!s.document_state().can_undo);
+    // Angringen i 3D rørte ikke 2D.
+    on(&mut s, SurfaceKind::Plane);
+    assert_eq!(names(&s), ["A"]);
+    assert!(s.document_state().can_undo);
+    assert!(s.undo());
+    assert!(names(&s).is_empty());
+    // ...og 3D-flatens gjentak ligger fortsatt hos 3D.
+    assert!(!s.document_state().can_redo || s.redo());
+    on(&mut s, SurfaceKind::Space);
+    assert!(s.document_state().can_redo);
+    assert!(s.redo());
+    assert_eq!(names(&s), ["B"]);
+}
+
+#[test]
+fn revision_and_generation_are_the_selected_surfaces() {
+    let mut s = Session::new();
+    let plane = s.document_state();
+    on(&mut s, SurfaceKind::Space);
+    let space = s.document_state();
+    assert_ne!(plane.generation, space.generation);
+    input(&mut s, "B = (1, 2, 3)");
+    let edited = s.document_state();
+    assert_ne!(edited.revision, space.revision);
+    on(&mut s, SurfaceKind::Plane);
+    assert_eq!(s.document_state().revision, plane.revision);
+    assert_eq!(s.document_state().generation, plane.generation);
+}
+
+#[test]
+fn a_change_on_the_other_surface_makes_the_document_dirty() {
+    let mut s = Session::new();
+    assert!(!s.dirty());
+    on(&mut s, SurfaceKind::Space);
+    input(&mut s, "B = (1, 2, 3)");
+    on(&mut s, SurfaceKind::Plane);
+    assert!(s.dirty(), "endringen i 3D skal telle, også når 2D er valgt");
+}
+
+#[test]
+fn space_objects_get_ids_from_two_to_the_fortieth() {
+    let mut s = Session::new();
+    let plane = input(&mut s, "A = (1, 2)");
+    assert!(plane < SPACE_FIRST_ID, "{plane}");
+    on(&mut s, SurfaceKind::Space);
+    let first = input(&mut s, "B = (1, 2, 3)");
+    let second = input(&mut s, "C = (3, 2, 1)");
+    assert!(first >= SPACE_FIRST_ID && second > first, "{first} {second}");
+    // Id-ene må kunne ligge i et JavaScript-tall.
+    assert!(second < (1 << 53));
+    // Også i et nytt dokument.
+    s.new_document();
+    assert_eq!(s.selected_surface(), SurfaceKind::Plane);
+    on(&mut s, SurfaceKind::Space);
+    assert!(input(&mut s, "B = (1, 2, 3)") >= SPACE_FIRST_ID);
+}
+
+#[test]
+fn both_surfaces_are_saved_in_one_file_and_come_back() {
+    let mut s = Session::new();
+    let a = input(&mut s, "A = (1, 2)");
+    s.cas_eval(1, "1 + 1", CasMode::Exact);
+    on(&mut s, SurfaceKind::Space);
+    let b = input(&mut s, "B = (1, 2, 3)");
+    s.cas_eval(1, "2 + 3", CasMode::Exact);
+    s.cas_eval(2, "4 + 5", CasMode::Exact);
+    let document = s.to_document().unwrap();
+    assert_eq!(document.plane.objects.len(), 1);
+    assert_eq!(document.space.objects.len(), 1);
+    assert_eq!(document.plane.cas_rows.len(), 1);
+    assert_eq!(document.space.cas_rows.len(), 2);
+    assert_eq!(document.format.major, 2);
+
+    let bytes = skolecas_doc::to_bytes(&document).unwrap();
+    let reopened = skolecas_doc::from_bytes(&bytes).unwrap();
+    let mut loaded = Session::new();
+    on(&mut loaded, SurfaceKind::Space);
+    loaded.load_document(&reopened).unwrap();
+    // Et åpnet dokument starter på 2D.
+    assert_eq!(loaded.selected_surface(), SurfaceKind::Plane);
+    assert_eq!(names(&loaded), ["A"]);
+    assert_eq!(loaded.objects()[0].id, a);
+    // Åpning gir objekter uten rad en rad, så radene fra filen står først.
+    assert_eq!(inputs(&loaded)[0], "1 + 1");
+    assert!(!inputs(&loaded).contains(&"2 + 3".to_owned()));
+    on(&mut loaded, SurfaceKind::Space);
+    assert_eq!(names(&loaded), ["B"]);
+    assert_eq!(loaded.objects()[0].id, b);
+    assert!(b >= SPACE_FIRST_ID);
+    assert_eq!(inputs(&loaded)[..2], ["2 + 3", "4 + 5"]);
+    // Nye 3D-objekter etter åpning fortsetter over de gamle.
+    assert!(input(&mut loaded, "C = (3, 2, 1)") > b);
+    // Åpnet fil er uendret til noe røres, på begge flater.
+    let mut fresh = Session::new();
+    fresh.load_document(&reopened).unwrap();
+    assert!(!fresh.dirty());
+}
+
+#[test]
+fn a_saved_file_holds_each_surface_under_its_own_key() {
+    let dir = TempDir::new();
+    let mut host = Host::new(None);
+    input(&mut host.session, "A = (1, 2)");
+    on(&mut host.session, SurfaceKind::Space);
+    input(&mut host.session, "B = (1, 2, 3)");
+    let path = dir.0.join("to.skcas");
+    host.save_to(path.clone()).unwrap();
+    let mut zip = zip::ZipArchive::new(fs::File::open(&path).unwrap()).unwrap();
+    let saved: Value = serde_json::from_reader(zip.by_name("document.json").unwrap()).unwrap();
+    assert_eq!(saved["format"]["major"], 2);
+    assert_eq!(saved["plane"]["objects"][0]["name"], "A");
+    assert_eq!(saved["space"]["objects"][0]["name"], "B");
+    assert!(saved.get("objects").is_none() && saved.get("casRows").is_none());
+    let mut again = Host::new(None);
+    again.open(path).unwrap();
+    assert_eq!(names(&again.session), ["A"]);
+    assert!(!again.session.dirty());
+}
+
+#[test]
+fn plane_only_commands_work_while_the_space_is_selected() {
+    let mut host = Host::new(None);
+    run(&mut host, "set_surface", json!({ "surface": "space" }));
+    // Regnearket hører til 2D, uansett hvilken flate som er valgt.
+    run(&mut host, "sheet_set", json!({ "cell": "A1", "text": "3" }));
+    run(&mut host, "set_surface", json!({ "surface": "plane" }));
+    let cell = run(&mut host, "sheet_cell", json!({ "cell": "A1" }));
+    assert!(cell.to_string().contains('3'), "{cell}");
+}
