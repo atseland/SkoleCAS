@@ -16,19 +16,28 @@ use crate::{Session, SurfaceKind};
 struct Saved {
     #[serde(flatten)]
     traces: Option<trace::Saved>,
+    /// Sporene i 3D (planets ligger flatt ovenfor, slik filene alltid har hatt dem).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    space_traces: Option<trace::Saved>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     perspectives: Vec<Perspective>,
 }
 
 impl Session {
     pub(crate) fn write_dynamics(&self, document: &mut Document) -> Result<(), Message> {
-        // Sporene hører til planet.
-        let plane = self.surface_of(SurfaceKind::Plane);
+        let saved_on = |kind| {
+            let surface = self.surface_of(kind);
+            surface.traces.saved(&surface.construction)
+        };
         let saved = Saved {
-            traces: plane.traces.saved(&plane.construction),
+            traces: saved_on(SurfaceKind::Plane),
+            space_traces: saved_on(SurfaceKind::Space),
             perspectives: self.perspectives.clone(),
         };
-        document.dynamics = if saved.traces.is_none() && saved.perspectives.is_empty() {
+        document.dynamics = if saved.traces.is_none()
+            && saved.space_traces.is_none()
+            && saved.perspectives.is_empty()
+        {
             None
         } else {
             Some(serde_json::to_value(saved).map_err(Reason::reason)?)
@@ -43,9 +52,12 @@ impl Session {
             .as_ref()
             .and_then(|v| serde_json::from_value(v.clone()).ok())
             .unwrap_or_default();
-        // Fra `load_document`, så 2D er valgt.
-        debug_assert_eq!(self.selected_surface(), SurfaceKind::Plane);
-        self.surface.traces.reset(saved.traces.unwrap_or_default(), &self.surface.construction);
+        for (kind, traces) in
+            [(SurfaceKind::Plane, saved.traces), (SurfaceKind::Space, saved.space_traces)]
+        {
+            let surface = self.surface_mut_of(kind);
+            surface.traces.reset(traces.unwrap_or_default(), &surface.construction);
+        }
         self.perspectives = perspectives::sanitize(saved.perspectives);
     }
 }

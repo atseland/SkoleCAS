@@ -176,9 +176,18 @@ impl Construction {
         let mut used = BTreeSet::new();
         // Id-ene nummereres etter `order`, fra flatens første id.
         let base = c.next_id;
+        // Id-ene holder seg i flatens eget intervall: planets under 2^40, rommets under 2^53 (det
+        // JavaScript regner eksakt). En `order` som ville gitt en id utenfor, får en ny id.
+        let limit = match dimension {
+            Dimension::Plane => crate::SPACE_FIRST_ID,
+            Dimension::Space => 1 << 53,
+        };
         let mut next = base.saturating_add(records.len() as u64);
         for record in records {
             let mut id = if record.order == 0 { 0 } else { base.saturating_add(record.order) };
+            if id >= limit {
+                id = 0;
+            }
             if id == 0 || !used.insert(id) {
                 next += 1;
                 id = next;

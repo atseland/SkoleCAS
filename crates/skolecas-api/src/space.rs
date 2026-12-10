@@ -213,6 +213,12 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Json) -> Result<Js
     struct ClickArgs {
         click: SpaceToolClick,
     }
+    // Et forsinket 3D-kall etter et flatebytte skal ikke lage eller flytte objekter i 2D.
+    if matches!(command, "space_move_point" | "space_tool_click")
+        && session.selected_surface() != crate::SurfaceKind::Space
+    {
+        return Err(msg!("rpc.notSpace"));
+    }
     match command {
         "scene3" => arguments::<SceneArgs>(args).and_then(|a| {
             // Etikettene følger dokumentets avrunding.

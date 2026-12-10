@@ -679,6 +679,7 @@
   "error.rpc.unknownFileCommand": "unknown file command “{name}”",
   "error.rpc.unknownSuggestion": "unknown suggestion “{name}”",
   "error.rpc.thread": "could not start a worker thread: {reason}",
+  "error.rpc.notSpace": "the 3D surface is not selected",
   "error.file.appDataLocked": "“{file}” in the data folder could not be read or moved, so it is not overwritten",
   "error.anim.side": "the sides must be from {min} to {max} pixels",
   "error.anim.frames": "the number of frames must be from {min} to {max}",

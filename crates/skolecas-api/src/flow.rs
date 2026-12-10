@@ -13,7 +13,7 @@ use skolecas_geo::{
 };
 
 use crate::sheet::parse_range;
-use crate::{ErrorDto, Session};
+use crate::{ErrorDto, Session, SurfaceKind};
 
 /// Det en sletting fjernet.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -93,9 +93,11 @@ impl Session {
     }
 
     /// Nummeret på innholdet slik grensesnittet får det. Det skiller de samme tilstandene som
-    /// [`Session::revision`], men holder seg innenfor tallene JavaScript gjengir nøyaktig.
+    /// [`Session::revision`], men holder seg innenfor tallene JavaScript gjengir nøyaktig. Flaten
+    /// er med (bit 32), så et nummer fra den ene flaten aldri passer med den andre.
     pub(crate) fn step(&self) -> u64 {
-        (self.frame_revision << 32) + self.construction().revision()
+        let surface = u64::from(self.selected_surface() == SurfaceKind::Space);
+        (self.frame_revision << 33) + (surface << 32) + self.construction().revision()
     }
 
     /// Angre, men bare hvis innholdet fortsatt er det med nummeret `revision`.

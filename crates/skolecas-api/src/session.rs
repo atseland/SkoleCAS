@@ -51,6 +51,10 @@ pub struct Session {
     pub(crate) defaults: DocSettings,
     /// Øker når valg i dokumentet endres utenom konstruksjonene.
     pub(crate) frame_revision: u64,
+    /// Skiller dokumentet fra det forrige; nytt bare når dokumentet byttes ut (`Ny`, `Åpne`,
+    /// gjenoppretting), ikke ved flatebytte. Utsnitt- og oppsettoppdateringer og «Lagre som»
+    /// sjekkes mot denne. Flatenes egen `generation` gjelder innholdet.
+    pub(crate) document_generation: u64,
     pub(crate) defer: Option<DeferPolicy>,
     /// Navngitte perspektiver som hører til dokumentet.
     pub(crate) perspectives: Vec<crate::Perspective>,
@@ -114,6 +118,7 @@ impl Session {
             preserved: Preserved::default(),
             defaults,
             frame_revision: 0,
+            document_generation: settings::next_generation(),
             defer: None,
             perspectives: Vec::new(),
             tools: Default::default(),
@@ -153,6 +158,20 @@ impl Session {
     /// Flaten `kind`, den valgte eller den parkerte.
     pub(crate) fn surface_of(&self, kind: SurfaceKind) -> &Surface {
         if kind == self.selected { &self.surface } else { &self.parked }
+    }
+
+    /// Kjør `work` med planet valgt, og la valget stå som det var etterpå, også etter en panic.
+    /// Regneark, Python, statistikk og tabellen hører til 2D, uansett hvilken flate som er valgt.
+    pub(crate) fn on_plane<R>(&mut self, work: impl FnOnce(&mut Session) -> R) -> R {
+        let chosen = self.selected;
+        self.swap_surface(SurfaceKind::Plane);
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(self)));
+        self.swap_surface(chosen);
+        result.unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+    }
+
+    pub(crate) fn surface_mut_of(&mut self, kind: SurfaceKind) -> &mut Surface {
+        if kind == self.selected { &mut self.surface } else { &mut self.parked }
     }
 
     /// Begge flatene, for det som gjelder hele dokumentet.

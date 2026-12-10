@@ -216,9 +216,9 @@ fn owning_rows(host: &mut Host, command: &str, args: Value) -> Result<Value, Mes
     if !is_plane_command(command) || host.session.selected_surface() == SurfaceKind::Plane {
         return owning_rows_here(host, command, args);
     }
+    // `Host` er ikke en `Session`, så byttet gjøres rundt kallet; en panic lar valget stå som det var.
     let chosen = host.session.selected_surface();
     host.session.swap_surface(SurfaceKind::Plane);
-    // Også en panic skal la valget stå som det var.
     let reply = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         owning_rows_here(host, command, args)
     }));

@@ -89,6 +89,7 @@ impl Session {
         self.surface = Surface::with(plane);
         self.parked = Surface::with(space);
         self.selected = SurfaceKind::Plane;
+        self.document_generation = settings::next_generation();
     }
 
     /// Merk innholdet som ulagret, f.eks. etter gjenoppretting.

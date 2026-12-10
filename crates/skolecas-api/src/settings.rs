@@ -468,7 +468,7 @@ impl Session {
         let layout = &self.frame.layout;
         let app = APPS.iter().find(|(_, a)| *a == layout.sub_app).map_or("cas", |(n, _)| n);
         ViewState {
-            generation: self.surface.generation,
+            generation: self.document_generation,
             settings: self.settings(),
             layout: (!layout.panels.is_empty()).then(|| LayoutState {
                 app: app.to_owned(),
@@ -489,7 +489,7 @@ impl Session {
     /// Husk utsnitt og paneler, så de lagres med dokumentet. Å flytte på utsnittet gjør ikke
     /// dokumentet ulagret.
     pub fn set_view_state(&mut self, update: ViewUpdate) -> ViewAck {
-        if update.generation != self.surface.generation {
+        if update.generation != self.document_generation {
             return ViewAck::default();
         }
         for (target, bounds) in [

@@ -301,3 +301,166 @@ fn cas_definitions_do_not_leak_between_surfaces() {
     on(&mut s, SurfaceKind::Plane);
     assert_ne!(cas_text(s.cas_eval(3, "qb + 1", CasMode::Exact)).as_deref(), Some("8"));
 }
+
+// Rettingsrunde 1.
+
+/// F1: spor brukeren har valgt å beholde i 3D, lagres og leses, også i sikkerhetskopien.
+#[test]
+fn kept_traces_on_the_space_are_saved_and_read_back() {
+    let mut s = Session::new();
+    on(&mut s, SurfaceKind::Space);
+    let a = input(&mut s, "a = 1");
+    let p = input(&mut s, "P = (a, a^2)");
+    let patch = skolecas_api::ObjectPatch { trace: Some(true), ..Default::default() };
+    assert!(matches!(s.update_objects(&[p], &patch), InputResult::Ok { .. }));
+    for value in [2.0, -1.0] {
+        assert!(s.set_slider(a, value, None));
+    }
+    let steps = s.trace_info().objects.iter().map(|(_, n)| n).sum::<usize>();
+    assert!(steps >= 2, "{:?}", s.trace_info());
+    s.trace_keep(true);
+    let document = s.to_document().unwrap();
+    let mut loaded = Session::new();
+    loaded.load_document(&document).unwrap();
+    on(&mut loaded, SurfaceKind::Space);
+    assert!(loaded.trace_info().keep);
+    assert_eq!(loaded.trace_info().objects.iter().map(|(_, n)| n).sum::<usize>(), steps);
+    assert!(!loaded.dirty());
+    // Planets spor er ikke rørt.
+    on(&mut loaded, SurfaceKind::Plane);
+    assert!(!loaded.trace_info().keep && loaded.trace_info().objects.is_empty());
+    // Sikkerhetskopien går gjennom samme dokument, også etter en runde gjennom filformatet.
+    let again = skolecas_doc::from_bytes(&skolecas_doc::to_bytes(&document).unwrap()).unwrap();
+    let mut recovered = Session::new();
+    recovered.load_document(&again).unwrap();
+    on(&mut recovered, SurfaceKind::Space);
+    assert!(recovered.trace_info().keep);
+}
+
+struct CsvChooser {
+    open: PathBuf,
+    save: PathBuf,
+}
+
+impl skolecas_api::rpc::FileChooser for CsvChooser {
+    fn open_path(&self) -> Option<PathBuf> {
+        Some(self.open.clone())
+    }
+
+    fn save_path(&self, _: &str) -> Option<PathBuf> {
+        Some(self.save.clone())
+    }
+}
+
+/// F2: CSV-import og -eksport gjelder regnearket på planet, også når 3D er valgt.
+#[test]
+fn csv_import_and_export_use_the_plane_when_the_space_is_selected() {
+    let dir = TempDir::new();
+    let chooser = CsvChooser { open: dir.0.join("inn.csv"), save: dir.0.join("ut.csv") };
+    fs::write(&chooser.open, "5,6\n7,8\n").unwrap();
+    let mut host = Host::new(None);
+    host.session.set_surface(SurfaceKind::Space);
+    let host = std::sync::Mutex::new(host);
+    let done =
+        skolecas_api::rpc::call_file(&host, "sheet_import_csv", json!({ "cell": "A1" }), &chooser)
+            .unwrap();
+    assert_eq!(done["done"], true);
+    let mut host = host.into_inner().unwrap();
+    assert_eq!(host.session.selected_surface(), SurfaceKind::Space);
+    let cell = run(&mut host, "sheet_cell", json!({ "cell": "B2" }));
+    assert!(cell.to_string().contains('8'), "{cell}");
+    let host = std::sync::Mutex::new(host);
+    skolecas_api::rpc::call_file(&host, "sheet_export_csv", json!({}), &chooser).unwrap();
+    let written = fs::read_to_string(&chooser.save).unwrap();
+    assert!(written.contains("5,6") && written.contains("7,8"), "{written:?}");
+    assert_eq!(host.lock().unwrap().session.selected_surface(), SurfaceKind::Space);
+}
+
+/// F3: et nummer fra den ene flaten angrer aldri noe på den andre.
+#[test]
+fn undo_at_is_bound_to_the_surface_that_gave_the_number() {
+    let mut s = Session::new();
+    input(&mut s, "A = (1, 2)");
+    let plane = s.document_state().revision;
+    on(&mut s, SurfaceKind::Space);
+    input(&mut s, "B = (1, 2, 3)");
+    // Like mange endringer på hver flate, så nummeret under konstruksjonen er det samme.
+    let space = s.document_state().revision;
+    assert_ne!(plane, space);
+    assert!(!s.undo_at(plane));
+    assert_eq!(names(&s), ["B"]);
+    assert!(s.undo_at(space));
+    assert!(names(&s).is_empty());
+    on(&mut s, SurfaceKind::Plane);
+    assert!(s.undo_at(plane));
+}
+
+/// F4: et rent flatebytte forkaster ikke utsnitt- og oppsettoppdateringer; et nytt dokument gjør det.
+#[test]
+fn a_surface_switch_does_not_stale_view_updates() {
+    let mut s = Session::new();
+    let before = s.view_state().generation;
+    let bounds = skolecas_doc::ViewportBounds { xmin: 0.0, xmax: 4.0, ymin: 0.0, ymax: 3.0 };
+    on(&mut s, SurfaceKind::Space);
+    assert_eq!(s.view_state().generation, before);
+    let update = skolecas_api::ViewUpdate {
+        generation: before,
+        graphics: Some(bounds),
+        ..Default::default()
+    };
+    assert!(s.set_view_state(update.clone()).accepted);
+    assert_eq!(s.view_state().graphics, Some(bounds));
+    // Innholdets generasjon er flatens egen.
+    let content = s.document_state().generation;
+    on(&mut s, SurfaceKind::Plane);
+    assert_ne!(s.document_state().generation, content);
+    // Et nytt dokument bytter dokumentgenerasjonen.
+    s.new_document();
+    assert_ne!(s.view_state().generation, before);
+    assert!(!s.set_view_state(update).accepted);
+}
+
+/// F5: en stor `order` i en fil gir aldri en plan-id i 3D-området, eller omvendt utenfor flaten.
+#[test]
+fn a_huge_order_keeps_ids_inside_the_surface_range() {
+    let mut s = Session::new();
+    input(&mut s, "A = (1, 2)");
+    on(&mut s, SurfaceKind::Space);
+    input(&mut s, "B = (1, 2, 3)");
+    let mut document = s.to_document().unwrap();
+    for content in [&mut document.plane, &mut document.space] {
+        for object in &mut content.objects {
+            let tool = object.tool_definition.as_mut().expect("verktøydefinisjon");
+            tool["order"] = json!(1_u64 << 45);
+        }
+    }
+    let mut loaded = Session::new();
+    loaded.load_document(&document).unwrap();
+    assert!(loaded.objects().iter().all(|o| o.id < SPACE_FIRST_ID), "{:?}", loaded.objects());
+    on(&mut loaded, SurfaceKind::Space);
+    assert!(
+        loaded.objects().iter().all(|o| (SPACE_FIRST_ID..(1 << 53)).contains(&o.id)),
+        "{:?}",
+        loaded.objects()
+    );
+}
+
+/// F6: 3D-verktøy og 3D-flytting avvises når planet er valgt.
+#[test]
+fn space_commands_are_refused_while_the_plane_is_selected() {
+    let mut host = Host::new(None);
+    let click = json!({ "click": { "tool": "Point3", "object": null, "ground": [1.0, 2.0],
+                                    "unitsPerPx": 0.01 } });
+    let error = call(&mut host, "space_tool_click", click.clone()).unwrap_err();
+    assert_eq!(error.code, "rpc.notSpace");
+    let error = call(
+        &mut host,
+        "space_move_point",
+        json!({ "id": 1, "pos": [0.0, 0.0, 0.0], "unitsPerPx": 0.01, "gesture": null }),
+    )
+    .unwrap_err();
+    assert_eq!(error.code, "rpc.notSpace");
+    assert!(host.session.objects().is_empty());
+    run(&mut host, "set_surface", json!({ "surface": "space" }));
+    assert!(call(&mut host, "space_tool_click", click).is_ok());
+}
