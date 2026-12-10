@@ -29,6 +29,8 @@ import "../styles/regression.css";
 
 const DEGREES = [2, 3, 4, 5, 6, 7];
 const SUPERSCRIPT = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+/** De to formene av eksponentialmodellen; matematikk, så de oversettes ikke. */
+const EXPONENTIAL = { base: "a·bˣ", natural: "a·eᵏˣ" };
 
 /** Den generelle formen til modellen; matematikk, så den oversettes ikke. */
 function formula(kind: RegressionModel, natural: boolean, degree: number): string {
@@ -44,7 +46,7 @@ function formula(kind: RegressionModel, natural: boolean, degree: number): strin
     case "power":
       return "y = a·xᵇ";
     case "exponential":
-      return natural ? "y = a·eᵏˣ" : "y = a·bˣ";
+      return `y = ${natural ? EXPONENTIAL.natural : EXPONENTIAL.base}`;
     case "logarithmic":
       return "y = a + b·ln x";
     case "logistic":
@@ -409,7 +411,7 @@ export default function RegressionPanel() {
                         aria-pressed={!options().natural}
                         onClick={() => setOption({ natural: false })}
                       >
-                        a·bˣ
+                        {EXPONENTIAL.base}
                       </button>
                       <button
                         type="button"
@@ -417,7 +419,7 @@ export default function RegressionPanel() {
                         aria-pressed={options().natural}
                         onClick={() => setOption({ natural: true })}
                       >
-                        a·eᵏˣ
+                        {EXPONENTIAL.natural}
                       </button>
                     </div>
                   </Show>
