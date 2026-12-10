@@ -1,0 +1,22 @@
+import { createSignal, createMemo, createRoot, createEffect, flush } from "solid-js";
+const log = (...a) => console.log(...a);
+await new Promise((resolve) => createRoot(async (dispose) => {
+  const [a, setA] = createSignal(0);
+  const m = createMemo(() => a() * 10);
+  createEffect(() => m(), (v) => log("  effect applied m=", v));
+  await Promise.resolve(); flush();
+  log("T1 sync set->read:"); setA(1); log("  a()=", a(), " m()=", m());
+  await Promise.resolve(); log("  after 1 microtask a()=", a(), " m()=", m());
+  log("T2 two fn-form setters same tick (start a=1):"); setA((x) => x + 1); setA((x) => x + 1); await Promise.resolve(); log("  a()=", a(), "(4 if pending value seen, 2 if not)");
+  log("T3 async fn sets, caller awaits it:");
+  const r = async () => { setA(100); };
+  await r(); log("  a()=", a());
+  const co = async () => { await null; setA(200); };
+  await co(); log("  after await co(): a()=", a());
+  log("T4 wrapper with extra hops:");
+  const wrap = async () => { const v = await r(); return v; };
+  setA(0); flush(); await wrap(); log("  a()=", a());
+  log("T5 set then flush() then read:");
+  setA(7); flush(); log("  after flush a()=", a(), " m()=", m());
+  resolve();
+}));
