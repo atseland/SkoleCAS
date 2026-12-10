@@ -1,6 +1,6 @@
 # Regresjon i CAS-flaten
 
-Status: bestemt av brukeren 2026-12-10, ikke bygget. Erstatter det åpne punktet V6 i gjenstar.md
+Status: bestemt av brukeren 2026-12-10, bygget 2026-12-10 (se «Bygget»). Erstatter det åpne punktet V6 i gjenstar.md
 (F5 i review/2026-12-08/laererinnspill-backlog.md). Drøftet i T3-tråden «Avklaring om regresjon» og
 i orkestratortråden samme dag.
 
@@ -47,10 +47,36 @@ på at y = kx og y = k/x krever kommandoer eller en potensmodell med negativ eks
 - Harmonisk får et automatisk startestimat (frekvens fra dataene, så et lineært steg, så iterasjon)
   og en tydelig melding når den ikke finner en løsning. Krever minst 4 punkter.
 
+## Bygget (2026-12-10)
+- **Kommandoene** (registeret `crates/skolecas-expr/src/commands.rs`): `RegProp`/`FitProp` (y = kx),
+  `RegOmvProp`/`FitInvProp` (y = k/x), `RegEkspE`/`FitExpE` (a·e^(kx)), `RegSin`/`FitSin` (harmonisk)
+  og `RegModell`/`FitModel` (egen modell, `RegModell(data; a x^2 + b ln(x) + c)`), i tillegg til de som
+  fantes. Modellene regnes i `crates/skolecas-num/src/regression/` og kobles til CAS i
+  `crates/skolecas-geo/src/fit.rs`. R² er sentrert for alle modeller (`Forklaringsgrad`/`R2`).
+- **Egen modell:** alle navn utenom x er konstanter, også navn som finnes i dokumentet (konstanten
+  skygger). Modellen må være lineær i konstantene; ellers feilen `fit.notLinear`.
+- **Harmonisk:** frekvenser fra en halv periode over dataene til Nyquist ved median avstand, et lineært
+  steg per frekvens, de fire beste videre til Levenberg–Marquardt. Minst 4 punkter; ellers, og når
+  ingen sinus passer, en feilmelding.
+- **Skyggekode (Q14):** ekte minste kvadrater for eksponentiell (begge formene) og potens ligger i
+  `crates/skolecas-num/src/regression/nonlinear.rs` med tester, ikke koblet til kommandoene eller
+  grensesnittet.
+- **Visningen:** `ui/src/components/RegressionPanel.tsx` og `ui/src/regression.ts`; motorsiden er
+  `crates/skolecas-api/src/regression.rs` (`regression_*`). Forsøkene med modellene regnes i en kopi av
+  konstruksjonen, så R² og den stiplede grafen er de samme som etter «Bruk modellen».
+- **Agentens valg (forslag, ikke vedtatt av brukeren):** komma godtas som desimaltegn i tabellen;
+  punktene sendes mens eleven skriver når feltene er rene tall, ellers når feltet forlates; Enter
+  etter Tab går til x-kolonnen på neste rad, som i et regneark; halvfylte rader sendes ikke, og blir
+  borte ved oppgavebytte og lukking; tømmes tabellen, blir raden `data := {}` stående, så modellene som
+  bygger på den, ikke slettes; «Bruk modellen» gir en kort beskjed med raden, siden loggen er skjult
+  mens visningen er åpen.
+
 ## Åpent
 - Q6: hva som skjer med statistikkdialogen i regnearket (`SheetStatsDialog.tsx`).
 - Inngang C (punkter i grafikken).
 - Om ekte minste kvadrater skal bli standard eller et valg (Q14), etter test mot ekte oppgaver.
+- Markering fra punktet i grafikken til raden i tabellen. Tabell → graf er bygget (ringen rundt punktet);
+  den andre veien krever at punktene i en liste kan velges hver for seg, et nytt mønster.
 
 ## Clean room
 GeoGebras offentlige manual er lest for atferd (hvilke modeller, datakrav, R²), ikke kildekode.
