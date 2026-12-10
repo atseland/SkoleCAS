@@ -145,6 +145,30 @@ fn a_definition_others_build_on_comes_back_after_being_a_marker() {
     assert_eq!(object(&s, "B").len(), 1, "{:?}", s.objects());
 }
 
+/// Som over, med `A = (1, 2)`, og koblingen følger med når fila lagres og åpnes.
+#[test]
+fn a_parked_definition_survives_saving_and_opening() {
+    let dir = TempDir::new();
+    let mut host = Host::new(None);
+    put(&mut host.session, "A = (1, 2)");
+    put(&mut host.session, "B = A + (1, 0)");
+    let CasResult::Ok { .. } = host.session.cas_eval(1, "a)", CasMode::Exact) else { panic!() };
+    let path = dir.0.join("parkert.skcas");
+    host.save_to(path.clone()).unwrap();
+    let mut other = Host::new(None);
+    other.open(path).unwrap();
+    let s = &mut other.session;
+    assert_eq!(s.cas_rows()[0].subtask.as_deref(), Some("a"));
+    let CasResult::Ok { row } = s.cas_eval(1, "A = (3, 4)", CasMode::Exact) else {
+        panic!("tilbake til definisjonen")
+    };
+    assert!(row.error.is_none() && row.shown, "{row:?}");
+    let a = object(s, "A");
+    assert!(a.len() == 1 && a[0].visible, "{:?}", s.objects());
+    let b = &object(s, "B")[0];
+    assert_eq!(b.decimal_value.as_ref().map(|v| v.text.as_str()), Some("(4, 4)"), "B følger A");
+}
+
 /// Review F3: en rad med én løsning (`Skjæring(c, l, 1)`) som blir et merke, tar ikke med seg
 /// den andre løsningen, som en annen rad eier.
 #[test]

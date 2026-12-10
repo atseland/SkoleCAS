@@ -117,7 +117,10 @@ sjekket i den ekte appen.
   rad i nummereringen (som i skissene, så `$n` er uendret); neste bokstav er den etter den høyeste
   som er brukt i 2D og 3D (som `p3-merker.html`; `hele-ui.html` teller bokstavene, som gir en bokstav
   to ganger etter `a), c)`), og etter `z)` vises ikke knappen; store bokstaver (`B)`) godtas og
-  leses som små; en rad som skrives om til et merke, gir slipp på objektet sitt.
+  leses som små; en rad som skrives om til et merke, gir slipp på objektet sitt. Etter review
+  (agentens forslag, ikke vedtatt av brukeren): bygger andre objekter på det, står det skjult, og
+  merket holder på det, så raden tar det igjen når den skrives tilbake til samme navn; motoren
+  velger bokstav og rad for nytt merke (`cas_add_subtask`), og Alt+D etter `z)` gir en melding.
 - **Fase 3: Besvarelsespanelet (K3–K5, K8–K10, K12, A3, P4, P5).** Nytt panel ved siden av CAS.
   Rader per deloppgave, ●/○, svarfelt, «Mangler svar» og prikk på fanen. Figuren per deloppgave
   bruker avhengighetene i geometrimotoren (`lineage`, i dag `pub(crate)`) og `export_svg` med

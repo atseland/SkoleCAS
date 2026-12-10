@@ -304,13 +304,14 @@ export function createCasController(): CasCtx {
   function newSubtask() {
     const born = documentEpoch();
     void evaluations(async () => {
-      if (born !== documentEpoch() || !onScreen()) return;
-      const inComposer = current() === count() + 1;
+      if (born !== documentEpoch()) return;
+      const inComposer = onScreen() && current() === count() + 1;
       evaluating++;
       const result = await change(onHome(() => api.casAddSubtask())).finally(() => evaluating--);
-      if (!result || born !== documentEpoch() || !onScreen()) return;
-      if (result.status === "error") return inform(() => errorText(result), "error");
+      if (!result || born !== documentEpoch()) return;
+      if (result.status === "error") return void (onScreen() && inform(() => errorText(result), "error"));
       // Lytteren på radene venter mens en utregning pågår, så flyttingen gjøres her (review F4).
+      // Utkastene og køen hører til panelets flate, også når en annen flate vises nå.
       const shift: RowShift = { at: result.row.row - 1, delta: 1 };
       setDrafts((all) => {
         const next: Drafts = {};
@@ -318,7 +319,7 @@ export function createCasController(): CasCtx {
         return next;
       });
       listener(shift);
-      if (inComposer) focusRow(count() + 1);
+      if (inComposer && onScreen()) focusRow(count() + 1);
     }).catch(fail);
   }
 
