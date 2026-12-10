@@ -14,6 +14,7 @@ use skolecas_api::{ErrorDto, ExamEventKind, Host, Language, msg};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_opener::OpenerExt;
 
 mod coalesce;
 mod engine;
@@ -253,6 +254,32 @@ fn set_zoom(window: tauri::WebviewWindow, factor: f64) -> Result<(), ErrorDto> {
     window.set_zoom(factor).map_err(foreign)
 }
 
+/// Opphavsteksten Om-visningen viser. Lenkene i den er de eneste appen åpner.
+const NOTICE: &str = include_str!("../../NOTICE");
+
+/// Om adressen kan åpnes: aldri under eksamen, og bare adresser som står i [`NOTICE`].
+fn notice_link(exam: bool, url: &str) -> Result<(), skolecas_api::Message> {
+    if exam {
+        return Err(msg!("exam.noLinks"));
+    }
+    let listed = NOTICE.split_whitespace().any(|word| word == url);
+    if !(url.starts_with("https://") && listed) {
+        return Err(msg!("app.badLink"));
+    }
+    Ok(())
+}
+
+/// Åpne en lenke fra Om-visningen i nettleseren.
+#[tauri::command]
+fn open_notice_link(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    url: String,
+) -> Result<(), ErrorDto> {
+    notice_link(state.exam.load(Ordering::SeqCst), &url)?;
+    app.opener().open_url(url, None::<&str>).map_err(foreign)
+}
+
 /// Lukk vinduet etter at brukeren har tatt stilling til ulagrede endringer. Vinduet blir stående
 /// (`false`) hvis lagringen avbrytes. Under eksamen avvises det.
 #[tauri::command]
@@ -447,7 +474,10 @@ fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
 compile_error!("featuren `e2e-webdriver` er bare for debug-bygg (ikke --release)");
 
 pub fn run() {
-    let builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        // Bare for `open_notice_link`; grensesnittet har ingen tillatelser i opener.
+        .plugin(tauri_plugin_opener::init());
     // e2e mot den ekte appen (`ui/e2e-app/`): serveren starter bare når `TAURI_WEBDRIVER_PORT` er satt.
     #[cfg(feature = "e2e-webdriver")]
     let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
@@ -518,6 +548,7 @@ pub fn run() {
             check_before_closing,
             print_page,
             set_zoom,
+            open_notice_link,
             selftest::selftest_config,
             selftest::selftest_log,
             selftest::selftest_report
@@ -530,7 +561,8 @@ pub fn run() {
             close_window,
             check_before_closing,
             print_page,
-            set_zoom
+            set_zoom,
+            open_notice_link
         ])
     };
     menu::install(builder)
@@ -548,6 +580,17 @@ mod tests {
     use super::*;
 
     type Inbox = mpsc::Receiver<Message<Channel<EngineReply>>>;
+
+    #[test]
+    fn only_the_links_in_notice_open_and_never_during_an_exam() {
+        let repo = "https://github.com/atseland/SkoleCAS";
+        assert!(NOTICE.contains(repo), "NOTICE har lenken til repoet");
+        assert_eq!(notice_link(false, repo), Ok(()));
+        assert_eq!(notice_link(true, repo), Err(msg!("exam.noLinks")));
+        for other in ["https://example.com", "https://github.com", "file:///etc/passwd", ""] {
+            assert_eq!(notice_link(false, other), Err(msg!("app.badLink")), "{other}");
+        }
+    }
 
     /// Appens tilstand uten en app.
     fn state(host: Host) -> (AppState, Inbox) {

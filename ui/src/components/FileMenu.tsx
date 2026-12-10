@@ -94,6 +94,7 @@ export default function FileMenu() {
           run: () => void openHelp(),
           shortcut: shortcut("help"),
         },
+        command("about", "about.menu"),
       ],
     },
   ];

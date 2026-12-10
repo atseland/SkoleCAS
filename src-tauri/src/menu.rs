@@ -14,6 +14,8 @@ use tauri::{AppHandle, Builder, Wry};
 #[cfg(any(target_os = "macos", test))]
 #[derive(Debug, PartialEq, Eq)]
 struct Labels {
+    /// «Om SkoleCAS» øverst i appmenyen.
+    about: &'static str,
     quit: &'static str,
     hide: &'static str,
     hide_others: &'static str,
@@ -44,11 +46,21 @@ const EXTRA: [(&str, &str); 3] = [
     (MENU_ACTIONS[5], "CmdOrCtrl+E"),
     (MENU_ACTIONS[6], "CmdOrCtrl+P"),
 ];
+/// «Om SkoleCAS»: samme visning som valget i Arkiv-menyen i vinduet. Ingen snarvei.
+#[cfg(any(target_os = "macos", test))]
+const ABOUT: &str = MENU_ACTIONS[7];
+
+/// Id-ene som sendes videre til grensesnittet.
+#[cfg(any(target_os = "macos", test))]
+fn forwarded() -> impl Iterator<Item = &'static str> {
+    FILE.iter().chain(&EXTRA).map(|(id, _)| *id).chain([ABOUT])
+}
 
 #[cfg(any(target_os = "macos", test))]
 fn labels(language: Language) -> Labels {
     let t = |nb, nn, en| language.pick(nb, nn, en);
     Labels {
+        about: t("Om SkoleCAS", "Om SkoleCAS", "About SkoleCAS"),
         quit: t("Avslutt SkoleCAS", "Avslutt SkoleCAS", "Quit SkoleCAS"),
         hide: t("Skjul SkoleCAS", "Gøym SkoleCAS", "Hide SkoleCAS"),
         hide_others: t("Skjul andre", "Gøym andre", "Hide Others"),
@@ -99,11 +111,15 @@ fn build(app: &AppHandle, language: Language) -> tauri::Result<tauri::menu::Menu
     let text = labels(language);
     let separator = PredefinedMenuItem::separator(app)?;
     let quit = MenuItem::with_id(app, QUIT, text.quit, true, Some("CmdOrCtrl+Q"))?;
+    // Ikke `PredefinedMenuItem::about`: det viser systemets eget panel, ikke visningen med NOTICE.
+    let about = MenuItem::with_id(app, ABOUT, text.about, true, None::<&str>)?;
     let application = Submenu::with_items(
         app,
         "SkoleCAS",
         true,
         &[
+            &about,
+            &separator,
             &PredefinedMenuItem::hide(app, Some(text.hide))?,
             &PredefinedMenuItem::hide_others(app, Some(text.hide_others))?,
             &separator,
@@ -156,7 +172,7 @@ pub(crate) fn install(builder: Builder<Wry>) -> Builder<Wry> {
     const MENU: &str = "menu";
 
     builder.menu(|app| build(app, Language::default())).on_menu_event(|app, event| {
-        if let Some((id, _)) = FILE.iter().chain(&EXTRA).find(|(id, _)| event.id() == *id) {
+        if let Some(id) = forwarded().find(|id| event.id() == *id) {
             // Uten et grensesnitt er det ingenting å gjøre.
             let _ = app.emit(MENU, id);
         } else if event.id() == QUIT {
@@ -192,7 +208,7 @@ mod tests {
     fn the_menu_has_every_label_in_the_chosen_language() {
         for language in Language::ALL {
             let l = labels(language);
-            let all = [l.quit, l.hide, l.hide_others, l.file, l.edit, l.window];
+            let all = [l.about, l.quit, l.hide, l.hide_others, l.file, l.edit, l.window];
             let rest = l.files.iter().chain(&l.extra).chain(&l.clipboard).chain(&l.windows);
             assert!(all.iter().chain(rest).all(|t| !t.is_empty()), "{language:?}");
         }
@@ -202,5 +218,14 @@ mod tests {
         // Id-ene grensesnittet lytter etter.
         assert_eq!(FILE.map(|(id, _)| id), ["new", "open", "save", "saveAs"]);
         assert_eq!(EXTRA.map(|(id, _)| id), ["settings", "export", "print"]);
+        assert_eq!(labels(Language::Nb).about, "Om SkoleCAS");
+        assert_eq!(labels(Language::En).about, "About SkoleCAS");
+    }
+
+    #[test]
+    fn every_menu_action_reaches_the_interface() {
+        // Alt grensesnittet kan utføre, sendes videre, også «Om SkoleCAS».
+        assert_eq!(forwarded().collect::<Vec<_>>(), MENU_ACTIONS);
+        assert_eq!(ABOUT, "about");
     }
 }
