@@ -1,6 +1,6 @@
 //! Nøstede romkommandoer, vektorer fra tre tall og byttet mellom punkt og vektor.
 
-use skolecas_geo::{Construction, GeoValue, ObjectId, ObjectKind as K, SpaceValue};
+use skolecas_geo::{Construction, Dimension, GeoValue, ObjectId, ObjectKind as K, SpaceValue};
 
 #[track_caller]
 fn one(c: &mut Construction, text: &str) -> ObjectId {
@@ -17,7 +17,7 @@ fn space(c: &Construction, id: ObjectId) -> &SpaceValue {
 }
 
 fn points() -> Construction {
-    let mut c = Construction::new();
+    let mut c = Construction::new_space();
     for text in
         ["A = (0, 0, 1)", "B = (1, 0, 1)", "C = (0, 1, 1)", "D = (2, 3, 0)", "E = (2, 3, 5)"]
     {
@@ -28,7 +28,8 @@ fn points() -> Construction {
 
 fn roundtrip(c: &Construction) {
     let records = c.export().unwrap();
-    let copy = Construction::import(&records, Vec::new()).unwrap_or_else(|e| panic!("{e}"));
+    let copy = Construction::import_in(Dimension::Space, &records, Vec::new(), false)
+        .unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(copy.export().unwrap(), records);
     for o in c.objects() {
         assert_eq!(copy.get(copy.find(&o.name).unwrap()).unwrap().value, o.value, "{}", o.name);
@@ -95,7 +96,7 @@ fn measurements_take_commands() {
 
 #[test]
 fn three_numbers_make_a_vector_and_a_point_can_become_one() {
-    let mut c = Construction::new();
+    let mut c = Construction::new_space();
     let u = one(&mut c, "u = Vektor(1, 2, 3)");
     assert_eq!(c.get(u).unwrap().kind, K::Vector3);
     let SpaceValue::Vector { start, end } = space(&c, u) else { panic!() };

@@ -47,7 +47,7 @@ fn lies_on(c: &Construction, name: &str, height: impl Fn(f64, f64) -> f64) {
 
 #[test]
 fn an_equation_in_z_with_a_derivative_is_a_surface() {
-    let mut c = Construction::new();
+    let mut c = Construction::new_space();
     input(&mut c, "f(x) = x^3");
     for (text, name) in [("a: z = f'(y) + x", "a"), ("b: z = f''(x) * y", "b")] {
         input(&mut c, text);
@@ -62,7 +62,7 @@ fn an_equation_in_z_with_a_derivative_is_a_surface() {
 
 #[test]
 fn the_surface_follows_the_function() {
-    let mut c = Construction::new();
+    let mut c = Construction::new_space();
     input(&mut c, "f(x) = x^2");
     input(&mut c, "a: z = f'(y) / 4 + x / 4");
     lies_on(&c, "a", |x, y| y / 2.0 + x / 4.0);
@@ -75,7 +75,7 @@ fn the_surface_follows_the_function() {
 
 #[test]
 fn a_point_in_space_may_use_a_derivative() {
-    let mut c = Construction::new();
+    let mut c = Construction::new_space();
     input(&mut c, "f(x) = x^2");
     input(&mut c, "P = (1, 2, f'(3))");
     let (kind, value) = of(&c, "P");
@@ -85,7 +85,7 @@ fn a_point_in_space_may_use_a_derivative() {
 
 #[test]
 fn a_function_of_two_variables_with_a_derivative_is_drawn() {
-    let mut c = Construction::new();
+    let mut c = Construction::new_space();
     input(&mut c, "f(x) = x^2");
     input(&mut c, "h(x, y) = f'(x) * y");
     assert_eq!(of(&c, "h").0, K::Function, "{:?}", of(&c, "h"));
@@ -96,7 +96,7 @@ fn a_function_of_two_variables_with_a_derivative_is_drawn() {
 #[test]
 fn unnamed_input_keeps_the_shape() {
     for (text, expected) in [("z = f'(y) + x", K::Surface), ("(1, 2, f'(3))", K::Point3)] {
-        let mut c = Construction::new();
+        let mut c = Construction::new_space();
         input(&mut c, "f(x) = x^2");
         assert_eq!(input(&mut c, text), 2, "{text}");
         assert_eq!(c.objects().last().unwrap().kind, expected, "{text}");
@@ -104,16 +104,22 @@ fn unnamed_input_keeps_the_shape() {
 }
 
 #[test]
-fn an_equation_without_z_stays_in_the_plane() {
-    let mut c = Construction::new();
-    input(&mut c, "f(x) = x^3");
-    input(&mut c, "a: y = f'(x) + 1");
-    assert!(!matches!(of(&c, "a").0, K::Surface | K::Plane), "{:?}", of(&c, "a"));
+fn an_equation_without_z_is_read_in_the_room_it_is_written_in() {
+    // I 3D er den en flate (en sylinder langs z); i 2D er den en kurve i planet.
+    let mut space = Construction::new_space();
+    input(&mut space, "f(x) = x^3");
+    input(&mut space, "a: y = f'(x) + 1");
+    assert_eq!(of(&space, "a").0, K::Surface, "{:?}", of(&space, "a"));
+    assert_eq!(meshes(&space, "a"), 1);
+    let mut plane = Construction::new();
+    input(&mut plane, "f(x) = x^3");
+    input(&mut plane, "a: y = f'(x) + 1");
+    assert!(!matches!(of(&plane, "a").0, K::Surface | K::Plane), "{:?}", of(&plane, "a"));
 }
 
 #[test]
 fn a_plane_with_a_derivative_in_a_coefficient_is_a_plane() {
-    let mut c = Construction::new();
+    let mut c = Construction::new_space();
     input(&mut c, "f(x) = x^2");
     input(&mut c, "p: x + f'(1) * z = 4");
     let (kind, value) = of(&c, "p");
@@ -124,7 +130,7 @@ fn a_plane_with_a_derivative_in_a_coefficient_is_a_plane() {
 /// I gradmodus er den deriverte av `sin(x)` lik `cos(x)·π/180`, og flaten skal ligge der.
 #[test]
 fn the_derivative_in_degrees_is_drawn_at_the_right_height() {
-    let mut c = Construction::new();
+    let mut c = Construction::new_space();
     c.set_degrees(true);
     input(&mut c, "f(x) = sin(x)");
     input(&mut c, "a: z = f'(y) + x");
@@ -133,7 +139,7 @@ fn the_derivative_in_degrees_is_drawn_at_the_right_height() {
 
 #[test]
 fn parameter_forms_with_a_derivative_are_drawn() {
-    let mut c = Construction::new();
+    let mut c = Construction::new_space();
     input(&mut c, "f(x) = x^2");
     input(&mut c, "r(t) = (t, f'(t), 1)");
     input(&mut c, "s(u, v) = (u, v, f'(u) * v / 4)");

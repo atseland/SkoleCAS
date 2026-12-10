@@ -11,7 +11,7 @@
 //!
 //! Det som bare regner (`Løs`, `Deriver`, tall) går likt gjennom i begge rom.
 
-use skolecas_expr::commands::{self, Owner};
+use skolecas_expr::commands::{self, MeasureOp, Op, Owner};
 use skolecas_expr::{BinaryOp, Expr, UnaryOp, msg, to_text};
 
 use super::{command, shaped_syntax};
@@ -86,7 +86,14 @@ fn is_operation(expr: &Expr) -> bool {
     match expr {
         Expr::Unary { op: UnaryOp::Neg, .. } => true,
         Expr::Binary { op, .. } => !matches!(op, BinaryOp::And | BinaryOp::Or),
-        Expr::Call { name, .. } => name == "abs" || commands::find(Owner::Vector, name).is_some(),
+        Expr::Call { name, .. } => {
+            name == "abs"
+                || commands::find(Owner::Vector, name).is_some()
+                || matches!(
+                    commands::find(Owner::Measure, name).map(|c| c.op),
+                    Some(Op::Measure(MeasureOp::Dot | MeasureOp::Length))
+                )
+        }
         _ => false,
     }
 }
@@ -109,9 +116,16 @@ fn scan_plane(state: &State, expr: &Expr, in_operation: bool) -> Option<Found> {
     }
 }
 
+/// Feilen for et punkt med to koordinater i rommet. `fixed` er uttrykket skrevet om med tre; det
+/// står som parameteren `rewrite` (utenfor `msg!`, siden teksten ikke viser den: grensesnittet
+/// lager forslaget «Mente du» av den).
+pub(crate) fn plane_point(fixed: &Expr) -> GeoError {
+    rejected(msg!("space.planePoint").with("rewrite", to_text(fixed)))
+}
+
 fn in_space(state: &State, expr: &Expr) -> Result<(), GeoError> {
     if let Some(fixed) = lifted(state, expr) {
-        return Err(rejected(msg!("space.planePoint").with("rewrite", to_text(&fixed))));
+        return Err(plane_point(&fixed));
     }
     match plane_only(expr) {
         Some(name) => Err(rejected(msg!("space.planeOnly", command = name))),

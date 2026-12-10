@@ -67,8 +67,6 @@ fn equations_are_named_with_a_colon() {
         ("u: x^2 + y^2 < 4", K::Inequality),
         ("kurven: x^3 + y^3 = 3x y", K::Equation),
         ("g1: y = x^2 - 4", K::Equation),
-        ("E: x + y + z = 1", K::Plane),
-        ("S: z = x^2 + y^2", K::Surface),
     ] {
         let id = one(&mut c, text);
         let o = c.get(id).unwrap();
@@ -85,6 +83,23 @@ fn equations_are_named_with_a_colon() {
     let a = one(&mut c, "a: 3");
     assert_eq!(shown(&c, a), "a = 3");
     roundtrip(&c);
+}
+
+/// I 3D-flaten er navngitte likninger plan og flater.
+#[test]
+fn equations_are_named_with_a_colon_in_space() {
+    let mut c = Construction::new_space();
+    for (text, expected) in [
+        ("E: x + y + z = 1", K::Plane),
+        ("W: x + y = 1", K::Plane),
+        ("S: z = x^2 + y^2", K::Surface),
+        ("T: x^2 + y^2 = 4", K::Surface),
+    ] {
+        let id = one(&mut c, text);
+        let o = c.get(id).unwrap();
+        assert_eq!(o.kind, expected, "{text}");
+        assert_eq!(o.name, text.split(':').next().unwrap(), "{text}");
+    }
 }
 
 #[test]

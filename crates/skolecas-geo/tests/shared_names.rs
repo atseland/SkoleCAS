@@ -4,9 +4,11 @@
 use std::collections::BTreeSet;
 
 use skolecas_expr::commands::{self, Owner};
-use skolecas_geo::{Construction, ObjectId, ObjectKind as K};
+use skolecas_geo::{Construction, Dimension, ObjectId, ObjectKind as K};
 
-const OBJECTS: &[&str] = &[
+/// Objektene i 2D-flaten. Hver flate har sine egne: et plan og et romobjekt kan ikke stå i samme
+/// konstruksjon (to flater, `docs/to-flater.md`).
+const PLANE_OBJECTS: &[&str] = &[
     "A = (0, 0)",
     "B = (4, 0)",
     "C = (1, 3)",
@@ -16,12 +18,12 @@ const OBJECTS: &[&str] = &[
     "T = Mangekant(A, B, C)",
     "l = {1, 2, 6}",
     "u = Vektor(A, B)",
-    "P = (1, 2, 3)",
-    "Q = (2, 2, 2)",
-    "R = (0, 1, 0)",
     "f(x) = x^2 - 1",
-    "E: x + y + z = 1",
 ];
+
+/// Objektene i 3D-flaten.
+const SPACE_OBJECTS: &[&str] =
+    &["P = (1, 2, 3)", "Q = (2, 2, 2)", "R = (0, 1, 0)", "E: x + y + z = 1"];
 
 /// Kommandoen skrevet inn, og typen objektet får.
 const CASES: &[(&str, K)] = &[
@@ -85,23 +87,38 @@ fn input(c: &mut Construction, text: &str) -> Result<Vec<ObjectId>, String> {
     c.input(expr).map_err(|e| format!("{text}: {e}"))
 }
 
-fn prepared() -> Construction {
-    let mut c = Construction::new();
-    for line in OBJECTS {
+fn prepared(dimension: Dimension) -> Construction {
+    let (mut c, objects) = match dimension {
+        Dimension::Plane => (Construction::new(), PLANE_OBJECTS),
+        Dimension::Space => (Construction::new_space(), SPACE_OBJECTS),
+    };
+    for line in objects {
         input(&mut c, line).unwrap();
     }
     c
 }
 
+/// Flaten kallet skrives i: den med romobjektene når kallet nevner dem.
+fn dimension_of(command: &str) -> Dimension {
+    let mut words = command.split(|c: char| !c.is_alphanumeric());
+    if words.any(|w| matches!(w, "P" | "Q" | "R" | "E")) {
+        Dimension::Space
+    } else {
+        Dimension::Plane
+    }
+}
+
 #[test]
 fn the_arguments_decide_who_gets_a_shared_name() {
     for (command, expected) in CASES {
-        let mut c = prepared();
+        let dimension = dimension_of(command);
+        let mut c = prepared(dimension);
         let made = input(&mut c, &format!("t = {command}")).unwrap();
         let object = c.get(made[0]).unwrap();
         assert_eq!(object.kind, *expected, "{command}");
         // Lagret og lest igjen er det samme valget.
-        let copy = Construction::import(&c.export().unwrap(), Vec::new()).unwrap();
+        let records = c.export().unwrap();
+        let copy = Construction::import_in(dimension, &records, Vec::new(), false).unwrap();
         let again = copy.get(copy.find("t").unwrap()).unwrap();
         assert_eq!((again.kind, &again.value), (object.kind, &object.value), "{command}");
     }
@@ -152,7 +169,7 @@ fn mixed_expressions_keep_their_kind_and_value() {
         ("abs(u) + max(l)", K::Number, 10.0),
     ];
     for (command, kind, value) in MIXED {
-        let mut c = prepared();
+        let mut c = prepared(Dimension::Plane);
         let made = input(&mut c, &format!("t = {command}")).unwrap();
         let object = c.get(made[0]).unwrap();
         assert_eq!(object.kind, *kind, "{command}");
@@ -165,7 +182,7 @@ fn mixed_expressions_keep_their_kind_and_value() {
         ("u + Element({u, 2 u}, 2)", K::Point),
         ("Element({A, B}, 2) + u", K::Point),
     ] {
-        let mut c = prepared();
+        let mut c = prepared(Dimension::Plane);
         let made = input(&mut c, &format!("t = {command}")).expect(command);
         let object = c.get(made[0]).unwrap();
         assert_eq!(object.kind, kind, "{command}");

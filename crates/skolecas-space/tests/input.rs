@@ -53,6 +53,22 @@ fn planes() {
     assert_eq!(p.normal, v(2.0, 1.0, 1.0));
 }
 
+/// Likninger uten `z` er plan eller flater i rommet (to flater: 3D tolker alt som rom), så
+/// `y = 2x` er et plan parallelt med z-aksen og `x^2 + y^2 = 4` en sylinder.
+#[test]
+fn equations_without_z_are_read_in_space() {
+    let p = plane_of("y = 2x", &EmptyEnv);
+    assert_eq!((p.normal, p.d), (v(-2.0, 1.0, 0.0), 0.0));
+    let p = plane_of("x = 3", &EmptyEnv);
+    assert_eq!((p.normal, p.d), (v(1.0, 0.0, 0.0), 3.0));
+    let p = plane_of("x + y = 4", &EmptyEnv);
+    assert_eq!((p.normal, p.d), (v(1.0, 1.0, 0.0), 4.0));
+    for src in ["y = x^2", "x^2 + y^2 = 4"] {
+        assert!(matches!(kind(src), Kind3::ImplicitSurface(_)), "{src}");
+    }
+    assert!(matches!(kind("z = x^2 + y^2"), Kind3::FunctionSurface { .. }));
+}
+
 // KJ-24: knekker og smale utslag som stikkprøvene går utenom.
 #[test]
 fn bent_surfaces_are_not_planes() {

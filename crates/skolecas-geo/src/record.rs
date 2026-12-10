@@ -9,7 +9,9 @@ use skolecas_expr::{Expr, ParseContext, parse_stored, to_text};
 
 use crate::command::{self, EXPRESSION};
 use crate::construction::{TextRow, define_cell_commands, parse_context};
-use crate::{Construction, GeoError, NameRepairs, ObjectId, ObjectKind, SliderSpec, Style};
+use crate::{
+    Construction, Dimension, GeoError, NameRepairs, ObjectId, ObjectKind, SliderSpec, Style,
+};
 
 /// Ett objekt slik det lagres.
 #[derive(Debug, Clone, PartialEq)]
@@ -143,6 +145,17 @@ impl Construction {
         rows: Vec<TextRow>,
         degrees: bool,
     ) -> Result<Construction, LoadError> {
+        Construction::import_in(Dimension::Plane, records, rows, degrees)
+    }
+
+    /// Som [`Construction::import_with`], men gjenskaper en konstruksjon i `dimension`: objektene
+    /// leses i det rommet (to flater, se `docs/to-flater.md`).
+    pub fn import_in(
+        dimension: Dimension,
+        records: &[Record],
+        rows: Vec<TextRow>,
+        degrees: bool,
+    ) -> Result<Construction, LoadError> {
         // Objekter med navnet til en kommando får nytt navn.
         let repairs = NameRepairs::plan(
             records.iter().map(|r| (r.name.as_str(), r.kind, r.definition.as_str())),
@@ -156,7 +169,10 @@ impl Construction {
             }
         };
         let ctx = reading_context(records)?;
-        let mut c = Construction::new();
+        let mut c = match dimension {
+            Dimension::Plane => Construction::new(),
+            Dimension::Space => Construction::new_space(),
+        };
         c.set_degrees(degrees);
         // Uten angrelogg: ellers kopieres hele konstruksjonen for hvert objekt.
         c.loading = true;

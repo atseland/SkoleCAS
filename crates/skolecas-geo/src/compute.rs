@@ -87,6 +87,13 @@ pub(crate) fn analyze(state: &State, def: &Definition) -> Result<Analysis, GeoEr
     use ObjectKind as K;
 
     let kind = match def {
+        // Et tallpar skrevet rett ut er blitt et fritt punkt; i rommet mangler det z.
+        D::FreePoint { x, y } if state.dimension == crate::Dimension::Space => {
+            use skolecas_expr::Expr;
+            let at = crate::construction::literal;
+            let fixed = Expr::Tuple(vec![at(*x)?, at(*y)?, Expr::int(0)]);
+            return Err(crate::space::plane_point(&fixed));
+        }
         D::FreePoint { x, y } => points::free_kind(*x, *y)?,
         D::PointOnObject { object, param } => points::on_object_kind(state, *object, *param)?,
         D::Intersection { a, b, index } => points::intersection_kind(state, *a, *b, *index)?,

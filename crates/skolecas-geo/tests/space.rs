@@ -1,8 +1,8 @@
 //! 3D-objekter i konstruksjonen: inntasting, avhengigheter, målinger, verktøy og lagring.
 
 use skolecas_geo::{
-    Construction, GeoValue, ObjectId, ObjectKind as K, SpaceClick, SpaceTool, SpaceToolSession,
-    SpaceValue, ToolOutcome,
+    Construction, Dimension, GeoValue, ObjectId, ObjectKind as K, SpaceClick, SpaceTool,
+    SpaceToolSession, SpaceValue, ToolOutcome,
 };
 use skolecas_space::{Item3, Quality, Vec3, ViewBox};
 
@@ -51,7 +51,7 @@ fn meshes(c: &Construction, name: &str) -> usize {
 
 #[test]
 fn typed_objects_get_the_right_kind() {
-    let mut c = Construction::new();
+    let mut c = Construction::new_space();
     for (text, name, expected) in [
         ("A = (1, 2, 3)", "A", K::Point3),
         ("f(x, y) = x*y", "f", K::Function),
@@ -71,12 +71,10 @@ fn typed_objects_get_the_right_kind() {
     assert_eq!(c.get(plane).unwrap().kind, K::Plane);
     let ball = input(&mut c, "x^2 + y^2 + z^2 = 9")[0];
     assert_eq!(c.get(ball).unwrap().kind, K::Surface);
-    // Plane objekter er uendret.
-    input(&mut c, "B = (1, 2)");
-    assert_eq!(kind(&c, "B"), K::Point);
-    let line = input(&mut c, "y = 2x + 1")[0];
-    assert_eq!(c.get(line).unwrap().kind, K::Line);
-    for id in [surface, plane, ball] {
+    // En likning uten z er et plan eller en flate i rommet, ikke en linje eller en kurve.
+    let wall = input(&mut c, "y = 2x + 1")[0];
+    assert_eq!(c.get(wall).unwrap().kind, K::Plane);
+    for id in [surface, plane, ball, wall] {
         let name = c.get(id).unwrap().name.clone();
         assert_eq!(meshes(&c, &name), 1, "{name}");
     }
@@ -87,7 +85,7 @@ fn typed_objects_get_the_right_kind() {
 
 #[test]
 fn sliders_drive_surfaces_planes_and_spheres() {
-    let mut c = Construction::new();
+    let mut c = Construction::new_space();
     input(&mut c, "g = Flate((u, v, k u), u, 0, 1, v, 0, 1)");
     assert_eq!(number(&c, "k"), 1.0);
     input(&mut c, "z = a x + y");
@@ -109,7 +107,7 @@ fn sliders_drive_surfaces_planes_and_spheres() {
 
 #[test]
 fn planes_solids_intersections_and_measures() {
-    let mut c = Construction::new();
+    let mut c = Construction::new_space();
     for text in [
         "A = (0, 0, 0)",
         "B = (2, 0, 0)",
@@ -173,7 +171,7 @@ fn planes_solids_intersections_and_measures() {
 
 #[test]
 fn line_sphere_intersection_gives_two_points() {
-    let mut c = Construction::new();
+    let mut c = Construction::new_space();
     input(&mut c, "O = (0, 0, 0)");
     input(&mut c, "g = Linje(O, (1, 0, 0))");
     input(&mut c, "s = Kule(O, 2)");
@@ -191,7 +189,7 @@ fn line_sphere_intersection_gives_two_points() {
 
 #[test]
 fn space_objects_survive_export_and_import() {
-    let mut c = Construction::new();
+    let mut c = Construction::new_space();
     for text in [
         "A = (1, -2, 0.5)",
         "B = (x(A) + 1, 2, 3)",
@@ -207,7 +205,7 @@ fn space_objects_survive_export_and_import() {
         input(&mut c, text);
     }
     let records = c.export().unwrap();
-    let back = Construction::import(&records, Vec::new()).unwrap();
+    let back = Construction::import_in(Dimension::Space, &records, Vec::new(), false).unwrap();
     assert_eq!(back.len(), c.len());
     for (x, y) in c.objects().zip(back.objects()) {
         assert_eq!((&x.name, x.kind, &x.value), (&y.name, y.kind, &y.value));
@@ -217,7 +215,7 @@ fn space_objects_survive_export_and_import() {
 
 #[test]
 fn tools_build_a_pyramid_and_a_plane() {
-    let mut c = Construction::new();
+    let mut c = Construction::new_space();
     let mut tool = SpaceToolSession::new(SpaceTool::Pyramid);
     let ground = |x: f64, y: f64| SpaceClick { target: None, ground: Some([x, y]), tolerance: 0.1 };
     for (x, y) in [(0.0, 0.0), (3.0, 0.0), (0.0, 3.0)] {
@@ -253,7 +251,7 @@ fn tools_build_a_pyramid_and_a_plane() {
 
 #[test]
 fn a_prism_on_a_polygon_waits_for_a_usable_height() {
-    let mut c = Construction::new();
+    let mut c = Construction::new_space();
     input(&mut c, "poly1 = Mangekant((0, 0, 0), (1, 0, 0), (0, 1, 0))");
     let base = c.find("poly1").unwrap();
     let before = c.len();
@@ -285,7 +283,7 @@ fn a_prism_on_a_polygon_waits_for_a_usable_height() {
 #[test]
 fn defined_functions_do_not_pass_for_planes() {
     // Knekken ligger mellom alle stikkprøvene, så bare oppbygningen av h avslører den.
-    let mut c = Construction::new();
+    let mut c = Construction::new_space();
     for text in [
         "h(t) = Hvis(abs(t - 2) < 1, t, 0)",
         "k(s, t) = h(s) + 0 t",
@@ -326,7 +324,7 @@ fn defined_functions_do_not_pass_for_planes() {
 
 #[test]
 fn degree_mode_visibility_and_locking_apply_in_space() {
-    let mut c = Construction::new();
+    let mut c = Construction::new_space();
     for text in ["O = (0, 0, 0)", "g = Linje(O, (1, 0, 1))", "p = Plan(O, (1, 0, 0), (0, 1, 0))"] {
         input(&mut c, text);
     }
@@ -356,7 +354,7 @@ fn degree_mode_visibility_and_locking_apply_in_space() {
 
 #[test]
 fn english_command_names_work_in_space() {
-    let mut c = Construction::new();
+    let mut c = Construction::new_space();
     for text in [
         "O = (0, 0, 0)",
         "A = (2, 0, 0)",
@@ -402,7 +400,7 @@ fn english_command_names_work_in_space() {
 // Planet leses av leddene, så et stort konstantledd spiser ikke koeffisientene.
 #[test]
 fn planes_far_from_the_origin_have_values() {
-    let mut c = Construction::new();
+    let mut c = Construction::new_space();
     input(&mut c, "E: x + y + z = 10^20");
     input(&mut c, "F: x + y + z = 100000000000000");
     input(&mut c, "G: 0.1 x + z = 1");
@@ -423,7 +421,7 @@ fn planes_far_from_the_origin_have_values() {
 /// plan. Resten er flater, også når de tegnes flate.
 #[test]
 fn what_is_typed_as_a_plane() {
-    let mut c = Construction::new();
+    let mut c = Construction::new_space();
     input(&mut c, "f(x) = 2x");
     for (name, text, expected) in [
         ("a", "a: x + y/2 - 3 = z", K::Plane),

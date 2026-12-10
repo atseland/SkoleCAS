@@ -292,10 +292,14 @@ fn preview_is_rubber_band_without_side_effects() {
 #[test]
 fn the_three_click_tools_share_one_session() {
     let mut c = Construction::new();
-    for line in ["A = (0, 0)", "B = (4, 0)", "M = Midtpunkt(A, B)", "S = (1, 1, 1)"] {
+    for line in ["A = (0, 0)", "B = (4, 0)", "M = Midtpunkt(A, B)"] {
         let expr = c.parse(line).unwrap();
         c.input(expr).unwrap();
     }
+    // 3D-verktøyet virker på 3D-flaten, som har sin egen konstruksjon.
+    let mut room = Construction::new_space();
+    let expr = room.parse("S = (1, 1, 1)").unwrap();
+    room.input(expr).unwrap();
     let id = |c: &Construction, name: &str| c.find(name).unwrap();
     let inputs = [id(&c, "A"), id(&c, "B")];
     let custom = c.capture_tool(&inputs, &[id(&c, "M")]).unwrap();
@@ -303,27 +307,27 @@ fn the_three_click_tools_share_one_session() {
     let mut own = CustomToolSession::new(custom);
     let mut space = SpaceToolSession::new(SpaceTool::Line);
     let point = c.add_point(7.0, 7.0).unwrap();
-    let in_space = id(&c, "S");
+    let in_space = id(&room, "S");
     plane.click(&mut c, Click::on(point, 7.0, 7.0)).unwrap();
     own.click(&mut c, Click::on(point, 7.0, 7.0)).unwrap();
     let click = SpaceClick { target: Some(in_space), ground: None, tolerance: TOL };
-    space.click(&mut c, click).unwrap();
+    space.click(&mut room, click).unwrap();
     assert_eq!((plane.selected(), own.selected()), (vec![point], vec![point]));
     assert_eq!(space.selected(), [in_space]);
     for refused in [
         plane.provide_value(&mut c, Expr::int(1)),
         own.provide_value(&mut c, Expr::int(1)),
-        space.provide_value(&mut c, Expr::int(1)),
+        space.provide_value(&mut room, Expr::int(1)),
     ] {
         assert!(matches!(refused, Err(GeoError::NoPendingValue)), "{refused:?}");
     }
     c.delete(point).unwrap();
-    c.delete(in_space).unwrap();
+    room.delete(in_space).unwrap();
     // Neste klikk begynner på nytt.
     assert_eq!(plane.click(&mut c, Click::at(2.0, 2.0)).unwrap(), ToolOutcome::Pending);
     assert_eq!(own.click(&mut c, Click::at(2.0, 2.0)).unwrap(), ToolOutcome::Pending);
     let click = SpaceClick { target: None, ground: Some([2.0, 2.0]), tolerance: TOL };
-    assert_eq!(space.click(&mut c, click).unwrap(), ToolOutcome::Pending);
+    assert_eq!(space.click(&mut room, click).unwrap(), ToolOutcome::Pending);
     assert_eq!((plane.pick_count(), own.pick_count(), space.pick_count()), (1, 1, 1));
     plane.reset();
     own.reset();

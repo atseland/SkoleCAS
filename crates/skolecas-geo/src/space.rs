@@ -29,7 +29,7 @@ use crate::polynomial;
 use crate::symbolic;
 use crate::{Construction, Definition, Dimension, GeoError, ObjectId, ObjectKind};
 
-pub(crate) use gate::check as gate;
+pub(crate) use gate::{check as gate, plane_point};
 pub(crate) use measure::{accepts, apply, involves_space};
 pub(crate) use nested::{check as check_nested, value as nested_value};
 pub use tools::{SpaceClick, SpaceTool, SpaceToolSession};
@@ -154,7 +154,8 @@ pub(crate) fn shaped<'a>(state: &State, expr: &'a Expr) -> Option<Shaped<'a>> {
 
 /// Skal uttrykket beholdes som det er, uten å bli til en funksjon av `x`?
 pub(crate) fn is_space_value(state: &State, expr: &Expr) -> bool {
-    shaped(state, expr).is_some() || matches!(expr, Expr::Call { name, args } if claims(state, name, args))
+    shaped(state, expr).is_some()
+        || matches!(expr, Expr::Call { name, args } if claims(state, name, args))
 }
 
 /// Er kallet en 3D-kommando: en egen 3D-kommando, eller en felles kommando brukt på 3D-objekter?
@@ -325,7 +326,8 @@ pub(crate) fn kind3(state: &State, expr: &Expr, env: &dyn Env) -> Option<Kind3> 
 
 /// Navnene uttrykket må finne blant objektene, når formen binder egne variabler. `None` ellers.
 pub(crate) fn free_names(expr: &Expr) -> Option<BTreeSet<String>> {
-    let (components, bound, ranges): (_, Vec<&str>, Vec<&Expr>) = match (expr, shaped_syntax(expr)?) {
+    let (components, bound, ranges): (_, Vec<&str>, Vec<&Expr>) = match (expr, shaped_syntax(expr)?)
+    {
         (Expr::Call { .. }, Shaped::Curve { components, param, range }) => {
             (components, vec![param], range.into_iter().flatten().collect())
         }

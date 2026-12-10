@@ -461,6 +461,10 @@ impl Construction {
 
     /// Hva uttrykket er som definisjon. Inntasting og redigering leser det likt.
     fn classify(&self, expr: &Expr) -> Result<Intent, GeoError> {
+        // Det som hører til det andre rommet, nektes først, med navnet (`A = (2, 1)`) og alt: en
+        // plankommando i rommet blir ellers lest som en konstruksjonskommando, og et tallpar til
+        // et fritt punkt, uten at uttrykket sjekkes.
+        crate::space::gate(&self.state, expr)?;
         let value = match expr {
             Expr::Assign { params: None, pieces, .. } => &pieces[0].value,
             other => other,
@@ -469,8 +473,6 @@ impl Construction {
         if crate::actions::is_action(call) {
             return Ok(Intent::Action);
         }
-        // Plankommandoer i rommet og romkommandoer i planet nektes før de tolkes som kommandoer.
-        crate::space::gate(&self.state, expr)?;
         // `Normal(μ, σ, x)` er en fordeling, `Vektor(P)` en stedsvektor og `Median` av annet enn
         // tre punkter statistikk; romkommandoer er vanlige uttrykk.
         if !command::takes(&self.state, call, args) {
