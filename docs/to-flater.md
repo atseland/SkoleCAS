@@ -77,3 +77,20 @@ Merket «agentens forslag» der brukeren ikke har valgt. Brukeren har ikke innve
 | 3 | e2e: ny `to-flater.test.mjs`, `e2e-app`, ARCHITECTURE og gjenstar | `ui/e2e/`, `docs/` | D og E |
 
 Hver gren får Codex-review før fletting, maks to rettingsrunder.
+
+### Valg underveis (agentens forslag, 2026-12-10)
+
+- `Dimension` står i `State`, ikke i `Construction`, så angring og kladder beholder rommet.
+- **Hvilke rader kan flyttes til 3D** (`can_move` i `cas_rows.rs`): ikke en rad med `$n`, ikke en
+  rad som andre rader bruker (med `$n` eller navnet den definerer), og ikke en rad som leser navn
+  definert i 2D. Tilbudet gis bare hvis en tom 3D-flate godtar raden, og selve flyttingen regner
+  raden i 3D før noe skrives. Følge: en kjede som `A := (1,2,3)`, `B := (4,5,6)`, `Avstand(A, B)`
+  skrevet i 2D kan ikke flyttes (V12).
+- Omskrivingen «Mente du (x, y, 0)?» gis bare når den er prøvd og virker; ikke med radlokale navn.
+- I 2D leses x, y og z med verdi (`z := 2`) som verdien, og `z == 2` er en sjekk, ikke et romuttrykk.
+- I 3D tegnes en funksjon som gir en trippel (`r(t) := (t, t^2, 3t)`) som romkurve; skalare
+  funksjoner tegnes ikke. `Tangent(1, x^2)` og `Nullpunkt(f)` nektes i 3D (2D-objekter).
+- Verditabell finnes bare i 2D.
+- Utvalget tømmes ved flatebytte; uferdige CAS-utkast huskes per flate.
+- Hvert kall fra grensesnittet bærer flaten sin (`surface`), så rekkefølgen mellom køene ikke
+  avgjør hvilken flate et kall treffer. `set_surface` gjelder bare visningen.
