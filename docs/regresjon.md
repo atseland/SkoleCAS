@@ -79,12 +79,16 @@ på at y = kx og y = k/x krever kommandoer eller en potensmodell med negativ eks
   fra sendingen til et datasettbytte eller en lukking er ferdig, og en avvist skriving stopper
   lagring, bytte og lukking (som besvarelsen); R² og «Bruk modellen» gjelder bare svaret for data og
   valg slik de er nå; en linje i et utklipp som ikke kan deles sikkert i x og y (mellomrom som
-  tusenskille), limes ikke inn. R² vises med desimaltegnet til språket (komma på norsk).
+  tusenskille), limes ikke inn.
 
 ## Åpent
-- Desimaltegn: R² i visningen har komma på norsk, men CAS-svarene, R² i statistikkdialogen og tallene
-  i tabellen når et datasett åpnes på nytt, har punktum (motoren skriver punktum). Brukerens valg om
-  hele grensesnittet skal vise komma.
+- Desimaltegn: motoren skriver punktum overalt (CAS-svar, R², tabellen når et datasett åpnes på
+  nytt), mens eleven kan taste komma. R² i visningen bruker punktum som resten (orkestratorens valg
+  2026-12-10, til brukeren bestemmer). Brukerens valg i polish-runden om hele grensesnittet skal vise
+  komma; det må i så fall endres globalt, ikke bare her.
+- Agentens forslag som brukeren tar i polish-runden (2026-12-10): kommandonavnene (`RegProp`,
+  `RegOmvProp`, `RegEkspE`, `RegSin`, `RegModell`), tekstene «gjennom origo» / «uten konstantledd» /
+  «Lagt til i CAS: …», zoom ved hver lagring, og markering fra punkt i grafikken til rad i tabellen.
 - En avvist skriving stopper lagring, oppgave- og dokumentbytte og tilbakepilen til den er rettet.
   Etter en innliming langt over 1000 rader må radene slettes én og én. Brukerens valg om det trengs en
   raskere vei ut (f.eks. «Forkast utkastet»).

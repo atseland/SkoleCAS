@@ -59,8 +59,8 @@ describe("regresjon i CAS", () => {
     assert.ok(points.length >= 4, JSON.stringify(points));
     assert.ok(points.every((p) => !p.draggable), "punktene kan dras");
 
-    // Modellene står med R², med desimalkomma som i resten av grensesnittet, og y = k/x passer.
-    await t.until(async () => /R² = 0,99/.test(await model("linear").innerText()) || undefined, "R² for lineær");
+    // Modellene står med R², med punktum som motorens tall ellers, og y = k/x passer.
+    await t.until(async () => /R² = 0\.99/.test(await model("linear").innerText()) || undefined, "R² for lineær");
     assert.match(await model("proportional").innerText(), /gjennom origo/);
     await model("linear").getByRole("radio").check();
     await panel().getByRole("button", { name: "Bruk modellen", exact: true }).click();
@@ -95,7 +95,7 @@ describe("regresjon i CAS", () => {
     });
     await rowWith("data := {(0, 1.5), (1, 3), (2, 6), (3, 12)}");
     // Eksponentiell passer eksakt; omvendt proporsjonal står som utilgjengelig med grunnen.
-    await t.until(async () => /R² = 1,0000/.test(await model("exponential").innerText()) || undefined, "R²");
+    await t.until(async () => /R² = 1\.0000/.test(await model("exponential").innerText()) || undefined, "R²");
     assert.equal(await model("inverseProportional").getByRole("radio").isDisabled(), true);
     assert.match(await model("inverseProportional").innerText(), /ingen x-verdi kan være 0/);
 

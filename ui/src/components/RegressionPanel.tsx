@@ -4,7 +4,7 @@
 import { createEffect, createSignal, For, Index, onCleanup, Show } from "solid-js";
 import { documentEpoch, leavingDocument, onPendingEdits } from "../documentScope";
 import { fitPoints } from "../dataView";
-import { errorText, language, t, type Key } from "../i18n";
+import { errorText, t, type Key } from "../i18n";
 import { newest, serial } from "../queue";
 import {
   REGRESSION_MODELS,
@@ -66,12 +66,8 @@ const NO_CONSTANT: Partial<Record<RegressionModel, Key>> = {
   inverseProportional: "regression.noConstant",
 };
 
-/** R² med fire desimaler og desimaltegnet til språket i grensesnittet. */
-const r2Text = (value: number) =>
-  new Intl.NumberFormat(language() === "en" ? "en-GB" : language() === "nn" ? "nn-NO" : "nb-NO", {
-    minimumFractionDigits: 4,
-    maximumFractionDigits: 4,
-  }).format(value);
+/** R² med fire desimaler og punktum, som motorens tall ellers i grensesnittet (se Åpent i docs/regresjon.md). */
+const r2Text = (value: number) => value.toFixed(4);
 
 /**
  * Tallet slik motoren leser et felt: komma er desimaltegn, og minustegnet kan være det
