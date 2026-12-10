@@ -206,6 +206,9 @@ describe("CAS-radene eier objektene sine", () => {
 
   // R3: en kule og et plan svarer med likningen, som en sirkel.
   it("svarer med likningen til en kule og et plan", async () => {
+    // Rommet er egen flate: kule og plan skrives i 3D-fanen.
+    await t.app("3D");
+    await t.show("CAS");
     await t.casTypeAll("k := Kule((0, 0, 0), 2)", "p := Plan((0, 0, 1), (1, 0, 1), (0, 1, 1))");
     await expect(["x^2 + y^2 + z^2 = 4", "z = 1"], "likningene");
   });

@@ -362,7 +362,8 @@ describe("3D", () => {
   });
 
   it("viser plane objekter i xy-planet og tegner noe synlig", async () => {
-    await t.type("A = (1, 2)");
+    // Rommet er egen flate: et punkt skrives med tre koordinater.
+    await t.type("A = (1, 2, 0)");
     await t.type("f(x) = x^2 / 4");
     await t.type("z = sin(x) + cos(y)");
     const items = (await scene()).items;
