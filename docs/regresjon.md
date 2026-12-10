@@ -64,8 +64,11 @@ på at y = kx og y = k/x krever kommandoer eller en potensmodell med negativ eks
 - **Visningen:** `ui/src/components/RegressionPanel.tsx` og `ui/src/regression.ts`; motorsiden er
   `crates/skolecas-api/src/regression.rs` (`regression_*`). Forsøkene med modellene regnes i en kopi av
   konstruksjonen, så R² og den stiplede grafen er de samme som etter «Bruk modellen».
-- **Agentens valg (forslag, ikke vedtatt av brukeren):** komma godtas som desimaltegn i tabellen;
-  punktene sendes mens eleven skriver når feltene er rene tall, ellers når feltet forlates; Enter
+- **Desimaltegn (brukerens valg 2026-12-03 og 2026-12-10, O2b):** punktum som ellers i appen. Skrevet
+  for hånd gir `2,5` feilen «Bruk punktum som desimaltegn: 2.5» (`number` i
+  `crates/skolecas-api/src/regression.rs`). Tall med komma som limes inn fra et regneark (`1,5`), gjøres
+  om til punktum, og eleven får beskjed (`paste` i `RegressionPanel.tsx`).
+- **Agentens valg (forslag, ikke vedtatt av brukeren):** punktene sendes mens eleven skriver når feltene er rene tall, ellers når feltet forlates; Enter
   etter Tab går til x-kolonnen på neste rad, som i et regneark; halvfylte rader sendes ikke, og blir
   borte ved oppgavebytte og lukking; tømmes tabellen, blir raden `data := {}` stående, så modellene som
   bygger på den, ikke slettes; «Bruk modellen» gir en kort beskjed med raden, siden loggen er skjult
@@ -82,10 +85,6 @@ på at y = kx og y = k/x krever kommandoer eller en potensmodell med negativ eks
   tusenskille), limes ikke inn.
 
 ## Åpent
-- Desimaltegn: motoren skriver punktum overalt (CAS-svar, R², tabellen når et datasett åpnes på
-  nytt), mens eleven kan taste komma. R² i visningen bruker punktum som resten (orkestratorens valg
-  2026-12-10, til brukeren bestemmer). Brukerens valg i polish-runden om hele grensesnittet skal vise
-  komma; det må i så fall endres globalt, ikke bare her.
 - Agentens forslag som brukeren tar i polish-runden (2026-12-10): kommandonavnene (`RegProp`,
   `RegOmvProp`, `RegEkspE`, `RegSin`, `RegModell`), tekstene «gjennom origo» / «uten konstantledd» /
   «Lagt til i CAS: …», zoom ved hver lagring, og markering fra punkt i grafikken til rad i tabellen.

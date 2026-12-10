@@ -8,7 +8,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use skolecas_expr::commands::{self, Op, RegressionOp};
-use skolecas_expr::{Expr, Message, msg, to_text};
+use skolecas_expr::{Expr, Message, find_decimal_comma, msg, to_text};
 use skolecas_geo::{Construction, Definition, ObjectId};
 
 use crate::cas_rows::defined_names;
@@ -180,12 +180,17 @@ fn dataset(c: &Construction, id: u64) -> Option<&skolecas_geo::GeoObject> {
 }
 
 /// Tallet i et felt i tabellen. Et talluttrykk (`1/2`, `log(2, 8)`) står som eleven skrev det, så
-/// det forblir eksakt; ellers godtas komma som desimaltegn, slik eleven skriver tall.
+/// det forblir eksakt. Desimaltegnet er punktum som ellers i appen (brukerens valg 2026-12-03):
+/// `2,5` gir feilen «Bruk punktum som desimaltegn: 2.5». Grensesnittet gjør om komma i tall som
+/// limes inn fra et regneark, og sier fra (brukerens valg 2026-12-10, docs/regresjon.md).
 fn number(c: &Construction, text: &str) -> Result<Expr, ErrorDto> {
     let text = text.trim();
     match c.parse(text) {
         Ok(e) if constant(&e) && !literal(&e) => Ok(e),
-        _ => field(c, &text.replace(',', ".")),
+        _ => match find_decimal_comma(text) {
+            Some(comma) => Err(comma.message().into()),
+            None => field(c, text),
+        },
     }
 }
 

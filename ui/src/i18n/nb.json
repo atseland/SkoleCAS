@@ -1276,5 +1276,6 @@
   "regression.apply": "Bruk modellen",
   "regression.applied": "Lagt til i CAS: {row}",
   "regression.r2Undefined": "R² ikke definert",
-  "regression.unreadable": "Linje {lines} i utklippet kan ikke deles i x og y. Skill kolonnene med tabulator eller semikolon."
+  "regression.unreadable": "Linje {lines} i utklippet kan ikke deles i x og y. Skill kolonnene med tabulator eller semikolon.",
+  "regression.commaConverted": "Desimalkomma er gjort om til punktum i {count} tall."
 }

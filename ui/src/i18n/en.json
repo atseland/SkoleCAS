@@ -1276,5 +1276,6 @@
   "regression.apply": "Use the model",
   "regression.applied": "Added to CAS: {row}",
   "regression.r2Undefined": "R² undefined",
-  "regression.unreadable": "Line {lines} of the pasted text cannot be split into x and y. Separate the columns with a tab or a semicolon."
+  "regression.unreadable": "Line {lines} of the pasted text cannot be split into x and y. Separate the columns with a tab or a semicolon.",
+  "regression.commaConverted": "Decimal commas were changed to points in {count} numbers."
 }

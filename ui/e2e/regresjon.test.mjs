@@ -94,6 +94,12 @@ describe("regresjon i CAS", () => {
       document.activeElement.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
     });
     await rowWith("data := {(0, 1.5), (1, 3), (2, 6), (3, 12)}");
+    // Kommaet fra regnearket er gjort om til punktum, og eleven får vite det.
+    assert.equal(await cell("y", 1).inputValue(), "1.5");
+    await t.until(
+      async () => /Desimalkomma er gjort om til punktum i 1 tall/.test(await t.page.locator("body").innerText()) || undefined,
+      "beskjed om komma",
+    );
     // Eksponentiell passer eksakt; omvendt proporsjonal står som utilgjengelig med grunnen.
     await t.until(async () => /R² = 1\.0000/.test(await model("exponential").innerText()) || undefined, "R²");
     assert.equal(await model("inverseProportional").getByRole("radio").isDisabled(), true);
@@ -143,6 +149,17 @@ describe("regresjon i CAS", () => {
     await t.until(async () => (await cell("x", 1).inputValue()) === "5" || undefined, "x limt inn");
     assert.equal(await cell("y", 1).inputValue(), "");
     await rowWith("data := {(2, 4)}");
+  });
+
+  it("et tall skrevet med komma gir forklaringen og blir ikke en rad", async () => {
+    await open();
+    await typePoints([["1", "2,5"]]);
+    await t.until(async () => /Bruk punktum som desimaltegn: 2\.5/.test(await panel().innerText()) || undefined, "melding");
+    await t.idle();
+    assert.deepEqual(await inputs(), []);
+    await cell("y", 1).fill("2.5");
+    await cell("y", 1).press("Enter");
+    await rowWith("data := {(1, 2.5)}");
   });
 
   it("R² og «Bruk modellen» venter på svaret for valgene slik de er nå", async () => {

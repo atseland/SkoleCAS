@@ -31,7 +31,12 @@ fn the_table_writes_one_data_row() {
     assert_eq!(s.regression_data_set(None, &rows(&[("", "")])).unwrap(), None);
     assert!(s.cas_rows().is_empty());
 
-    let id = s.regression_data_set(None, &rows(&[("1", "2,5")])).unwrap().unwrap();
+    // Desimaltegnet er punktum: `2,5` gir forklaringen, ingen rad.
+    let comma = s.regression_data_set(None, &rows(&[("1", "2,5")])).unwrap_err();
+    assert_eq!(comma.code, "decimalComma");
+    assert!(s.cas_rows().is_empty());
+
+    let id = s.regression_data_set(None, &rows(&[("1", "2.5")])).unwrap().unwrap();
     let all = s.cas_rows();
     assert_eq!(all.len(), 1);
     assert_eq!(all[0].input, "data := {(1, 2.5)}");
@@ -206,7 +211,7 @@ fn a_list_with_exact_values_can_be_opened_and_stays_exact() {
     // Åpning endrer ingenting; en retting beholder uttrykkene.
     assert_eq!(s.cas_rows()[0].input, "data := {(1/2, 2), (1, 4), (3/2, log(2, 64))}");
     let mut edited = set.rows.clone();
-    edited[1][1] = "4,5".into();
+    edited[1][1] = "4.5".into();
     s.regression_data_set(Some(id), &edited).unwrap();
     assert_eq!(s.cas_rows()[0].input, "data := {(1/2, 2), (1, 4.5), (3/2, log(2, 64))}");
     let models = s.regression_models(id, &options()).unwrap();

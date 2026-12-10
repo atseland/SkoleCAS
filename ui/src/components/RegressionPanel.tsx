@@ -66,20 +66,21 @@ const NO_CONSTANT: Partial<Record<RegressionModel, Key>> = {
   inverseProportional: "regression.noConstant",
 };
 
-/** R² med fire desimaler og punktum, som motorens tall ellers i grensesnittet (se Åpent i docs/regresjon.md). */
+/** R² med fire desimaler og punktum, som tall ellers i appen (brukerens valg 2026-12-03). */
 const r2Text = (value: number) => value.toFixed(4);
 
 /**
- * Tallet slik motoren leser et felt: komma er desimaltegn, og minustegnet kan være det
- * matematiske. `NaN` for alt annet enn et rent tall, også talluttrykk som `1/2`.
+ * Tallet slik motoren leser et felt: punktum er desimaltegn, og minustegnet kan være det
+ * matematiske. `NaN` for alt annet enn et rent tall, også `2,5` og talluttrykk som `1/2`.
  */
-const plain = (text: string) =>
-  text.trim() === "" ? NaN : Number(text.trim().replace(",", ".").replace(/−/g, "-"));
+const plain = (text: string) => (text.trim() === "" ? NaN : Number(text.trim().replace(/−/g, "-")));
+/** Et tall med desimalkomma, slik et norsk regneark kopierer det (`1,5`, `−0,25`). */
+const DECIMAL_COMMA = /^([−-]?\d+),(\d+)$/;
 const complete = (p: Point) => p[0].trim() !== "" && p[1].trim() !== "";
 const blank = (p: Point) => p[0].trim() === "" && p[1].trim() === "";
 /** Alltid en tom rad nederst å skrive i. */
 const padded = (rows: Point[]): Point[] => (rows.length && blank(rows[rows.length - 1]) ? rows : [...rows, ["", ""]]);
-/** Samme verdi: samme tall skrevet på hver sin måte (`2,50` og `2.5`), ellers samme tekst (`1/2`). */
+/** Samme verdi: samme tall skrevet på hver sin måte (`2.50` og `2.5`), ellers samme tekst (`1/2`). */
 function sameValue(a: string, b: string) {
   const [x, y] = [plain(a), plain(b)];
   return Number.isNaN(x) || Number.isNaN(y) ? a.trim() === b.trim() : x === y;
@@ -308,8 +309,18 @@ export default function RegressionPanel() {
       const lines = found.unreadable.join(", ");
       return setProblem(() => t("regression.unreadable", { lines }));
     }
+    // Komma i tall fra et norsk regneark gjøres om til punktum, og eleven får vite det. Skrevet for
+    // hånd gir `2,5` motorens forklaring (brukerens valg 2026-12-10, docs/regresjon.md).
+    let converted = 0;
+    const point = (cell: string | undefined) => {
+      const m = cell === undefined ? null : DECIMAL_COMMA.exec(cell);
+      if (!m) return cell;
+      converted += 1;
+      return `${m[1]}.${m[2]}`;
+    };
+    const clipped = found.rows.map(([x, y]): Clipped => [point(x)!, point(y)]);
     const next = rows().map((p): Point => [p[0], p[1]]);
-    found.rows.forEach(([x, y], i) => {
+    clipped.forEach(([x, y], i) => {
       const at = row + i;
       while (next.length <= at) next.push(["", ""]);
       // Limes det inn i y-kolonnen, er bare første verdi i hver linje med. Med én kolonne i
@@ -318,6 +329,7 @@ export default function RegressionPanel() {
       else next[at] = [x, y ?? next[at][1]];
     });
     setRows(padded(next));
+    if (converted > 0) inform(() => t("regression.commaConverted", { count: converted }), "info");
     void commit().catch(reported);
   }
 
