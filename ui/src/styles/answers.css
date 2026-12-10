@@ -97,7 +97,7 @@
   font-size: 13.5px;
 }
 
-.answer-out.error {
+.answer-out.answer-failed {
   color: var(--fysikk);
   font-family: var(--font-tekst);
 }
@@ -115,7 +115,8 @@
   border-radius: var(--radius-s);
   background: none;
   color: var(--matte);
-  font-size: 12px;
+  font-size: 15px;
+  line-height: 1;
   cursor: pointer;
 }
 

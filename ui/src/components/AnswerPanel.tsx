@@ -144,7 +144,7 @@ function Row(props: { row: AnswerRow }) {
           <Formula latex={latex()} text={row().input} />
         </Show>
         <Show when={failed()}>
-          <span class="answer-out error">{t("answers.rowError")}</span>
+          <span class="answer-out answer-failed">{t("answers.rowError")}</span>
         </Show>
         <Show when={!failed() && row().result.length > 0}>
           <span class="answer-out mat">

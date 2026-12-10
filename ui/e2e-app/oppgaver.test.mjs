@@ -143,4 +143,32 @@ describe("oppgavefaner i den ekte appen", () => {
     assert.equal(await (await field(3)).getValue(), "", "ingen ∂ i feltet nederst");
     assert.ok(await b.execute(() => !!document.querySelector(".cas-row.cas-merke")), "merket er en overskrift");
   });
+
+  // Besvarelsen (B9 fase 3): panelet åpnes fra toppfeltet, svaret skrives uten at feltet forlates,
+  // og står der etter et oppgavebytte. Prikken på fanen følger svaret.
+  it("besvarelsen åpnes, og svaret overlever et oppgavebytte", async () => {
+    const dot = (name) =>
+      b.execute(
+        (name) =>
+          [...document.querySelectorAll('nav[aria-label="Oppgaver"] [role="tab"]')]
+            .find((el) => el.textContent.trim() === name)
+            ?.querySelector(".task-missing") != null,
+        name,
+      );
+    await until("prikk på fanen med a) uten svar", () => dot("Derivasjon"));
+    await (await b.$("button=Besvarelse")).click();
+    const answer = await b.$('textarea[aria-label="Svar på a)"]');
+    await answer.waitForDisplayed();
+    await answer.click();
+    await b.keys("Ingen svar ennå");
+    await (await tab("Oppgave 2")).click();
+    await selected("Oppgave 2");
+    await (await tab("Derivasjon")).click();
+    await selected("Derivasjon");
+    const back = await b.$('textarea[aria-label="Svar på a)"]');
+    await until("svaret står i feltet", async () => (await back.getValue()) === "Ingen svar ennå");
+    assert.equal(await dot("Derivasjon"), false, "ingen prikk når a) har svar");
+    mkdirSync(SHOTS, { recursive: true });
+    writeFileSync(path.join(SHOTS, "besvarelse.png"), Buffer.from(await b.takeScreenshot(), "base64"));
+  });
 });
