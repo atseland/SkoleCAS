@@ -3309,7 +3309,12 @@ dependencies = [
 name = "skolecas-app"
 version = "0.1.0"
 dependencies = [
+ "block2",
  "objc2",
+ "objc2-app-kit",
+ "objc2-core-foundation",
+ "objc2-foundation",
+ "objc2-web-kit",
  "serde",
  "serde_json",
  "skolecas-api",
@@ -3318,6 +3323,8 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-opener",
  "tauri-plugin-wdio-webdriver",
+ "webview2-com",
+ "windows",
 ]
 
 [[package]]

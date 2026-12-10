@@ -20,6 +20,8 @@ mod coalesce;
 mod engine;
 mod exam;
 mod menu;
+#[cfg(feature = "e2e-webdriver")]
+mod pdf_check;
 mod policy;
 #[cfg(target_os = "macos")]
 mod quit_macos;
@@ -550,6 +552,8 @@ pub fn run() {
             print_page,
             set_zoom,
             open_notice_link,
+            #[cfg(feature = "e2e-webdriver")]
+            pdf_check::pdf_check,
             selftest::selftest_config,
             selftest::selftest_log,
             selftest::selftest_report
@@ -563,7 +567,9 @@ pub fn run() {
             check_before_closing,
             print_page,
             set_zoom,
-            open_notice_link
+            open_notice_link,
+            #[cfg(feature = "e2e-webdriver")]
+            pdf_check::pdf_check
         ])
     };
     menu::install(builder)

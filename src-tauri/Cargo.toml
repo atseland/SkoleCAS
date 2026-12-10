@@ -28,6 +28,16 @@ skolecas-api.workspace = true
 # «Avslutt» fra Dock, se `src/quit_macos.rs`.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
+# Fase 0-sjekken av PDF (`src/pdf_check.rs`), bare med `e2e-webdriver`. Versjonene er de wry alt bruker.
+objc2-web-kit = { version = "0.3", optional = true, default-features = false, features = ["std", "WKWebView", "WKPDFConfiguration", "block2", "objc2-app-kit", "objc2-core-foundation"] }
+objc2-app-kit = { version = "0.3", optional = true, default-features = false, features = ["std", "NSPrintInfo", "NSPrintOperation", "NSWindow", "NSView", "NSResponder"] }
+objc2-foundation = { version = "0.3", optional = true, default-features = false, features = ["std", "NSURL", "NSString", "NSData", "NSError", "NSDictionary", "NSGeometry"] }
+objc2-core-foundation = { version = "0.3", optional = true, default-features = false, features = ["std", "CFCGTypes"] }
+block2 = { version = "0.6", optional = true }
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = { version = "0.39", optional = true }
+windows = { version = "0.62", optional = true }
 
 [dev-dependencies]
 # Testene av lukking starter eksamen; eksamensmodus er ellers avskrudd (se `contract::EXAM_MODE_ENABLED`).
@@ -38,7 +48,16 @@ custom-protocol = ["tauri/custom-protocol"]
 # e2e mot den ekte appen: WebDriver-server i prosessen (starter bare når `TAURI_WEBDRIVER_PORT` er
 # satt), midlertidig datamappe (`SKOLECAS_E2E_TEMP_DATA`) og bakgrunnsmodus (`SKOLECAS_E2E_BACKGROUND`),
 # se `selftest.rs`. Bare for debug-bygg, se `lib.rs`.
-e2e-webdriver = ["dep:tauri-plugin-wdio-webdriver"]
+e2e-webdriver = [
+    "dep:tauri-plugin-wdio-webdriver",
+    "dep:objc2-web-kit",
+    "dep:objc2-app-kit",
+    "dep:objc2-foundation",
+    "dep:objc2-core-foundation",
+    "dep:block2",
+    "dep:webview2-com",
+    "dep:windows",
+]
 
 [lints]
 workspace = true
