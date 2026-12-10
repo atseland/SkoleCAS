@@ -61,7 +61,7 @@ describe("Besvarelsen", () => {
     assert.match(await orphan.innerText(), /Svar uten deloppgave \(a\): «To\.»/);
     await orphan.getByRole("button", { name: "Slett", exact: true }).click();
     await t.until(async () => (await orphan.count()) === 0, "svaret er slettet");
-    await t.page.getByRole("button", { name: "Angre", exact: true }).click();
+    await t.page.locator(".toast-action", { hasText: "Angre" }).click();
     await t.idle();
     await t.until(async () => (await t.rpc("answer_view")).orphans.length === 1, "svaret tilbake i motoren");
     await orphan.waitFor();
