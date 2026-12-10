@@ -229,9 +229,20 @@ fn check_task(host: &Host, command: &str, args: &mut Value) -> Result<(), Messag
         return Ok(());
     };
     let id = arguments::<u64>(found)?;
+    // Eksamen og appvalgene gjelder hele appen; en eksamenshendelse (f.eks. at vinduet ble forlatt)
+    // skal loggføres selv om den kommer midt i et bytte.
     let whole_document = crate::tasks::handles(command)
-        || ["ui_snapshot", "new_document", "recover", "save", "open", "exam_save_log"]
-            .contains(&command);
+        || command.starts_with("exam_")
+        || [
+            "ui_snapshot",
+            "new_document",
+            "recover",
+            "save",
+            "open",
+            "app_settings",
+            "set_app_settings",
+        ]
+        .contains(&command);
     if !whole_document && host.is_parked_task(id) {
         return Err(msg!("task.notActive"));
     }

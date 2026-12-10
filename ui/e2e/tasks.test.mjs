@@ -95,6 +95,12 @@ describe("Oppgavefaner", () => {
   });
 
   it("det som er skrevet i panelene, men ikke sendt, følger oppgaven det ble skrevet i", async () => {
+    // Kallene bærer oppgaven de ble sendt fra; motoren avviser dem etter et bytte.
+    const sent = [];
+    t.page.on("request", (request) => {
+      const body = request.postData() ?? "";
+      if (request.url().endsWith("/rpc") && body.includes('"python_set_code"')) sent.push(JSON.parse(body));
+    });
     // CAS: en rad uten Enter, og så en ny oppgave.
     await t.casOpen();
     await t.casField(1).fill("g(x) = 2x");
@@ -123,6 +129,19 @@ describe("Oppgavefaner", () => {
     assert.match((await t.rpc("python_code")).text, /print\(2\)# b$/);
     await t.app("Python");
     assert.match(await t.page.locator(".cm-content").innerText(), /print\(2\)# b$/);
+    const second = Number(await tab("Oppgave 2").getAttribute("data-task"));
+    assert.ok(sent.length > 0, "programmet ble sendt");
+    assert.ok(sent.every((call) => call.args.task === second), JSON.stringify(sent.map((c) => c.args.task)));
+  });
+
+  it("to raske klikk på fanene ender på den siste", async () => {
+    await twoTasks();
+    await tab("Oppgave 1").click();
+    await tab("Oppgave 2").click();
+    await selected("Oppgave 2");
+    await t.idle();
+    assert.match(await f(), /x \+ 1$/);
+    assert.equal(await tab("Oppgave 1").getAttribute("aria-selected"), "false");
   });
 
   it("dobbeltklikk gir nytt navn; Escape avbryter", async () => {

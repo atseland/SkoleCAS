@@ -279,6 +279,7 @@ fn a_call_sent_from_another_task_is_refused() {
     rpc(&mut host, "eval_input", json!({ "text": "c = 3", "task": 0 }));
     // Kommandoene som velger oppgave eller henter den valgte, sjekkes ikke.
     rpc(&mut host, "ui_snapshot", json!({ "task": first }));
+    rpc(&mut host, "exam_status", json!({ "task": first }));
     rpc(&mut host, "task_select", json!({ "id": first, "task": second }));
     assert_eq!(python(&mut host), "print(1)");
     // Også en slettet oppgave er en annen enn den valgte.
