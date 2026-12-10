@@ -122,4 +122,16 @@ describe("PDF-forhåndsvisningen", () => {
     }
     assert.equal(layout.reduce((sum, page) => sum + page.rows, 0), 41, "alle radene er med, ingen to ganger");
   });
+
+  it("«Skriv ut …» viser merket som overskrift og beholder nummereringen", async () => {
+    await t.casTypeAll("a)", "2 + 3", "b)", "7 * 6");
+    await t.idle();
+    await t.menu("Skriv ut …");
+    const list = t.page.locator(".print-view ol");
+    await list.waitFor();
+    assert.deepEqual(await list.locator(".print-subtask h3").allInnerTexts(), ["a)", "b)"]);
+    assert.equal(await list.locator(":scope > li").count(), 4, "merkene har sitt nummer");
+    await t.press(t.page.locator(".print-actions").getByRole("button", { name: "Lukk" }));
+    await t.page.locator(".print-view").waitFor({ state: "detached" });
+  });
 });

@@ -173,6 +173,11 @@ dialog:has(.wide-form) {
   margin: 4px 0;
 }
 
+.print-view .print-subtask h3 {
+  margin: 12px 0 2px;
+  font-size: 1.05em;
+}
+
 .print-actions {
   display: flex;
   justify-content: flex-end;
