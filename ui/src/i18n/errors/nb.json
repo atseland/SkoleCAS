@@ -574,6 +574,7 @@
   "error.fit.noConstants": "Modellen har ingen konstanter å finne. Skriv ledd med bokstaver, som a {variable} + b.",
   "error.fit.notLinear": "Modellen må være en sum av ledd med én konstant foran hvert, som a x^2 + b ln(x) + c. Her står konstantene {names} på en annen måte.",
   "error.fit.modelUndefined": "Modellen er ikke definert i x = {x}.",
+  "error.regression.tooManyPoints": "Et datasett kan ha høyst {max} punkter, men her er det {count}. Ingenting er lagret.",
   "error.geo.missingArguments": "kommandoen mangler argumenter",
   "error.list.countFromOne": "Leddene nummereres fra 1.",
   "error.geo.invalidText": "ugyldig tekst",

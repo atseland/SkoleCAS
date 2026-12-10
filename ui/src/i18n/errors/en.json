@@ -574,6 +574,7 @@
   "error.fit.noConstants": "The model has no constants to find. Write terms with letters, as in a {variable} + b.",
   "error.fit.notLinear": "The model must be a sum of terms with one constant in front of each, as in a x^2 + b ln(x) + c. Here the constants {names} appear in another way.",
   "error.fit.modelUndefined": "The model is not defined at x = {x}.",
+  "error.regression.tooManyPoints": "A data set can have at most {max} points, but this one has {count}. Nothing was saved.",
   "error.geo.missingArguments": "the command is missing arguments",
   "error.list.countFromOne": "The terms are numbered from 1.",
   "error.geo.invalidText": "invalid text",

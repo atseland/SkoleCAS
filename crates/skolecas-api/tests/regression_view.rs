@@ -175,3 +175,53 @@ fn apply_writes_a_function_row_that_follows_the_data() {
     assert_eq!(s.cas_rows()[0].input, "data := {}");
     assert!(s.cas_rows().iter().any(|r| r.input == "f(x) := RegLin(data)"));
 }
+
+#[test]
+fn too_many_points_are_refused_whole() {
+    let mut s = Session::new();
+    let id = s.regression_data_set(None, &rows(&[("1", "2")])).unwrap().unwrap();
+    let many: Vec<[String; 2]> = (0..1001).map(|i| [i.to_string(), "1".to_owned()]).collect();
+    let error = s.regression_data_set(Some(id), &many).unwrap_err();
+    assert!(error.code.contains("tooManyPoints"), "{error:?}");
+    assert_eq!(s.cas_rows()[0].input, "data := {(1, 2)}");
+    // Akkurat grensen går.
+    assert!(s.regression_data_set(Some(id), &many[..1000]).is_ok());
+}
+
+#[test]
+fn a_subtask_marker_holding_the_data_is_not_overwritten() {
+    let mut s = Session::new();
+    let id = s.regression_data_set(None, &rows(&[("1", "2"), ("2", "4")])).unwrap().unwrap();
+    ok(s.regression_apply(id, ModelKind::Linear, &options()));
+    // Dataraden skrives om til et deloppgavemerke; det holder listen skjult for modellen.
+    ok(s.cas_eval(1, "b)", CasMode::Exact));
+    assert!(s.construction().get(skolecas_geo::ObjectId(id)).is_some(), "listen holdes skjult");
+    assert!(s.regression_datasets().iter().all(|d| d.id != id));
+    assert!(s.regression_data_set(Some(id), &rows(&[("1", "3")])).is_err());
+    assert_eq!(s.cas_rows()[0].input, "b)");
+}
+
+/// Funksjonsverdien `name(x)` regnet i en ny CAS-rad.
+fn value_at(s: &mut Session, name: &str, x: &str) -> String {
+    let n = s.cas_rows().len() + 1;
+    ok(s.cas_eval(n, &format!("{name}({x})"), CasMode::Exact)).result[0].value.text.clone()
+}
+
+#[test]
+fn a_custom_model_keeps_its_constants_when_applied() {
+    // En tidligere rad `a := 100` settes ikke inn for konstanten `a` i modellen.
+    let mut s = Session::new();
+    ok(s.cas_eval(1, "a := 100", CasMode::Exact));
+    let points = rows(&[("0", "1"), ("1", "3"), ("2", "5"), ("3", "7")]);
+    let id = s.regression_data_set(None, &points).unwrap().unwrap();
+    let custom = ModelOptions { custom: "a x + b".into(), ..options() };
+    let models = s.regression_models(id, &custom).unwrap();
+    let preview = models.iter().find(|m| m.kind == ModelKind::Custom).unwrap();
+    assert!((preview.r_squared.unwrap() - 1.0).abs() < 1e-9, "{preview:?}");
+    let row = ok(s.regression_apply(id, ModelKind::Custom, &custom));
+    let f = row.object.expect("funksjonen");
+    let applied = s.construction().regression_r_squared(skolecas_geo::ObjectId(f));
+    assert!((applied.unwrap() - 1.0).abs() < 1e-9, "{applied:?}");
+    let name = row.input[..1].to_owned();
+    assert_eq!(value_at(&mut s, &name, "10"), "21");
+}

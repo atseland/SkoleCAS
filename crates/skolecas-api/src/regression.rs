@@ -142,11 +142,14 @@ fn free_name(c: &Construction, stem: &str) -> String {
         .expect("uendelig mange navn")
 }
 
-/// Et datasett: en liste skrevet rett ut med punkter, eller tom.
+/// Et datasett: en liste skrevet rett ut med punkter, eller tom. En liste et deloppgavemerke
+/// holder skjult ([`crate::cas_rows::Row::parked`]), er ikke med: den vises ikke, og raden er merket.
 fn dataset(c: &Construction, id: u64) -> Option<&skolecas_geo::GeoObject> {
+    let parked = document::rows(c).iter().any(|r| r.parked() == Some(ObjectId(id)));
     c.get(ObjectId(id)).filter(|o| {
-        matches!(&o.definition, Definition::Expression(Expr::List(items)) if items.is_empty())
-            || manual(o).is_some()
+        !parked
+            && (matches!(&o.definition, Definition::Expression(Expr::List(items)) if items.is_empty())
+                || manual(o).is_some())
     })
 }
 
@@ -175,28 +178,40 @@ impl Session {
     /// Skriv punktene i tabellen til datasettet `id`, eller til en ny rad `data := {…}` nederst.
     /// Rader der begge feltene er tomme hoppes over. En tom tabell lager ingen rad, og tømmes et
     /// datasett, blir raden stående med en tom liste, så modellene som bygger på den, ikke
-    /// forsvinner.
+    /// forsvinner. Flere enn [`MAX_POINTS`] punkter avvises hele, før noe endres.
     pub fn regression_data_set(
         &mut self,
         id: Option<u64>,
         rows: &[[String; 2]],
     ) -> Result<Option<u64>, ErrorDto> {
         let c = self.construction();
-        let existing = id.and_then(|id| dataset(c, id)).map(|o| (o.id, o.name.clone()));
-        let mut points = Vec::new();
-        for [x, y] in rows.iter().take(MAX_POINTS) {
-            if x.trim().is_empty() && y.trim().is_empty() {
-                continue;
-            }
-            points.push(Expr::Tuple(vec![number(c, x)?, number(c, y)?]));
+        let existing = match id {
+            None => None,
+            Some(id) => Some(
+                dataset(c, id)
+                    .map(|o| (o.id, o.name.clone()))
+                    .ok_or_else(|| ErrorDto::from(msg!("notFound")))?,
+            ),
+        };
+        let filled: Vec<&[String; 2]> =
+            rows.iter().filter(|[x, y]| !(x.trim().is_empty() && y.trim().is_empty())).collect();
+        if filled.len() > MAX_POINTS {
+            return Err(
+                msg!("regression.tooManyPoints", max = MAX_POINTS, count = filled.len()).into()
+            );
         }
+        let points = filled
+            .into_iter()
+            .map(|[x, y]| Ok(Expr::Tuple(vec![number(c, x)?, number(c, y)?])))
+            .collect::<Result<Vec<_>, ErrorDto>>()?;
         let list = Expr::List(points);
         let (row, name) = match &existing {
             None if matches!(&list, Expr::List(p) if p.is_empty()) => return Ok(None),
             None => (None, free_name(c, "data")),
             Some((id, name)) => {
+                // Raden som eier listen; et deloppgavemerke som holder den skjult, gjør ikke det.
                 let rows = document::rows(c);
-                (rows.iter().position(|r| r.graphics == Some(*id)).map(|i| i + 1), name.clone())
+                (rows.iter().position(|r| r.shown_id() == Some(*id)).map(|i| i + 1), name.clone())
             }
         };
         // Et datasett uten egen rad (laget i inntastingsfeltet) rettes der det står.
