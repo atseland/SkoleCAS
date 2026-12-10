@@ -1,0 +1,41 @@
+  62  aria-* boolean ikke tillatt (krever streng)  [36 filer]
+      components/A11yNavigator.tsxx2, components/AllTools.tsx, components/CalculatorPanel.tsxx4, components/CasNextSteps.tsx, components/CasRow.tsx, components/CommandHelpDialog.tsx, components/CompletionLayer.tsx, components/CustomToolDialogs.tsx, components/DecimalInput.tsx, components/FileMenu.tsxx2, components/Header.tsx, components/KeyboardToggle.tsx, components/Komponist.tsx, components/MathKeyboard.tsx, components/ProbabilityDistribution.tsxx6, components/ProbabilitySwitch.tsx, components/ProbabilityTests.tsxx3, components/PythonFigure.tsx, components/PythonFileMenu.tsxx3, components/PythonFileTabs.tsxx3, components/PythonRunStrip.tsx, components/PythonSendDialog.tsx, components/PythonViewMenu.tsxx2, components/RenameDialog.tsx, components/SettingsPreferences.tsxx2, components/SettingsTabs.tsx, components/SheetPanel.tsx, components/SheetStatsDialog.tsxx2, components/SliderControl.tsx, components/SpaceView.tsxx3, components/SuggestionChips.tsx, components/TablePanel.tsxx2, components/ToolColumn.tsxx3, components/ViewCorner.tsx, components/ViewMenu.tsxx3, components/Workspace.tsx
+  58  createEffect(fn) med ett argument (compute/apply-splitt)  [32 filer]
+      App.tsxx4, a11y.ts, components/A11yNavigator.tsx, components/CasController.ts, components/CasTools.ts, components/CommandHelpDialog.tsxx3, components/CompletionLayer.tsxx3, components/ContextMenu.tsx, components/DecimalInput.tsxx2, components/ExamBanner.tsx, components/GraphicsView.tsxx3, components/Header.tsxx2, components/ProbabilityChart.tsx, components/ProbabilityDistribution.tsx, components/ProbabilityPanel.tsx, components/PythonConsole.tsxx2, components/PythonEditor.tsxx3, components/SheetPanel.tsx, components/SpaceView.tsxx4, components/SuggestionChips.tsx, components/TablePanel.tsxx3, components/Toasts.tsxx2, components/ViewMenu.tsx, components/Workspace.tsx, components/sheetClipboard.ts, components/sheetEditing.ts, components/sheetViewport.tsx3, graphics/content.tsx2, prefs.tsx4, selection.ts, space/motion.ts, state.ts
+  32  classList-prop  [23 filer]
+      App.tsx, components/A11yNavigator.tsx, components/AllTools.tsx, components/AxisNames.tsxx2, components/CalculatorPanel.tsxx2, components/CasRow.tsxx4, components/CommandHelpDialog.tsx, components/ContextMenu.tsx, components/CustomToolDialogs.tsx, components/GraphicsView.tsx, components/Komponist.tsx, components/MathKeyboard.tsxx2, components/Panelhode.tsx, components/ProbabilityDistribution.tsx, components/ProbabilityTable.tsx, components/ProbabilityTests.tsx, components/ProtocolPanel.tsx, components/PythonConsole.tsx, components/PythonRunStrip.tsx, components/SheetGrid.tsxx4, components/Toasts.tsx, components/ToolGuide.tsx, components/Workspace.tsx
+  27  onMount finnes ikke  [27 filer]
+      App.tsx, components/AllTools.tsx, components/AnimationExportDialog.tsx, components/CalculatorPanel.tsx, components/Clip.tsx, components/CloseDialog.tsx, components/CompletionLayer.tsx, components/ContextMenu.tsx, components/CustomToolDialogs.tsx, components/Dialog.tsx, components/GraphicsView.tsx, components/Header.tsx, components/ProbabilityChart.tsx, components/PythonEditor.tsx, components/PythonFileMenu.tsx, components/PythonFileTabs.tsx, components/PythonPanel.tsx, components/PythonTurtle.tsx, components/PythonViewMenu.tsx, components/RecoveryDialog.tsx, components/SettingsProperties.tsx, components/SheetPanel.tsx, components/SpaceView.tsx, components/SuggestionChips.tsx, components/Workspace.tsx, components/sheetViewport.ts, cover.ts
+  21  følgefeil: implisitt any etter on() som er borte  [7 filer]
+      components/CasController.ts, components/CommandHelpDialog.tsxx9, components/ExamBanner.tsxx2, components/Toasts.tsxx2, prefs.tsx4, selection.tsx2, state.ts
+  18  følgefeil: createResource  [3 filer]
+      components/CasRowExtras.tsx, components/ProtocolPanel.tsxx2, components/SheetStatsDialog.tsxx15
+  15  on() finnes ikke  [15 filer]
+      App.tsx, components/CasController.ts, components/CommandHelpDialog.tsx, components/ContextMenu.tsx, components/ExamBanner.tsx, components/Header.tsx, components/ProbabilityPanel.tsx, components/PythonConsole.tsx, components/SheetPanel.tsx, components/SpaceView.tsx, components/Toasts.tsx, components/Workspace.tsx, prefs.ts, selection.ts, state.ts
+  12  følgefeil: implisitt any etter Index som er borte  [5 filer]
+      components/CasLog.tsxx2, components/CasNextSteps.tsx, components/ProbabilityDistribution.tsx, components/ResultLines.tsx, components/TablePanel.tsxx7
+  10  JSX-type fra solid-js  [10 filer]
+      components/CalculatorPanel.tsx, components/Clip.tsx, components/Dialog.tsx, components/Komponist.tsx, components/Panelhode.tsx, components/ProbabilityDistribution.tsx, components/PythonFigureActions.tsx, components/SettingsPreferences.tsx, components/SettingsTabs.tsx, components/ViewCorner.tsx
+   6  maxLength -> maxlength (JSX-attr)  [3 filer]
+      components/AxisNames.tsx, components/CustomToolDialogs.tsxx4, components/SettingsPreferences.tsx
+   6  Index finnes ikke  [6 filer]
+      components/CasLog.tsx, components/CasNextSteps.tsx, components/ProbabilityDistribution.tsx, components/ResultLines.tsx, components/SheetGrid.tsx, components/TablePanel.tsx
+   6  createResource finnes ikke  [6 filer]
+      components/CasRowExtras.tsx, components/ProtocolPanel.tsx, components/SettingsPrint.tsx, components/SettingsProperties.tsx, components/SheetStatsDialog.tsx, components/TraceControls.tsx
+   6  følgefeil: createMemo(fn, init, opts)  [2 filer]
+      components/PythonPanel.tsxx2, components/SheetGrid.tsxx4
+   5  følgefeil: createStore-import (solid-js/store)  [1 filer]
+      components/SettingsProperties.tsxx5
+   2  solid-js/web-import  [2 filer]
+      components/ProtocolPanel.tsx, index.tsx
+   2  createMemo(fn, init, opts): 3 argumenter  [2 filer]
+      components/PythonPanel.tsx, components/sheetViewport.ts
+   2  solid-js/store-import  [2 filer]
+      components/SettingsPreferences.tsx, components/SettingsProperties.tsx
+   2  batch finnes ikke  [2 filer]
+      components/sheetViewport.ts, state.ts
+   1  createSignal(fn)-overload: createSignal<T> med generisk T (choices.ts)  [1 filer]
+      choices.ts
+   1  følgefeil: Portal-import (solid-js/web)  [1 filer]
+      components/ProtocolPanel.tsx
+SUM 294
