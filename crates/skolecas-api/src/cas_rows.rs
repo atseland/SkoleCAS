@@ -1382,7 +1382,9 @@ fn compute(
             output = Some(equation);
         }
         let from_figure = figure_message(c, cas, &figure);
-        let offer = offer_of(outcome.error.as_ref(), references_rows);
+        let offer = offer_of(outcome.error.as_ref(), references_rows, || {
+            removal(c, rows, row).rows == [row]
+        });
         marks.push(figure);
         let defined_in =
             redefined.as_ref().map(|(_, at)| *at).or(statement.as_ref().map(|s| s.row));
@@ -1443,12 +1445,18 @@ pub(crate) fn fits_room(rows: &[Row], saved: &Row, c: &Construction) -> Result<(
 
 /// Hva eleven kan gjøre med en rad som står på feil flate, utledet av feilen raden har. En rad som
 /// viser til svaret på en annen (`$n`) kan ikke flyttes: nummeret ville peke på en annen rad i
-/// 3D.
-fn offer_of(error: Option<&ErrorDto>, references_rows: bool) -> Option<RowOfferDto> {
+/// 3D. Det kan heller ikke en rad som fortsatt eier et objekt andre rader bygger på (en rad som
+/// var gyldig og er skrevet om til et romuttrykk): å fjerne den fra 2D ville tatt de andre med
+/// seg. `alone` sier om raden er den eneste som går når den slettes.
+fn offer_of(
+    error: Option<&ErrorDto>,
+    references_rows: bool,
+    alone: impl FnOnce() -> bool,
+) -> Option<RowOfferDto> {
     let error = error?;
     match error.code.as_str() {
-        "plane.spaceValue" | "plane.spaceVector" if !references_rows => {
-            Some(RowOfferDto::MoveToSpace)
+        "plane.spaceValue" | "plane.spaceVector" => {
+            (!references_rows && alone()).then_some(RowOfferDto::MoveToSpace)
         }
         "space.planePoint" => match error.params.get("rewrite") {
             Some(Param::Text(text)) => Some(RowOfferDto::Rewrite { text: text.clone() }),

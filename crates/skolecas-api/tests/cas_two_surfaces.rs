@@ -364,10 +364,66 @@ fn a_moved_row_that_uses_a_2d_name_lands_with_the_name_unknown() {
 }
 
 #[test]
-fn a_reading_with_a_choice_still_asks_in_2d() {
+fn a_new_name_with_a_number_asks_in_both() {
     // `a = 5` spør i begge rom; det er bare x, y og z i 3D som er koordinater.
     for kind in [Plane, Space] {
         let row = alone(kind, "a = 5");
         assert_eq!(row.interpretation.map(|i| i.reading), Some(CasReading::Ask), "{kind:?}");
     }
+}
+
+/// En rad som var gyldig i 2D og er skrevet om til et romuttrykk, eier fortsatt objektet sitt.
+/// Bygger andre rader på det, ville flyttingen tatt dem med seg (som å slette raden). Valget
+/// (agentens): da får raden ikke tilbudet, og `cas_move_to_space` nekter, så ingenting forsvinner
+/// stille. Bygger ingenting på objektet, flyttes raden og objektet går bort sammen med den.
+#[test]
+fn a_row_other_rows_build_on_is_not_moved() {
+    let mut s = session_on(Plane);
+    for text in ["A = (1, 2)", "B = (3, 4)", "Linje(A, B)"] {
+        put(&mut s, text);
+    }
+    let CasResult::Ok { row } = s.cas_eval(1, "A = (1, 2, 3)", CasMode::Exact) else { panic!() };
+    assert_eq!(code(&row), Some("plane.spaceValue"));
+    assert!(row.shown, "raden eier fortsatt det gamle punktet");
+    assert_eq!(row.offer, None);
+    let revision = s.document_revision();
+    assert_eq!(s.cas_move_to_space(1).unwrap_err().code, "cas.cannotMove");
+    assert_eq!(s.document_revision(), revision);
+    assert_eq!(s.selected_surface(), Plane);
+    assert_eq!(s.cas_rows().len(), 3);
+
+    // Uten rader som bygger på punktet, flyttes raden.
+    let mut s = session_on(Plane);
+    put(&mut s, "A = (1, 2)");
+    put(&mut s, "B = (3, 4)");
+    s.cas_eval(1, "A = (1, 2, 3)", CasMode::Exact);
+    assert_eq!(s.cas_rows()[0].offer, Some(RowOfferDto::MoveToSpace));
+    s.cas_move_to_space(1).unwrap();
+    assert_eq!(inputs(&s, Plane), ["B = (3, 4)"]);
+    assert_eq!(s.cas_rows_of(Plane).len(), 1);
+    assert_eq!(s.construction_of(Plane).objects().count(), 1);
+}
+
+/// Å skrive navnet på nytt under en rad som står på feil flate, er nektet: raden regnes som
+/// definisjonen av navnet. Å flytte raden løser det.
+#[test]
+fn a_name_in_a_wrong_room_row_is_still_taken() {
+    let mut s = session_on(Plane);
+    put(&mut s, "A = (1, 2, 3)");
+    let again = put(&mut s, "A = (1, 2)");
+    assert_eq!((code(&again), again.defined_in), (Some("cas.nameTaken"), Some(1)));
+    s.cas_move_to_space(1).unwrap();
+    s.set_surface(Plane);
+    assert_eq!(code(&s.cas_rows()[0]), None, "A er fritt i 2D etter flyttingen");
+}
+
+/// «Mente du» prøves mot konstruksjonen, som ikke kjenner navn definert i en CAS-rad: en rad som
+/// bruker et slikt navn, får ingen omskriving (bare feilen).
+#[test]
+fn a_rewrite_is_not_offered_for_a_row_using_a_row_local_name() {
+    let mut s = session_on(Space);
+    put(&mut s, "k := 2");
+    let row = put(&mut s, "(k, 1)");
+    assert_eq!(code(&row), Some("space.planePoint"));
+    assert_eq!(row.offer, None);
 }
