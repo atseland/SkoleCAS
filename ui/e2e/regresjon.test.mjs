@@ -48,9 +48,9 @@ describe("regresjon i CAS", () => {
     await open();
     await typePoints([
       ["1", "2"],
-      ["2", "4,1"],
-      ["3", "5,9"],
-      ["4", "8,2"],
+      ["2", "4.1"],
+      ["3", "5.9"],
+      ["4", "8.2"],
     ]);
     await rowWith("data := {(1, 2), (2, 4.1), (3, 5.9), (4, 8.2)}");
     assert.equal((await t.casRows()).length, 1, "én rad for dataene");
