@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
-import { startApp, SHOTS } from "./app.mjs";
+import { assertWebviewVisible, startApp, SHOTS } from "./app.mjs";
 import { contentIn, decodePng } from "./png.mjs";
 
 let app;
@@ -52,6 +52,7 @@ describe("den ekte Tauri-appen (WKWebView)", () => {
   });
 
   it("3D-lerretet (WebGL) har innhold i skjermbildet", async () => {
+    await assertWebviewVisible(b);
     await (await tab("3D")).click();
     await (await b.$(".space[data-quality]")).waitForExist();
     // Raden hører til CAS-loggen, som står ved siden av rommet i 3D.
