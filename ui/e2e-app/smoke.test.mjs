@@ -55,8 +55,8 @@ describe("den ekte Tauri-appen (WKWebView)", () => {
     await assertWebviewVisible(b);
     await (await tab("3D")).click();
     await (await b.$(".space[data-quality]")).waitForExist();
-    // Raden hører til CAS-loggen, som står ved siden av rommet i 3D.
-    const input = await field(2);
+    // 3D-flaten har sin egen CAS-logg (to flater), så raden er den første der.
+    const input = await field(1);
     await input.waitForDisplayed();
     await input.setValue("z = x^2 + y^2");
     await b.keys("Enter");
