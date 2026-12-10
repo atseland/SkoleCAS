@@ -119,9 +119,10 @@ describe("Oppgavefaner", () => {
     assert.equal(await t.casField(1).inputValue(), "g(x) = 2x", "CAS-utkastet i oppgave 1");
     assert.equal((await t.rpc("python_code")).text, "", "oppgave 1 har ikke fått Python");
     await select("Oppgave 2");
-    assert.equal((await t.rpc("python_code")).text, "print(2)# b");
+    // Editoren begynner med et eksempelprogram; det skrevne står etter det.
+    assert.match((await t.rpc("python_code")).text, /print\(2\)# b$/);
     await t.app("Python");
-    assert.equal(await t.page.locator(".cm-content").innerText(), "print(2)# b");
+    assert.match(await t.page.locator(".cm-content").innerText(), /print\(2\)# b$/);
   });
 
   it("dobbeltklikk gir nytt navn; Escape avbryter", async () => {
