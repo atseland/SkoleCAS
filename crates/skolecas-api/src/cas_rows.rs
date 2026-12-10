@@ -17,6 +17,7 @@ use skolecas_geo::{angles, symbolic};
 
 use crate::cas_engine::{self, shown};
 use crate::cas_engine::{Definition, Definitions, SymbolicCas};
+use crate::cas_names;
 use crate::cas_sequences;
 use crate::format;
 use crate::result;
@@ -1181,10 +1182,16 @@ fn compute(
         let mut can_check = false;
         let mut passed = None;
         let mut movable = false;
+        // Svaret er verdien til objektet raden viser (ikke løsningene av `Nullpunkt(f)`).
+        let mut answers_object = true;
         let definitions = &sequential;
         let (latex, set, outcome) = match parse_row_read(saved, row, c, &locals) {
             Ok((expr, refs, choice)) => {
                 interpretation = choice;
+                answers_object = !matches!(
+                    expr.assigned_value().unwrap_or(&expr),
+                    Expr::Call { name, .. } if drawn_by_cas(name)
+                );
                 let references_rows = !refs.is_empty();
                 statement = statement_of(saved, &expr, &locals);
                 redefined = locals.redefinition(saved, &expr);
@@ -1382,6 +1389,15 @@ fn compute(
             // Bare det som vises; `$n` bruker fortsatt det motoren regnet (`result`).
             lines = vec![result::line(sign, equation.clone())];
             output = Some(equation);
+        }
+        // Navnet grafikken viser, står også i raden (`→ A = (1, 2)`), og raden definerer det.
+        if outcome.error.is_none() {
+            let naming = cas_names::Naming { defined: defined.as_deref(), answers_object };
+            if let Some(name) =
+                cas_names::name_answer(c, rows, saved, &naming, &mut lines, &mut output)
+            {
+                defined = Some(name);
+            }
         }
         let from_figure = figure_message(c, cas, &figure);
         let offer = offer_of(outcome.error.as_ref(), movable);
@@ -1939,7 +1955,7 @@ fn graphics_source(rows: &[Row], row: usize, c: &Construction) -> Result<Expr, G
 /// mangekant, hjørnene til en regulær mangekant eller et bilde (`Hjørne(t', 1)`) og de andre
 /// løsningene av samme kall (`Skjæring(c, f, 2)` ved siden av `Skjæring(c, f, 1)`) når raden er
 /// skrevet uten indeksen (`Skjæring(c, f)`). De hører til raden og går med den.
-fn companions(c: &Construction, rows: &[Row], main: ObjectId) -> Vec<ObjectId> {
+pub(crate) fn companions(c: &Construction, rows: &[Row], main: ObjectId) -> Vec<ObjectId> {
     let value = |id: ObjectId| {
         let name = c.get(id)?.name.clone();
         let expr = c.definition_expr(id).ok()?;

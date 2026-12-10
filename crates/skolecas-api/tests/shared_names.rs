@@ -139,8 +139,8 @@ fn series_keep_their_form_and_sums_of_terms_are_exact() {
     assert_eq!(calculator(&s, "Snitt(1, 2, 4)"), "7/3");
     assert_eq!(cas(&mut s, "Standardavvik(1, 2, 3, 4)"), "sqrt(15)/3");
     // Små bokstaver og symboler: funksjonen `max` står uregnet når leddene ikke er tall.
-    assert_eq!(cas(&mut s, "max(x, 1)"), "max(x, 1)");
-    assert_eq!(cas(&mut s, "Sum(a, b, c)"), "a + b + c");
+    assert_eq!(cas(&mut s, "max(x, 1)"), "f(x) = max(x, 1)");
+    assert_eq!(cas(&mut s, "Sum(a, b, c)"), "f(x) = a + b + c");
 }
 
 #[test]

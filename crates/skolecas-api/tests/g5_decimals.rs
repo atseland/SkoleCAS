@@ -69,7 +69,8 @@ fn a_numeric_fallback_makes_the_whole_answer_decimal() {
         (&["Integral(sin(x^2); x, 0, 1)"], "0.310268301723"),
         (&["pi Integral(sin(x^2); x, 0, 1)"], "0.9747366173"),
         (&["2 Integral(sin(x^2); x, 0, 1)"], "0.6205366034"),
-        (&["x Integral(sin(x^2); x, 0, 1)"], "0.3102683017*x"),
+        // Funksjonen får navnet «f» i grafikken, og raden sier det.
+        (&["x Integral(sin(x^2); x, 0, 1)"], "f(x) = 0.3102683017*x"),
         (&["pi Integral(sqrt(1 - x^2); x, -1, 1)"], "π^2/2"),
     ];
     for (rows, expected) in table {

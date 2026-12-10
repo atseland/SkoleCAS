@@ -87,14 +87,16 @@ fn commands_split_per_piece_and_merge() {
         ("Grense(f'(x); x, -1, -)", "-2"),
         ("Grense(f'(x); x, -1, +)", "2"),
         ("Deriver(f)", "f'(x) := 2*x, x < -1; -2*x, -1 < x < 1; 2*x, x > 1"),
-        ("f(x) + 1", "(x) := x^2, x < -1; 2 - x^2, -1 <= x < 1; x^2, x >= 1"),
-        ("2 f(x)", "(x) := 2*x^2 - 2, x < -1; 2 - 2*x^2, -1 <= x < 1; 2*x^2 - 2, x >= 1"),
+        // Funksjonene får navn i grafikken, og raden sier navnet (`cas_names`).
+        ("f(x) + 1", "g(x) := x^2, x < -1; 2 - x^2, -1 <= x < 1; x^2, x >= 1"),
+        ("2 f(x)", "g(x) := 2*x^2 - 2, x < -1; 2 - 2*x^2, -1 <= x < 1; 2*x^2 - 2, x >= 1"),
     ] {
         assert_eq!(text(&mut host, input), expected, "{input}");
     }
     // En definisjon av en delt forskrift gir en delt forskrift.
     assert_eq!(row(&mut host, 3, "g(x) := f(x) + 1")["status"], "ok");
-    assert_eq!(text(&mut host, "g(0)"), "2");
+    // Raden under definisjonen (rad 9 ville skrevet over den, og raden `g(0)` har ikke noe objekt).
+    assert_eq!(row(&mut host, 4, "g(0)")["output"]["text"], "2");
     assert_eq!(text(&mut host, "Integral(f)"), "FEIL \"fn.piecewiseIndefinite\"");
     assert_eq!(text(&mut host, "Tangent(1, f)"), "FEIL \"fn.piecewiseUnsupported\"");
 }
@@ -131,7 +133,7 @@ fn sums_of_piecewise_functions_split_on_common_breaks() {
     assert_eq!(row(&mut host, 2, "t(x) := 1, x < -1; 2, x >= -1")["status"], "ok");
     assert_eq!(
         text(&mut host, "s(x) + t(x)"),
-        "(x) := x + 1, x < -1; x + 2, -1 <= x < 0; x^2 + 2, x >= 0"
+        "f(x) := x + 1, x < -1; x + 2, -1 <= x < 0; x^2 + 2, x >= 0"
     );
     assert_eq!(text(&mut host, "Integral(s(x) + t(x); x, -2, 2)"), "23/3");
     assert_eq!(text(&mut host, "Løs(s(x) + t(x) = 3)"), "x = 1");

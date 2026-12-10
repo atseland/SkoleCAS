@@ -158,7 +158,8 @@ fn the_choice_decides_and_is_a_single_undo_step() {
     assert_eq!(row.input, "x = 3", "inntastingen er uendret");
     assert_eq!(text(&s.cas_rows()[1]), "4");
     s.cas_interpret(1, Some(Interpretation::Equation));
-    assert_eq!(text(&s.cas_rows()[1]), "x + 1");
+    // `x + 1` er nå en funksjon som grafikken viser som «f», og raden sier det.
+    assert_eq!(text(&s.cas_rows()[1]), "f(x) = x + 1");
     assert!(s.undo());
     assert_eq!(reading(&s.cas_rows()[0]), Some(CasReading::Definition));
     assert_eq!(text(&s.cas_rows()[1]), "4");

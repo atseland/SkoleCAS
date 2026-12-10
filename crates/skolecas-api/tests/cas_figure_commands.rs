@@ -71,7 +71,8 @@ fn shown_and_hidden(s: &mut Session, row: usize, text: &str) {
 fn a_constructed_point_answers_with_its_value() {
     let mut s = setup();
     let row = eval(&mut s, 6, "Midtpunkt(A, B)");
-    assert_eq!(row.output.map(|o| o.text).as_deref(), Some("(3, 3)"));
+    // Punktet får navnet «D» i grafikken, og raden sier det (`cas_names`).
+    assert_eq!(row.output.map(|o| o.text).as_deref(), Some("D = (3, 3)"));
 }
 
 #[test]
