@@ -49,7 +49,7 @@ describe("To flater: 2D og 3D", () => {
     assert.equal(await surface(), "plane");
     assert.deepEqual(await inputs(), ["A = (1, 2)"]);
     assert.equal(await lines().count(), 1);
-    assert.match(await lines().first().innerText(), /A = \(1, 2\)/);
+    assert.equal(await t.casField(1).inputValue(), "A = (1, 2)", "raden vises i loggen");
     // Og tilbake igjen: 3D-raden står der den ble satt.
     await go("3D");
     assert.deepEqual(await inputs(), ["M = (1, 0, 0)"]);
@@ -147,14 +147,14 @@ describe("To flater: 2D og 3D", () => {
     assert.equal(await surface(), "plane");
     assert.deepEqual(await inputs(), ["A = (1, 2)"]);
     assert.equal(await t.page.locator(".space").count(), 0, "ingen 3D-visning i 2D");
-    assert.match(await lines().first().innerText(), /A = \(1, 2\)/);
+    assert.equal(await t.casField(1).inputValue(), "A = (1, 2)");
     for (const name of ["3D", "2D", "3D"]) await tab(name).click();
     await t.idle();
     await t.page.locator(".space[data-quality]").waitFor();
     assert.equal(await surface(), "space");
     assert.deepEqual(await inputs(), ["M = (1, 0, 0)"]);
     assert.equal(await t.page.locator("#panel-graphics").count(), 0, "ingen 2D-grafikk i 3D");
-    assert.match(await lines().first().innerText(), /M = \(1, 0, 0\)/);
+    assert.equal(await t.casField(1).inputValue(), "M = (1, 0, 0)");
   });
 
   it("lagre og åpne bevarer begge flatene", async () => {
@@ -175,6 +175,6 @@ describe("To flater: 2D og 3D", () => {
     assert.deepEqual(await inputs(), ["M = (1, 0, 0)"]);
     await go("2D");
     assert.deepEqual(await inputs(), ["A = (1, 2)"]);
-    assert.match(await lines().first().innerText(), /A = \(1, 2\)/);
+    assert.equal(await t.casField(1).inputValue(), "A = (1, 2)");
   });
 });
