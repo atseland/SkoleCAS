@@ -107,6 +107,14 @@ describe("PDF fra webviewen (fase 0)", () => {
     );
     const ready = await b.executeAsync((done) => document.fonts.ready.then(() => done(document.fonts.status)));
     assert.equal(ready, "loaded");
+    // Markering fra inntastingen og fokus gir ellers merker i PDF-en.
+    const shown = await b.execute(() => {
+      document.activeElement?.blur();
+      getSelection()?.removeAllRanges();
+      const top = [...document.querySelectorAll(":popover-open, dialog[open]")];
+      return [...document.body.children, ...top].map((e) => `${e.tagName}#${e.id}.${e.className}`);
+    });
+    console.log(`body: ${shown.join(" | ")}`);
   });
 
   for (const mode of process.platform === "darwin" ? ["print", "capture"] : ["print"]) {
