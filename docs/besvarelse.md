@@ -125,7 +125,9 @@ med egen `NSPrintInfo` (A4, lagres rett til fil); på Windows `ICoreWebView2_7::
 bruker utskrifts-CSS og deler i sider selv. Avgjørende: matten er MathML satt i STIX Two Math av
 webviewen, og ingen Rust-vei (typst, krilla/svg2pdf) setter den likt med appen.
 - Kjørt på macOS i den ekte appen: 2 A4-sider, sideskift med `break-before: page`, ingen bilder,
-  alle skrifter innebygd, æøå og matte kan søkes i. Windows-koden kompilerer, men er ikke kjørt.
+  alle skrifter innebygd, æøå og matte kan søkes i.
+- Kjørt på Windows 11 (WebView2, VM-en på hermes, GitHub-kjøring 48568200012): samme resultat, 2
+  A4-sider, ingen bilder, alle skrifter innebygd, æøå kan søkes i. Figurteksten ble Segoe UI.
 - For fase 4: alt må holde seg innenfor sidebredden (ellers krymper WebKit hele siden); besvarelsen
   trenger et eget utskriftsark (knapper og rullekanter må bort); figurteksten bruker `system-ui`
   (`svg.rs`) og blir ulik på macOS og Windows; macOS trenger en delegate for «ferdig/feilet»;
@@ -133,7 +135,6 @@ webviewen, og ingen Rust-vei (typst, krilla/svg2pdf) setter den likt med appen.
 - Grenen `t3/investigate-vector-pdf-export` (c17fbd92) er en sjekk og flettes ikke.
 
 ## Åpent
-- PDF på Windows: kjøres i VM-en på hermes (docs/windows-test.md) når sjekkgrenen er pushet.
 - Om regneark og Python skal kunne vises i besvarelsen.
 - Hvilke filtyper eksamenssystemet (EPS) tar imot. Udirs liste for gruppeopplasting har pdf, docx og
   ggb; EPS er ikke sjekket.
