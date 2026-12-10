@@ -168,6 +168,12 @@ describe("oppgavefaner i den ekte appen", () => {
     const back = await b.$('textarea[aria-label="Svar på a)"]');
     await until("svaret står i feltet", async () => (await back.getValue()) === "Ingen svar ennå");
     assert.equal(await dot("Derivasjon"), false, "ingen prikk når a) har svar");
+    // Panelets lesinger fra oppgaven som ble forlatt, gir ingen feilmelding.
+    assert.equal(
+      await b.execute(() => document.body.innerText.includes("byttet før endringen")),
+      false,
+      "ingen melding om oppgavebytte",
+    );
     mkdirSync(SHOTS, { recursive: true });
     writeFileSync(path.join(SHOTS, "besvarelse.png"), Buffer.from(await b.takeScreenshot(), "base64"));
   });

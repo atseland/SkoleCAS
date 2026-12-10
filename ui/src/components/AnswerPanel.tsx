@@ -13,6 +13,7 @@ import {
   FIGURE_H,
   FIGURE_W,
   include,
+  outdated,
   svgSource,
   viewArrived,
   writeAnswer,
@@ -45,10 +46,11 @@ export default function AnswerPanel() {
           viewArrived();
           setView(next);
         },
-        (reason) => mine === asked && fail(reason),
+        (reason) => mine === asked && !outdated(reason) && fail(reason),
       );
     }),
   );
+  onCleanup(() => void ++asked);
 
   const status = () => {
     const missing = view()?.missing ?? [];
@@ -196,7 +198,7 @@ function FigureBox(props: { letter: string | null }) {
       const mine = ++asked;
       answerApi.figure(props.letter, FIGURE_W, FIGURE_H).then(
         (figure) => mine === asked && setSvg(figure.svg ?? undefined),
-        (reason) => mine === asked && fail(reason),
+        (reason) => mine === asked && !outdated(reason) && fail(reason),
       );
     }),
   );

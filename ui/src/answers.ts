@@ -10,7 +10,7 @@ import { onNewDocument, onPendingEdits } from "./documentScope";
 import type { AnswerView, Bounds, Figure, SurfaceKind, TaskList } from "./generated/dto";
 import { checkBeforeClosing } from "./python/store";
 import { change, refresh, setTaskList, taskList } from "./state";
-import { call } from "./transport";
+import { call, EngineFailure } from "./transport";
 
 /** Figuren i panelet, i CSS-piksler (som i skissen). */
 export const FIGURE_W = 132;
@@ -18,6 +18,14 @@ export const FIGURE_H = 104;
 
 /** Bildet fra motoren som kilde til `<img>`. */
 export const svgSource = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+
+/**
+ * Lesingen ble sendt fra oppgaven som var valgt før et bytte, og motoren avviste den
+ * (`rpc::check_task`). Panelet bygges på nytt for den nye oppgaven og henter igjen, så det er ingen
+ * feil å melde.
+ */
+export const outdated = (reason: unknown) =>
+  reason instanceof EngineFailure && reason.error.code === "task.notActive";
 
 /** Hvor lenge feltet venter etter siste tastetrykk før svaret sendes. */
 const SEND_MS = 400;
