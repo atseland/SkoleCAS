@@ -21,6 +21,7 @@ import {
 import type { AnswerRow, AnswerSection, AnswerView, Bounds } from "../generated/dto";
 import { t } from "../i18n";
 import { rowLines } from "../lists";
+import { leavingDocument } from "../documentScope";
 import { calmRevision, fail, refresh } from "../state";
 import { inform } from "../toast";
 import AdjustFigure from "./AdjustFigure";
@@ -98,11 +99,16 @@ export default function AnswerPanel() {
   );
 }
 
-/** Slett et svar uten merke; beskjeden etterpå kan skrive det tilbake. */
+/**
+ * Slett et svar uten merke; beskjeden etterpå kan skrive det tilbake. Tilbudet trekkes når noe nytt
+ * er skrevet for bokstaven, så angringen ikke skriver over det.
+ */
 async function removeOrphan(letter: string, text: string) {
-  if (!(await deleteAnswer(letter, text))) return;
+  const unchanged = await deleteAnswer(letter, text);
+  if (!unchanged) return;
   inform(() => t("answers.deleted", { letter }), "info", {
-    action: { label: () => t("answers.undo"), run: () => writeAnswer(letter, text) },
+    action: { label: () => t("answers.undo"), run: () => void (unchanged() && writeAnswer(letter, text)) },
+    valid: unchanged,
   });
 }
 
@@ -120,13 +126,18 @@ function Section(props: { section: AnswerSection }) {
       </Show>
       <div class="answer-work">
         <div class="answer-rows">
-          <For each={props.section.rows}>{(row) => <Row row={row} />}</For>
+          {/* Etter plass (flate og radnummer; radene har ingen annen fast id): ●/○ som trykkes,
+              står, så fokus blir på knappen. */}
+          <Index each={props.section.rows}>{(row) => <Row row={row()} />}</Index>
         </div>
         <Show when={props.section.figure}>
           <FigureBox letter={letter()} />
         </Show>
       </div>
-      <Show when={letter()}>{(l) => <AnswerField letter={l()} saved={props.section.answer ?? ""} />}</Show>
+      {/* Ett felt per bokstav: får seksjonen en annen bokstav, er det et annet felt. */}
+      <Show when={letter()} keyed>
+        {(l) => <AnswerField letter={l} saved={props.section.answer ?? ""} />}
+      </Show>
     </div>
   );
 }
@@ -179,6 +190,7 @@ function AnswerField(props: { letter: string; saved: string }) {
         class="answer-field"
         rows={2}
         value={value()}
+        readOnly={leavingDocument()}
         placeholder={t("answers.placeholder")}
         aria-label={t("answers.field", { letter: props.letter })}
         aria-invalid={failure() !== undefined}

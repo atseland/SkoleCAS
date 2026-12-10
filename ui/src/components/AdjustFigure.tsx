@@ -2,11 +2,11 @@
 // deloppgave. Utsnittet lagres per oppgave og bokstav når eleven trykker «Ferdig» (P5); «Tilpass»
 // gir det tilpassede tilbake, og da lagres ingenting.
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
-import { answerApi, FIGURE_H, FIGURE_W, svgSource } from "../answers";
+import { answerApi, FIGURE_H, FIGURE_W, outdated, svgSource } from "../answers";
 import type { Bounds } from "../generated/dto";
 import { t } from "../i18n";
 import { coalescing } from "../queue";
-import { fail } from "../state";
+import { fail, taskList } from "../state";
 import Dialog from "./Dialog";
 
 /** Forhåndsvisningen er figuren forstørret, med samme sideforhold som i panelet. */
@@ -36,17 +36,21 @@ export default function AdjustFigure(props: {
   const [fitted, setFitted] = createSignal(false);
   let open = true;
   onCleanup(() => void (open = false));
+  // Utsnittet hører til oppgaven og bokstaven dialogen ble åpnet for. Er en annen oppgave valgt når
+  // kallet kommer fram, avviser motoren det heller enn å lagre i feil oppgave.
+  const task = taskList().active;
+  const letter = props.letter;
 
   // Bare det nyeste utsnittet tegnes når eleven drar fort.
   const draw = coalescing(async (wanted: Bounds | null, fit: boolean) => {
     try {
-      const figure = await answerApi.figure(props.letter, W, H, wanted, fit);
+      const figure = await answerApi.figure(letter, W, H, wanted, fit, task);
       if (!open) return;
       setSvg(figure.svg ?? undefined);
       setBounds(figure.bounds);
       if (wanted === null) setFitted(fit || !figure.adjusted);
     } catch (reason) {
-      fail(reason);
+      if (open && !outdated(reason)) fail(reason);
     }
   });
   onMount(() => void draw(null, false));
@@ -111,18 +115,20 @@ export default function AdjustFigure(props: {
   }
 
   async function finish() {
-    const chosen = fitted() ? null : (bounds() ?? null);
     try {
+      // Valget leses når forhåndsvisningen er ferdig: «Tilpass» rett før gjelder også.
       await draw.idle();
-      await answerApi.setFigure(props.letter, chosen);
-      props.onClose(chosen);
+      if (!open) return;
+      const chosen = fitted() ? null : (bounds() ?? null);
+      await answerApi.setFigure(letter, chosen, task);
+      if (open) props.onClose(chosen);
     } catch (reason) {
-      fail(reason);
+      if (open && !outdated(reason)) fail(reason);
     }
   }
 
   const title = () =>
-    props.letter ? t("answers.adjustTitle", { letter: props.letter }) : t("answers.adjustTitleFirst");
+    letter ? t("answers.adjustTitle", { letter }) : t("answers.adjustTitleFirst");
   return (
     <Dialog title={title()} onCancel={() => props.onClose()} class="answer-adjust">
       <div

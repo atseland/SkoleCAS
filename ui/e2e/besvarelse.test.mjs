@@ -28,6 +28,31 @@ describe("Besvarelsen", () => {
   const tabs = () => t.page.getByRole("tablist", { name: "Oppgave", exact: true });
   const tab = (name) => tabs().getByRole("tab", { name, exact: true });
   const dots = (name) => tab(name).locator(".task-missing").count();
+  const focused = () => t.page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? null);
+
+  /**
+   * Hold igjen svarene til motoren (`answer_set`) til `release` kalles. `arrived` venter på det
+   * første. Mens et kall holdes, blir grensesnittet ikke ledig.
+   */
+  async function holdAnswers() {
+    let release;
+    let found;
+    const gate = new Promise((done) => (release = done));
+    const first = new Promise((done) => (found = done));
+    await t.page.route("**/rpc", async (route) => {
+      if (JSON.parse(route.request().postData()).command === "answer_set") {
+        found();
+        await gate;
+      }
+      await route.continue();
+    });
+    const arrived = () =>
+      Promise.race([
+        first,
+        new Promise((_, failed) => setTimeout(() => failed(new Error("svaret kom aldri")), 30_000).unref()),
+      ]);
+    return { release, arrived };
+  }
 
   it("feltet står og beholder fokus mens svaret sendes", async () => {
     await t.casTypeAll("a)", "2 + 3");
@@ -46,17 +71,52 @@ describe("Besvarelsen", () => {
     );
   });
 
-  it("svaret som ikke er sendt ennå, kommer med når dokumentet lagres", async () => {
+  it("svaret som ikke er sendt ennå, kommer med i fila som lagres", async () => {
     await t.casTypeAll("a)", "2 + 3");
     await openPanel();
     await t.rpc("test_set_dialog_path", { name: "svar.skcas" });
+    const held = await holdAnswers();
     await field("a").click();
     await t.page.keyboard.type("Lagret svar");
-    // Rett til lagring fra feltet, før svaret er sendt av seg selv.
+    // Rett til lagring fra feltet; svaret er ennå ikke hos motoren.
     await t.page.keyboard.press("Control+s");
+    await held.arrived();
+    assert.equal(existsSync(join(t.work, "svar.skcas")), false, "lagringen venter på svaret");
+    held.release();
     await t.until(async () => existsSync(join(t.work, "svar.skcas")), "fila");
     await t.until(async () => !(await t.rpc("document_state")).dirty, "lagret");
-    assert.equal((await t.rpc("answer_view")).sections[0].answer, "Lagret svar", "svaret er i dokumentet som ble lagret");
+    // Fila åpnes i et nytt dokument; svaret i feltet kommer derfra, ikke fra økta.
+    await t.page.unrouteAll({ behavior: "ignoreErrors" });
+    await t.rpc("new_document");
+    await t.reload();
+    await t.page.keyboard.press("Control+o");
+    await t.until(async () => (await t.rpc("answer_view")).sections.length === 1, "fila er åpnet");
+    if (!(await panel().count())) await openPanel();
+    await t.until(async () => (await field("a").inputValue()) === "Lagret svar", "svaret fra fila");
+  });
+
+  it("tekst skrevet mens et oppgavebytte venter på svaret, går ikke tapt", async () => {
+    await t.casTypeAll("a)", "2 + 3");
+    await openPanel();
+    const held = await holdAnswers();
+    await field("a").click();
+    await t.page.keyboard.type("Først");
+    await t.page.getByRole("button", { name: "Ny oppgave", exact: true }).click();
+    await held.arrived();
+    // Byttet venter på svaret; feltet tar ikke imot mer så lenge.
+    assert.equal(await field("a").evaluate((el) => el.readOnly), true, "feltet er stengt under byttet");
+    await field("a").focus();
+    await t.page.keyboard.type(" og mer");
+    const shown = await field("a").inputValue();
+    held.release();
+    await t.until(async () => (await tabs().getByRole("tab").count()) === 2, "den nye oppgaven");
+    await t.idle();
+    await tab("Oppgave 1").click();
+    await t.idle();
+    // Det feltet viste før byttet, er det som står i oppgaven.
+    await t.until(async () => (await field("a").inputValue()) === shown, "svaret tilbake");
+    assert.equal((await t.rpc("answer_view")).sections[0].answer, shown);
+    assert.equal(shown, "Først");
   });
 
   it("panelet står i alle arbeidsområdene", async () => {
@@ -113,6 +173,45 @@ describe("Besvarelsen", () => {
     await orphan.waitFor();
   });
 
+  it("«Angre» etter sletting trekkes når noe nytt er skrevet for bokstaven", async () => {
+    await t.casTypeAll("a)", "1 + 1");
+    await openPanel();
+    await field("a").fill("Gammelt");
+    await t.idle();
+    await t.until(async () => (await t.rpc("answer_view")).sections[0]?.answer === "Gammelt", "svaret i motoren");
+    await t.rpc("cas_delete", { row: 1 });
+    await t.casType("2 + 2");
+    const orphan = panel().locator(".answer-orphan");
+    await orphan.getByRole("button", { name: "Slett", exact: true }).click();
+    const undo = t.page.locator(".toast-action", { hasText: "Angre" });
+    await undo.waitFor();
+    // Merket kommer tilbake, og eleven skriver et nytt svar før beskjeden er borte.
+    await t.casType("a)");
+    await field("a").fill("Nytt");
+    await t.until(async () => (await undo.count()) === 0, "tilbudet er trukket");
+    await t.idle();
+    const view = await t.rpc("answer_view");
+    assert.equal(view.sections.find((s) => s.letter === "a")?.answer, "Nytt");
+  });
+
+  it("feltet følger bokstaven: får plassen en annen bokstav, står ikke markøren der", async () => {
+    await t.casTypeAll("a)", "1 + 1", "b)", "2 + 2");
+    await openPanel();
+    const held = await holdAnswers();
+    await field("a").click();
+    await t.page.keyboard.type("Svar");
+    await held.arrived();
+    // Merket får en annen bokstav mens svaret er underveis; svaret hører fortsatt til a.
+    await t.rpc("cas_eval", { row: 1, text: "c)", mode: "exact" });
+    held.release();
+    await panel().locator(".answer-orphan").waitFor();
+    await t.idle();
+    assert.notEqual(await focused(), "Svar på c)", "markøren står ikke i c-feltet");
+    const view = await t.rpc("answer_view");
+    assert.deepEqual(view.orphans.map((o) => [o.letter, o.text]), [["a", "Svar"]]);
+    assert.equal(view.sections.find((s) => s.letter === "c")?.answer, "");
+  });
+
   it("●/○ endres med ett klikk og kan angres", async () => {
     await t.casTypeAll("1 + 1", "1/0");
     await openPanel();
@@ -129,6 +228,12 @@ describe("Besvarelsen", () => {
     await pressedAre(["true", "false"], "angret");
     await t.page.keyboard.press("Control+y");
     await pressedAre(["false", "false"], "gjort om");
+    // Med tastaturet står fokus på knappen etter trykket.
+    await toggles.nth(1).focus();
+    await t.page.keyboard.press("Enter");
+    await pressedAre(["false", "true"], "rad 2 inne");
+    await t.idle();
+    assert.equal(await focused(), "Ta rad 2 ut av besvarelsen", "fokus på knappen");
   });
 
   it("figuren vises for deloppgaven, og utsnittet kan justeres og lagres", async () => {

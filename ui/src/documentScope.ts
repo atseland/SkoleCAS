@@ -40,6 +40,24 @@ export async function flushEdits() {
   await settleEdits();
 }
 
+const [leaving, setLeaving] = createSignal(0);
+/**
+ * Et bytte av oppgave eller dokument pågår, fra det halvskrevne sendes til den nye vises. Tekst
+ * skrevet da ville hørt til det som forlates, etter at det er sendt, og gått tapt; felt som ikke
+ * stenges med arbeidsflaten (besvarelsen), tar ikke imot tekst så lenge.
+ */
+export const leavingDocument = () => leaving() > 0;
+
+/** Kjør `work` (et bytte) med [`leavingDocument`] satt. */
+export async function whileLeaving<T>(work: () => Promise<T>): Promise<T> {
+  setLeaving((n) => n + 1);
+  try {
+    return await work();
+  } finally {
+    setLeaving((n) => n - 1);
+  }
+}
+
 /** Vent til endringene modulene holder i kø, er sendt og utført. Rører ikke feltet med fokus. */
 export const settleEdits = () => Promise.all([...queues].map((settled) => settled()));
 

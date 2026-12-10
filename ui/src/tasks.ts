@@ -4,7 +4,7 @@
 // Å velge en annen oppgave gir motoren et nytt dokumentnummer, så grensesnittet nullstiller det
 // som hører til dokumentet og bygger arbeidsflaten på nytt, slik som ved «Åpne».
 import { createSignal } from "solid-js";
-import { flushEdits } from "./documentScope";
+import { flushEdits, whileLeaving } from "./documentScope";
 import type { Task, TaskList } from "./generated/dto";
 import { t } from "./i18n";
 import { setTool } from "./layout";
@@ -45,7 +45,7 @@ function inTurn<T>(job: () => Promise<T>): Promise<T> {
  * Kjør `action`, som kan bytte oppgaven som vises. Det halvskrevne sendes først; avvises det (f.eks.
  * et Python-program over grensen), byttes det ikke, for da ville utkastet gått tapt.
  */
-const switching = (action: () => Promise<TaskList>) => inTurn(() => switchNow(action));
+const switching = (action: () => Promise<TaskList>) => inTurn(() => whileLeaving(() => switchNow(action)));
 
 /** Selve byttet; kalles bare når det er dets tur i `inTurn`. */
 async function switchNow(action: () => Promise<TaskList>): Promise<boolean> {

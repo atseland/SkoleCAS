@@ -6,7 +6,7 @@
 // eleven skrev, og alltid før oppgavebytte, sletting, lagring, åpning og lukking
 // (`onPendingEdits`). Avviser motoren det, står utkastet igjen i feltet, og byttet stopper.
 import { createSignal } from "solid-js";
-import { onNewDocument, onPendingEdits } from "./documentScope";
+import { leavingDocument, onNewDocument, onPendingEdits } from "./documentScope";
 import type { AnswerView, Bounds, Figure, SurfaceKind, TaskList } from "./generated/dto";
 import { checkBeforeClosing } from "./python/store";
 import { change, refresh, setTaskList, taskList } from "./state";
@@ -30,13 +30,20 @@ export const outdated = (reason: unknown) =>
 /** Hvor lenge feltet venter etter siste tastetrykk før svaret sendes. */
 const SEND_MS = 400;
 
+/** Med `task` gjelder kallet den oppgaven; motoren avviser det når en annen er valgt. */
 export const answerApi = {
   view: () => call<AnswerView>("answer_view"),
   /** `bounds` mens eleven justerer; `fitted` viser det tilpassede selv om et valgt er lagret. */
-  figure: (letter: string | null, widthPx: number, heightPx: number, bounds: Bounds | null = null, fitted = false) =>
-    call<Figure>("answer_figure", { letter, widthPx, heightPx, bounds, fitted }),
-  setFigure: (letter: string | null, bounds: Bounds | null) =>
-    call<Record<string, never>>("answer_set_figure", { letter, bounds }),
+  figure: (
+    letter: string | null,
+    widthPx: number,
+    heightPx: number,
+    bounds: Bounds | null = null,
+    fitted = false,
+    task?: number,
+  ) => call<Figure>("answer_figure", { letter, widthPx, heightPx, bounds, fitted, ...(task ? { task } : {}) }),
+  setFigure: (letter: string | null, bounds: Bounds | null, task?: number) =>
+    call<Record<string, never>>("answer_set_figure", { letter, bounds, ...(task ? { task } : {}) }),
 };
 
 interface Draft {
@@ -86,11 +93,20 @@ export function confirmedOr(letter: string, fallback: string): string {
 /** En ny henting av besvarelsen er vist; de bekreftede svarene står der nå. */
 export const viewArrived = () => confirmed.clear();
 
-/** Eleven har skrevet `text` i svarfeltet til `letter`. Sendes litt senere. */
-export function writeAnswer(letter: string, text: string) {
+/** Hvor mange ganger hvert felt er skrevet i; et tilbud om å angre en sletting gjelder til neste. */
+const writes = new Map<string, number>();
+const writesTo = (id: string) => writes.get(id) ?? 0;
+
+/**
+ * Eleven har skrevet `text` i svarfeltet til `letter`. Sendes litt senere. Under et bytte stenges
+ * feltet (`leavingDocument`); kommer noe likevel, tas det ikke imot, for det ville gått tapt.
+ */
+export function writeAnswer(letter: string, text: string): boolean {
+  if (leavingDocument()) return false;
   checkBeforeClosing();
   const task = taskList().active;
   const id = key(task, letter);
+  writes.set(id, writesTo(id) + 1);
   const draft = drafts.get(id) ?? { task, letter, text };
   draft.text = text;
   draft.failed = undefined;
@@ -98,6 +114,7 @@ export function writeAnswer(letter: string, text: string) {
   draft.timer = setTimeout(() => void send(id).catch(() => undefined), SEND_MS);
   drafts.set(id, draft);
   touched();
+  return true;
 }
 
 /** Send utkastet `id` nå. Feiler med motorens melding når det avvises; da står det igjen. */
@@ -143,17 +160,26 @@ export async function flushAnswers(): Promise<void> {
   if (refused) throw refused.reason;
 }
 
-/** Slett svaret til `letter` (et svar uten merke). Gir teksten som ble slettet, til angring. */
-export async function deleteAnswer(letter: string, text: string): Promise<boolean> {
-  writeAnswer(letter, "");
+/**
+ * Slett svaret til `letter` (et svar uten merke). Gir, når det er slettet, en sjekk på om angring
+ * fortsatt gjelder: bare til noe nytt er skrevet for bokstaven, ellers ville angringen skrevet over
+ * det nye.
+ */
+export async function deleteAnswer(letter: string, text: string): Promise<(() => boolean) | undefined> {
+  if (!writeAnswer(letter, "")) return undefined;
+  const id = key(taskList().active, letter);
   try {
-    await send(key(taskList().active, letter));
-    return true;
+    await send(id);
   } catch {
     // Utkastet (tom tekst) står; skriv tilbake det eleven hadde, så ingenting går tapt.
     writeAnswer(letter, text);
-    return false;
+    return undefined;
   }
+  const after = writesTo(id);
+  return () => {
+    version();
+    return writesTo(id) === after && id === key(taskList().active, letter);
+  };
 }
 
 /** Ta rad `row` med i besvarelsen (●) eller ut av den (○). Ett angresteg på radens flate. */
@@ -164,10 +190,11 @@ export const include = (surface: SurfaceKind, row: number, input: string, includ
 // Utkastene sendes før dokumentet byttes (`flushEdits`), og et bytte stopper hvis de avvises.
 onPendingEdits(flushAnswers);
 onNewDocument(() => {
-  // Her er utkastene alt sendt (et bytte stopper når de avvises). Det som står igjen, hører til et
-  // dokument som er borte, og oppgavenumrene kan gå igjen i det nye.
+  // Her er utkastene alt sendt: et bytte stopper når de avvises, og feltene tar ikke imot tekst
+  // mens det pågår (`whileLeaving`). Det som står igjen, er bekreftet.
   for (const draft of drafts.values()) clearTimeout(draft.timer);
   drafts.clear();
   confirmed.clear();
+  writes.clear();
   touched();
 });
