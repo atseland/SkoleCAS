@@ -1887,10 +1887,27 @@ struct Source {
     value: Expr,
 }
 
+/// Er `name` kommandoen for en egen regresjonsmodell (`RegModell`)? Modellen står sist.
+fn custom_model(name: &str) -> bool {
+    commands::find(commands::Owner::Regression, name)
+        .is_some_and(|c| matches!(c.op, Op::Regression(commands::RegressionOp::Custom)))
+}
+
 fn inline(expr: &Expr, sources: &[Source]) -> Expr {
     let find = |name: &str| sources.iter().rev().find(|s| s.name == name);
     rewrite(expr, &|e| match e {
         Expr::Symbol(name) => find(name).map(|s| s.value.clone()),
+        // `RegModell(data; a x + b)`: navnene i modellen er variabelen og konstantene som
+        // tilpasses, ikke definisjonene over raden (docs/regresjon.md).
+        Expr::Call { name, args } if find(name).is_none() && custom_model(name) => {
+            let (model, data) = args.split_last()?;
+            let own = model.free_symbols();
+            let kept: Vec<Source> =
+                sources.iter().filter(|s| !own.contains(&s.name)).cloned().collect();
+            let mut args: Vec<Expr> = data.iter().map(|a| inline(a, sources)).collect();
+            args.push(inline(model, &kept));
+            Some(Expr::Call { name: name.clone(), args })
+        }
         Expr::Call { name, args } => {
             let source = find(name)?;
             let params = source.params.as_ref().filter(|p| p.len() == args.len())?;
