@@ -525,6 +525,39 @@ fn too_many_tasks_are_refused() {
     assert!(matches!(from_bytes(&file_with(&value)), Err(DocError::Json(_))));
 }
 
+/// Kodene i feilen fra å lese `task` som eneste oppgave.
+fn refusal(task: Value) -> DocError {
+    from_bytes(&file_with(&json!({"format": {"major": 3, "minor": 1}, "tasks": [task]})))
+        .expect_err("avvist")
+}
+
+#[test]
+fn answers_that_could_not_be_saved_again_are_refused_on_open() {
+    // Et svar under noe annet enn en bokstav kunne verken vises eller slettes; fila avvises med
+    // nøkkelen i meldingen i stedet for at teksten forsvinner.
+    for key in ["", "A", "ab", "1", "æ"] {
+        let error = refusal(json!({"answers": {key: "tekst"}}));
+        assert!(
+            matches!(&error, DocError::Invalid(m) if m.is("file.answerKeyInvalid")),
+            "{key}: {error:?}"
+        );
+    }
+    // Et svar som er for langt, kuttes ikke; fila avvises nå i stedet for ved neste lagring.
+    let long = "x".repeat(MAX_ANSWER_CHARS + 1);
+    let error = refusal(json!({"answers": {"a": long}}));
+    assert!(matches!(&error, DocError::TooLarge(m) if m.is("file.answerTooLong")), "{error:?}");
+    // Ved lagring gjelder det samme.
+    let mut task = Task::default();
+    task.answers.insert("ab".into(), "tekst".into());
+    let bad = Document { tasks: vec![task], ..Document::default() };
+    assert!(matches!(to_bytes(&bad), Err(DocError::Invalid(_))));
+    // Et utsnitt er bare et valg av visning: under en ugyldig nøkkel droppes det.
+    let view = json!({"xmin": -1.0, "xmax": 1.0, "ymin": -1.0, "ymax": 1.0});
+    let file = json!({"format": {"major": 3, "minor": 1}, "tasks": [{"figures": {"": view, "b": view, "B": view, "bb": view}}]});
+    let read = from_bytes(&file_with(&file)).unwrap();
+    assert_eq!(read.tasks[0].figures.keys().collect::<Vec<_>>(), ["", "b"]);
+}
+
 #[test]
 fn saving_replaces_the_file_and_leaves_no_temp_files() {
     let dir = TempDir::new();

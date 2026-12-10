@@ -35,6 +35,13 @@ pub const MAX_ANSWER_CHARS: usize = 20_000;
 /// merke, med litt å gå på for nyere versjoner.
 const MAX_ANSWERS: usize = 64;
 
+/// Er `key` bokstaven til en deloppgave, a–z? Svarene lagres under den, og utsnittene også
+/// (pluss `""` for radene før første merke).
+pub fn is_subtask_letter(key: &str) -> bool {
+    let mut chars = key.chars();
+    matches!((chars.next(), chars.next()), (Some(c), None) if c.is_ascii_lowercase())
+}
+
 fn too_large(what: Message) -> DocError {
     DocError::TooLarge(what)
 }
@@ -73,8 +80,8 @@ pub(crate) fn check_json(json: &[u8]) -> Result<(), DocError> {
     at_most(values(json), MAX_VALUES, msg!("file.tooManyValues"))
 }
 
-/// Antallene som kan sjekkes før dokumentet skrives. Grensene for objekter og rader gjelder per
-/// flate i hver oppgave.
+/// Det som kan sjekkes når hele dokumentet er lest, og før det skrives. Grensene for objekter og
+/// rader gjelder per flate i hver oppgave.
 pub(crate) fn check_counts(document: &Document) -> Result<(), DocError> {
     at_most(document.tasks.len(), MAX_TASKS, msg!("file.tooManyTasks"))?;
     for (index, task) in document.tasks.iter().enumerate() {
@@ -92,8 +99,16 @@ fn check_task(task: &Task) -> Result<(), DocError> {
         at_most(surface.cas_rows.len(), MAX_CAS_ROWS, msg!("file.tooManyRows"))?;
     }
     at_most(task.spreadsheet.len(), MAX_CELLS, msg!("file.tooManyCells"))?;
-    for text in task.answers.values() {
+    // Et svar under en annen nøkkel kunne verken vises eller slettes. Fila avvises heller enn at
+    // teksten forsvinner stille.
+    for (key, text) in &task.answers {
+        if !is_subtask_letter(key) {
+            return Err(DocError::Invalid(msg!("file.answerKeyInvalid", key = key)));
+        }
         at_most(text.chars().count(), MAX_ANSWER_CHARS, msg!("file.answerTooLong"))?;
+    }
+    if let Some(key) = task.figures.keys().find(|k| !k.is_empty() && !is_subtask_letter(k)) {
+        return Err(DocError::Invalid(msg!("file.answerKeyInvalid", key = key)));
     }
     Ok(())
 }
@@ -180,8 +195,9 @@ pub(crate) fn answers<'de, D: Deserializer<'de>>(
     d.deserialize_map(Bounded::<BTreeMap<String, String>, MAX_ANSWERS>(PhantomData))
 }
 
-/// Utsnittene per bokstav. Et utsnitt som ikke kan leses, eller som ikke er et ekte område,
-/// droppes, så figuren tilpasses objektene i stedet.
+/// Utsnittene per bokstav. Et utsnitt som ikke kan leses, som ikke er et ekte område eller som
+/// ligger under noe annet enn en bokstav eller `""`, droppes, så figuren tilpasses objektene i
+/// stedet.
 pub(crate) fn figures<'de, D: Deserializer<'de>>(
     d: D,
 ) -> Result<BTreeMap<String, ViewportBounds>, D::Error> {
@@ -190,6 +206,7 @@ pub(crate) fn figures<'de, D: Deserializer<'de>>(
     ))?;
     Ok(raw
         .into_iter()
+        .filter(|(key, _)| key.is_empty() || is_subtask_letter(key))
         .filter_map(|(key, value)| Some((key, ViewportBounds::deserialize(value).ok()?)))
         .filter(|(_, b)| b.is_area())
         .collect())

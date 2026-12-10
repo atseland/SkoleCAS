@@ -378,3 +378,71 @@ fn answer_commands_are_refused_for_a_parked_task() {
     let e = call(&mut host, "answer_set", json!({ "letter": "a", "text": "x", "task": first }));
     assert_eq!(e.expect_err("parkert").code, "task.notActive");
 }
+
+// Rettingsrunde 1 etter Codex-review: ett funn, én test.
+
+/// R4: et lagret utsnitt så stort at bredden blir uendelig, gir det tilpassede.
+#[test]
+fn r4_a_view_that_cannot_be_drawn_gives_the_fitted_one() {
+    let mut host = Host::new(None);
+    for text in ["a)", "A := (1, 2)"] {
+        put(&mut host.session, text);
+    }
+    let huge = json!({ "xmin": -1e308, "xmax": 1e308, "ymin": -1.0, "ymax": 1.0 });
+    rpc(&mut host, "answer_set_figure", json!({ "letter": "a", "bounds": huge }));
+    let a = figure(&mut host, Some("a"));
+    assert!(a["svg"].as_str().is_some(), "{a}");
+    assert_eq!(a["adjusted"], false);
+    assert!(inside(&a["bounds"], 1.0, 2.0), "{a}");
+    // Også mens eleven justerer.
+    let args = json!({ "letter": "a", "bounds": huge, "widthPx": 300.0, "heightPx": 200.0 });
+    let trying = rpc(&mut host, "answer_figure", args);
+    assert!(trying["svg"].as_str().is_some() && inside(&trying["bounds"], 1.0, 2.0), "{trying}");
+}
+
+/// R5: en ellipse og en halvsirkelbue står helt inne i den tilpassede figuren.
+#[test]
+fn r5_the_fitted_view_holds_the_whole_ellipse_and_arc() {
+    let mut host = Host::new(None);
+    for text in ["a)", "k := Ellipse((-19, 0), (19, 0), 20)"] {
+        put(&mut host.session, text);
+    }
+    let a = figure(&mut host, Some("a"));
+    assert!(inside(&a["bounds"], 19.5, 0.0) && inside(&a["bounds"], -19.5, 0.0), "{a}");
+    // Endene og sentrum ligger på en linje; toppen av buen ligger 30 over.
+    for text in ["b)", "M := (0, 0)", "P := (30, 0)", "Q := (-30, 0)", "Sirkelbue(M, P, Q)"] {
+        put(&mut host.session, text);
+    }
+    let b = figure(&mut host, Some("b"));
+    assert!(inside(&b["bounds"], 0.0, 29.5), "{b}");
+}
+
+/// R6: et listepunkt som ligger oppå et punkt fra en annen deloppgave, tegnes likevel.
+#[test]
+fn r6_a_list_point_on_a_point_from_another_subtask_is_drawn() {
+    let mut host = Host::new(None);
+    for text in ["a)", "A := (1, 2)", "b)", "L := {(1, 2), (5, 5)}"] {
+        put(&mut host.session, text);
+    }
+    let svg = figure(&mut host, Some("b"))["svg"].as_str().unwrap().to_owned();
+    assert_eq!(svg.matches("<circle").count(), 2, "{svg}");
+}
+
+/// R7: «Flytt til 3D» tar ●/○ med i samme angresteg.
+#[test]
+fn r7_move_to_3d_keeps_the_include_choice() {
+    let dir = TempDir::new();
+    let mut host = Host::new(None);
+    let typed = put(&mut host.session, "(1, 2, 3)");
+    assert!(typed.error.is_some(), "{typed:?}");
+    // Raden har feil i 2D, så regelen holder den ute; eleven tar den med.
+    rpc(&mut host, "cas_include", json!({ "row": 1, "input": "(1, 2, 3)", "included": true }));
+    rpc(&mut host, "cas_move_to_space", json!({ "row": 1 }));
+    let path = dir.0.join("flyttet.skcas");
+    host.save_to(path.clone()).unwrap();
+    let saved = skolecas_doc::load(&path).unwrap();
+    assert_eq!(saved.tasks[0].space.cas_rows[0].included, Some(true));
+    // Ett angresteg i 3D fjerner raden med valget.
+    rpc(&mut host, "undo", json!({ "surface": "space" }));
+    assert!(host.session.cas_rows_of(SurfaceKind::Space).is_empty());
+}

@@ -288,10 +288,7 @@ pub(crate) fn objects(
     wanted: impl Fn(ObjectId) -> bool,
 ) -> Vec<DrawItem> {
     let mut painter = Painter::new(vp, false);
-    for mut primitive in c.primitives() {
-        if primitive.id.is_some_and(|id| !wanted(id)) {
-            continue;
-        }
+    for mut primitive in c.primitives_where(&wanted) {
         let object = primitive.id.and_then(|id| c.get(id));
         let draggable =
             object.is_some_and(|o| o.is_draggable_point() && !o.style.look.unselectable);

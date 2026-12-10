@@ -587,6 +587,7 @@
   "error.file.tooManyRows": "{count} CAS-rader, høyst {max}",
   "error.file.tooManyCells": "{count} celler i regnearket, høyst {max}",
   "error.file.answerTooLong": "Et svar har {count} tegn, høyst {max}",
+  "error.file.answerKeyInvalid": "Et svar ligger under «{key}», som ikke er en deloppgave (a–z)",
   "error.answer.badLetter": "«{letter}» er ikke en deloppgave",
   "error.answer.tooLong": "Svaret er for langt, høyst {max} tegn",
   "error.file.tooManyTasks": "{count} oppgaver, høyst {max}",

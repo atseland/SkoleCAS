@@ -587,6 +587,7 @@
   "error.file.tooManyRows": "{count} CAS rows, at most {max}",
   "error.file.tooManyCells": "{count} cells in the spreadsheet, at most {max}",
   "error.file.answerTooLong": "An answer has {count} characters, at most {max}",
+  "error.file.answerKeyInvalid": "An answer is stored under “{key}”, which is not a subtask (a–z)",
   "error.answer.badLetter": "“{letter}” is not a part of the task",
   "error.answer.tooLong": "The answer is too long, at most {max} characters",
   "error.file.tooManyTasks": "{count} tasks, at most {max}",

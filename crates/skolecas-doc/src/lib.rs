@@ -18,6 +18,7 @@ pub use file::remove_stale_temp_files;
 pub use file::{FILE_EXTENSION, from_bytes, load, save, to_bytes, write_atomic};
 pub use limits::{
     MAX_ANSWER_CHARS, MAX_CELLS, MAX_PYTHON_FILE_BYTES, MAX_TASK_NAME_CHARS, MAX_TASKS,
+    is_subtask_letter,
 };
 pub use model::{
     AngleUnit, AnswerForm, Camera, CasMode, CasOutput, CasRow, Document, FormatVersion,

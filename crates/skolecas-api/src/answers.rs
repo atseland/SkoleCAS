@@ -10,9 +10,9 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use skolecas_doc::{MAX_ANSWER_CHARS, ViewportBounds};
+use skolecas_doc::{MAX_ANSWER_CHARS, ViewportBounds, is_subtask_letter};
 use skolecas_expr::{Message, msg};
-use skolecas_geo::{Construction, ObjectId, Shape};
+use skolecas_geo::{ConicShape, Construction, ObjectId, Shape};
 
 use crate::perf::DrawCache;
 use crate::wire::{arguments, reply};
@@ -98,11 +98,7 @@ fn figure_key(letter: Option<&str>) -> &str {
 
 /// Er `letter` en bokstav et merke kan ha (`a`–`z`, liten)?
 fn check_letter(letter: &str) -> Result<(), Message> {
-    let mut chars = letter.chars();
-    match (chars.next(), chars.next()) {
-        (Some(c), None) if c.is_ascii_lowercase() => Ok(()),
-        _ => Err(msg!("answer.badLetter", letter = letter)),
-    }
+    if is_subtask_letter(letter) { Ok(()) } else { Err(msg!("answer.badLetter", letter = letter)) }
 }
 
 /// Har eleven skrevet et svar? Bare mellomrom teller ikke.
@@ -217,12 +213,18 @@ impl Session {
         }
         let ids = self.figure_objects(&self.section_rows(letter));
         let c = self.construction_of(SurfaceKind::Plane);
+        // Et utsnitt som ikke kan tegnes (f.eks. så stort at bredden blir uendelig), gir plass
+        // til det tilpassede.
+        let usable = |b: ViewportBounds| {
+            Some(with_aspect(b, width_px, height_px)).filter(|vp| b.is_area() && grid::drawable(vp))
+        };
         let chosen = self.frame.figures.get(figure_key(letter)).copied().filter(|_| !fitted_view);
+        let chosen = chosen.and_then(usable);
         let adjusted = bounds.is_none() && chosen.is_some();
-        let wanted = bounds.filter(ViewportBounds::is_area).or(chosen).unwrap_or_else(|| {
-            fitted(c, &ids, self.frame.views.graphics.viewport, width_px / height_px)
+        let vp = bounds.and_then(usable).or(chosen).unwrap_or_else(|| {
+            let fallback = self.frame.views.graphics.viewport;
+            with_aspect(fitted(c, &ids, fallback, width_px / height_px), width_px, height_px)
         });
-        let vp = with_aspect(wanted, width_px, height_px);
         let bounds = ViewportBounds { xmin: vp.xmin, xmax: vp.xmax, ymin: vp.ymin, ymax: vp.ymax };
         if ids.is_empty() || !grid::drawable(&vp) {
             return Ok(FigureDto { svg: None, bounds, adjusted });
@@ -283,7 +285,8 @@ fn drawable(c: &Construction, id: ObjectId) -> bool {
 }
 
 /// Punktene som avgrenser en form. Linjer og stråler har ingen ende, og kurver regnes ut av
-/// utsnittet; de gir bare punktet de går gjennom.
+/// utsnittet; de gir bare punktet de går gjennom. Ellipser og buer gir ytterpunktene sine,
+/// hyperbler og parabler toppunktene.
 fn anchors(shape: &Shape, out: &mut Vec<(f64, f64)>) {
     let mut add = |p: skolecas_geo::Point2| out.push((p.x, p.y));
     match shape {
@@ -300,9 +303,34 @@ fn anchors(shape: &Shape, out: &mut Vec<(f64, f64)>) {
         }
         Shape::Polygon { points } => points.iter().copied().for_each(add),
         Shape::Angle { vertex, .. } => add(*vertex),
-        Shape::Conic { .. } => {}
+        Shape::Conic { conic } => match &conic.shape {
+            ConicShape::Ellipse { center, axis, a, b } => {
+                // Rammen om en dreid ellipse: halvbredden er √((a·uₓ)² + (b·u_y)²), og omvendt.
+                let length = axis.x.hypot(axis.y);
+                let (ux, uy) = (axis.x / length, axis.y / length);
+                let half_x = (a * ux).hypot(b * uy);
+                let half_y = (a * uy).hypot(b * ux);
+                out.push((center.x - half_x, center.y - half_y));
+                out.push((center.x + half_x, center.y + half_y));
+            }
+            ConicShape::Hyperbola { center, axis, a, .. } => {
+                let length = axis.x.hypot(axis.y);
+                let (dx, dy) = (axis.x / length * a, axis.y / length * a);
+                out.push((center.x - dx, center.y - dy));
+                out.push((center.x + dx, center.y + dy));
+            }
+            ConicShape::Parabola { vertex, .. } | ConicShape::Point(vertex) => add(*vertex),
+            ConicShape::Lines(_) | ConicShape::Empty => {}
+        },
         Shape::Path { lines } => lines.iter().flatten().copied().for_each(add),
-        Shape::Arc { .. } => {}
+        Shape::Arc { arc } => {
+            // Nok punkter langs buen til at rammen bommer med under en promille av radien.
+            const STEPS: u32 = 64;
+            (0..=STEPS).for_each(|i| add(arc.at(f64::from(i) / f64::from(STEPS))));
+            if arc.sector {
+                add(arc.center);
+            }
+        }
     }
 }
 

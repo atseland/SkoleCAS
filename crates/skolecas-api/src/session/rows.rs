@@ -70,6 +70,18 @@ impl Session {
 
     /// Skriv rad `row` (fra 1) og regn den ut. Et nummer etter siste rad legger til en ny.
     pub fn cas_eval(&mut self, row: usize, text: &str, mode: CasMode) -> CasResult {
+        self.cas_eval_including(row, text, mode, None)
+    }
+
+    /// Som [`Self::cas_eval`]; en ny rad får ●/○-valget `included` (en rad som flyttes, tar
+    /// valget med seg). En rad som finnes, beholder sitt.
+    fn cas_eval_including(
+        &mut self,
+        row: usize,
+        text: &str,
+        mode: CasMode,
+        included: Option<bool>,
+    ) -> CasResult {
         // Et eget verktøy skrevet som tekst (`Normalen(A, B)`) lager objekter, og de får rader
         // (M14). Raden som ble skrevet, blir ikke stående som tekst.
         let mut made = None;
@@ -84,7 +96,7 @@ impl Session {
                 Some(InputResult::Error { error, start, end }) => {
                     Some(CasResult::Error { error, start, end })
                 }
-                None => Some(s.write_row(row, text, mode)),
+                None => Some(s.write_row(row, text, mode, included)),
             }
         });
         if let (None, Some(id)) = (&result, made) {
@@ -110,7 +122,13 @@ impl Session {
         self.cas_eval(row, &format!("{letter})"), CasMode::Exact)
     }
 
-    fn write_row(&mut self, row: usize, text: &str, mode: CasMode) -> CasResult {
+    fn write_row(
+        &mut self,
+        row: usize,
+        text: &str,
+        mode: CasMode,
+        new_included: Option<bool>,
+    ) -> CasResult {
         let mut rows = document::rows(&self.surface.construction);
         let row = row.clamp(1, rows.len() + 1);
         let text = match cas_rows::copy_outputs(
@@ -132,7 +150,7 @@ impl Session {
         let flipped =
             rows.get(row - 1).is_some_and(|r| r.input == text && r.mode == mode && r.flipped);
         // ●/○ hører til raden, ikke til teksten: valget står når raden skrives om.
-        let included = rows.get(row - 1).and_then(|r| r.included);
+        let included = rows.get(row - 1).map_or(new_included, |r| r.included);
         let saved = Row { input: text.clone(), mode, graphics, interpretation, flipped, included };
         if let Err(result) = self.check_row(&saved, row, &rows) {
             return *result;
@@ -337,7 +355,8 @@ impl Session {
         fitted?;
         let appended = self.on_surface(SurfaceKind::Space, |s| {
             let next = document::rows(&s.surface.construction).len() + 1;
-            s.cas_eval(next, &moved.input, moved.mode)
+            // ●/○ går med raden, i samme angresteg som den legges til.
+            s.cas_eval_including(next, &moved.input, moved.mode, moved.included)
         });
         match appended {
             CasResult::Error { error, .. } => return Err(error.into()),
