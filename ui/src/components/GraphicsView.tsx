@@ -6,6 +6,7 @@ import { fitCanvas } from "../canvas";
 import { listenZoom, localPoint } from "../canvasGestures";
 import { cameraMotion } from "../graphics/camera";
 import { drawListOf, rubberBand } from "../graphics/content";
+import { regressionOverlay } from "../regression";
 import { pointsOf, type PointItem } from "../graphics/hit";
 import { graphicsKeys, ZOOM_STEP } from "../graphics/keys";
 import { graphicsPointers } from "../graphics/pointer";
@@ -64,6 +65,8 @@ export default function GraphicsView(props: { view: ViewId }) {
   });
   const { list, failure } = drawListOf(props.view, camera, size);
   const sketch = rubberBand(camera, size);
+  // Regresjonsvisningen: modellen stiplet og punktet som er valgt i tabellen.
+  const regression = regressionOverlay(props.view, camera, size);
   const [cursor, setCursor] = createSignal<Vec2>();
   const [hover, setHover] = createSignal<PointItem>();
   const [selected, setSelected] = createSignal<number | null>(null);
@@ -77,6 +80,7 @@ export default function GraphicsView(props: { view: ViewId }) {
     const cam = camera();
     const current = list();
     const preview = sketch.preview();
+    const fitted = regression();
     docSettings();
     // Merkede objekter (Ctrl/Cmd-klikk) vises med glorie, som det valgte.
     const highlight = new Set([...picked(), ...marked()]);
@@ -84,7 +88,7 @@ export default function GraphicsView(props: { view: ViewId }) {
     colors();
     const { ctx, ratio } = fitCanvas(canvas, s.width, s.height, true);
     if (!ctx) return;
-    render(ctx, [patterned(current), preview], cam, s, ratio, highlight);
+    render(ctx, [patterned(current), preview, fitted], cam, s, ratio, highlight);
   });
 
   const visible = () => (size().width >= 1 ? viewportOf(camera(), size()) : undefined);

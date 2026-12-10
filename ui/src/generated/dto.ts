@@ -1210,6 +1210,45 @@ export interface NumberFields {
   error: EngineError | null;
 }
 
+export const REGRESSION_MODELS = ["proportional", "linear", "inverseProportional", "polynomial", "power", "exponential", "logarithmic", "logistic", "sine", "custom"] as const;
+/** Modellene, i rekkefølgen visningen viser dem (docs/regresjon.md, Q10). */
+export type RegressionModel = (typeof REGRESSION_MODELS)[number];
+
+/**
+ * Valgene som gjelder modellene: graden til polynomet, formen på eksponentialmodellen og den
+ * egne modellen slik eleven skrev den.
+ */
+export interface RegressionOptions {
+  degree: number;
+  /** `a·e^(kx)` i stedet for `a·b^x`. */
+  natural: boolean;
+  custom: string;
+}
+
+/** Én modell tilpasset dataene. */
+export interface ModelFit {
+  kind: RegressionModel;
+  /** Kommandoen raden får, på språket i grensesnittet: `RegLin(data)`. */
+  command: string;
+  /** Forklaringsgraden; `None` når modellen ikke passer dataene. */
+  rSquared: number | null;
+  /**
+   * Hvorfor modellen ikke passer dataene. `None` sammen med `r_squared: None` betyr at den
+   * egne modellen ikke er skrevet ennå.
+   */
+  error: EngineError | null;
+}
+
+export interface RegressionDataReply {
+  /** Listen dataene ligger i; `None` når tabellen ennå er tom. */
+  id: number | null;
+  error: EngineError | null;
+}
+
+export type RegressionModelsReply =
+  | { status: "ok"; models: ModelFit[] }
+  | { status: "error"; error: EngineError };
+
 /** Hvor et verktøy er lagret. */
 export type ToolScope = "document" | "library";
 

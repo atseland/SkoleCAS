@@ -1,0 +1,112 @@
+/* Regresjon i CAS-panelet: tabellen øverst, modellene under. */
+.regression-panel {
+  overflow: auto;
+}
+
+.regression-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 16px 0;
+}
+
+.regression-head .table-list {
+  padding: 0;
+}
+
+.regression-table {
+  flex: none;
+  max-height: 40vh;
+}
+
+.value-table.points tr.selected td {
+  background: var(--matte-flate);
+}
+
+.regression-models {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 16px 0;
+  padding: 0;
+  border: 0;
+}
+
+.regression-models legend {
+  margin-bottom: 4px;
+  font: 600 15px var(--font-tekst);
+}
+
+.regression-model {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 6px 10px;
+  border: 1.5px solid var(--linje);
+  border-radius: var(--radius-m);
+}
+
+.regression-model.chosen {
+  border-color: var(--matte);
+  background: var(--matte-flate);
+}
+
+.regression-model.unavailable {
+  color: var(--muted);
+}
+
+.model-choice {
+  display: flex;
+  flex: 1 1 260px;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 32px;
+  cursor: pointer;
+}
+
+.regression-model.unavailable .model-choice {
+  cursor: default;
+}
+
+.model-name {
+  font-weight: 600;
+}
+
+.model-mark {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.model-r2 {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.model-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.model-option button[aria-pressed="true"] {
+  border-color: var(--matte);
+  background: var(--matte-flate);
+}
+
+.model-custom {
+  flex: 1 1 100%;
+}
+
+.model-why {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 13px;
+}
+
+.regression-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 10px 16px 16px;
+}

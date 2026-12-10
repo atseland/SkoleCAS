@@ -36,7 +36,7 @@ function around(points: [number, number][], size: Size, ratio: number) {
 }
 
 /** Legg utsnittet i `view` rundt punktene. Gir `true` når aksene måtte få ny målestokk. */
-async function fit(points: [number, number][]) {
+export async function fitPoints(points: [number, number][]) {
   const size = await requestFit("graphics");
   const before = ratioOf("graphics");
   const found = around(points, size, before);
@@ -55,7 +55,7 @@ export async function showCopied(ids: number[], points: [number, number][]) {
   const [data, model] = ids.map((id) => objects().find((o) => o.id === id)?.name ?? "");
   showPanel("graphics");
   try {
-    const unequal = await fit(points);
+    const unequal = await fitPoints(points);
     const revision = documentState().revision;
     const copied = () => t("dataview.copied", { data, model });
     inform(unequal ? () => `${copied()} ${t("dataview.unequal")}` : copied, "info", {

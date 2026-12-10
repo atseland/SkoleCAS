@@ -992,6 +992,28 @@ pub(super) static ENTRIES: &[Entry] = &[
     ),
     command(
         Category::Statistics,
+        &["RegProp", "FitProp"],
+        &[f(A | C, &["Punktliste"]), f(A | C, &["x-liste", "y-liste"])],
+        [
+            "Proporsjonal sammenheng y = k·x tilpasset punktene: linjen gjennom origo.",
+            "Proporsjonal samanheng y = k·x tilpassa punkta: linja gjennom origo.",
+            "The proportional relation y = k·x fitted to the points: the line through the origin.",
+        ],
+        &[ex(A | C, "RegProp({(1, 2.1), (2, 3.9), (3, 6.2)})")],
+    ),
+    command(
+        Category::Statistics,
+        &["RegOmvProp", "FitInvProp"],
+        &[f(A | C, &["Punktliste"]), f(A | C, &["x-liste", "y-liste"])],
+        [
+            "Omvendt proporsjonal sammenheng y = k/x tilpasset punktene. Ingen x-verdi kan være 0.",
+            "Omvendt proporsjonal samanheng y = k/x tilpassa punkta. Ingen x-verdi kan vere 0.",
+            "The inverse proportional relation y = k/x fitted to the points. No x value can be 0.",
+        ],
+        &[ex(A | C, "RegOmvProp({(1, 12), (2, 6.1), (4, 2.9)})")],
+    ),
+    command(
+        Category::Statistics,
         &["RegPoly", "FitPoly"],
         &[f(A | C, &["Punktliste", "Grad"])],
         [
@@ -1011,6 +1033,17 @@ pub(super) static ENTRIES: &[Entry] = &[
             "The exponential a·b^x fitted to the points. The y values must be positive.",
         ],
         &[ex(A | C, "RegEksp({(0, 2), (1, 5), (2, 13)})")],
+    ),
+    command(
+        Category::Statistics,
+        &["RegEkspE", "FitExpE"],
+        &[f(A | C, &["Punktliste"]), f(A | C, &["x-liste", "y-liste"])],
+        [
+            "Eksponentialfunksjonen a·e^(kx) tilpasset punktene, samme kurve som a·b^x. y-verdiene må være positive.",
+            "Eksponentialfunksjonen a·e^(kx) tilpassa punkta, same kurve som a·b^x. y-verdiane må vere positive.",
+            "The exponential a·e^(kx) fitted to the points, the same curve as a·b^x. The y values must be positive.",
+        ],
+        &[ex(A | C, "RegEkspE({(0, 2), (1, 5), (2, 13)})")],
     ),
     command(
         Category::Statistics,
@@ -1044,6 +1077,28 @@ pub(super) static ENTRIES: &[Entry] = &[
             "A logistic function fitted to the points, for growth towards a limit.",
         ],
         &[ex(A | C, "RegLogistisk({(0, 1), (1, 2.3), (2, 4.5), (3, 7), (4, 8.6), (5, 9.5)})")],
+    ),
+    command(
+        Category::Statistics,
+        &["RegSin", "FitSin"],
+        &[f(A | C, &["Punktliste"]), f(A | C, &["x-liste", "y-liste"])],
+        [
+            "Sinusfunksjonen a·sin(bx + c) + d tilpasset punktene, for svingninger. Krever minst fire punkter.",
+            "Sinusfunksjonen a·sin(bx + c) + d tilpassa punkta, for svingingar. Krev minst fire punkt.",
+            "The sine function a·sin(bx + c) + d fitted to the points, for oscillations. Needs at least four points.",
+        ],
+        &[ex(A | C, "RegSin({(0, 3), (1, 5.5), (2, 4.8), (3, 1.9), (4, 0.6), (5, 2.4), (6, 5.1)})")],
+    ),
+    command(
+        Category::Statistics,
+        &["RegModell", "FitModel"],
+        &[f(A | C, &["Punktliste", "Modell"])],
+        [
+            "Din egen modell tilpasset punktene. Skriv modellen etter semikolon med konstanter som skal finnes, som a x^2 + b ln(x) + c. Alle navn utenom x er konstanter, og modellen må være en sum av ledd med én konstant foran hver.",
+            "Din eigen modell tilpassa punkta. Skriv modellen etter semikolon med konstantar som skal finnast, som a x^2 + b ln(x) + c. Alle namn utanom x er konstantar, og modellen må vere ein sum av ledd med éin konstant framfor kvart.",
+            "Your own model fitted to the points. Write the model after a semicolon with the constants to find, as in a x^2 + b ln(x) + c. Every name except x is a constant, and the model must be a sum of terms with one constant in front of each.",
+        ],
+        &[ex(A | C, "RegModell({(1, 2.4), (2, 7.5), (3, 16.3), (4, 29.6)}; a x^2 + b ln(x) + c)")],
     ),
     command(
         Category::Statistics,

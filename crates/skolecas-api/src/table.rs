@@ -78,7 +78,7 @@ fn literal(e: &Expr) -> bool {
     }
 }
 
-fn manual(o: &GeoObject) -> Option<ManualTable> {
+pub(crate) fn manual(o: &GeoObject) -> Option<ManualTable> {
     let Definition::Expression(Expr::List(items)) = &o.definition else { return None };
     let rows = items
         .iter()
@@ -112,7 +112,7 @@ fn read_field(c: &Construction, text: &str, invalid: &ErrorDto) -> Result<f64, E
     })
 }
 
-fn field(c: &Construction, text: &str) -> Result<Expr, ErrorDto> {
+pub(crate) fn field(c: &Construction, text: &str) -> Result<Expr, ErrorDto> {
     let invalid = ErrorDto::from(msg!("tableNumber"));
     let value = read_field(c, text, &invalid)?;
     number(value).ok_or(invalid)

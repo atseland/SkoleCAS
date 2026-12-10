@@ -156,6 +156,13 @@ fn arguments(command: &str, ids: &[u64]) -> Value {
         "probability_compute" => json!({ "settings": {}, "target": null }),
         "probability_nudge" => json!({ "settings": {}, "bound": "b", "up": true }),
         "probability_test" => json!({ "test": {} }),
+        "regression_models" => {
+            json!({ "id": first, "options": { "degree": 2, "natural": false, "custom": "" } })
+        }
+        "regression_overlay" => json!({
+            "id": first, "model": "linear", "selected": 0, "viewport": viewport,
+            "options": { "degree": 2, "natural": false, "custom": "" }
+        }),
         "render_svg" => json!({ "view": "graphics", "viewport": viewport }),
         "scene3" => json!({
             "view": { "min": [-5.0, -5.0, -5.0], "max": [5.0, 5.0, 5.0] }, "quality": "coarse"

@@ -33,6 +33,7 @@ pub(super) const WORDS: &[[&str; 3]] = &[
     ["Gammel", "Gammal", "Old"],
     ["Glider eller fritt punkt", "Glidar eller fritt punkt", "Slider or free point"],
     ["Grad", "Grad", "Degree"],
+    ["Modell", "Modell", "Model"],
     ["Grunnflate", "Grunnflate", "Base"],
     ["Grunntall", "Grunntal", "Base"],
     ["Grønt", "Grønt", "Green"],
