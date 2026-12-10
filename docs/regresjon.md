@@ -90,8 +90,8 @@ på at y = kx og y = k/x krever kommandoer eller en potensmodell med negativ eks
   `RegOmvProp`, `RegEkspE`, `RegSin`, `RegModell`), tekstene «gjennom origo» / «uten konstantledd» /
   «Lagt til i CAS: …», zoom ved hver lagring, og markering fra punkt i grafikken til rad i tabellen.
 - En avvist skriving stopper lagring, oppgave- og dokumentbytte og tilbakepilen til den er rettet.
-  Etter en innliming langt over 1000 rader må radene slettes én og én. Brukerens valg om det trengs en
-  raskere vei ut (f.eks. «Forkast utkastet»).
+  Etter en innliming langt over 1000 rader må radene slettes én og én. Bestemt, ikke bygget: en knapp
+  som forkaster hele utkastet i tabellen (brukerens valg 2026-12-10, polish-runden).
 - Q6: hva som skjer med statistikkdialogen i regnearket (`SheetStatsDialog.tsx`).
 - Inngang C (punkter i grafikken).
 - Om ekte minste kvadrater skal bli standard eller et valg (Q14), etter test mot ekte oppgaver.
