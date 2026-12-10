@@ -177,6 +177,43 @@ fn apply_writes_a_function_row_that_follows_the_data() {
 }
 
 #[test]
+fn constant_values_fit_with_undefined_r_squared() {
+    let mut s = Session::new();
+    let points = rows(&[("1", "5"), ("2", "5"), ("3", "5")]);
+    let id = s.regression_data_set(None, &points).unwrap().unwrap();
+    let models = s.regression_models(id, &options()).unwrap();
+    let get = |kind| models.iter().find(|m| m.kind == kind).unwrap();
+    // y = kx treffer ikke de like verdiene: R² er ikke definert, men modellen kan brukes.
+    let proportional = get(ModelKind::Proportional);
+    assert!(proportional.fitted && proportional.error.is_none(), "{proportional:?}");
+    assert_eq!(proportional.r_squared, None);
+    // En vannrett linje treffer dem.
+    assert_eq!(get(ModelKind::Linear).r_squared, Some(1.0));
+    let overlay = s.regression_overlay(id, Some((ModelKind::Proportional, &options())), None, &VP);
+    assert!(overlay.items.iter().any(|i| matches!(i, DrawItem::Polyline { .. })));
+    let row = ok(s.regression_apply(id, ModelKind::Proportional, &options()));
+    assert_eq!(row.input, "f(x) := RegProp(data)");
+    assert_eq!(value_at(&mut s, "f", "7"), "15");
+}
+
+#[test]
+fn a_list_with_exact_values_can_be_opened_and_stays_exact() {
+    let mut s = Session::new();
+    let row = ok(s.cas_eval(1, "data := {(1/2, 2), (1, 4), (3/2, 6)}", CasMode::Exact));
+    let id = row.object.unwrap();
+    let set = s.regression_datasets().into_iter().find(|d| d.id == id).expect("datasettet");
+    assert_eq!(set.rows[0], ["1/2".to_owned(), "2".to_owned()]);
+    // Åpning endrer ingenting; en retting beholder brøkene.
+    assert_eq!(s.cas_rows()[0].input, "data := {(1/2, 2), (1, 4), (3/2, 6)}");
+    let mut edited = set.rows.clone();
+    edited[2][1] = "6,5".into();
+    s.regression_data_set(Some(id), &edited).unwrap();
+    assert_eq!(s.cas_rows()[0].input, "data := {(1/2, 2), (1, 4), (3/2, 6.5)}");
+    let models = s.regression_models(id, &options()).unwrap();
+    assert!(models.iter().find(|m| m.kind == ModelKind::Linear).unwrap().fitted);
+}
+
+#[test]
 fn too_many_points_are_refused_whole() {
     let mut s = Session::new();
     let id = s.regression_data_set(None, &rows(&[("1", "2")])).unwrap().unwrap();

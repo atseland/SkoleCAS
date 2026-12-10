@@ -70,7 +70,8 @@ fn function(o: &GeoObject) -> Option<FunctionDto> {
     })
 }
 
-fn literal(e: &Expr) -> bool {
+/// Et tall skrevet rett ut, eventuelt med minus foran.
+pub(crate) fn literal(e: &Expr) -> bool {
     match e {
         Expr::Number(_) => true,
         Expr::Unary { op: UnaryOp::Neg, expr } => literal(expr),
@@ -78,7 +79,7 @@ fn literal(e: &Expr) -> bool {
     }
 }
 
-pub(crate) fn manual(o: &GeoObject) -> Option<ManualTable> {
+fn manual(o: &GeoObject) -> Option<ManualTable> {
     let Definition::Expression(Expr::List(items)) = &o.definition else { return None };
     let rows = items
         .iter()

@@ -14,7 +14,7 @@ use skolecas_geo::{Construction, Definition, ObjectId};
 use crate::cas_rows::defined_names;
 use crate::document;
 use crate::errors::geo_error;
-use crate::table::{ManualTable, field, manual};
+use crate::table::{ManualTable, field, literal};
 use crate::wire::{arguments, reply};
 use crate::{CasMode, CasResult, DrawItem, DrawList, ErrorDto, Host, Session, Viewport};
 
@@ -70,10 +70,13 @@ pub struct ModelFit {
     pub kind: ModelKind,
     /// Kommandoen raden får, på språket i grensesnittet: `RegLin(data)`.
     pub command: String,
-    /// Forklaringsgraden; `None` når modellen ikke passer dataene.
+    /// Modellen er tilpasset dataene, så den kan forhåndsvises og brukes.
+    pub fitted: bool,
+    /// Forklaringsgraden; `None` når modellen ikke er tilpasset, og når den er det, men R² ikke er
+    /// definert (alle y-verdiene er like og modellen treffer dem ikke).
     pub r_squared: Option<f64>,
-    /// Hvorfor modellen ikke passer dataene. `None` sammen med `r_squared: None` betyr at den
-    /// egne modellen ikke er skrevet ennå.
+    /// Hvorfor modellen ikke passer dataene. `None` sammen med `fitted: false` betyr at den egne
+    /// modellen ikke er skrevet ennå.
     pub error: Option<ErrorDto>,
 }
 
@@ -142,20 +145,48 @@ fn free_name(c: &Construction, stem: &str) -> String {
         .expect("uendelig mange navn")
 }
 
-/// Et datasett: en liste skrevet rett ut med punkter, eller tom. En liste et deloppgavemerke
-/// holder skjult ([`crate::cas_rows::Row::parked`]), er ikke med: den vises ikke, og raden er merket.
-fn dataset(c: &Construction, id: u64) -> Option<&skolecas_geo::GeoObject> {
-    let parked = document::rows(c).iter().any(|r| r.parked() == Some(ObjectId(id)));
-    c.get(ObjectId(id)).filter(|o| {
-        !parked
-            && (matches!(&o.definition, Definition::Expression(Expr::List(items)) if items.is_empty())
-                || manual(o).is_some())
-    })
+/// Et talluttrykk uten navn i, som `2`, `-1.5`, `1/2` eller `sqrt(2)`.
+fn constant(e: &Expr) -> bool {
+    e.free_symbols().is_empty()
+        && skolecas_expr::eval_f64(e, &skolecas_expr::EmptyEnv).is_ok_and(f64::is_finite)
 }
 
-/// Tallet i et felt i tabellen. Komma godtas som desimaltegn, slik eleven skriver det.
+/// Punktene i en liste skrevet rett ut med punkter, som tekst til tabellen; en tom liste gir
+/// ingen rader. Koordinatene er tall eller talluttrykk (`(1/2, 2)`), slik eleven skrev dem.
+fn points_of(o: &skolecas_geo::GeoObject) -> Option<Vec<[String; 2]>> {
+    let Definition::Expression(Expr::List(items)) = &o.definition else { return None };
+    items
+        .iter()
+        .map(|item| match item {
+            Expr::Tuple(pair) => match pair.as_slice() {
+                [x, y] if constant(x) && constant(y) => Some([to_text(x), to_text(y)]),
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect()
+}
+
+/// Lister et deloppgavemerke holder skjult ([`crate::cas_rows::Row::parked`]): de vises ikke, og
+/// raden er merket, så de er ikke datasett.
+fn parked(c: &Construction) -> Vec<ObjectId> {
+    document::rows(c).iter().filter_map(|r| r.parked()).collect()
+}
+
+/// Et datasett: en liste skrevet rett ut med punkter, eller tom, som ikke er holdt skjult.
+fn dataset(c: &Construction, id: u64) -> Option<&skolecas_geo::GeoObject> {
+    let hidden = parked(c);
+    c.get(ObjectId(id)).filter(|o| !hidden.contains(&o.id) && points_of(o).is_some())
+}
+
+/// Tallet i et felt i tabellen. Komma godtas som desimaltegn, slik eleven skriver det. Et
+/// talluttrykk (`1/2`) står som eleven skrev det, så det forblir eksakt.
 fn number(c: &Construction, text: &str) -> Result<Expr, ErrorDto> {
-    field(c, &text.trim().replace(',', "."))
+    let text = text.trim().replace(',', ".");
+    match c.parse(&text) {
+        Ok(e) if constant(&e) && !literal(&e) => Ok(e),
+        _ => field(c, &text),
+    }
 }
 
 impl Session {
@@ -163,14 +194,12 @@ impl Session {
     /// liste eleven har tømt i tabellen.
     pub fn regression_datasets(&self) -> Vec<ManualTable> {
         let c = self.construction();
+        let hidden = parked(c);
         c.objects()
-            .filter(|o| dataset(c, o.id.0).is_some())
-            .map(|o| {
-                manual(o).unwrap_or_else(|| ManualTable {
-                    id: o.id.0,
-                    name: o.name.clone(),
-                    rows: Vec::new(),
-                })
+            .filter(|o| !hidden.contains(&o.id))
+            .filter_map(|o| {
+                let rows = points_of(o)?;
+                Some(ManualTable { id: o.id.0, name: o.name.clone(), rows })
             })
             .collect()
     }
@@ -258,17 +287,26 @@ impl Session {
             .iter()
             .map(|&kind| {
                 let Some(command) = command(kind, &data, options, self.language) else {
-                    return ModelFit { kind, command: String::new(), r_squared: None, error: None };
+                    let command = String::new();
+                    return ModelFit { kind, command, fitted: false, r_squared: None, error: None };
                 };
                 let name = free_name(&c, "regresjon");
                 let fitted = Self::trial(&mut c, &name, &command).and_then(|f| {
-                    c.regression_r_squared(f).ok_or_else(|| msg!("fit.failed").into())
+                    let defined = c.get(f).is_some_and(|o| o.value.is_defined());
+                    if defined {
+                        Ok(c.regression_r_squared(f))
+                    } else {
+                        Err(msg!("fit.failed").into())
+                    }
                 });
-                let (r_squared, error) = match fitted {
-                    Ok(r2) => (Some(r2), None),
-                    Err(e) => (None, Some(e)),
-                };
-                ModelFit { kind, command, r_squared, error }
+                match fitted {
+                    Ok(r_squared) => {
+                        ModelFit { kind, command, fitted: true, r_squared, error: None }
+                    }
+                    Err(e) => {
+                        ModelFit { kind, command, fitted: false, r_squared: None, error: Some(e) }
+                    }
+                }
             })
             .collect();
         Ok(fits)

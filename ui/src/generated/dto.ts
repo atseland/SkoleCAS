@@ -1230,11 +1230,16 @@ export interface ModelFit {
   kind: RegressionModel;
   /** Kommandoen raden får, på språket i grensesnittet: `RegLin(data)`. */
   command: string;
-  /** Forklaringsgraden; `None` når modellen ikke passer dataene. */
+  /** Modellen er tilpasset dataene, så den kan forhåndsvises og brukes. */
+  fitted: boolean;
+  /**
+   * Forklaringsgraden; `None` når modellen ikke er tilpasset, og når den er det, men R² ikke er
+   * definert (alle y-verdiene er like og modellen treffer dem ikke).
+   */
   rSquared: number | null;
   /**
-   * Hvorfor modellen ikke passer dataene. `None` sammen med `r_squared: None` betyr at den
-   * egne modellen ikke er skrevet ennå.
+   * Hvorfor modellen ikke passer dataene. `None` sammen med `fitted: false` betyr at den egne
+   * modellen ikke er skrevet ennå.
    */
   error: EngineError | null;
 }
