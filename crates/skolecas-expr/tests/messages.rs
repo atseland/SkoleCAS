@@ -10,12 +10,14 @@ use skolecas_expr::msg;
 const LANGUAGES: [&str; 3] = ["nb", "nn", "en"];
 
 /// Koder uten parametre i selve kallet, fordi mottakeren legger dem til med `with`.
-const FILLED_LATER: [&str; 5] = [
+const FILLED_LATER: [&str; 7] = [
     "file.tooManyValues",
     "file.tooManyObjects",
     "file.tooManyRows",
     "file.tooManyCells",
     "file.tooManyTasks",
+    "file.headerTooLong",
+    "file.answerTooLong",
 ];
 
 fn root() -> PathBuf {
