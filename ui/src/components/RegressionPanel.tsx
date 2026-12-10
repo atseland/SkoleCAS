@@ -202,13 +202,18 @@ export default function RegressionPanel() {
     body.rows[row]?.querySelectorAll("input")[column]?.focus();
   }
 
+  /** Kolonnen Tab startet i: Enter går dit på neste rad, som i et regneark. */
+  let tabbedFrom: number | undefined;
   function keys(event: KeyboardEvent, row: number, column: 0 | 1) {
+    if (event.key === "Tab" && !event.shiftKey && column === 0) tabbedFrom ??= column;
     const step = { Enter: 1, ArrowDown: 1, ArrowUp: -1 }[event.key];
     if (!step) return;
     event.preventDefault();
     if (event.key === "Enter") commit();
+    const to = event.key === "Enter" ? (tabbedFrom ?? column) : column;
+    tabbedFrom = undefined;
     // Rad lagt til nederst finnes først etter neste tegning.
-    queueMicrotask(() => focusField(row + step, column));
+    queueMicrotask(() => focusField(row + step, to));
   }
 
   function paste(event: ClipboardEvent, row: number, column: 0 | 1) {
