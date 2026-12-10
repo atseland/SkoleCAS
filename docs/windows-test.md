@@ -39,4 +39,4 @@ Delene: `ui/e2e-app/windows/kjor.sh` (macen), `runner.ps1` og `kjor-jobber.cmd` 
   Windows ikke nye jobber.
 - Ikke prøvd her: filvelgeren, skalering og en ekte PC (B5). PDF-eksporten
   (`sh ui/e2e-app/windows/kjor.sh <run-id> e2e-app/pdf.test.mjs`, B9 fase 4) går forbi filvelgeren
-  med testkroken `e2e_next_path` og er ikke kjørt i VM-en ennå; den trenger en pushet gren.
+  med testkroken `e2e_next_path`; grønn i VM-en 2026-12-10 (GitHub-kjøring 48627773929).
