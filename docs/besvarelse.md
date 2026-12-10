@@ -121,10 +121,7 @@ sjekket i den ekte appen.
 
 ## Åpent
 - Hvordan PDF-en lages: utskrift fra webviewen eller i Rust. Avgjøres etter en sjekk av hva Tauri
-  støtter på macOS og Windows, og hvilke skrifter vi kan bygge inn.
-- Filformatet endres (oppgaver i dokumentet). Gamle filer åpnes som «Oppgave 1».
-
-- Hva skjer når samme merke står to ganger, eller et merke slettes og svaret står igjen.
+  støtter på macOS og Windows, og hvilke skrifter vi kan bygge inn (fase 0 pågår).
 - Om regneark og Python skal kunne vises i besvarelsen.
 - Hvilke filtyper eksamenssystemet (EPS) tar imot. Udirs liste for gruppeopplasting har pdf, docx og
   ggb; EPS er ikke sjekket.
