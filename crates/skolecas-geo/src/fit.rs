@@ -265,9 +265,18 @@ fn custom_expression(args: &[Expr], var: &str) -> Result<Expr, Message> {
     {
         return Err(msg!("fit.modelUndefined", x = points[i].0));
     }
-    // Lineær i konstantene: verdien for spredte valg av konstanter er summen av leddene. Valgene
-    // har begge fortegn, små og store tall og desimaler, så ledd som `abs(a + 3)` eller `a^2`, som
-    // ser lineære ut for noen verdier, avsløres; nabokonstantene får motsatt fortegn.
+    // Lineær i konstantene: verdien for et valg av konstanter er summen av leddene.
+    let linear_at = |values: &[f64]| {
+        points.iter().enumerate().all(|(i, p)| {
+            let parts = (0..names.len()).map(|k| values[k] * columns[k][i]);
+            let expected = offset[i] + parts.clone().sum::<f64>();
+            let size = offset[i].abs() + parts.map(f64::abs).sum::<f64>();
+            (at(values, p.0) - expected).abs() <= 1e-9 * size.max(1e-300)
+        })
+    };
+    let not_linear = || msg!("fit.notLinear", names = names.join(", "));
+    // Spredte valg med begge fortegn, små og store tall og desimaler avslører de fleste ledd som
+    // `a^2` eller `abs(a + 3)`; nabokonstantene får motsatt fortegn.
     for trial in [0.7, -2.3, -7.9, 13.7, -0.37, 101.3, -997.1] {
         let values: Vec<f64> = (0..names.len())
             .map(|k| {
@@ -275,17 +284,16 @@ fn custom_expression(args: &[Expr], var: &str) -> Result<Expr, Message> {
                 sign * trial * (1.0 + 0.61 * k as f64)
             })
             .collect();
-        let linear = points.iter().enumerate().all(|(i, p)| {
-            let parts = (0..names.len()).map(|k| values[k] * columns[k][i]);
-            let expected = offset[i] + parts.clone().sum::<f64>();
-            let size = offset[i].abs() + parts.map(f64::abs).sum::<f64>();
-            (at(&values, p.0) - expected).abs() <= 1e-9 * size.max(1e-300)
-        });
-        if !linear {
-            return Err(msg!("fit.notLinear", names = names.join(", ")));
+        if !linear_at(&values) {
+            return Err(not_linear());
         }
     }
     let found = linear_model(&points, &offset, &columns).map_err(|e| e.message())?;
+    // Og i løsningen selv: ellers er kurven som tegnes, ikke den som ble tilpasset
+    // (`abs(a + 5000) x` ser lineær ut for alle valgene over).
+    if !linear_at(&found) {
+        return Err(not_linear());
+    }
     let values = names
         .iter()
         .zip(found)

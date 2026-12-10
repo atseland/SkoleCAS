@@ -138,7 +138,7 @@ fn custom_model() {
     assert!(code(&e).contains("fit.modelUndefined"), "{e:?}");
     // Ser lineær ut for konstanter over −3, men er det ikke (punktene ligger på y = −x).
     one(&mut c, "synkende := {(1, -1), (2, -2), (3, -3)}");
-    for model in ["abs(a + 3) x", "a^2 x + b", "a b x"] {
+    for model in ["abs(a + 3) x", "abs(a + 5000) x", "a^2 x + b", "a b x"] {
         let e = refused(&mut c, &format!("RegModell(synkende; {model})"));
         assert!(code(&e).contains("fit.notLinear"), "{model}: {e:?}");
     }
