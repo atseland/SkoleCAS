@@ -146,8 +146,10 @@ export default function TaskTabs() {
                 class="primary"
                 autofocus
                 onClick={() => {
+                  // Før dialogen lukkes: etterpå kan `task()` ikke leses.
+                  const { id } = task();
                   setAsking(undefined);
-                  void deleteTask(task().id);
+                  void deleteTask(id);
                 }}
               >
                 {t("tasks.deleteYes")}
