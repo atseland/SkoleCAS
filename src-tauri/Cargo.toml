@@ -16,6 +16,8 @@ tauri-build = { version = "2.7", features = [] }
 [dependencies]
 tauri = { version = "2.13", features = [] }
 tauri-plugin-dialog = "2.9"
+# Åpner lenkene i Om-visningen (`open_notice_link`) i nettleseren.
+tauri-plugin-opener = "2"
 # Innebygd WebDriver-server for e2e mot den ekte appen (se `ui/e2e-app/`). Bare med featuren
 # `e2e-webdriver`; skal aldri være med i et bygg som sendes ut (eksamensmodus).
 tauri-plugin-wdio-webdriver = { version = "=2.0.0-next.1", optional = true }

@@ -1,5 +1,5 @@
-// Dialogene for innstillinger, egenskaper, eksport, utskrift og eksamensmodus.
-import { Match, Show, Switch } from "solid-js";
+// Dialogene for innstillinger, egenskaper, eksport, utskrift, eksamensmodus og «Om SkoleCAS».
+import { lazy, Match, Show, Switch } from "solid-js";
 import { dialog, setDialog } from "../commands";
 import { closeProperties, propertiesFor, renaming, setRenaming } from "../selection";
 import RenameDialog from "./RenameDialog";
@@ -9,6 +9,9 @@ import SettingsPreferences from "./SettingsPreferences";
 import SettingsPrint from "./SettingsPrint";
 import Dialog from "./Dialog";
 import SettingsProperties, { propertiesTitle } from "./SettingsProperties";
+
+// Lisenstekstene er over 100 kB; de lastes først når visningen åpnes.
+const AboutDialog = lazy(() => import("./AboutDialog"));
 
 export default function SettingsDialogs() {
   const close = () => setDialog(undefined);
@@ -29,6 +32,9 @@ export default function SettingsDialogs() {
         </Match>
         <Match when={dialog() === "examEnd"}>
           <ExamEndDialog onClose={close} />
+        </Match>
+        <Match when={dialog() === "about"}>
+          <AboutDialog onClose={close} />
         </Match>
       </Switch>
       <Show when={propertiesFor()} keyed>

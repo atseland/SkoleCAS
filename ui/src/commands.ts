@@ -1,4 +1,4 @@
-// Hvilke av dialogene for innstillinger, eksport, utskrift og eksamen som er framme.
+// Hvilke av dialogene for innstillinger, eksport, utskrift, eksamen og «Om SkoleCAS» som er framme.
 import { createSignal } from "solid-js";
 import { CUSTOM_TOOLS_ENABLED } from "./flags";
 import { EXAM_MODE_ENABLED } from "./generated/contract";
@@ -11,7 +11,8 @@ export type AppDialog =
   | "examEnd"
   | "toolCreate"
   | "toolManage"
-  | "animation";
+  | "animation"
+  | "about";
 
 export const [dialog, setDialog] = createSignal<AppDialog>();
 
@@ -24,6 +25,7 @@ const COMMANDS: AppDialog[] = [
   "toolCreate",
   "toolManage",
   "animation",
+  "about",
 ];
 
 /** Menyvalg som åpner en dialog. `false` for andre valg. */

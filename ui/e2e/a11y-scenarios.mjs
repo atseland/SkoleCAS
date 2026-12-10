@@ -255,6 +255,12 @@ export const SCENARIOS = {
     await box.waitFor();
     await check(name);
   },
+  "Dialog om": async (name) => {
+    await t.menu("Om SkoleCAS");
+    const box = t.dialog("Om SkoleCAS");
+    await box.locator("details summary").first().click();
+    await check(name);
+  },
   "Dialog eksport": async (name) => {
     await seed(["f(x) = x^2"]);
     await t.menu("Eksporter …");

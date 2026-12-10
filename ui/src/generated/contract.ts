@@ -212,6 +212,7 @@ export const MENU_ACTIONS = [
   "settings",
   "export",
   "print",
+  "about",
 ] as const;
 export type MenuAction = (typeof MENU_ACTIONS)[number];
 export const TOOL_IDS = [

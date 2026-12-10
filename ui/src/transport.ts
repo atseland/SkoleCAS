@@ -181,6 +181,10 @@ export function setZoom(factor: number) {
   else document.documentElement.style.zoom = factor === 1 ? "" : String(factor);
 }
 
+/** Åpne en lenke fra Om-visningen i nettleseren. Skallet åpner bare adressene i NOTICE, og ingen
+ * under eksamen. Utenfor appen er lenken en vanlig lenke, så dette kalles bare i appen. */
+export const openNoticeLink = (url: string): Promise<void> => invoke<void>("open_notice_link", { url });
+
 /** Vis systemets utskriftsdialog. */
 export const printPage = (): Promise<void> =>
   inApp ? invoke<void>("print_page") : Promise.resolve(window.print());

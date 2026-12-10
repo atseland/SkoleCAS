@@ -15,9 +15,10 @@ pub const VIEW_IDS: [&str; 2] = ["graphics", "graphics2"];
 /// Foran navnet på et verktøy brukeren har laget, i klikk og verktøyvalg: `custom:Navn`.
 pub const CUSTOM_TOOL_PREFIX: &str = "custom:";
 
-/// Valgene i menylinjen som grensesnittet utfører: filvalgene først, så resten.
-pub const MENU_ACTIONS: [&str; 7] =
-    ["new", "open", "save", "saveAs", "settings", "export", "print"];
+/// Valgene i menylinjen som grensesnittet utfører: filvalgene først, så resten, og «Om SkoleCAS»
+/// sist.
+pub const MENU_ACTIONS: [&str; 8] =
+    ["new", "open", "save", "saveAs", "settings", "export", "print", "about"];
 
 /// Navnene på de innebygde verktøyene.
 pub fn tool_ids() -> Vec<&'static str> {

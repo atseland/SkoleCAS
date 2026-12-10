@@ -547,4 +547,37 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     assert.deepEqual(outside, []);
     assert.equal(await t.page.locator(".exam-frame").count(), 0);
   });
+
+  it("viser NOTICE, lisensen og tredjepartslisensene i «Om SkoleCAS» fra Arkiv", async () => {
+    const root = new URL("../../", import.meta.url);
+    const notice = readFileSync(new URL("NOTICE", root), "utf8");
+    const { version } = JSON.parse(readFileSync(new URL("ui/package.json", root), "utf8"));
+
+    await t.menu("Om SkoleCAS");
+    const box = t.dialog("Om SkoleCAS");
+    await box.waitFor();
+    const text = await box.innerText();
+    assert.ok(text.includes(`versjon ${version}`), text);
+    assert.ok(text.includes("av Lektor Seland"), text);
+    // Hver linje i NOTICE står i visningen, og adressen til repoet er en lenke dit.
+    for (const line of notice.split("\n").filter((l) => l.trim())) {
+      assert.ok(text.includes(line.trim()), `mangler «${line}»`);
+    }
+    const repo = "https://github.com/atseland/SkoleCAS";
+    assert.equal(await box.getByRole("link", { name: repo }).getAttribute("href"), repo);
+
+    // Apache-lisensen og hver tredjepartsdel kan foldes ut og har lisensteksten sin.
+    const license = box.locator("details", { hasText: "Apache License 2.0" });
+    await license.locator("summary").click();
+    assert.match(await license.locator("pre").innerText(), /Apache License\s+Version 2\.0/);
+    const parts = await box.locator("details summary").allInnerTexts();
+    for (const part of ["Ubuntu Light: Ubuntu Font Licence 1.0", "Pyodide", "Ruff", "Atkinson Hyperlegible Mono"]) {
+      assert.ok(parts.some((p) => p.startsWith(part)), `${part} i ${parts}`);
+    }
+    // Skriftene (3) og Python-delene (6), pluss Apache-lisensen.
+    assert.equal(parts.length, 10);
+
+    await t.page.keyboard.press("Escape");
+    await t.closed(box);
+  });
 });

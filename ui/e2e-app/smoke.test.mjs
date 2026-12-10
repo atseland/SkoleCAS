@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { assertWebviewVisible, startApp, SHOTS } from "./app.mjs";
@@ -97,5 +97,28 @@ describe("den ekte Tauri-appen (WKWebView)", () => {
     // Et tomt eller svart lerret er én flat farge; en tegnet flate gir mange farger og en merkbar andel.
     assert.ok(content.colors > 20, `lerretet har ${content.colors} farger`);
     assert.ok(content.share > 0.01, `bare ${(content.share * 100).toFixed(2)} % av lerretet avviker fra bakgrunnen`);
+  });
+
+  it("viser «Om SkoleCAS» med NOTICE fra Arkiv, og skallet åpner bare lenkene i NOTICE", async () => {
+    const notice = readFileSync(new URL("../../NOTICE", import.meta.url), "utf8");
+    await (await b.$("button.filknapp")).click();
+    await (await b.$('//*[@role="menuitem"][contains(normalize-space(), "Om SkoleCAS")]')).click();
+    const box = await b.$('//dialog[@open][.//h2[normalize-space()="Om SkoleCAS"]]');
+    await box.waitForDisplayed();
+    const text = await box.getText();
+    for (const line of notice.split("\n").filter((l) => l.trim())) {
+      assert.ok(text.includes(line.trim()), `mangler «${line}»`);
+    }
+    const repo = "https://github.com/atseland/SkoleCAS";
+    assert.ok(await (await box.$(`a[href="${repo}"]`)).isExisting(), "lenken til repoet");
+    // Lenken klikkes ikke (den ville åpnet nettleseren); en annen adresse avvises av skallet.
+    const refused = await b.executeAsync((done) =>
+      window.__TAURI_INTERNALS__
+        .invoke("open_notice_link", { url: "https://example.com" })
+        .then(() => done("åpnet"), (e) => done(e?.code ?? String(e))),
+    );
+    assert.equal(refused, "app.badLink");
+    await b.keys("Escape");
+    await box.waitForDisplayed({ reverse: true });
   });
 });
