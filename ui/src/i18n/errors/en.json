@@ -269,6 +269,7 @@
   "error.task.tooMany": "A document can have at most {max} tasks.",
   "error.task.last": "The last task cannot be deleted.",
   "error.task.nothingDeleted": "No deleted task to undo.",
+  "error.task.notActive": "The task was switched before the change arrived, so it was not made.",
   "error.word.toolsFileName": "tools",
   "error.exam.log.fileName": "{name} – exam log",
   "error.exam.log.title": "SkoleCAS – exam log",

@@ -8,7 +8,7 @@ import { setApp } from "../layout";
 import { onSurface } from "../transport";
 import { errorText, t, type Key } from "../i18n";
 import { insert } from "../keyboard";
-import { casRows, change, documentState, fail } from "../state";
+import { casRows, change, documentState, fail, taskList } from "../state";
 import { inform } from "../toast";
 import { informStep } from "../flow";
 import { announce, speak } from "../a11y";
@@ -34,18 +34,30 @@ export type MenuAt = {
   opener?: HTMLElement;
 };
 
-// Uferdige inntastinger overlever bytte av delapp, og står per flate: 2D og 3D har hver sin logg, så
-// utkastet til rad 3 i 2D skal ikke dukke opp som rad 3 i 3D. Flaten som gjelder, er den som vises.
-const [allDrafts, setAllDrafts] = createSignal<Partial<Record<SurfaceKind, Record<number, string>>>>({});
+// Uferdige inntastinger overlever bytte av delapp og av oppgave, og står per oppgave og flate: 2D og
+// 3D har hver sin logg, og hver oppgave sin, så utkastet til rad 3 i 2D skal ikke dukke opp som rad 3
+// i 3D eller i en annen oppgave. Oppgave-id-ene brukes aldri på nytt (`tasks.rs`), så et utkast fra
+// et dokument som er byttet ut, kan ikke havne i det nye.
 type Drafts = Record<number, string>;
-const draftsOf = (on: SurfaceKind): Drafts => allDrafts()[on] ?? {};
-function updateDrafts(on: SurfaceKind, update: Drafts | ((all: Drafts) => Drafts)): Drafts {
-  const next = typeof update === "function" ? update(draftsOf(on)) : update;
-  setAllDrafts((all) => ({ ...all, [on]: next }));
+const [allDrafts, setAllDrafts] = createSignal<Record<string, Drafts>>({});
+const draftKey = (task: number, on: SurfaceKind) => `${task}:${on}`;
+const draftsOf = (task: number, on: SurfaceKind): Drafts => allDrafts()[draftKey(task, on)] ?? {};
+function updateDrafts(task: number, on: SurfaceKind, update: Drafts | ((all: Drafts) => Drafts)): Drafts {
+  const next = typeof update === "function" ? update(draftsOf(task, on)) : update;
+  setAllDrafts((all) => ({ ...all, [draftKey(task, on)]: next }));
   return next;
 }
-// Utkastene viser til radene i dokumentet.
-onNewDocument(() => setAllDrafts({}));
+// Utkastene til oppgaver som ikke finnes lenger (slettet, eller i et dokument som er byttet ut), glemmes.
+createRoot(() =>
+  createEffect(
+    on(taskList, (list) => {
+      const live = new Set(list.tasks.map((task) => String(task.id)));
+      const all = untrack(allDrafts);
+      const kept = Object.entries(all).filter(([key]) => live.has(key.split(":")[0]!));
+      if (kept.length < Object.keys(all).length) setAllDrafts(Object.fromEntries(kept));
+    }),
+  ),
+);
 
 /** Der radene ble satt inn eller tatt bort: `at` rader står foran, og `delta` rader kom til (eller gikk). */
 type RowShift = { at: number; delta: number };
@@ -98,7 +110,7 @@ createRoot(() =>
       listed = rows;
       if (!shift || evaluating > 0) return;
       // Utkastene følger raden de hører til.
-      updateDrafts(documentState().surface, (all) => {
+      updateDrafts(taskList().active, documentState().surface, (all) => {
         const next: Record<number, string> = {};
         for (const [key, text] of Object.entries(all)) {
           const moved = movedRow(Number(key), shift);
@@ -208,10 +220,15 @@ export function createCasController(): CasCtx {
   // opplesing), krever at flaten fortsatt vises (`onScreen`), for loggen og radene (`casRows`) er da
   // den andre flatens.
   const home = untrack(() => documentState().surface);
+  // Arbeidsflaten bygges på nytt for hver oppgave, så panelet hører også til én oppgave. Ved
+  // oppstart kan panelet komme før oppgavelisten (id 0); da er det den første som blir valgt.
+  const madeIn = untrack(() => taskList().active);
+  const homeTask = () => madeIn || untrack(() => taskList().active);
   const onScreen = () => documentState().surface === home;
   const onHome = <T>(work: () => T) => onSurface(home, work);
-  const drafts = () => draftsOf(home);
-  const setDrafts = ((update: Drafts | ((all: Drafts) => Drafts)) => updateDrafts(home, update)) as Setter<Drafts>;
+  const drafts = () => draftsOf(homeTask(), home);
+  const setDrafts = ((update: Drafts | ((all: Drafts) => Drafts)) =>
+    updateDrafts(homeTask(), home, update)) as Setter<Drafts>;
   const savedInput = (row: number) => (onScreen() ? casRows()[row - 1]?.input : undefined);
 
   const count = () => casRows().length;
@@ -452,7 +469,7 @@ export function createCasController(): CasCtx {
       // ikke erstatter den flyttede raden.
       const before = (await onSurface("space", () => api.casRows())).length;
       await onHome(() => api.casMoveToSpace(row));
-      updateDrafts("space", (all) => {
+      updateDrafts(homeTask(), "space", (all) => {
         const next: Drafts = {};
         for (const [key, text] of Object.entries(all)) {
           const at = Number(key);

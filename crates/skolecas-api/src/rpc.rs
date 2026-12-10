@@ -209,6 +209,7 @@ struct Accept {
 /// flate. Uten `surface` virker kommandoen på den valgte flaten (testene og harnessen).
 /// `set_surface` har selv et argument som heter `surface`, og er ikke bundet av dette.
 pub fn call(host: &mut Host, command: &str, mut args: Value) -> Result<Value, ErrorDto> {
+    check_task(host, command, &mut args)?;
     let surface = take_surface(command, &mut args)?;
     Ok(match surface {
         Some(kind) if is_surface_bound(command) => {
@@ -216,6 +217,25 @@ pub fn call(host: &mut Host, command: &str, mut args: Value) -> Result<Value, Er
         }
         _ => owning_rows(host, command, args),
     }?)
+}
+
+/// Tar `task` ut av argumentene, så kommandoene ikke ser det, og avviser kallet når det ble sendt
+/// fra en annen oppgave i dokumentet enn den som er valgt nå: et kall som var underveis da
+/// oppgaven ble byttet, skal ikke treffe den nye (id-er for objekter og rader kan være like i to
+/// oppgaver). Uten `task` gjelder kallet den valgte. Kommandoene som velger oppgave eller gjelder
+/// hele dokumentet, og øyeblikksbildet som henter den valgte, sjekkes ikke.
+fn check_task(host: &Host, command: &str, args: &mut Value) -> Result<(), Message> {
+    let Some(found) = args.as_object_mut().and_then(|all| all.remove("task")) else {
+        return Ok(());
+    };
+    let id = arguments::<u64>(found)?;
+    let whole_document = crate::tasks::handles(command)
+        || ["ui_snapshot", "new_document", "recover", "save", "open", "exam_save_log"]
+            .contains(&command);
+    if !whole_document && host.is_parked_task(id) {
+        return Err(msg!("task.notActive"));
+    }
+    Ok(())
 }
 
 /// Tar `surface` ut av argumentene, så kommandoene ikke ser det.
@@ -432,6 +452,8 @@ pub fn call_file(
     // Filkommandoene gjelder hele dokumentet; `surface` fra grensesnittet har ingen virkning.
     take_surface(command, &mut args)?;
     let result = crate::guard::catching(host, || {
+        // Noen (import til regnearket, egne verktøy) gjelder likevel den valgte oppgaven.
+        check_task(&crate::guard::lock(host), command, &mut args)?;
         // Eksamensreglene for filkommandoer håndheves her, for alle sammen.
         let _running = FileCommand::begin(host, command)?;
         crate::files::run(host, command, args, &Watched { host, chooser })

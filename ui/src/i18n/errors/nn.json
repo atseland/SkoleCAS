@@ -269,6 +269,7 @@
   "error.task.tooMany": "Dokumentet kan ha høgst {max} oppgåver.",
   "error.task.last": "Den siste oppgåva kan ikkje slettast.",
   "error.task.nothingDeleted": "Inga sletta oppgåve å angre.",
+  "error.task.notActive": "Oppgåva vart bytt før endringa kom fram, så ho vart ikkje gjord.",
   "error.word.toolsFileName": "verktøy",
   "error.exam.log.fileName": "{name} – eksamenslogg",
   "error.exam.log.title": "SkoleCAS – eksamenslogg",

@@ -3,8 +3,9 @@
 //
 // Å velge en annen oppgave gir motoren et nytt dokumentnummer, så grensesnittet nullstiller det
 // som hører til dokumentet og bygger arbeidsflaten på nytt, slik som ved «Åpne».
+import { createSignal } from "solid-js";
 import { flushEdits } from "./documentScope";
-import type { TaskList } from "./generated/dto";
+import type { Task, TaskList } from "./generated/dto";
 import { t } from "./i18n";
 import { setTool } from "./layout";
 import { flushView, holdView, loadView } from "./prefs";
@@ -26,36 +27,83 @@ const refused = (reason: unknown) => {
   warnUser(() => String(reason));
 };
 
+const [busy, setBusy] = createSignal(false);
+/** Et bytte pågår; arbeidsflaten tar ikke imot noe til det er ferdig (App.tsx). */
+export { busy as switchingTask };
+
+// Byttene kjøres ett om gangen, i den rekkefølgen de ble bedt om. En vanlig løftekjede, ikke
+// `serial()`: den ville holdt fast oppgaven som var valgt da byttet ble bedt om (`transport.ts`), og
+// kallene etter byttet skal gjelde den nye.
+let chain: Promise<unknown> = Promise.resolve();
+function inTurn<T>(job: () => Promise<T>): Promise<T> {
+  const run = chain.then(job);
+  chain = run.catch(() => undefined);
+  return run;
+}
+
 /**
  * Kjør `action`, som kan bytte oppgaven som vises. Det halvskrevne sendes først; avvises det (f.eks.
  * et Python-program over grensen), byttes det ikke, for da ville utkastet gått tapt.
  */
-async function switching(action: () => Promise<TaskList>): Promise<boolean> {
+const switching = (action: () => Promise<TaskList>) => inTurn(() => switchNow(action));
+
+/** Selve byttet; kalles bare når det er dets tur i `inTurn`. */
+async function switchNow(action: () => Promise<TaskList>): Promise<boolean> {
   try {
+    // Før arbeidsflaten stenges: feltet med fokus sender innholdet sitt når det forlates.
     await flushEdits();
     await flushView();
   } catch (reason) {
     refused(reason);
     return false;
   }
-  pauseAll();
-  holdView();
-  let done = true;
+  // Fra nå til den nye oppgaven vises, ville et klikk i arbeidsflaten gått til den gamle visningen.
+  setBusy(true);
   try {
-    setTaskList(await action());
-    setTool("move");
-  } catch (reason) {
-    refused(reason);
-    done = false;
+    pauseAll();
+    holdView();
+    let done = true;
+    try {
+      setTaskList(await action());
+      setTool("move");
+    } catch (reason) {
+      refused(reason);
+      done = false;
+    }
+    await loadView();
+    await refresh();
+    return done;
+  } finally {
+    setBusy(false);
   }
-  await loadView();
-  await refresh();
-  return done;
 }
 
+/**
+ * Oppgaven `id` slik motoren ser den når det halvskrevne er sendt: om den er tom, kan avhenge av et
+ * Python-program som ennå ikke er lagret. `undefined` når den ikke finnes, eller sendingen avvises.
+ */
+export async function settledTask(id: number): Promise<Task | undefined> {
+  try {
+    await flushEdits();
+    const list = await call<TaskList>("task_list", {});
+    setTaskList(list);
+    return list.tasks.find((task) => task.id === id);
+  } catch (reason) {
+    refused(reason);
+    return undefined;
+  }
+}
+
+/** Fanen som sist ble valgt; et valg som ikke er kjørt ennå, hoppes over når et nyere kommer. */
+let wanted: number | undefined;
+
 export function selectTask(id: number) {
-  if (id === taskList().active) return;
-  void switching(() => taskApi.select(id));
+  wanted = id;
+  void inTurn(async () => {
+    // Om denne er den aktive, avgjøres når det er dens tur: et bytte foran kan ha endret det.
+    if (wanted !== id || id === taskList().active) return;
+    await switchNow(() => taskApi.select(id));
+  });
 }
 
 export const addTask = () => void switching(taskApi.add);

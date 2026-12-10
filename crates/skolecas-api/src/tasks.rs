@@ -7,6 +7,7 @@
 //! og om listen er lagret. Om innholdet i én oppgave er lagret, vet økta selv.
 
 use std::hash::{DefaultHasher, Hash, Hasher};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -57,7 +58,6 @@ pub(crate) struct Tasks {
     /// I fanerekkefølge. Alltid minst én.
     list: Vec<Slot>,
     active: usize,
-    next_id: u64,
     /// Øker når listen endres (ny, nytt navn, sletting, flytting), ikke når en annen velges.
     revision: u64,
     /// `revision` slik den sist ble lagret eller åpnet; `None` når listen ikke er lagret.
@@ -77,9 +77,8 @@ impl Tasks {
     /// Én oppgave, den aktive, med navnet `name`.
     pub(crate) fn new(name: String) -> Tasks {
         Tasks {
-            list: vec![Slot { id: 1, name, session: None }],
+            list: vec![Slot { id: next_task_id(), name, session: None }],
             active: 0,
-            next_id: 2,
             revision: 0,
             saved: Some(0),
             header: Header::default(),
@@ -99,12 +98,6 @@ impl Tasks {
         self.list.iter().position(|slot| slot.id == id).ok_or(NOT_FOUND)
     }
 
-    fn take_id(&mut self) -> u64 {
-        let id = self.next_id;
-        self.next_id += 1;
-        id
-    }
-
     /// Nummeret på hele dokumentet; nytt etter «Ny», «Åpne» og gjenoppretting.
     pub(crate) fn generation(&self) -> u64 {
         self.generation
@@ -114,6 +107,13 @@ impl Tasks {
     pub(crate) fn list_saved(&self) -> bool {
         self.saved == Some(self.revision)
     }
+}
+
+/// En id ingen annen oppgave har hatt mens appen har kjørt, heller ikke i et tidligere dokument.
+/// Da kan et kall sendt fra en oppgave i forrige dokument aldri forveksles med en i dette.
+fn next_task_id() -> u64 {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
 }
 
 /// Navnet en ny oppgave får: «Oppgave n» på brukerens språk, med det første n fra antallet som
@@ -196,6 +196,15 @@ impl Host {
             .map(|slot| (slot.name.as_str(), slot.session.as_ref().unwrap_or(&self.session)))
     }
 
+    /// Er `id` en annen oppgave i dokumentet enn den valgte, også den slettede? Et kall
+    /// grensesnittet sendte fra den, ville ellers truffet den valgte (se `rpc::call`). En ukjent id
+    /// (fra et dokument som er byttet ut) er ikke parkert.
+    pub(crate) fn is_parked_task(&self, id: u64) -> bool {
+        let active = self.tasks.list[self.tasks.active].id;
+        let deleted = self.tasks.deleted.as_ref().map(|d| &d.slot);
+        id != active && self.tasks.list.iter().chain(deleted).any(|slot| slot.id == id)
+    }
+
     pub fn task_list(&self) -> TaskList {
         let tasks = self.tasks.list.iter().map(|slot| {
             let session = slot.session.as_ref().unwrap_or(&self.session);
@@ -255,7 +264,7 @@ impl Host {
             Some(path) => session.kept_in(path.to_owned()),
             None => session.forget_changes(),
         }
-        let id = self.tasks.take_id();
+        let id = next_task_id();
         let index = self.tasks.active + 1;
         self.tasks.list.insert(index, Slot { id, name, session: Some(session) });
         self.tasks.changed();
@@ -399,7 +408,7 @@ impl Host {
         let mut tasks = Tasks::new(String::new());
         tasks.list.clear();
         for (name, session) in sessions {
-            let id = tasks.take_id();
+            let id = next_task_id();
             tasks.list.push(Slot { id, name, session: Some(session) });
         }
         tasks.header = document.header.clone();

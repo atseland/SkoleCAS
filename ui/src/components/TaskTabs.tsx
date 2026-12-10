@@ -6,7 +6,7 @@ import { onNewDocument } from "../documentScope";
 import type { Task } from "../generated/dto";
 import { t } from "../i18n";
 import { taskList } from "../state";
-import { addTask, deleteTask, renameTask, selectTask } from "../tasks";
+import { addTask, deleteTask, renameTask, selectTask, settledTask, switchingTask } from "../tasks";
 import { leftWithWindow } from "../windowFocus";
 import Dialog from "./Dialog";
 import "../styles/tasks.css";
@@ -21,10 +21,13 @@ export default function TaskTabs() {
   const focusTab = (id: number) =>
     queueMicrotask(() => row.querySelector<HTMLElement>(`[role="tab"][data-task="${id}"]`)?.focus());
 
-  function remove(task: Task) {
+  async function remove(task: Task) {
     if (!several()) return;
-    if (task.empty) void deleteTask(task.id);
-    else setAsking(task);
+    // Om den er tom, avgjøres etter at det halvskrevne (f.eks. Python som ikke er lagret) er sendt.
+    const now = await settledTask(task.id);
+    if (!now) return;
+    if (now.empty) void deleteTask(now.id);
+    else setAsking(now);
   }
 
   function finish(task: Task, field: HTMLInputElement, keep: boolean) {
@@ -44,7 +47,7 @@ export default function TaskTabs() {
     }
     if (event.key === "Delete") {
       event.preventDefault();
-      remove(task);
+      void remove(task);
       return;
     }
     const tabs = [...row.querySelectorAll<HTMLElement>('[role="tab"]')];
@@ -103,14 +106,18 @@ export default function TaskTabs() {
                     onBlur={(event) => !leftWithWindow(event) && finish(task(), event.currentTarget, true)}
                   />
                 </Show>
-                <Show when={several() && active() && editing() !== task().id}>
+                {/* Krysset tar plass på alle fanene, så de ikke flytter seg når valget skifter (et
+                    dobbeltklikk kunne ellers truffet krysset med andre klikk). Det vises på den
+                    valgte når byttet er ferdig. */}
+                <Show when={several()}>
                   <button
                     type="button"
                     class="task-close"
+                    classList={{ shown: active() && editing() !== task().id && !switchingTask() }}
                     tabindex={-1}
                     aria-label={t("tasks.delete", { name: task().name })}
                     title={t("tasks.delete", { name: task().name })}
-                    onClick={() => remove(task())}
+                    onClick={() => void remove(task())}
                   >
                     <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M7 7l10 10M17 7 7 17" />

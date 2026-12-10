@@ -94,6 +94,36 @@ describe("Oppgavefaner", () => {
     assert.equal((await t.rpc("document_state")).dirty, false);
   });
 
+  it("det som er skrevet i panelene, men ikke sendt, følger oppgaven det ble skrevet i", async () => {
+    // CAS: en rad uten Enter, og så en ny oppgave.
+    await t.casOpen();
+    await t.casField(1).fill("g(x) = 2x");
+    await add();
+    await selected("Oppgave 2");
+    await t.casOpen();
+    assert.equal(await t.casField(1).inputValue(), "", "utkastet hører til oppgave 1");
+    // Python: skrevet i editoren; panelet venter litt før det sender.
+    await t.app("Python");
+    await t.page.locator(".cm-content").click();
+    await t.page.keyboard.type("print(2)");
+    // Krysset spør, for programmet sendes før det avgjøres om oppgaven er tom.
+    await t.page.getByRole("button", { name: "Slett Oppgave 2", exact: true }).click();
+    const dialog = t.page.getByRole("dialog", { name: "Slette Oppgave 2?" });
+    await dialog.getByRole("button", { name: "Avbryt", exact: true }).click();
+    await t.page.locator(".cm-content").click();
+    await t.page.keyboard.type("# b");
+    await tab("Oppgave 1").click();
+    await selected("Oppgave 1");
+    await t.idle();
+    await t.casOpen();
+    assert.equal(await t.casField(1).inputValue(), "g(x) = 2x", "CAS-utkastet i oppgave 1");
+    assert.equal((await t.rpc("python_code")).text, "", "oppgave 1 har ikke fått Python");
+    await select("Oppgave 2");
+    assert.equal((await t.rpc("python_code")).text, "print(2)# b");
+    await t.app("Python");
+    assert.equal(await t.page.locator(".cm-content").innerText(), "print(2)# b");
+  });
+
   it("dobbeltklikk gir nytt navn; Escape avbryter", async () => {
     await tab("Oppgave 1").dblclick();
     const field = t.page.getByLabel("Navn på oppgaven");

@@ -261,6 +261,49 @@ fn a_task_command_ignores_the_surface_argument() {
 }
 
 #[test]
+fn a_call_sent_from_another_task_is_refused() {
+    let mut host = Host::new(None);
+    let first = list(&mut host)["active"].as_u64().unwrap();
+    rpc(&mut host, "python_set_code", json!({ "text": "print(1)", "task": first }));
+    let second = rpc(&mut host, "task_add", json!({}))["active"].as_u64().unwrap();
+    // Et kall som var underveis fra oppgave 1 da oppgave 2 ble valgt, treffer ikke oppgave 2.
+    let stale = json!({ "text": "print(9)", "task": first });
+    assert_eq!(refused(&mut host, "python_set_code", stale), "task.notActive");
+    let stale = json!({ "text": "a = 9", "task": first });
+    assert_eq!(refused(&mut host, "eval_input", stale), "task.notActive");
+    assert_eq!(python(&mut host), "");
+    assert_eq!(text(&host, "a"), None);
+    // Fra den valgte, uten `task`, og fra en ukjent (et dokument som er byttet ut), virker kallet.
+    rpc(&mut host, "python_set_code", json!({ "text": "print(2)", "task": second }));
+    rpc(&mut host, "eval_input", json!({ "text": "b = 2" }));
+    rpc(&mut host, "eval_input", json!({ "text": "c = 3", "task": 0 }));
+    // Kommandoene som velger oppgave eller henter den valgte, sjekkes ikke.
+    rpc(&mut host, "ui_snapshot", json!({ "task": first }));
+    rpc(&mut host, "task_select", json!({ "id": first, "task": second }));
+    assert_eq!(python(&mut host), "print(1)");
+    // Også en slettet oppgave er en annen enn den valgte.
+    rpc(&mut host, "task_delete", json!({ "id": second }));
+    let stale = json!({ "text": "print(9)", "task": second });
+    assert_eq!(refused(&mut host, "python_set_code", stale), "task.notActive");
+    assert_eq!(python(&mut host), "print(1)");
+}
+
+#[test]
+fn task_ids_are_never_reused_by_a_later_document() {
+    let mut host = Host::new(None);
+    let old = list(&mut host)["active"].as_u64().unwrap();
+    host.new_document().unwrap();
+    rpc(&mut host, "task_add", json!({}));
+    let ids: Vec<u64> = list(&mut host)["tasks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["id"].as_u64().unwrap())
+        .collect();
+    assert!(!ids.contains(&old), "{ids:?}");
+}
+
+#[test]
 fn a_task_with_only_panel_settings_is_not_empty() {
     let mut host = Host::new(None);
     rpc(&mut host, "task_add", json!({}));

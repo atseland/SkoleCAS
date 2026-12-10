@@ -10,6 +10,7 @@ import {
   onEngineCrash,
   onHostFailure,
   onSurfaceSource,
+  onTaskSource,
   track,
 } from "./transport";
 import { warnUser } from "./toast";
@@ -37,6 +38,8 @@ onSurfaceSource(() => untrack(() => documentState().surface));
 const [revision, setRevision] = createSignal(0);
 /** Oppgavene i dokumentet, til fanene. Kommer med øyeblikksbildet og svarene på `task_*`. */
 const [taskList, setTaskList] = createSignal<TaskList>({ tasks: [], active: 0, restorable: null });
+// Et kall gjelder oppgaven som er valgt da det sendes; motoren avviser det etter et bytte.
+onTaskSource(() => untrack(() => taskList().active));
 export { objects, casRows, documentState, revision, taskList, setTaskList };
 
 /** Meld fra om noe som gikk galt, og loggfør det. */
