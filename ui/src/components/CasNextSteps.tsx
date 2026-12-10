@@ -1,11 +1,20 @@
 // «Neste steg»-knappene. Under en rad fører de svaret videre; under inntastingen virker de på det
 // som er skrevet. «Flere» åpner radens meny (`CasCtx.moreItems`), som CasPanel tegner.
-import { Index } from "solid-js";
+import { Index, Show } from "solid-js";
 import { type CasMode } from "../api";
 import { t } from "../i18n";
+import { isDataset, openRegression } from "../regression";
+import { documentState } from "../state";
 import { PRIMARY, type CasCtx } from "./CasController";
 
-export default function CasNextSteps(props: { ctx: CasCtx; row: number; saved: boolean; figure?: boolean }) {
+export default function CasNextSteps(props: {
+  ctx: CasCtx;
+  row: number;
+  saved: boolean;
+  figure?: boolean;
+  /** Objektet raden eier; er det et datasett, tilbys «Regresjon …» (inngang B). */
+  object?: number;
+}) {
   const ctx = props.ctx;
   const label = (mode: CasMode) => (props.saved && mode === "solve" ? t("cas.next.solve") : ctx.modeLabel(mode));
   const go = (mode: CasMode) => (props.saved ? ctx.next(props.row, mode) : ctx.run(props.row, mode, false));
@@ -26,6 +35,11 @@ export default function CasNextSteps(props: { ctx: CasCtx; row: number; saved: b
           </button>
         )}
       </Index>
+      <Show when={props.saved && documentState().surface === "plane" && isDataset(props.object)}>
+        <button type="button" class="tekstknapp kant" onClick={() => openRegression(props.object!)}>
+          {t("cas.next.regression")}
+        </button>
+      </Show>
       <button
         type="button"
         class="tekstknapp"

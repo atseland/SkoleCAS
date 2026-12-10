@@ -26,7 +26,7 @@ export type PanelId = (typeof PANELS)[number];
  * Det som kan åpnes i stedet for innholdet i det første panelet, med tilbakepil i panelhodet:
  * Verditabell og Steg for steg i CAS-loggen (også i 3D).
  */
-export type Drill = "table" | "protocol";
+export type Drill = "table" | "protocol" | "regression";
 
 export interface ToolGroup {
   title: Key;
@@ -90,7 +90,7 @@ export const [tool, setTool] = createSignal("move");
 /** Delappene der grafikken kan skjules; i de andre er den alltid framme (eller finnes ikke). */
 export const HIDEABLE_GRAPHICS: readonly AppId[] = ["cas", "sheet"];
 const [hiddenGraphics, setHiddenGraphics] = createSignal<Partial<Record<AppId, boolean>>>({});
-/** Verditabell eller Steg for steg, åpnet i CAS-loggen (se `Drill`). */
+/** Verditabell, Steg for steg eller Regresjon, åpnet i CAS-loggen (se `Drill`). */
 export const [drill, setDrill] = createSignal<Drill>();
 
 /** Panelene som vises, fra venstre mot høyre. Oppsettet er fast for hver delapp. */
