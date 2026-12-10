@@ -4,11 +4,11 @@
 use std::borrow::Cow;
 
 use serde_json::Value;
-use skolecas_doc::Document;
+use skolecas_doc::{Document, SurfaceContent};
 use skolecas_geo::{NameRepairs, ObjectKind};
 
-fn plan(document: &Document) -> NameRepairs {
-    NameRepairs::plan(document.objects.iter().map(|o| {
+fn plan(surface: &SurfaceContent) -> NameRepairs {
+    NameRepairs::plan(surface.objects.iter().map(|o| {
         let kind = serde_json::from_value(Value::String(o.kind.clone()));
         (o.name.as_str(), kind.unwrap_or(ObjectKind::Number), o.definition.as_str())
     }))
@@ -22,30 +22,36 @@ fn texts(list: Option<&mut Value>, repairs: &NameRepairs) {
     }
 }
 
-/// Dokumentet slik det skal leses.
-pub(crate) fn repaired(document: &Document) -> Cow<'_, Document> {
-    let repairs = plan(document);
-    if repairs.is_empty() {
-        return Cow::Borrowed(document);
-    }
-    let mut out = document.clone();
-    for object in &mut out.objects {
+/// Navnene på en flate skrives om etter reglene til flaten selv.
+fn repair_surface(surface: &mut SurfaceContent, repairs: &NameRepairs) {
+    for object in &mut surface.objects {
         object.name = repairs.name(&object.name);
         object.definition = repairs.text(&object.definition);
         if let Some(condition) = &mut object.style.condition {
             *condition = repairs.text(condition);
         }
         if let Some(tool) = &mut object.tool_definition {
-            texts(tool.get_mut("args"), &repairs);
-            texts(tool.get_mut("color_rule"), &repairs);
+            texts(tool.get_mut("args"), repairs);
+            texts(tool.get_mut("color_rule"), repairs);
         }
     }
-    for row in &mut out.cas_rows {
+    for row in &mut surface.cas_rows {
         row.input = repairs.text(&row.input);
         if let Some(name) = &mut row.graphics {
             *name = repairs.name(name);
         }
     }
+}
+
+/// Dokumentet slik det skal leses. Regnearket og sporene hører til planet.
+pub(crate) fn repaired(document: &Document) -> Cow<'_, Document> {
+    let (repairs, space_repairs) = (plan(&document.plane), plan(&document.space));
+    if repairs.is_empty() && space_repairs.is_empty() {
+        return Cow::Borrowed(document);
+    }
+    let mut out = document.clone();
+    repair_surface(&mut out.plane, &repairs);
+    repair_surface(&mut out.space, &space_repairs);
     for input in out.spreadsheet.values_mut() {
         // Bare formler viser til objekter.
         if input.starts_with('=') {
@@ -81,10 +87,10 @@ mod tests {
         assert!(matches!(result, CasResult::Ok { .. }), "{result:?}");
         s.sheet_set("A1", "=2*qa").unwrap();
         let mut document = s.to_document().unwrap();
-        let p = document.objects.iter_mut().find(|o| o.name == "P").unwrap();
+        let p = document.plane.objects.iter_mut().find(|o| o.name == "P").unwrap();
         p.style.condition = Some("qa > 0".to_owned());
         let old = |text: &str| text.replace("qa", "Snitt");
-        for object in &mut document.objects {
+        for object in &mut document.plane.objects {
             object.name = old(&object.name);
             object.definition = old(&object.definition);
             object.style.condition = object.style.condition.as_deref().map(old);
@@ -92,7 +98,7 @@ mod tests {
                 *args = serde_json::from_str(&old(&args.to_string())).unwrap();
             }
         }
-        for row in &mut document.cas_rows {
+        for row in &mut document.plane.cas_rows {
             row.input = old(&row.input);
         }
         for input in document.spreadsheet.values_mut() {
@@ -129,7 +135,7 @@ mod tests {
             s.sheet_set(cell, input).unwrap();
         }
         let mut document = s.to_document().unwrap();
-        for object in &mut document.objects {
+        for object in &mut document.plane.objects {
             object.name = object.name.replace("qa", "R2");
             object.definition = object.definition.replace("qa", "R2");
         }

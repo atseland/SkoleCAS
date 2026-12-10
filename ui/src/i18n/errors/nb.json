@@ -585,6 +585,7 @@
   "error.file.viewNotFinite": "en visning har en verdi som ikke er et endelig tall",
   "error.file.formatMissing": "formatversjonen mangler",
   "error.file.formatUnreadable": "formatversjonen er uleselig",
+  "error.file.formatTooOld": "filformat {found} leses ikke lenger",
   "error.file.toolsTooLarge": "verktøyfilen er for stor",
   "error.file.toolsVersion": "verktøyfilen er laget med en annen versjon av SkoleCAS",
   "error.file.readOnly": "filen er skrivebeskyttet",

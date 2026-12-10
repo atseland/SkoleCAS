@@ -106,7 +106,7 @@ impl Session {
     /// før de stoppes. `true` hvis noe ventet.
     pub fn refresh_pending(&mut self) -> bool {
         // Uten `construction_mut`, som ville avsluttet bevegelsen.
-        self.construction.refresh_pending()
+        self.surface.construction.refresh_pending()
     }
 }
 

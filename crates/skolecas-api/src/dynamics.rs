@@ -6,9 +6,9 @@ use serde::{Deserialize, Serialize};
 use skolecas_doc::Document;
 use skolecas_expr::Message;
 
-use crate::Session;
 use crate::perspectives::{self, Perspective};
 use crate::trace;
+use crate::{Session, SurfaceKind};
 
 /// Det som står i dokumentets `dynamics`.
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -22,8 +22,10 @@ struct Saved {
 
 impl Session {
     pub(crate) fn write_dynamics(&self, document: &mut Document) -> Result<(), Message> {
+        // Sporene hører til planet.
+        let plane = self.surface_of(SurfaceKind::Plane);
         let saved = Saved {
-            traces: self.traces.saved(&self.construction),
+            traces: plane.traces.saved(&plane.construction),
             perspectives: self.perspectives.clone(),
         };
         document.dynamics = if saved.traces.is_none() && saved.perspectives.is_empty() {
@@ -41,7 +43,9 @@ impl Session {
             .as_ref()
             .and_then(|v| serde_json::from_value(v.clone()).ok())
             .unwrap_or_default();
-        self.traces.reset(saved.traces.unwrap_or_default(), &self.construction);
+        // Fra `load_document`, så 2D er valgt.
+        debug_assert_eq!(self.selected_surface(), SurfaceKind::Plane);
+        self.surface.traces.reset(saved.traces.unwrap_or_default(), &self.surface.construction);
         self.perspectives = perspectives::sanitize(saved.perspectives);
     }
 }

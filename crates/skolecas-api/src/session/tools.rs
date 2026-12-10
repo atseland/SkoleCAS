@@ -21,9 +21,9 @@ impl Session {
     pub(crate) fn tool_result(&self, outcome: Result<ToolOutcome, GeoError>) -> ToolResult {
         let mut result = ToolResult {
             status: ToolStatus::Ignored,
-            selected: self.active.selected(),
+            selected: self.surface.active.selected(),
             selected_names: Vec::new(),
-            picks: self.active.pick_count(),
+            picks: self.surface.active.pick_count(),
             next: None,
             created: Vec::new(),
             error: None,
@@ -33,7 +33,7 @@ impl Session {
             Ok(ToolOutcome::Ignored) => {}
             Ok(ToolOutcome::Pending) => {
                 result.status = ToolStatus::Pending;
-                result.next = self.active.next_pick().map(|n| match n {
+                result.next = self.surface.active.next_pick().map(|n| match n {
                     NextPick::Point => NextPickDto::Point,
                     NextPick::Object => NextPickDto::Object,
                     NextPick::Either => NextPickDto::Either,
@@ -41,7 +41,7 @@ impl Session {
             }
             Ok(ToolOutcome::NeedsValue) => {
                 result.status = ToolStatus::NeedsValue;
-                result.asks = self.active.question();
+                result.asks = self.surface.active.question();
             }
             Ok(ToolOutcome::Created(ids)) => {
                 result.status = ToolStatus::Created;
@@ -55,7 +55,7 @@ impl Session {
         result.selected_names = result
             .selected
             .iter()
-            .filter_map(|id| self.construction.get(ObjectId(*id)))
+            .filter_map(|id| self.surface.construction.get(ObjectId(*id)))
             .map(|o| o.name.clone())
             .collect();
         result
@@ -82,11 +82,11 @@ impl Session {
         units_per_px: f64,
     ) -> ToolResult {
         if app != CAS_APP {
-            self.cas_tool = None;
+            self.surface.cas_tool = None;
             return self.plane_pick(tool, pointed, view);
         }
         let decimals = pixel_decimals(units_per_px);
-        self.cas_tool = Some(decimals);
+        self.surface.cas_tool = Some(decimals);
         // Hvert utdata fra et eget verktøy er noe eleven har valgt; ingenting av det slettes.
         let keep_all = tool.starts_with(crate::custom_tools::PREFIX);
         self.as_cas_row(decimals, keep_all, |s| s.plane_pick(tool, pointed, view))
@@ -107,8 +107,8 @@ impl Session {
             match self.adopt(&created, decimals, keep_all) {
                 Ok(kept) => result.created = kept.iter().map(|id| id.0).collect(),
                 Err(e) => {
-                    self.construction.reserve_names(Default::default());
-                    self.construction.cancel_group();
+                    self.surface.construction.reserve_names(Default::default());
+                    self.surface.construction.cancel_group();
                     return self.tool_result(Err(e));
                 }
             }
@@ -128,40 +128,40 @@ impl Session {
     ) -> ToolResult {
         self.end_gesture();
         // Verktøy virker på hele konstruksjonen.
-        self.protocol_step = None;
+        self.surface.protocol_step = None;
         let outcome = match (tool.strip_prefix(crate::custom_tools::PREFIX), pointed) {
             (Some(name), Some(pointed)) => self.tools.find(name).cloned().map(|found| {
-                let session = self.active.resume_custom(found);
+                let session = self.surface.active.resume_custom(found);
                 if let Some([from, to]) = view {
                     session.set_view(from, to);
                 }
                 match pointed {
                     Pointed::At { position, tolerance } => {
-                        session.click_world(&mut self.construction, position, tolerance)
+                        session.click_world(&mut self.surface.construction, position, tolerance)
                     }
                     Pointed::Object { id, at } => {
-                        session.click(&mut self.construction, Click::on(id, at.x, at.y))
+                        session.click(&mut self.surface.construction, Click::on(id, at.x, at.y))
                     }
                 }
             }),
             (None, Some(pointed)) => toolbox::plane_tool(tool).map(|tool| {
-                let session = self.active.resume_plane(tool);
+                let session = self.surface.active.resume_plane(tool);
                 if let Some([from, to]) = view {
                     session.set_view(from, to);
                 }
                 match pointed {
                     Pointed::At { position, tolerance } => {
-                        session.click_world(&mut self.construction, position, tolerance)
+                        session.click_world(&mut self.surface.construction, position, tolerance)
                     }
                     Pointed::Object { id, at } => {
-                        session.click(&mut self.construction, Click::on(id, at.x, at.y))
+                        session.click(&mut self.surface.construction, Click::on(id, at.x, at.y))
                     }
                 }
             }),
             (_, None) => None,
         };
         let outcome = outcome.unwrap_or_else(|| {
-            self.active.clear();
+            self.surface.active.clear();
             Ok(ToolOutcome::Ignored)
         });
         self.tool_result(outcome)
@@ -172,7 +172,7 @@ impl Session {
         if let Some(result) = self.space_tool_value(text) {
             return result;
         }
-        match self.cas_tool {
+        match self.surface.cas_tool {
             Some(decimals) => self.as_cas_row(decimals, false, |s| s.plane_value(text)),
             None => self.plane_value(text),
         }
@@ -181,12 +181,12 @@ impl Session {
     fn plane_value(&mut self, text: &str) -> ToolResult {
         self.end_gesture();
         // Tekstverktøyet tar teksten slik den er skrevet.
-        let parsed = match self.active.plane() {
+        let parsed = match self.surface.active.plane() {
             Some(tool) if tool.tool() == Tool::Text => Ok(Expr::Text(text.to_owned())),
-            _ => self.construction.parse(text),
+            _ => self.surface.construction.parse(text),
         };
-        let outcome = match (self.active.plane_mut(), parsed) {
-            (Some(tool), Ok(expr)) => tool.provide_value(&mut self.construction, expr),
+        let outcome = match (self.surface.active.plane_mut(), parsed) {
+            (Some(tool), Ok(expr)) => tool.provide_value(&mut self.surface.construction, expr),
             (None, _) => Err(GeoError::NoPendingValue),
             (_, Err(e)) => Err(GeoError::InvalidExpression(e.message)),
         };
@@ -195,7 +195,7 @@ impl Session {
 
     /// Avbryt verktøyet. `true` hvis det var noe å avbryte.
     pub fn tool_cancel(&mut self) -> bool {
-        self.active.cancel()
+        self.surface.active.cancel()
     }
 
     /// Gummistrikken: det verktøyet ville laget hvis det ble klikket i `(x, y)`.
@@ -207,7 +207,7 @@ impl Session {
             return DrawList::default();
         }
         let fresh;
-        let session = match self.active.plane() {
+        let session = match self.surface.active.plane() {
             Some(session) if session.tool() == tool => session,
             _ => {
                 fresh = ToolSession::new(tool);
@@ -215,7 +215,7 @@ impl Session {
             }
         };
         let tolerance = HIT_PX * (vp.xmax - vp.xmin) / vp.width_px;
-        let primitives = session.preview(&self.construction, Point2::new(x, y), tolerance);
+        let primitives = session.preview(&self.surface.construction, Point2::new(x, y), tolerance);
         DrawList { items: draw::preview(&primitives, vp) }
     }
 }

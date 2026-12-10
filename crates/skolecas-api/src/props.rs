@@ -178,17 +178,17 @@ impl Session {
     fn update_objects_inner(&mut self, ids: &[u64], patch: &ObjectPatch) -> InputResult {
         self.end_gesture();
         let first = ids.first().map(|&id| ObjectId(id));
-        let known = |id: &u64| self.construction.get(ObjectId(*id)).is_some();
+        let known = |id: &u64| self.surface.construction.get(ObjectId(*id)).is_some();
         let Some(first) = first.filter(|_| ids.iter().all(known)) else {
             return input_error(msg!("notFound"), "");
         };
         let single = ids.len() == 1;
-        let own = self.construction.get(first).filter(|_| single).map(|o| o.name.clone());
+        let own = self.surface.construction.get(first).filter(|_| single).map(|o| o.name.clone());
         // En feil med en ny definisjon merkes i den; ellers er det ingen tekst å peke i.
         let mut source = "";
         let mut definition = None;
         if single && let Some(text) = &patch.definition {
-            let current = self.construction.definition_expr(first).map(|e| to_text(&e));
+            let current = self.surface.construction.definition_expr(first).map(|e| to_text(&e));
             if current.ok().as_ref() != Some(text) {
                 source = text;
                 if let Some(result) = self.reject_custom(text) {
@@ -201,7 +201,7 @@ impl Session {
             }
         }
         let sliders = if patch.create_sliders { Sliders::Create } else { Sliders::Reject };
-        let result = self.construction.transaction(|c| {
+        let result = self.surface.construction.transaction(|c| {
             for &raw in ids {
                 let id = ObjectId(raw);
                 if let Some(expr) = definition.take() {
@@ -302,6 +302,6 @@ impl Session {
             return false;
         }
         self.continue_gesture(Some((id, gesture)));
-        self.construction.set_slider_position(id_, Some(Point2::new(x, y))).is_ok()
+        self.surface.construction.set_slider_position(id_, Some(Point2::new(x, y))).is_ok()
     }
 }

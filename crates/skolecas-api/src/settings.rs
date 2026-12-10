@@ -15,7 +15,7 @@ use skolecas_geo::Construction;
 
 use crate::appdata::AppData;
 use crate::format::{self, FormatScope};
-use crate::{Host, Session};
+use crate::{Host, Session, SurfaceKind};
 
 const SETTINGS_FILE: &str = "settings.json";
 const MAX_DIGITS: u8 = 15;
@@ -430,22 +430,28 @@ impl Session {
         }
         self.end_gesture();
         settings.write(&mut self.frame);
-        settings.configure(&mut self.construction);
+        for surface in self.surfaces_mut() {
+            settings.configure(&mut surface.construction);
+        }
         self.frame_revision += 1;
     }
 
     /// Valgene nye dokumenter får. Et urørt, tomt dokument får dem straks.
     pub(crate) fn set_defaults(&mut self, defaults: DocSettings) {
-        let untouched = self.construction.is_empty()
-            && self.construction.rows().is_empty()
-            && !self.dirty()
+        let untouched = SurfaceKind::ALL.iter().all(|kind| {
+            let c = self.construction_of(*kind);
+            c.is_empty() && c.rows().is_empty()
+        }) && !self.dirty()
             && self.path().is_none();
         self.defaults = defaults;
         if untouched {
             // Valgene byttes på stedet: dokumentet er det samme, så utsnitt og paneler beholdes
             // og grensesnittets oppdateringer av dem gjelder fortsatt.
             self.defaults.write(&mut self.frame);
-            self.defaults.configure(&mut self.construction);
+            let defaults = self.defaults.clone();
+            for surface in self.surfaces_mut() {
+                defaults.configure(&mut surface.construction);
+            }
         }
     }
 
@@ -462,7 +468,7 @@ impl Session {
         let layout = &self.frame.layout;
         let app = APPS.iter().find(|(_, a)| *a == layout.sub_app).map_or("cas", |(n, _)| n);
         ViewState {
-            generation: self.generation,
+            generation: self.surface.generation,
             settings: self.settings(),
             layout: (!layout.panels.is_empty()).then(|| LayoutState {
                 app: app.to_owned(),
@@ -483,7 +489,7 @@ impl Session {
     /// Husk utsnitt og paneler, så de lagres med dokumentet. Å flytte på utsnittet gjør ikke
     /// dokumentet ulagret.
     pub fn set_view_state(&mut self, update: ViewUpdate) -> ViewAck {
-        if update.generation != self.generation {
+        if update.generation != self.surface.generation {
             return ViewAck::default();
         }
         for (target, bounds) in [
@@ -524,7 +530,12 @@ impl Session {
     /// standardutsnittet. `true` når noe objekt viser noe annet etterpå.
     pub(crate) fn sync_search_view(&mut self) -> bool {
         let view = &self.frame.views.graphics.viewport;
-        self.construction.set_search_view(Some((view.xmin, view.xmax)))
+        let range = Some((view.xmin, view.xmax));
+        let mut changed = false;
+        for surface in self.surfaces_mut() {
+            changed |= surface.construction.set_search_view(range);
+        }
+        changed
     }
 }
 

@@ -38,12 +38,22 @@ impl Session {
             out.metadata.title = name;
         }
         out.settings.language = self.language;
-        document::write(&self.construction, &self.cas_rows(), &mut out)?;
+        for kind in SurfaceKind::ALL {
+            let results = self.cas_rows_of(kind);
+            let content = document::content_mut(&mut out, kind);
+            document::write(self.construction_of(kind), &results, content)?;
+        }
+        document::write_panels(self.construction_of(SurfaceKind::Plane), &mut out)?;
         self.write_dynamics(&mut out)?;
         self.write_custom_tools(&mut out)?;
-        self.preserved.restore(&self.frame, &self.construction, &mut out);
+        self.preserved.restore(&self.frame, self.constructions(), &mut out);
         out.touch();
         Ok(out)
+    }
+
+    /// Konstruksjonene til 2D og 3D, i den rekkefølgen.
+    pub(crate) fn constructions(&self) -> [&Construction; 2] {
+        SurfaceKind::ALL.map(|kind| self.construction_of(kind))
     }
 
     /// Erstatt innholdet med et dokument. Angrehistorikken tømmes, og dokumentet regnes som lagret
@@ -55,41 +65,30 @@ impl Session {
         if !frame.settings.chosen {
             self.defaults.write(&mut frame);
         }
-        let construction = document::read(&frame)?;
-        self.preserved = Preserved::of(&frame, &construction);
-        frame.objects.clear();
-        frame.cas_rows.clear();
-        self.construction = construction;
-        self.give_loaded_rows();
-        self.draw_cache.get_mut().clear();
-        *self.row_memo.get_mut() = cas_rows::Memo::default();
+        // Begge flatene leses før noe byttes, så en feil ikke etterlater halve dokumentet.
+        let mut plane = document::read(&frame, SurfaceKind::Plane)?;
+        let mut space = document::read(&frame, SurfaceKind::Space)?;
+        self.preserved = Preserved::of(&frame, [&plane, &space]);
+        frame.plane = Default::default();
+        frame.space = Default::default();
+        give_loaded_rows(&mut plane);
+        give_loaded_rows(&mut space);
+        self.replace_surfaces(plane, space);
         self.read_dynamics(&frame);
         self.read_custom_tools(&frame);
         frame.custom_tools = None;
-        self.protocol_step = None;
         self.frame = frame;
         self.sync_search_view();
-        self.file = FileStatus::untouched(self.revision());
-        self.generation = settings::next_generation();
-        self.active.clear();
-        self.gesture = None;
+        self.file = FileStatus::untouched(self.document_revision());
         Ok(())
     }
 
-    /// Objekter ingen rad eier (laget i Utforsk i en eldre fil), får hver sin rad slik et objekt
-    /// fra Python eller regnearket gjør, så loggen eier alt. Det er en del av innlastingen, ikke
-    /// et angresteg.
-    fn give_loaded_rows(&mut self) {
-        let rows = document::rows(&self.construction);
-        // Foreldre før barn: en rad ser bare oppover (R-b), og et objekt kan være redefinert til
-        // å bruke et som ble laget senere.
-        let all: Vec<ObjectId> = self.construction.topological_order();
-        let mut given = rows.clone();
-        cas_rows::give_rows(&self.construction, &mut given, &all);
-        if given.len() != rows.len() {
-            self.construction.set_rows(given.iter().map(document::text_row).collect());
-            self.construction.clear_history();
-        }
+    /// Nye flater med innholdet `plane` og `space`: alt som hørte til de gamle (verktøy, spor,
+    /// tegnebuffer) er borte, og 2D er valgt.
+    fn replace_surfaces(&mut self, plane: Construction, space: Construction) {
+        self.surface = Surface::with(plane);
+        self.parked = Surface::with(space);
+        self.selected = SurfaceKind::Plane;
     }
 
     /// Merk innholdet som ulagret, f.eks. etter gjenoppretting.
@@ -99,41 +98,56 @@ impl Session {
 
     /// Tomt dokument.
     pub fn new_document(&mut self) {
-        let mut construction = Construction::new();
-        self.defaults.configure(&mut construction);
-        self.construction = construction;
-        self.draw_cache.get_mut().clear();
-        *self.row_memo.get_mut() = cas_rows::Memo::default();
+        let [plane, space] = SurfaceKind::ALL.map(|kind| {
+            let mut construction = Construction::new_in(kind.dimension());
+            self.defaults.configure(&mut construction);
+            construction
+        });
+        self.replace_surfaces(plane, space);
         self.frame = settings::fresh_document(&self.defaults);
         self.sync_search_view();
         self.preserved = Preserved::default();
         self.read_dynamics(&Document::default());
         self.read_custom_tools(&Document::default());
-        self.protocol_step = None;
-        self.file = FileStatus::untouched(self.revision());
-        self.generation = settings::next_generation();
-        self.active.clear();
-        self.gesture = None;
+        self.file = FileStatus::untouched(self.document_revision());
     }
 
     /// Lagre til en fil brukeren har valgt.
     pub fn save_to(&mut self, path: PathBuf) -> Result<(), Message> {
         self.end_gesture();
-        document::check_saveable(&self.construction)?;
+        for construction in self.constructions() {
+            document::check_saveable(construction)?;
+        }
         let mut out = self.to_document()?;
         if let Some(stem) = path.file_stem() {
             out.metadata.title = stem.to_string_lossy().into_owned();
         }
         skolecas_doc::save(&out, &path).map_err(Reason::reason)?;
         self.frame.metadata = out.metadata;
-        self.file = FileStatus::kept_in(path, self.revision());
+        self.file = FileStatus::kept_in(path, self.document_revision());
         Ok(())
     }
 
     pub fn open(&mut self, path: PathBuf) -> Result<(), Message> {
         let source = skolecas_doc::load(&path).map_err(Reason::reason)?;
         self.load_document(&source)?;
-        self.file = FileStatus::kept_in(path, self.revision());
+        self.file = FileStatus::kept_in(path, self.document_revision());
         Ok(())
+    }
+}
+
+/// Objekter ingen rad eier (laget i Utforsk i en eldre fil), får hver sin rad slik et objekt
+/// fra Python eller regnearket gjør, så loggen eier alt. Det er en del av innlastingen, ikke
+/// et angresteg.
+fn give_loaded_rows(c: &mut Construction) {
+    let rows = document::rows(c);
+    // Foreldre før barn: en rad ser bare oppover (R-b), og et objekt kan være redefinert til
+    // å bruke et som ble laget senere.
+    let all: Vec<ObjectId> = c.topological_order();
+    let mut given = rows.clone();
+    cas_rows::give_rows(c, &mut given, &all);
+    if given.len() != rows.len() {
+        c.set_rows(given.iter().map(document::text_row).collect());
+        c.clear_history();
     }
 }

@@ -37,7 +37,7 @@ impl SweepPhase {
 impl Session {
     /// Verdien og grensene til glideren `id`.
     fn slider_state(&self, id: u64) -> Option<(f64, f64, f64)> {
-        let object = self.construction.get(ObjectId(id))?;
+        let object = self.surface.construction.get(ObjectId(id))?;
         let spec = object.slider?;
         Some((object.value.as_number()?, spec.min, spec.max))
     }

@@ -4,21 +4,32 @@ use super::*;
 use crate::DeleteReport;
 
 impl Session {
+    /// CAS-radene på den valgte flaten.
     pub fn cas_rows(&self) -> Vec<CasRowDto> {
+        self.rows_of(&self.surface)
+    }
+
+    /// CAS-radene på flaten `kind`, den valgte eller den parkerte.
+    pub fn cas_rows_of(&self, kind: SurfaceKind) -> Vec<CasRowDto> {
+        self.rows_of(self.surface_of(kind))
+    }
+
+    fn rows_of(&self, surface: &Surface) -> Vec<CasRowDto> {
         let settings = &self.frame.settings;
+        let construction = &surface.construction;
         let stamp = cas_rows::Stamp {
-            generation: self.generation,
-            revision: self.revision(),
-            degrees: self.construction.degrees(),
+            generation: surface.generation,
+            revision: construction.revision() + (self.frame_revision << 40),
+            degrees: construction.degrees(),
             rounding: settings.rounding,
             answer_form: settings.answer_form,
             angle_unit: settings.angle_unit,
             language: self.language,
         };
-        self.row_memo.borrow_mut().get(stamp, || {
+        surface.row_memo.borrow_mut().get(stamp, || {
             let _format = self.format_scope();
-            let rows = document::rows(&self.construction);
-            cas_rows::evaluate(&rows, &self.construction, &self.cas, settings.answer_form)
+            let rows = document::rows(construction);
+            cas_rows::evaluate(&rows, construction, &self.cas, settings.answer_form)
         })
     }
 
@@ -28,7 +39,7 @@ impl Session {
         mut rows: Vec<Row>,
         f: impl FnOnce(&mut Construction, &mut Vec<Row>) -> Result<(), GeoError>,
     ) -> Result<(), GeoError> {
-        self.construction.transaction(|c| {
+        self.surface.construction.transaction(|c| {
             // Radene lagres først, så objektene bygges mot den nye teksten.
             f(c, &mut rows)?;
             c.set_rows(rows.iter().map(document::text_row).collect());
@@ -37,8 +48,8 @@ impl Session {
     }
 
     fn check_row(&self, saved: &Row, row: usize, rows: &[Row]) -> Result<(), Box<CasResult>> {
-        let locals = cas_rows::locals_before(rows, row, &self.construction);
-        cas_rows::parse_row(saved, row, &self.construction, &locals)
+        let locals = cas_rows::locals_before(rows, row, &self.surface.construction);
+        cas_rows::parse_row(saved, row, &self.surface.construction, &locals)
             .map(drop)
             .map_err(|e| row_failure(&saved.input, e))
     }
@@ -53,7 +64,7 @@ impl Session {
         // (M14). Raden som ble skrevet, blir ikke stående som tekst.
         let mut made = None;
         let result = self.with_rows(|s| {
-            let new_row = row > document::rows(&s.construction).len();
+            let new_row = row > document::rows(&s.surface.construction).len();
             let custom = if new_row { s.eval_custom(text) } else { s.reject_custom(text) };
             match custom {
                 Some(InputResult::Ok { object }) => {
@@ -67,7 +78,7 @@ impl Session {
             }
         });
         if let (None, Some(id)) = (&result, made) {
-            let rows = document::rows(&self.construction);
+            let rows = document::rows(&self.surface.construction);
             // Raden til første utdata; ellers den siste, siden nye rader kommer på slutten.
             let at = rows.iter().position(|r| r.graphics == Some(id)).or(rows.len().checked_sub(1));
             return match at {
@@ -79,9 +90,15 @@ impl Session {
     }
 
     fn write_row(&mut self, row: usize, text: &str, mode: CasMode) -> CasResult {
-        let mut rows = document::rows(&self.construction);
+        let mut rows = document::rows(&self.surface.construction);
         let row = row.clamp(1, rows.len() + 1);
-        let text = match cas_rows::copy_outputs(text, row, &rows, &self.construction, self.cas()) {
+        let text = match cas_rows::copy_outputs(
+            text,
+            row,
+            &rows,
+            &self.surface.construction,
+            self.cas(),
+        ) {
             Ok(text) => text,
             Err(e) => return *row_failure(text, e),
         };
@@ -129,13 +146,13 @@ impl Session {
     }
 
     fn show_row(&mut self, row: usize, shown: bool, sliders: Sliders) -> CasResult {
-        let rows = document::rows(&self.construction);
+        let rows = document::rows(&self.surface.construction);
         if row == 0 || row > rows.len() {
             return input_failure(msg!("cas.unknownRowUnnamed"), "");
         }
         let text = rows[row - 1].input.clone();
         let known: std::collections::BTreeSet<ObjectId> =
-            self.construction.objects().map(|o| o.id).collect();
+            self.surface.construction.objects().map(|o| o.id).collect();
         let mut added = 0;
         let done = self.change_rows(rows, |c, rows| {
             cas_rows::set_shown(c, rows, row, shown, sliders)?;
@@ -159,7 +176,7 @@ impl Session {
     /// reglene gjelder igjen. Inntastingen er uendret; valget er ett angresteg.
     pub fn cas_interpret(&mut self, row: usize, choice: Option<Interpretation>) -> CasResult {
         self.end_gesture();
-        let mut rows = document::rows(&self.construction);
+        let mut rows = document::rows(&self.surface.construction);
         if row == 0 || row > rows.len() {
             return input_failure(msg!("cas.unknownRowUnnamed"), "");
         }
@@ -180,7 +197,7 @@ impl Session {
     /// står nå. Omskrivingen er en vanlig redigering av raden (`cas_eval`), så den er ett angresteg.
     /// Sjekken svarer sann eller usann uansett hvilken modus den nektede raden ble skrevet i.
     pub fn cas_check(&mut self, row: usize, input: &str) -> CasResult {
-        let rows = document::rows(&self.construction);
+        let rows = document::rows(&self.surface.construction);
         let Some(saved) = row.checked_sub(1).and_then(|i| rows.get(i)) else {
             return input_failure(msg!("cas.unknownRowUnnamed"), "");
         };
@@ -197,7 +214,7 @@ impl Session {
     /// tilbake. Valget lagres på raden og er ett angresteg.
     pub fn cas_flip(&mut self, row: usize) -> CasResult {
         self.end_gesture();
-        let mut rows = document::rows(&self.construction);
+        let mut rows = document::rows(&self.surface.construction);
         if row == 0 || row > rows.len() {
             return input_failure(msg!("cas.unknownRowUnnamed"), "");
         }
@@ -218,7 +235,7 @@ impl Session {
         keep_all: bool,
     ) -> Result<Vec<ObjectId>, GeoError> {
         let mut kept = Vec::new();
-        let rows = document::rows(&self.construction);
+        let rows = document::rows(&self.surface.construction);
         self.change_rows(rows, |c, rows| {
             kept = cas_rows::adopt(c, rows, created, decimals, keep_all)?;
             Ok(())
@@ -228,8 +245,10 @@ impl Session {
 
     /// Etter at punkter er dratt: radene som viser et fritt punkt, får de nye koordinatene.
     pub(crate) fn follow_points(&mut self) {
-        let mut rows = document::rows(&self.construction);
-        let Some(first) = cas_rows::follow_points(&self.construction, &mut rows) else { return };
+        let mut rows = document::rows(&self.surface.construction);
+        let Some(first) = cas_rows::follow_points(&self.surface.construction, &mut rows) else {
+            return;
+        };
         // Grafene som bruker svaret på den endrede raden (`$n`), er laget av teksten den ga
         // (R-c, M2). De andre binder seg til objektet og følger det selv.
         let _ = self.change_rows(rows, |c, rows| {
@@ -248,11 +267,11 @@ impl Session {
     /// som gikk med, til meldingen med angre. `None` når raden ikke finnes eller ikke kunne slettes.
     pub fn cas_delete_reporting(&mut self, row: usize) -> Option<DeleteReport> {
         self.end_gesture();
-        let rows = document::rows(&self.construction);
+        let rows = document::rows(&self.surface.construction);
         if row == 0 || row > rows.len() {
             return None;
         }
-        let removal = cas_rows::removal(&self.construction, &rows, row);
+        let removal = cas_rows::removal(&self.surface.construction, &rows, row);
         self.change_rows(rows, |c, rows| {
             cas_rows::remove_rows(c, rows, &removal)?;
             cas_rows::sync(c, rows, removal.rows[0]);

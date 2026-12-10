@@ -75,7 +75,7 @@ fn check_file_size(bytes: u64) -> Result<(), DocError> {
 
 /// JSON har ikke NaN eller uendelig; de ville blitt til `null` og gitt en fil som ikke kan åpnes.
 fn check_finite(document: &Document) -> Result<(), DocError> {
-    for object in &document.objects {
+    for object in document.plane.objects.iter().chain(&document.space.objects) {
         let style = &object.style;
         if ![style.thickness, style.point_size, style.fill_opacity].iter().all(|v| v.is_finite()) {
             return Err(DocError::Invalid(msg!("file.styleNotFinite", name = &object.name)));
@@ -130,13 +130,9 @@ pub fn from_bytes(bytes: &[u8]) -> Result<Document, DocError> {
             Head { format: None }
         }
     };
-    let found = format_version(head.format.as_ref())?;
-    let mut document: Document = if found.major == FormatVersion::CURRENT.major {
-        serde_json::from_slice(&json)?
-    } else {
-        let value: Value = serde_json::from_slice(&json)?;
-        serde_json::from_value(migrate(value)?)?
-    };
+    // Bare gjeldende hovedversjon leses; eldre og nyere avvises her.
+    format_version(head.format.as_ref())?;
+    let mut document: Document = serde_json::from_slice(&json)?;
     read_python(bytes, &mut document)?;
     Ok(document)
 }
@@ -181,20 +177,11 @@ fn format_version(format: Option<&Value>) -> Result<FormatVersion, DocError> {
     if found.major > FormatVersion::CURRENT.major {
         return Err(DocError::NewerVersion { found });
     }
-    Ok(found)
-}
-
-/// Løft innholdet i `document.json` til gjeldende format.
-///
-/// Nyere hovedversjoner avvises. Nye hovedversjoner legger til et steg her som
-/// bygger om verdien fra forrige versjon.
-pub fn migrate(mut value: Value) -> Result<Value, DocError> {
-    let found = format_version(value.get("format"))?;
+    // Eldre filer leses ikke: formatet 2.0 kom før utgivelsen, så det finnes ingen å ta vare på.
     if found.major < FormatVersion::CURRENT.major {
-        // Format 0 (før utgivelse) har samme oppbygning som format 1.
-        value["format"] = serde_json::to_value(FormatVersion::CURRENT)?;
+        return Err(DocError::Invalid(msg!("file.formatTooOld", found = found.to_string())));
     }
-    Ok(value)
+    Ok(found)
 }
 
 /// Lagre dokumentet. En eksisterende fil blir enten helt erstattet eller stående urørt.

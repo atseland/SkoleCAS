@@ -9,7 +9,9 @@ use skolecas_expr::{Expr, ParseContext, parse_stored, to_text};
 
 use crate::command::{self, EXPRESSION};
 use crate::construction::{TextRow, define_cell_commands, parse_context};
-use crate::{Construction, GeoError, NameRepairs, ObjectId, ObjectKind, SliderSpec, Style};
+use crate::{
+    Construction, Dimension, GeoError, NameRepairs, ObjectId, ObjectKind, SliderSpec, Style,
+};
 
 /// Ett objekt slik det lagres.
 #[derive(Debug, Clone, PartialEq)]
@@ -143,6 +145,17 @@ impl Construction {
         rows: Vec<TextRow>,
         degrees: bool,
     ) -> Result<Construction, LoadError> {
+        Construction::import_in(Dimension::Plane, records, rows, degrees)
+    }
+
+    /// Som [`Construction::import_with`], for flaten `dimension`: id-ene nummereres fra flatens
+    /// første id.
+    pub fn import_in(
+        dimension: Dimension,
+        records: &[Record],
+        rows: Vec<TextRow>,
+        degrees: bool,
+    ) -> Result<Construction, LoadError> {
         // Objekter med navnet til en kommando får nytt navn.
         let repairs = NameRepairs::plan(
             records.iter().map(|r| (r.name.as_str(), r.kind, r.definition.as_str())),
@@ -156,14 +169,16 @@ impl Construction {
             }
         };
         let ctx = reading_context(records)?;
-        let mut c = Construction::new();
+        let mut c = Construction::new_in(dimension);
         c.set_degrees(degrees);
         // Uten angrelogg: ellers kopieres hele konstruksjonen for hvert objekt.
         c.loading = true;
         let mut used = BTreeSet::new();
-        let mut next = records.len() as u64;
+        // Id-ene nummereres etter `order`, fra flatens første id.
+        let base = c.next_id;
+        let mut next = base.saturating_add(records.len() as u64);
         for record in records {
-            let mut id = record.order;
+            let mut id = if record.order == 0 { 0 } else { base.saturating_add(record.order) };
             if id == 0 || !used.insert(id) {
                 next += 1;
                 id = next;

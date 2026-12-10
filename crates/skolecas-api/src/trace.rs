@@ -231,17 +231,20 @@ impl Traces {
 impl Session {
     /// Husk hvor de sporede objektene er nå.
     pub(crate) fn record_traces(&mut self) {
-        self.traces.record(&self.construction);
+        self.surface.traces.record(&self.surface.construction);
     }
 
     pub fn trace_info(&self) -> TraceInfo {
         TraceInfo {
-            keep: self.traces.keep,
+            keep: self.surface.traces.keep,
             objects: self
+                .surface
                 .traces
                 .logs
                 .iter()
-                .filter(|(id, log)| !log.is_empty() && self.construction.get(**id).is_some())
+                .filter(|(id, log)| {
+                    !log.is_empty() && self.surface.construction.get(**id).is_some()
+                })
                 .map(|(id, log)| (id.0, log.len()))
                 .collect(),
         }
@@ -249,8 +252,8 @@ impl Session {
 
     /// Tøm sporet til ett objekt, eller alle. `true` hvis noe ble borte.
     pub fn trace_clear(&mut self, id: Option<u64>) -> bool {
-        let cleared = self.traces.clear(id.map(ObjectId));
-        if cleared && self.traces.keep {
+        let cleared = self.surface.traces.clear(id.map(ObjectId));
+        if cleared && self.surface.traces.keep {
             self.frame_revision += 1;
         }
         cleared
@@ -258,8 +261,8 @@ impl Session {
 
     /// Velg om sporene lagres med dokumentet.
     pub fn trace_keep(&mut self, keep: bool) {
-        if self.traces.keep != keep {
-            self.traces.keep = keep;
+        if self.surface.traces.keep != keep {
+            self.surface.traces.keep = keep;
             self.frame_revision += 1;
         }
     }

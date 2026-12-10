@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 use crate::exam_policy::{FileCommand, Watched};
 use crate::wire::{arguments, reply};
-use crate::{CasMode, Host, ObjectPatch, ToolClick, Viewport};
+use crate::{CasMode, Host, ObjectPatch, SurfaceKind, ToolClick, Viewport};
 
 /// Filvelgeren brukeren får se. Uten et valg skrives det aldri noe.
 pub trait FileChooser {
@@ -49,6 +49,12 @@ pub use crate::guard::{ENGINE_PANIC, call_guarded, engine_panic, guarded, lock, 
 #[serde(rename_all = "camelCase")]
 struct Id {
     id: u64,
+}
+
+/// Flaten kommandoene skal virke på.
+#[derive(Deserialize)]
+struct Surface {
+    surface: SurfaceKind,
 }
 
 #[derive(Deserialize)]
@@ -200,7 +206,27 @@ pub fn call(host: &mut Host, command: &str, args: Value) -> Result<Value, ErrorD
     Ok(owning_rows(host, command, args)?)
 }
 
+/// Regneark, Python, statistikk, tabellen og sannsynlighet hører til 2D: kommandoene deres virker
+/// på planet også når 3D er valgt.
+fn is_plane_command(command: &str) -> bool {
+    ["sheet_", "stats_", "probability_", "python_", "table_"].iter().any(|p| command.starts_with(p))
+}
+
 fn owning_rows(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
+    if !is_plane_command(command) || host.session.selected_surface() == SurfaceKind::Plane {
+        return owning_rows_here(host, command, args);
+    }
+    let chosen = host.session.selected_surface();
+    host.session.set_surface(SurfaceKind::Plane);
+    // Også en panic skal la valget stå som det var.
+    let reply = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        owning_rows_here(host, command, args)
+    }));
+    host.session.set_surface(chosen);
+    reply.unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+}
+
+fn owning_rows_here(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     // Det kommandoen lager, får en rad i CAS (se `session/owned.rs`).
     if crate::session::MAKES_OBJECTS.contains(&command) {
         let before = host.session.begin_rows();
@@ -259,6 +285,10 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
         "apply_suggestion" => {
             let a: Suggest = arguments(args)?;
             reply(host.session.apply_suggestion(a.id, &a.key)?)
+        }
+        "set_surface" => {
+            host.session.set_surface(arguments::<Surface>(args)?.surface);
+            reply(host.session.document_state())
         }
         "undo" => reply(host.session.undo()),
         "redo" => reply(host.session.redo()),

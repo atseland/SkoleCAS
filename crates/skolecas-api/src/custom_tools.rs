@@ -268,7 +268,7 @@ impl Session {
     /// Inntasting som bruker et eget verktøy. `None` når teksten ikke gjør det.
     pub(crate) fn eval_custom(&mut self, text: &str) -> Option<InputResult> {
         // Et objekt med samme navn går foran: da er `Navn(…)` et vanlig uttrykk.
-        let known = |name: &&CustomTool| self.construction.find(&name.name).is_none();
+        let known = |name: &&CustomTool| self.surface.construction.find(&name.name).is_none();
         let used: Vec<&CustomTool> =
             self.tools.visible().filter(known).filter(|t| calls(text, &t.name)).collect();
         if used.is_empty() {
@@ -288,15 +288,15 @@ impl Session {
         }
         let mut args = Vec::with_capacity(call.args.len());
         for arg in &call.args {
-            match self.construction.find(arg) {
+            match self.surface.construction.find(arg) {
                 Some(id) => args.push(id),
                 None => {
                     return Some(failed(msg!("tool.argumentNames", name = &tool.name), text));
                 }
             }
         }
-        self.protocol_step = None;
-        let made = self.construction.apply_tool(&tool, &args, call.given);
+        self.surface.protocol_step = None;
+        let made = self.surface.construction.apply_tool(&tool, &args, call.given);
         Some(match made {
             Ok(ids) => match ids.first().and_then(|id| self.object(id.0)) {
                 Some(object) => InputResult::Ok { object: Box::new(object) },
@@ -311,13 +311,20 @@ impl Session {
         let tool = self
             .tools
             .visible()
-            .find(|t| self.construction.find(&t.name).is_none() && calls(text, &t.name))?;
+            .find(|t| self.surface.construction.find(&t.name).is_none() && calls(text, &t.name))?;
         Some(failed(msg!("tool.inputOnly", name = &tool.name), text))
+    }
+
+    /// Et påbegynt eget verktøy forkastes på begge flater når verktøyene endres.
+    pub(crate) fn drop_custom_tools(&mut self) {
+        for surface in self.surfaces_mut() {
+            surface.active.drop_custom();
+        }
     }
 
     pub(crate) fn read_custom_tools(&mut self, document: &Document) {
         self.tools.document = Shelf::read(document.custom_tools.as_ref());
-        self.active.drop_custom();
+        self.drop_custom_tools();
     }
 
     pub(crate) fn write_custom_tools(&self, document: &mut Document) -> Result<(), Message> {
@@ -333,7 +340,7 @@ impl Session {
         f(&mut next)?;
         if next != self.tools.document {
             self.tools.document = next;
-            self.active.drop_custom();
+            self.drop_custom_tools();
             self.frame_revision += 1;
         }
         Ok(())
@@ -353,7 +360,7 @@ impl Host {
         let tools =
             if self.exam_hides_stored_text() { Vec::new() } else { self.library.tools.clone() };
         self.session.tools.library = Arc::new(tools);
-        self.session.active.drop_custom();
+        self.session.drop_custom_tools();
     }
 
     pub fn custom_tools(&self) -> ToolShelves {

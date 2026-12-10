@@ -585,6 +585,7 @@
   "error.file.viewNotFinite": "a view has a value that is not a finite number",
   "error.file.formatMissing": "the format version is missing",
   "error.file.formatUnreadable": "the format version cannot be read",
+  "error.file.formatTooOld": "file format {found} is no longer read",
   "error.file.toolsTooLarge": "the tool file is too large",
   "error.file.toolsVersion": "the tool file was made with another version of SkoleCAS",
   "error.file.readOnly": "the file is read-only",

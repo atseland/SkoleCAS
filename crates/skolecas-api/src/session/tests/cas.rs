@@ -367,7 +367,7 @@ fn an_equation_that_is_only_computed_is_marked_as_an_equation() {
 
 /// Utregninger av alle radene, og utregninger i den symbolske motoren, så langt.
 fn work(s: &Session) -> (usize, usize) {
-    (s.row_memo.borrow().computed, s.cas.computed())
+    (s.surface.row_memo.borrow().computed, s.cas.computed())
 }
 
 /// Svaret, øyeblikksbildet etter det og sikkerhetskopien deler én utregning av radene, og en
@@ -405,8 +405,8 @@ fn remembered_rows_follow_every_change() {
         let remembered = s.cas_rows();
         let _format = s.format_scope();
         let fresh = cas_rows::evaluate(
-            &document::rows(&s.construction),
-            &s.construction,
+            &document::rows(&s.surface.construction),
+            &s.surface.construction,
             &crate::cas_engine::SymbolicCas::default(),
             skolecas_doc::AnswerForm::Exact,
         );

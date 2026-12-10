@@ -411,7 +411,7 @@ impl Session {
         texts
             .iter()
             .map(|text| {
-                let parse = |t: &str| self.construction.parse(t).ok();
+                let parse = |t: &str| self.surface.construction.parse(t).ok();
                 speak_conditions(text, lang, &parse)
                     .or_else(|| parse(text).map(|expr| speak(&expr, lang)))
                     // Svar med «∨», «når» og «k ∈ ℤ».
@@ -424,7 +424,7 @@ impl Session {
     /// Beskrivelser av bestemte objekter, f.eks. de et verktøy nettopp laget.
     pub fn a11y_describe(&self, ids: &[u64], lang: Language) -> Vec<String> {
         let _format = self.format_scope();
-        let c = &self.construction;
+        let c = &self.surface.construction;
         ids.iter()
             .filter_map(|id| c.get(ObjectId(*id)))
             .map(|o| describe(c, o, None, lang))
@@ -435,7 +435,7 @@ impl Session {
     pub fn a11y_view(&self, view: &str, vp: &Viewport, lang: Language) -> A11yView {
         let t = |nb, nn, en| lang.pick(nb, nn, en);
         let _format = self.format_scope();
-        let c = &self.construction;
+        let c = &self.surface.construction;
         let space = view == "graphics3d";
         let flat = grid::drawable(vp);
         let range = (flat && !space).then_some((vp.xmin, vp.xmax));
@@ -517,9 +517,9 @@ impl Session {
     /// samme rad som et klikk.
     pub fn a11y_tool_pick(&mut self, app: &str, tool: &str, id: u64, vp: &Viewport) -> ToolResult {
         let id = ObjectId(id);
-        let pointed = self.construction.get(id).map(|o| Pointed::Object {
+        let pointed = self.surface.construction.get(id).map(|o| Pointed::Object {
             id,
-            at: anchor(&self.construction, o, (vp.xmin, vp.xmax, vp.ymin, vp.ymax)),
+            at: anchor(&self.surface.construction, o, (vp.xmin, vp.xmax, vp.ymin, vp.ymax)),
         });
         let units_per_px = (vp.xmax - vp.xmin) / vp.width_px;
         self.pick_in(app, tool, pointed, Some([vp.xmin, vp.xmax]), units_per_px)

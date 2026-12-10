@@ -620,8 +620,11 @@ pub struct DocumentState {
     pub can_redo: bool,
     /// Skiller dokumentet fra det forrige; nytt etter «Ny», «Åpne» og gjenoppretting.
     pub generation: u64,
-    /// Nummeret på innholdet slik det er nå.
+    /// Nummeret på innholdet slik det er nå, på flaten som er valgt.
     pub revision: u64,
+    /// Flaten som er valgt (`set_surface`). `generation`, `revision`, `can_undo` og `can_redo`
+    /// gjelder den.
+    pub surface: crate::SurfaceKind,
 }
 
 /// Svaret fra kalkulatoren: eksakt form og desimaltall.
