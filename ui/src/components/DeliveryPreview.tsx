@@ -1,4 +1,4 @@
-// «Forhåndsvis PDF» (docs/besvarelse.md K10, U4, skissen design/besvarelse/hele-ui.html): sidene
+// «Forhåndsvis PDF» (docs/besvarelse.md K10, U4, docs/design/system/components/Levering): sidene
 // slik de leveres, og til venstre toppteksten, valget om CAS-loggen som vedlegg og hva som mangler
 // svar. `DeliveryPrint` er kopien som skrives ut ved eksport, med de samme sidene.
 import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";

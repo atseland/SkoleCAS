@@ -1,3 +1,5 @@
+Kode: ui/src/design/components.css, ui/src/components/ViewMenu.tsx
+
 # Bryter
 
 Av/på-innstilling som virker med en gang.

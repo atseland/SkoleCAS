@@ -1,3 +1,5 @@
+Kode: ui/src/components/Splitter.tsx, ui/src/components/PythonSplitter.tsx, ui/src/design/components.css
+
 # Delelinje
 
 Skillet mellom editor og Resultat i Python. Det kan dras og flyttes med tastatur.

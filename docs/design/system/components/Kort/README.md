@@ -1,3 +1,5 @@
+Kode: ui/src/design/components.css, ui/src/styles/python.css
+
 # Kort
 
 Kort er de store flatene i arbeidsområdet: paneler, grafikk, editor og resultat.

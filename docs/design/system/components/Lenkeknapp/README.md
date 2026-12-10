@@ -1,3 +1,5 @@
+Kode: ui/src/design/components.css
+
 # Lenkeknapp
 
 Understreket tekstknapp for handlinger inne i forklarende tekst, for eksempel under merknaden «Tilpasset av SkoleCAS».

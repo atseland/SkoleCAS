@@ -1,3 +1,5 @@
+Kode: ui/src/components/CalculatorPanel.tsx, ui/src/components/MathKeyboard.tsx, ui/src/styles/calculator.css
+
 # Kalkulatortast
 
 Taster i kalkulatoren og det matematiske tastaturet.

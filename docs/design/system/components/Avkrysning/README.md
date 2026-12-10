@@ -1,3 +1,5 @@
+Kode: ui/src/design/components.css, ui/src/components/SettingsPreferences.tsx
+
 # Avkrysning
 
 Flervalg og enkeltstående ja/nei-valg som brukes først når brukeren trykker Bruk eller Lagre.

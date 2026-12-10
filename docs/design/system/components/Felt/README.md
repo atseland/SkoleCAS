@@ -1,3 +1,5 @@
+Kode: ui/src/design/components.css, ui/src/styles/dialog.css
+
 # Felt
 
 Tekstfelt og nedtrekkslister i dialoger og egenskaper.

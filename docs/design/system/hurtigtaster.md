@@ -1,6 +1,6 @@
 # Hurtigtaster
 
-Hver kommando har én hurtigtast. Appen finner plattformen selv og viser tasten slik den plattformen skriver den: i menyer (`.snarvei`), verktøytips (`title`) og hjelpetekst (`.tast`). Tasten oppgis også i `aria-keyshortcuts`, med `Control` på Windows og Chromebook og `Meta` på Mac. `SkoleCAS.snarvei(kommando, plattform)` i `bundle.js` gir alle tre.
+Hver kommando har én hurtigtast. Appen finner plattformen selv og viser tasten slik den plattformen skriver den: i menyer (`.snarvei`), verktøytips (`title`) og hjelpetekst (`.tast`). Tasten oppgis også i `aria-keyshortcuts`, med `Control` på Windows og Chromebook og `Meta` på Mac. `shortcut(kommando, plattform)` i `ui/src/shortcuts.ts` gir alle tre, og er kilden til tabellen under.
 
 ## Regler
 
@@ -31,6 +31,6 @@ Hver kommando har én hurtigtast. Appen finner plattformen selv og viser tasten 
 | Kjør main.py | Ctrl + Enter | ⌘ + Enter | Ctrl + Enter |
 | Stopp programmet | Ctrl + . | ⌘ + . | Ctrl + . |
 | Legg til / Regn ut / Send svaret | Enter | Return | Enter |
-| Geometriverktøy 1–6 | 1–6 | 1–6 | 1–6 |
+| Verktøy i grafikken 1–6 | 1–6 | 1–6 | 1–6 |
 | Avbryt verktøy, lukk meny | Esc | Esc | Esc |
 | Gå ut av Python-editoren | Esc, så Tab | Esc, så Tab | Esc, så Tab |

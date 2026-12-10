@@ -1,3 +1,5 @@
+Kode: ui/src/components/PythonErrorCard.tsx, ui/src/components/InputError.tsx, ui/src/design/components.css
+
 # Feilkort
 
 Forklarer en feil med elevens ord og gir en vei videre.

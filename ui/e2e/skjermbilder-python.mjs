@@ -1,5 +1,5 @@
-// Skjermbilder av Python-arbeidsområdet til sammenligning med docs/design/referanse/ (Python, PythonFeil,
-// PythonInput, PythonLettlest, PythonStorskjerm, MorkPython). Kjøres med
+// Skjermbilder av Python-arbeidsområdet fra den kjørende appen: Python, PythonFeil, PythonInput,
+// PythonLettlest, PythonStorskjerm og MorkPython (se docs/design/system/README.md). Kjøres med
 //   pnpm -C ui build && (cd ui && node e2e/skjermbilder-python.mjs [mappe])
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";

@@ -1,5 +1,5 @@
-// Besvarelsen som panel til høyre for arbeidsområdet (docs/besvarelse.md U2, skissen
-// design/besvarelse/hele-ui.html): den valgte oppgaven med én seksjon per deloppgave, ●/○ per rad,
+// Besvarelsen som panel til høyre for arbeidsområdet (docs/besvarelse.md U2, beskrevet i
+// docs/design/system/components/Besvarelse): den valgte oppgaven med én seksjon per deloppgave, ●/○ per rad,
 // figuren med «Juster», svarfeltet og «Svar uten deloppgave». Motoren regner ut alt
 // (`answer_view`); panelet viser det og sender elevens valg.
 import { createEffect, createSignal, For, Index, on, onCleanup, Show } from "solid-js";

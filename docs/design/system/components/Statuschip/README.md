@@ -1,3 +1,5 @@
+Kode: ui/src/components/PythonRunStrip.tsx, ui/src/design/components.css
+
 # Statuschip
 
 Liten status ved siden av en handling, for eksempel kjørestatus i Python.

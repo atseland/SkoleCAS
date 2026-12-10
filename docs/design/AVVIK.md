@@ -1,9 +1,12 @@
 # Avvik og valg under implementering av designet
 
-Logg fra nattkjøringen 2026-12-08. Designet ligger i `flater/` (44 flater) og
-`system/` (designsystemet), hentet fra Claude Design. `referanse/*.png` er
-flatene tegnet lokalt med `render/render.mjs` (kjør fra `ui/`:
-`node ../docs/design/render/render.mjs [Navn ...]`).
+**Historikk.** Dette er loggen fra nattkjøringen 2026-12-08 og beskriver ikke dagens
+tilstand. Gjeldende designsystem ligger i `system/` og beskriver appen slik den er bygget
+(oppdatert 2026-12-11). Flatene (`flater/`), referansebildene og tegneskriptet er fjernet og
+finnes i git-historikken. Appens CSS i `ui/src/design/` er eneste kilde for tokens og komponenter.
+
+Logg fra nattkjøringen 2026-12-08. Designet lå da i `flater/` (44 flater) og
+`system/` (designsystemet), hentet fra Claude Design.
 
 Merking: **[bruker]** = brukerens valg (designet eller beskjed). **[agent]** =
 orkestratorens forslag og avgjørelse under kjøringen; brukeren kan overstyre.
@@ -13,8 +16,8 @@ orkestratorens forslag og avgjørelse under kjøringen; brukeren kan overstyre.
 | # | Hva | Avgjørelse | Hvem |
 |---|-----|-----------|------|
 | A1 | Designet laster fonter fra Google Fonts. Appen kjører offline i Tauri. | Fontene pakkes lokalt (fontsource-pakker / woff2 i repoet). Samme familier. | [agent] |
-| A2 | Flatene bruker `lektorseland`-tokens, designsystemet har SkoleCAS-tokenene (norske navn). | Appen bruker SkoleCAS-tokenene fra `system/tokens.css` som eneste kilde. | [agent] |
-| A3 | `flater/skolecas.css` er `system/components/bundle.css` pluss regler kun for forhåndsvisning. | Forhåndsvisningsreglene tas ikke med i appen. | [agent] |
+| A2 | Flatene bruker `lektorseland`-tokens, designsystemet har SkoleCAS-tokenene (norske navn). | Appen bruker SkoleCAS-tokenene fra `ui/src/design/tokens.css` som eneste kilde. | [agent] |
+| A3 | Den gamle `skolecas.css` var komponent-CSS-en pluss regler kun for forhåndsvisning (nå fjernet). | Forhåndsvisningsreglene tas ikke med i appen. | [agent] |
 | A4 | Designet har «Som systemet / Lyst / Mørkt» i Visning. | Beholder `THEMES` (system, light, dark) uendret. | [bruker], fra designet |
 | A5 | Designet sier eksamensmodus er avviklet. ARCHITECTURE.md: «koden beholdes … ikke slett» (brukerens beslutning 2026-12-07). | Fjerner bare inngangene i UI (Arkiv o.l.). Koden bak `EXAM_MODE_ENABLED` blir liggende. | [agent], begge brukervalg respektert |
 | A6 | Perspektiver, «Grafikk 2» og sidepaneler er avviklet, men ligger i filformatet (`graphics2`, `perspective`, `panels`). | Fjernes fra UI. Rust-feltene og innlesingen beholdes, så gamle `.skcas` åpnes. Fjerning av feltene er backlog. | [agent] |

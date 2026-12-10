@@ -44,7 +44,7 @@
 - **TESTING.md, avsnitt LP** [docs, sjekket i kode]: «om python-selftest allerede dekker noe». Svar: den dekker print, input, Stopp ×10, import av numpy, matplotlib og scipy, sandkassen, Ruff og akseptscenarioet. Men den kjører bare i Tauri og kan ikke brukes som LP i dagens oppsett.
 - **TESTING.md L4** nevner faste ventinger i `python-sandbox`. Der er det en avgrenset avspørringsløkke (`sleep(250)`, maks 40 runder, linje 57-60), ikke en fast venting. De faste ventingene som gjelder, står i avsnitt 3.
 - **`shard.mjs`** har ingen Python-filer i `SECONDS`. Alle tidsfunn her er derfor ikke målt.
-- **`skjermbilder-python.mjs`**: ikke en test, og skriver til den gitignorerte `ui/e2e/.skjermbilder/`. Overskriften lister seks referansebilder, men `docs/design/referanse/` har også `PythonForslag.png` og `InnstillingerPython.png` uten tilsvarende skjermbilde. Det er en mindre mangel. `waitForTimeout(300)` før skjermbildet er greit for et skript.
+- **`skjermbilder-python.mjs`**: ikke en test, og skriver til den gitignorerte `ui/e2e/.skjermbilder/`. Overskriften lister seks referansebilder, men `docs/design/referanse/` (fjernet 2026-12-11, finnes i git-historikken) hadde også `PythonForslag.png` og `InnstillingerPython.png` uten tilsvarende skjermbilde. Det er en mindre mangel. `waitForTimeout(300)` før skjermbildet er greit for et skript.
 - **`python-lettlest.test.mjs`** mangler «ingen feil i konsollen», som de andre Python-filene har.
 - **Inventaret**: `crates/skolecas-cas/tests/oracle_selftest.rs` (T1283–T1291, 9 tester) er feilplassert i D-python. Testene gjelder CAS-oraklet. De er BEHOLD her, men bør vurderes i CAS-området. `python-a11y` er 5 testkall, men 10 tilfeller (to temaer).
 

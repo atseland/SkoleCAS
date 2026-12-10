@@ -1,3 +1,5 @@
+Kode: ui/src/design/components.css
+
 # Segment
 
 To til fire gjensidig utelukkende valg som byttes med en gang.

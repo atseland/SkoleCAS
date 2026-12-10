@@ -1,3 +1,5 @@
+Kode: ui/src/components/Dialog.tsx, ui/src/styles/dialog.css, ui/src/design/components.css
+
 # Dialog
 
 Modale dialoger for korte oppgaver: gi nytt navn, ny fil, eksporter, send figur, innstillinger og kommandohjelp.

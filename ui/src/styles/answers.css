@@ -1,4 +1,4 @@
-/* Besvarelsespanelet (components/AnswerPanel.tsx), etter skissen design/besvarelse/hele-ui.html. */
+/* Besvarelsespanelet (components/AnswerPanel.tsx). Beskrevet i docs/design/system/components/Besvarelse. */
 .answer-panel {
   display: flex;
   flex: none;

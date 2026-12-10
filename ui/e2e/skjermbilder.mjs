@@ -1,5 +1,5 @@
-// Skjermbilder av hvert arbeidsområde i lyst og mørkt tema, 1440 × 900, til sammenligning med
-// docs/design/referanse/. Kjøres med
+// Skjermbilder av hvert arbeidsområde i lyst og mørkt tema, 1440 × 900, fra den kjørende appen. De er
+// bildene av designet (docs/design/system/); de tegnede flatene og referansebildene er fjernet. Kjøres med
 //   pnpm -C ui build && (cd ui && node e2e/skjermbilder.mjs [mappe])
 // Standardmappen er ui/e2e/.skjermbilder/ (ligger i .gitignore). Filnavn: <app>-<lys|mork>.png.
 // Eksempelinnhold: to funksjoner og noen regnerader i CAS; de andre områdene vises som de starter.

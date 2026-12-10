@@ -1,7 +1,9 @@
 # Oppgaver og besvarelse
 
-Status: bestemt, fase 1–4 flettet inn i main (2026-12-10). Skisse av hele grensesnittet, godtatt av
-brukeren: [design/besvarelse/hele-ui.html](design/besvarelse/hele-ui.html). Eldre skisse:
+Status: bestemt, fase 1–4 flettet inn i main (2026-12-10). Skissen av hele grensesnittet (godtatt av
+brukeren) er fjernet 2026-12-11, fordi toppfeltet i den fortsatt viste Graf og Geometri. Den ligger i
+git-historien: `git show f060d70d:docs/design/besvarelse/hele-ui.html`. Appen og
+[designsystemet](design/system/README.md) er nå fasit. Eldre skisse:
 [design/besvarelse/skisse.html](design/besvarelse/skisse.html).
 
 ## Målet
@@ -116,7 +118,7 @@ sjekket i den ekte appen.
   grupperingen og neste bokstav står i `skolecas-api/src/subtasks.rs`; `Session::subtasks` gir
   grupperingen til fase 3 (også i `ui_snapshot` som `subtasks`). Agentens valg: merket teller som
   rad i nummereringen (som i skissene, så `$n` er uendret); neste bokstav er den etter den høyeste
-  som er brukt i 2D og 3D (som `p3-merker.html`; `hele-ui.html` teller bokstavene, som gir en bokstav
+  som er brukt i 2D og 3D (som `p3-merker.html`; den fjernede helskissen teller bokstavene, som gir en bokstav
   to ganger etter `a), c)`), og etter `z)` vises ikke knappen; store bokstaver (`B)`) godtas og
   leses som små; en rad som skrives om til et merke, gir slipp på objektet sitt. Etter review
   (agentens forslag, ikke vedtatt av brukeren): bygger andre objekter på det, står det skjult, og

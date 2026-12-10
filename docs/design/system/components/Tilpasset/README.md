@@ -1,3 +1,5 @@
+Kode: ui/src/components/PythonFigure.tsx, ui/src/design/components.css
+
 # Tilpasset
 
 Merknaden under en Python-figur som vises som «Lettlest».

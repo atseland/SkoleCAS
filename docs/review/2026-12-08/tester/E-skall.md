@@ -60,7 +60,7 @@ Vurdert, men ikke foreslått endret:
 
 Sjekket og funnet i orden:
 - Velgerne `skolecas.patterns` (`choices.ts:21,65`), `CUSTOM_TOOLS_ENABLED`, `.tool-guide-picked`, `.panel-splitter`, `.exam-warning`, `.cas-only` og `.a11y-navigator` finnes i `ui/src`.
-- `docs/design/referanse/` og `docs/screenshots/app-final.png` finnes.
+- `docs/design/referanse/` (fjernet 2026-12-11, finnes i git-historikken) og `docs/screenshots/app-final.png` finnes.
 - KaTeX brukes fortsatt, med MathML-utdata (`Formula.tsx:42`), så kommentarene i `language.test.mjs` om `annotation` stemmer.
 
 ## 5. Antall BEHOLD

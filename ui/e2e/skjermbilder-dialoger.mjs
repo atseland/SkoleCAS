@@ -1,4 +1,4 @@
-// Skjermbilder av dialoger og menyer, 1440 × 900, til sammenligning med docs/design/referanse/.
+// Skjermbilder av dialoger og menyer, 1440 × 900, fra den kjørende appen (se docs/design/system/README.md).
 //   pnpm -C ui build && (cd ui && node e2e/skjermbilder-dialoger.mjs [mappe] [utvalg])
 // Standardmappen er ui/e2e/.skjermbilder/dialoger/. Utvalg: kommaskilt liste med navn (ellers alle).
 import { mkdirSync } from "node:fs";

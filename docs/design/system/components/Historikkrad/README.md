@@ -1,3 +1,5 @@
+Kode: ui/src/components/CalculatorPanel.tsx, ui/src/styles/calculator.css, ui/src/design/components.css
+
 # Historikkrad
 
 En rad i kalkulatorhistorikken. Hele raden er én knapp som setter inn svaret i feltet.

@@ -4,7 +4,7 @@ Vist matematikk skal se ut som i læreboka og kunne leses høyt. Det eleven skri
 
 ## Skrift og tegn
 
-- Sett vist matematikk i `matte` (`.mat`): STIX Two Text, 21px i lister, 19px i løpende tekst (`.mat-s`), 26–32px i kalkulatoren.
+- Sett vist matematikk i `matte` (`.mat`): STIX Two Math (STIX Two Text som reserve), 21px i lister, 19px i løpende tekst (`.mat-s`), 26–32px i kalkulatoren.
 - Skriv variabler og objektnavn i kursiv (`<i>x</i>`, `<i>f</i>`). Funksjons- og kommandonavn står rett: sin, ln, Kule, Nullpunkt.
 - Bruk ekte minus (U+2212 −), gangetegn · og ≈ for tilnærminger. I inntasting skriver eleven `-`, `*` og `^`.
 - Desimaltegnet er punktum i hele appen (`0.5`, `6.75`). Det er et bevisst valg.

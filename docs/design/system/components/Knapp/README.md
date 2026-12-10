@@ -1,3 +1,5 @@
+Kode: ui/src/design/components.css
+
 # Knapp
 
 Tekstknapper i fire vekter. Teksten starter med et verb og skrives som en vanlig setning.
