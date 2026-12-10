@@ -153,7 +153,7 @@ fn a_renamed_object_stays_the_rows_and_the_row_takes_the_new_name() {
     assert!(matches!(s.cas_eval(2, "1 + 1", CasMode::Exact), CasResult::Ok { .. }));
     assert_eq!(point_at(&s, "P"), Some((1.0, 1.0)));
     let document = s.to_document().unwrap();
-    assert_eq!(document.cas_rows[0].graphics.as_deref(), Some("P"));
+    assert_eq!(document.plane.cas_rows[0].graphics.as_deref(), Some("P"));
     assert!(s.cas_delete(1));
     assert!(names(&s).is_empty(), "{:?}", names(&s));
 }

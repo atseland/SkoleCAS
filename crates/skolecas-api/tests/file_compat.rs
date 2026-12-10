@@ -92,14 +92,16 @@ fn ordinary(dir: &TempDir) -> Value {
 const PLACES: &[&str] = &[
     "",
     "/metadata",
-    "/objects/0",
-    "/objects/0/style",
-    "/objects/0/toolDefinition",
-    "/objects/1",
-    "/objects/1/style",
-    "/casRows/0",
-    "/casRows/0/output",
-    "/casRows/1",
+    "/plane",
+    "/space",
+    "/plane/objects/0",
+    "/plane/objects/0/style",
+    "/plane/objects/0/toolDefinition",
+    "/plane/objects/1",
+    "/plane/objects/1/style",
+    "/plane/casRows/0",
+    "/plane/casRows/0/output",
+    "/plane/casRows/1",
     "/spreadsheetLayout",
     "/spreadsheetLayout/formats/A1",
     "/spreadsheetLayout/formats/C5",
@@ -150,14 +152,14 @@ fn unknown_fields_survive_open_and_save() {
     assert!(
         notices
             .iter()
-            .any(|n| n.kind == NoticeKind::NewerFormat && n.version.as_deref() == Some("1.9")),
+            .any(|n| n.kind == NoticeKind::NewerFormat && n.version.as_deref() == Some("2.9")),
         "{notices:?}"
     );
     host.save_to(path.clone()).unwrap();
     let saved = read(&path);
     assert_kept(&saved, PLACES);
     // Filen merkes med formatet den skrives i, og feltene overlever også neste runde.
-    assert_eq!(saved["format"], json!({"major": 1, "minor": 1}));
+    assert_eq!(saved["format"], json!({"major": 2, "minor": 0}));
     let mut again = Host::new(None);
     again.open(path.clone()).unwrap();
     assert!(again.take_notices().iter().all(|n| n.kind != NoticeKind::NewerFormat));
@@ -214,12 +216,13 @@ fn unknown_fields_are_not_moved_to_other_content() {
     host.session.sheet_set("A1", "4").unwrap();
     host.save_to(path.clone()).unwrap();
     let saved = read(&path);
-    let new_point = saved["objects"].as_array().unwrap().iter().find(|o| o["name"] == "A").unwrap();
+    let new_point =
+        saved["plane"]["objects"].as_array().unwrap().iter().find(|o| o["name"] == "A").unwrap();
     assert_eq!(new_point.get("fraSenere"), None);
     assert_eq!(new_point["style"].get("fraSenere"), None);
-    assert_eq!(saved["casRows"][1].get("fraSenere"), None);
+    assert_eq!(saved["plane"]["casRows"][1].get("fraSenere"), None);
     assert_eq!(saved["spreadsheetLayout"]["formats"]["A1"].get("fraSenere"), None);
-    assert_kept(&saved, &["/objects/0", "/casRows/0", "/spreadsheetLayout"]);
+    assert_kept(&saved, &["/plane/objects/0", "/plane/casRows/0", "/spreadsheetLayout"]);
     // Appens valg for nye dokumenter får ikke dette dokumentets felt.
     let mut other = Host::new(None);
     other.open(path.clone()).unwrap();
@@ -331,9 +334,9 @@ fn newer_content_the_app_cannot_read_rejects_the_file_or_takes_the_default() {
     document["format"]["minor"] = json!(9);
     let path = dir.join("ny.skcas");
     for (place, value) in [
-        ("/objects/0/kind", json!("fraSenere")),
-        ("/objects/0/toolDefinition/tool", json!("FraSenere")),
-        ("/objects/0/style", Value::Null),
+        ("/plane/objects/0/kind", json!("fraSenere")),
+        ("/plane/objects/0/toolDefinition/tool", json!("FraSenere")),
+        ("/plane/objects/0/style", Value::Null),
         ("/settings/fontSize", json!(100_000)),
     ] {
         let mut changed = document.clone();
@@ -361,7 +364,7 @@ fn an_old_interval_command_opens_and_shows_the_error() {
         assert!(matches!(s.eval_input(text), InputResult::Ok { .. }), "{text}");
     }
     let mut document = s.to_document().unwrap();
-    for object in &mut document.objects {
+    for object in &mut document.plane.objects {
         let range = match object.name.as_str() {
             "A" => ["-1", "1"],
             "B" => ["-2", "2"],
@@ -390,6 +393,6 @@ fn an_old_interval_command_opens_and_shows_the_error() {
     assert_eq!(point.error, None);
     // Lagrer en gang til uten å skrive om definisjonen.
     let saved = old.to_document().unwrap();
-    let a = saved.objects.iter().find(|o| o.name == "A").unwrap();
+    let a = saved.plane.objects.iter().find(|o| o.name == "A").unwrap();
     assert!(a.definition.contains("Nullpunkt(f, 1, -1, 1)"), "{}", a.definition);
 }
