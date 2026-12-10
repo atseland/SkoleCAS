@@ -17,9 +17,10 @@ export default function Toasts() {
   const [held, setHeld] = createSignal(false);
   createEffect(
     on([toast, held], ([shown, held]) => {
-      if (!shown || held) return;
+      const ms = shown && !held ? duration(shown) : undefined;
+      if (ms === undefined) return;
       // Tidtakeren meldes ikke til `track`: grensesnittet er ledig mens beskjeden står.
-      const timer = setTimeout(() => setToast(undefined), duration(shown));
+      const timer = setTimeout(() => setToast(undefined), ms);
       onCleanup(() => clearTimeout(timer));
     }),
   );

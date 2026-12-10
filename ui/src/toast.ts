@@ -1,5 +1,6 @@
 // Meldingene til brukeren. De vises over innholdet uten å flytte det. Beskjeder forsvinner av seg
-// selv; feil som må tas stilling til (`warnUser`), blir stående til de lukkes.
+// selv, men ikke når de har en knapp; feil som må tas stilling til (`warnUser`), blir stående til de
+// lukkes.
 //
 // Teksten gis som en funksjon og lages når den vises, så en melding som står framme, følger med
 // når språket byttes.
@@ -42,8 +43,9 @@ onNewDocument(() => toast()?.action && setToast(undefined));
 // Det samme for en knapp som angrer noe på den andre flaten: angrelogg og revisjon er per flate.
 onSurfaceChange(() => toast()?.action && setToast(undefined));
 
-/** Hvor lenge beskjeden står, i millisekunder: lengre tekst får lengre tid. */
-export const duration = (shown: Toast) =>
-  Math.min(15_000, (shown.kind === "error" ? 7000 : 4000) + 60 * shown.text().length) +
-  // Med en knapp skal det være tid til å nå den.
-  (shown.action ? 6000 : 0);
+/** Hvor lenge beskjeden står, i millisekunder: lengre tekst får lengre tid. En beskjed med knapp
+ *  («Angre») står til den lukkes, avløses eller trekkes (`undefined`; brukerens valg 2026-12-11). */
+export const duration = (shown: Toast): number | undefined =>
+  shown.action
+    ? undefined
+    : Math.min(15_000, (shown.kind === "error" ? 7000 : 4000) + 60 * shown.text().length);
