@@ -302,6 +302,17 @@ pub(crate) fn literal(value: f64) -> Result<Expr, GeoError> {
     Number::decimal(value).map(Expr::Number).ok_or(GeoError::InvalidDefinition(msg!("geo.finite")))
 }
 
+/// Rommet en konstruksjon tolker rader og objekter i (to flater, brukerens valg 2026-12-10;
+/// se `docs/to-flater.md`). Fast for konstruksjonen og angres ikke.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Dimension {
+    /// 2D-flaten: alt tolkes i planet.
+    #[default]
+    Plane,
+    /// 3D-flaten: alt tolkes i rommet.
+    Space,
+}
+
 /// En dynamisk konstruksjon.
 #[derive(Debug, Clone, Default)]
 pub struct Construction {
@@ -325,11 +336,23 @@ pub struct Construction {
     /// Navn som er tatt utenfor konstruksjonen (CAS-rader), og som automatiske navn hopper over.
     /// Hører ikke til dokumentet og angres ikke.
     reserved: BTreeSet<String>,
+    /// Planet eller rommet; se [`Dimension`].
+    dimension: Dimension,
 }
 
 impl Construction {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// En tom konstruksjon for 3D-flaten.
+    pub fn new_space() -> Self {
+        Self { dimension: Dimension::Space, ..Self::default() }
+    }
+
+    /// Rommet konstruksjonen tolker i.
+    pub fn dimension(&self) -> Dimension {
+        self.dimension
     }
 
     /// Navnene automatiske navn ikke skal bruke, i tillegg til objektenes egne.
