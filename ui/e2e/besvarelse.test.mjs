@@ -189,9 +189,8 @@ describe("Besvarelsen", () => {
     await t.casType("a)");
     await field("a").fill("Nytt");
     await t.until(async () => (await undo.count()) === 0, "tilbudet er trukket");
-    await t.idle();
-    const view = await t.rpc("answer_view");
-    assert.equal(view.sections.find((s) => s.letter === "a")?.answer, "Nytt");
+    const answerA = async () => (await t.rpc("answer_view")).sections.find((s) => s.letter === "a")?.answer;
+    await t.until(async () => (await answerA()) === "Nytt", "det nye svaret i motoren");
   });
 
   it("feltet følger bokstaven: får plassen en annen bokstav, står ikke markøren der", async () => {
