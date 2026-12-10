@@ -13,7 +13,7 @@ import type {
   RegressionModelsReply,
   RegressionOptions,
 } from "./generated/dto";
-import { drill, setDrill } from "./layout";
+import { drill, setDrill, showPanel } from "./layout";
 import type { Camera, Size } from "./render";
 import { coalescing } from "./queue";
 import { fail, revision } from "./state";
@@ -59,6 +59,8 @@ export function openRegression(id: number | null = null) {
   setShownModel(undefined);
   setSelectedPoint(undefined);
   setDrill("regression");
+  // Punktene og modellene vises i grafikken, så den hentes fram om eleven har skjult den.
+  showPanel("graphics");
 }
 
 /** Datasettene i dokumentet, for «Regresjon …» under en listerad. */

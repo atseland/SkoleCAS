@@ -96,8 +96,15 @@ export default function RegressionPanel() {
   /** Radene slik de sist stod i dokumentet, så egne halvferdige rader ikke overskrives. */
   let synced: Point[] = [];
   const saves = serial();
-  // Det som står i tabellen, sendes før oppgave- eller dokumentbytte, lagring og lukking.
-  onCleanup(onPendingEdits(() => saves.settled()));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  // Det som står i tabellen, sendes før oppgave- eller dokumentbytte, lagring og lukking, også det
+  // som venter på tidtakeren.
+  onCleanup(
+    onPendingEdits(() => {
+      if (timer !== undefined) commit();
+      return saves.settled();
+    }),
+  );
 
   const fitOf = (kind: RegressionModel) => models().find((m) => m.kind === kind);
   const usable = (kind: RegressionModel) => fitOf(kind)?.rSquared != null;
@@ -158,8 +165,10 @@ export default function RegressionPanel() {
       .catch(fail);
   });
 
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  /** Send de ferdige radene. Grafen legges rundt punktene når de endres. */
+  /**
+   * Send de ferdige radene til datasettet som vises. Grafen legges rundt punktene når de endres;
+   * det gjøres utenfor køen, for utsnittet venter til grafikken er tegnet.
+   */
   function commit() {
     clearTimeout(timer);
     timer = undefined;
@@ -175,7 +184,7 @@ export default function RegressionPanel() {
       setDataset(reply.id);
       await change(Promise.resolve());
       const points = ready.map((p): [number, number] => [plain(p[0]), plain(p[1])]);
-      if (points.length > 0 && points.every((p) => p.every(Number.isFinite))) await fitPoints(points);
+      if (points.length > 0 && points.every((p) => p.every(Number.isFinite))) void fitPoints(points).catch(fail);
     }).catch(fail);
   }
   /** Punktene tegnes mens eleven skriver, når feltene er rene tall; ellers når feltet forlates. */
@@ -241,14 +250,20 @@ export default function RegressionPanel() {
     return all.slice(0, row).filter(complete).length;
   }
 
+  /**
+   * Vis datasettet `id`, eller en tom tabell. Det som står i tabellen, sendes først til datasettet
+   * det hører til; byttet står i køen etter det, så ingen rader havner i feil datasett.
+   */
   function choose(id: number | null) {
     commit();
-    synced = [];
-    setRows([["", ""]]);
-    setProblem();
-    setChosen(undefined);
-    setSelectedPoint(undefined);
-    setDataset(id);
+    void saves(() => {
+      synced = [];
+      setRows([["", ""]]);
+      setProblem();
+      setChosen(undefined);
+      setSelectedPoint(undefined);
+      setDataset(id);
+    }).catch(fail);
   }
 
   function apply() {

@@ -99,10 +99,37 @@ describe("regresjon i CAS", () => {
     assert.equal(await model("inverseProportional").getByRole("radio").isDisabled(), true);
     assert.match(await model("inverseProportional").innerText(), /ingen x-verdi kan være 0/);
 
+    const first = "data := {(0, 1.5), (1, 3), (2, 6), (3, 12)}";
     await panel().getByRole("button", { name: "+ Nytt", exact: true }).click();
     await t.until(async () => (await cell("x", 1).inputValue()) === "" || undefined, "tom tabell");
+    // «+ Nytt» lager ingen rad før det står noe i tabellen.
+    await t.idle();
+    assert.deepEqual(await inputs(), [first]);
     await typePoints([["5", "5"]]);
     await rowWith("data_2 := {(5, 5)}");
+
+    // Bytte datasett i listen rører ingen av dem.
+    const choice = panel().getByRole("combobox", { name: "Datasett", exact: true });
+    await choice.selectOption({ label: "data" });
+    await t.until(async () => (await cell("y", 4).inputValue()) === "12" || undefined, "data i tabellen");
+    await choice.selectOption({ label: "data_2" });
+    await t.until(async () => (await cell("x", 1).inputValue()) === "5" || undefined, "data_2 i tabellen");
+    await t.idle();
+    assert.deepEqual(await inputs(), [first, "data_2 := {(5, 5)}"]);
+  });
+
+  it("en tømt tabell holder på datasettet", async () => {
+    await open();
+    await typePoints([["1", "2"]]);
+    await rowWith("data := {(1, 2)}");
+    // y rettes: feltet tømmes, eleven tenker seg om, og skriver et nytt tall.
+    await cell("y", 1).fill("");
+    await rowWith("data := {}");
+    await t.page.waitForTimeout(500);
+    assert.equal(await cell("x", 1).inputValue(), "1");
+    await cell("y", 1).fill("7");
+    await rowWith("data := {(1, 7)}");
+    assert.equal((await t.casRows()).length, 1);
   });
 
   it("det som står i tabellen, blir med ved oppgavebytte, i besvarelsen og i PDF-en", async () => {

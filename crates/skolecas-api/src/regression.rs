@@ -156,9 +156,20 @@ fn number(c: &Construction, text: &str) -> Result<Expr, ErrorDto> {
 }
 
 impl Session {
-    /// Datasettene: lister skrevet rett ut med punkter (de tabellen kan vise og rette).
+    /// Datasettene: lister skrevet rett ut med punkter (de tabellen kan vise og rette), også en
+    /// liste eleven har tømt i tabellen.
     pub fn regression_datasets(&self) -> Vec<ManualTable> {
-        self.table_manual()
+        let c = self.construction();
+        c.objects()
+            .filter(|o| dataset(c, o.id.0).is_some())
+            .map(|o| {
+                manual(o).unwrap_or_else(|| ManualTable {
+                    id: o.id.0,
+                    name: o.name.clone(),
+                    rows: Vec::new(),
+                })
+            })
+            .collect()
     }
 
     /// Skriv punktene i tabellen til datasettet `id`, eller til en ny rad `data := {…}` nederst.

@@ -50,6 +50,17 @@ fn the_table_writes_one_data_row() {
     assert_eq!(s.cas_rows()[1].input, "data_2 := {(0, 1)}");
     let sets: Vec<_> = s.regression_datasets().into_iter().map(|d| d.name).collect();
     assert_eq!(sets, ["data", "data_2"]);
+    // Med egen farge.
+    let color =
+        |id: u64| s.construction().objects().find(|o| o.id.0 == id).unwrap().style.color.clone();
+    assert_ne!(color(id), color(second));
+
+    // Et tømt datasett er fortsatt et datasett, så tabellen holder på det.
+    s.regression_data_set(Some(id), &rows(&[("", "")])).unwrap();
+    let emptied = s.regression_datasets().into_iter().find(|d| d.id == id).expect("tømt datasett");
+    assert!(emptied.rows.is_empty());
+    assert_eq!(s.regression_data_set(Some(id), &rows(&[("3", "4")])).unwrap(), Some(id));
+    assert_eq!(s.cas_rows()[0].input, "data := {(3, 4)}");
 }
 
 #[test]
@@ -129,7 +140,10 @@ fn the_overlay_is_dashed_and_creates_nothing() {
 #[test]
 fn measured_points_cannot_be_dragged() {
     let mut s = Session::new();
-    s.regression_data_set(None, &rows(&[("1", "2"), ("2", "4")])).unwrap();
+    let id = s.regression_data_set(None, &rows(&[("1", "2"), ("2", "4")])).unwrap().unwrap();
+    // Å dra listen flytter ingenting (Q7).
+    assert!(!s.drag_object(id, 1.0, 1.0, 1));
+    assert_eq!(s.cas_rows()[0].input, "data := {(1, 2), (2, 4)}");
     let list = s.draw_list("graphics", &VP);
     let draggable = list.items.iter().any(|i| {
         matches!(
