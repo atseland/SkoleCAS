@@ -203,8 +203,8 @@ med egen `NSPrintInfo` (A4, lagres rett til fil); på Windows `ICoreWebView2_7::
 bruker utskrifts-CSS og deler i sider selv. Avgjørende: matten er MathML satt i STIX Two Math av
 webviewen, og ingen Rust-vei (typst, krilla/svg2pdf) setter den likt med appen.
 - Kjørt på macOS i den ekte appen: 2 A4-sider, sideskift med `break-before: page`, ingen bilder,
-  alle skrifter innebygd, æøå og matte kan søkes i. (Rettet i fase 4: variablene i matteskriften
-  kan ikke hentes ut som tekst, se docs/gjenstar.md.)
+  alle skrifter innebygd, æøå og matte kan søkes i. (Rettet i fase 4: variablene i CAS-radene
+  kan ikke hentes ut som tekst på macOS, se docs/gjenstar.md.)
 - Kjørt på Windows 11 (WebView2, VM-en på hermes, GitHub-kjøring 48568200012): samme resultat, 2
   A4-sider, ingen bilder, alle skrifter innebygd, æøå kan søkes i. Figurteksten ble Segoe UI.
 - For fase 4: alt må holde seg innenfor sidebredden (ellers krymper WebKit hele siden); besvarelsen

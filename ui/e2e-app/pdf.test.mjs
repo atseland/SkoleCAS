@@ -111,7 +111,7 @@ describe("besvarelsen som PDF i den ekte appen", () => {
     }
     // a) har en figur (punktet A). Den skrives ut som vektorgrafikk (ingen bilder, se over) med
     // aksetekstene og punktnavnet som egne tekstbiter. I CAS-radene kommer ikke variablene ut som
-    // tekst (matteskriften mangler ToUnicode, docs/gjenstar.md), så en «A» for seg er figurens.
+    // tekst på macOS (`A` leses som `!`, docs/gjenstar.md), så en «A» for seg er figurens.
     for (const label of ["x", "y", "A"]) {
       assert.ok(pages[0].items.includes(label), `figuren til a): «${label}» i ${JSON.stringify(pages[0].items)}`);
     }
