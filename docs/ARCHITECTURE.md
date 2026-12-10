@@ -69,9 +69,13 @@ sier):
 - `skolecas_expr::{eval_f64, Env, BindVar, EmptyEnv, EvalError, gamma}` er den **eneste**
   flyttallsevaluatoren. Andre crates utvider den via `Env`, aldri med egne evaluatorer.
 - `skolecas_geo::Construction` er det **eneste** lageret for objekter (tall, glidere, funksjoner,
-  likninger, lister, tekst, geometri). `skolecas_api::Session` pakker den inn: én angrehistorikk, én
-  «ulagret»-teller. Angreloggen og gruppene står i `construction/history.rs`, dragingen i
-  `construction/drag.rs`.
+  likninger, lister, tekst, geometri). Et dokument har to flater ([to-flater.md](to-flater.md)):
+  `Session` holder én `Construction` per flate (`session/surface.rs`), 2D (`Dimension::Plane`) og 3D
+  (`Dimension::Space`), hver med egen CAS-logg og angrehistorikk, og én «ulagret»-teller for
+  dokumentet. Rommet avgjør hvordan et uttrykk tolkes (`space::gate`). Hvert kall fra grensesnittet
+  bærer flaten sin (`surface`); `set_surface` styrer bare visningen. Regneark, Python, statistikk og
+  tabell hører til 2D (`rpc::is_plane_command`). Angreloggen og gruppene står i
+  `construction/history.rs`, dragingen i `construction/drag.rs`.
 - `Session` har metodene bak kommandoene, blant annet `eval_input`, `draw_list`, `undo`/`redo`,
   `cas_eval` (`session/rows.rs`), `tool_click` (`session/tools.rs`) og `save_to`/`open`
   (`session/storage.rs`).

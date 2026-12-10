@@ -1,6 +1,7 @@
 # To flater: 2D og 3D
 
-Status: vedtatt, under bygging (bølge 0 ferdig 2026-12-10). Byggeplanen står under «Plan».
+Status: bygget 2026-12-10 (bølge 0–2 flettet, e2e i `ui/e2e/to-flater.test.mjs`). Kjente kappløp
+som er lagt til side: [review/2026-12-10/to-flater-backlog.md](review/2026-12-10/to-flater-backlog.md).
 
 ## Hvorfor
 
@@ -86,7 +87,8 @@ Hver gren får Codex-review før fletting, maks to rettingsrunder.
   rad som andre rader bruker (med `$n` eller navnet den definerer), og ikke en rad som leser navn
   definert i 2D. Tilbudet gis bare hvis en tom 3D-flate godtar raden, og selve flyttingen regner
   raden i 3D før noe skrives. Følge: en kjede som `A := (1,2,3)`, `B := (4,5,6)`, `Avstand(A, B)`
-  skrevet i 2D kan ikke flyttes (V12).
+  skrevet i 2D kan ikke flyttes. Brukerens valg 2026-12-10 (V12): slik skal det være, et sjeldent
+  tilfelle når 2D ikke regner romuttrykk; eleven skriver radene i 3D.
 - Omskrivingen «Mente du (x, y, 0)?» gis bare når den er prøvd og virker; ikke med radlokale navn.
 - I 2D leses x, y og z med verdi (`z := 2`) som verdien, og `z == 2` er en sjekk, ikke et romuttrykk.
 - I 3D tegnes en funksjon som gir en trippel (`r(t) := (t, t^2, 3t)`) som romkurve; skalare
