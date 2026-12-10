@@ -192,11 +192,17 @@ impl Host {
         new
     }
 
-    /// Gi økten valgene nye dokumenter skal få.
+    /// Gi øktene valgene nye dokumenter skal få. Valgene gjelder hele dokumentet, så de tas i
+    /// bruk straks bare når alle oppgavene er urørte; ellers ville oppgavene fått ulike valg.
     pub(crate) fn apply_defaults(&mut self) {
         let defaults = self.visible_settings().defaults;
-        self.session.set_defaults(defaults);
-        self.session.set_language(self.language());
+        let language = self.language();
+        let mut untouched = true;
+        self.each_session(|session| untouched &= session.untouched());
+        self.each_session(|session| {
+            session.store_defaults(defaults.clone(), untouched);
+            session.set_language(language);
+        });
     }
 
     /// Dokumentet kan ikke lukkes under eksamen; forsøket loggføres.

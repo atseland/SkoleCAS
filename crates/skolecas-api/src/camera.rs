@@ -5,7 +5,7 @@
 //! kameraet står i når panelet er minst like bredt som høyt (se `ui/src/space/camera.ts`).
 
 use serde::{Deserialize, Serialize};
-use skolecas_doc::{Camera, Document};
+use skolecas_doc::{Camera, Task};
 
 /// Avstanden i filen per halve sidekant.
 const DISTANCE_PER_HALF: f64 = 6.6;
@@ -22,7 +22,7 @@ pub struct OrbitState {
 }
 
 /// Kameraet i dokumentet, når det har ett.
-pub(crate) fn saved(document: &Document) -> Option<OrbitState> {
+pub(crate) fn saved(document: &Task) -> Option<OrbitState> {
     let view = &document.views.view3d;
     let Camera { azimuth, elevation, distance, target } = view.camera;
     let state =
@@ -31,7 +31,7 @@ pub(crate) fn saved(document: &Document) -> Option<OrbitState> {
 }
 
 /// Husk kameraet. Ugyldige verdier forkastes.
-pub(crate) fn store(document: &mut Document, state: OrbitState) {
+pub(crate) fn store(document: &mut Task, state: OrbitState) {
     let Some(state) = cleaned(state) else { return };
     let view = &mut document.views.view3d;
     view.camera = Camera {
@@ -99,9 +99,9 @@ mod tests {
             assert_eq!(s.view_state().camera, None);
         }
         // En fil uten merket har bare standardverdiene i formatet.
-        let mut document = s.to_document().unwrap();
+        let mut document = s.to_task().unwrap();
         document.views.view3d.camera.azimuth = 2.0;
-        s.load_document(&document).unwrap();
+        s.load_task(&document).unwrap();
         assert_eq!(s.view_state().camera, None);
     }
 }

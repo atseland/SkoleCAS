@@ -30,7 +30,7 @@ test("en for stor fil: Lagre viser feilen, gir ingen kvittering og beholder utka
   assert.notEqual(await page().title(), "py – SkoleCAS");
   // Utkastet er ikke borte, og dokumentet har fortsatt ikke noe program.
   assert.match(await page().locator(".cm-line").first().innerText(), /^# x+/);
-  assert.equal((await app.rpc("python_files")).files.length, 0);
+  assert.equal((await app.rpc("python_code")).text, "");
 });
 
 test("«Ny» venter også: dokumentet byttes ikke mens utkastet er avvist", async () => {
@@ -72,7 +72,7 @@ test("lukking rett etter første tastetrykk: utkastet sendes først, og spørsm�
   await closeVerified();
   await askDialog().waitFor();
   assert.equal((await app.rpc("document_state")).dirty, true);
-  assert.match((await app.rpc("python_files")).files[0].text, /#$/);
+  assert.match((await app.rpc("python_code")).text, /#$/);
   await app.rpc("test_set_dialog_path", { name: "rask.skcas" });
   await askDialog().getByRole("button", { name: "Lagre …", exact: true }).click();
   await askDialog().waitFor({ state: "detached" });
@@ -96,7 +96,7 @@ test("lukking: et avvist utkast regnes som ulagret, og «Lagre» lagrer ikke for
   await askDialog().getByRole("alert").filter({ hasText: /Kunne ikke lagre/ }).waitFor();
   assert.ok(await askDialog().isVisible());
   assert.notEqual(await page().title(), "lukk – SkoleCAS");
-  assert.equal((await app.rpc("python_files")).files.length, 0);
+  assert.equal((await app.rpc("python_code")).text, "");
   await askDialog().getByRole("button", { name: "Avbryt" }).click();
 });
 
@@ -109,7 +109,7 @@ test("når eleven retter opp, lagres det som vanlig", async () => {
   await app.rpc("test_set_dialog_path", { name: "py.skcas" });
   await page().keyboard.press("Control+s");
   await app.until(async () => (await page().title()) === "py – SkoleCAS", "lagringen");
-  assert.equal((await app.rpc("python_files")).files[0].text, "print(42)");
+  assert.equal((await app.rpc("python_code")).text, "print(42)");
 });
 
 test("ingen feil i konsollen", () => {

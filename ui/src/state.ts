@@ -10,12 +10,14 @@ import {
   onEngineCrash,
   onHostFailure,
   onSurfaceSource,
+  onTaskSource,
   track,
 } from "./transport";
 import { warnUser } from "./toast";
 import { coalescing } from "./queue";
 import { inMotion, setAnimating, setDragging } from "./calm";
 import type { Shelves } from "./customToolsApi";
+import type { TaskList } from "./generated/dto";
 
 // Bare denne modulen skriver innholdet; resten leser.
 const [objects, setObjects] = createSignal<ObjectDto[]>([]);
@@ -34,7 +36,11 @@ const [documentState, setDocumentState] = createSignal<DocumentState>({
 onSurfaceSource(() => untrack(() => documentState().surface));
 /** Øker hver gang innholdet kan ha endret seg. */
 const [revision, setRevision] = createSignal(0);
-export { objects, casRows, documentState, revision };
+/** Oppgavene i dokumentet, til fanene. Kommer med øyeblikksbildet og svarene på `task_*`. */
+const [taskList, setTaskList] = createSignal<TaskList>({ tasks: [], active: 0, restorable: null });
+// Et kall gjelder oppgaven som er valgt da det sendes; motoren avviser det etter et bytte.
+onTaskSource(() => untrack(() => taskList().active));
+export { objects, casRows, documentState, revision, taskList, setTaskList };
 
 /** Meld fra om noe som gikk galt, og loggfør det. */
 export function fail(reason: unknown) {
@@ -83,6 +89,7 @@ const reload = coalescing(async () => {
       known.casRows = next.casStamp;
       known.tools = next.toolsStamp;
       setDocumentState(next.document);
+      setTaskList(next.tasks);
       setRevision((r) => r + 1);
       if (!onlyMoved || !inMotion()) setCalm(revision());
     });

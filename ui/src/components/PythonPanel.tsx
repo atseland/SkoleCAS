@@ -1,13 +1,13 @@
-// Python-delappen: to kort med en delelinje mellom. Editoren (filfaner, kode og bunnlinje) til venstre,
-// resultatet (Kjør, status, Tøm og utskrift) til høyre. Panelet vises av Workspace; filene og
-// filvelgerne går gjennom ../python/store.ts.
+// Python-delappen: to kort med en delelinje mellom. Editoren (programmet, kode og bunnlinje) til
+// venstre, resultatet (Kjør, status, Tøm og utskrift) til høyre. Panelet vises av Workspace; hver
+// oppgave har ett program, og det og filvelgerne går gjennom ../python/store.ts.
 //
 // Tastatur: Ctrl/⌘+Enter og Shift+Enter kjører, Ctrl/⌘+. stopper, F6 og Shift+F6 bytter mellom
 // editor, kjørestripe og resultat, Alt+F8 går til feillinjen, F8 til neste merknad fra sanntidssjekken.
 import "../styles/python.css";
-import { createMemo, createSignal, createUniqueId, onCleanup, onMount, Show, untrack } from "solid-js";
+import { createMemo, createSignal, createUniqueId, onCleanup, onMount, Show } from "solid-js";
 import { t } from "../i18n";
-import { PythonRunner, type FigureData, type UserFile, type WrittenFile } from "../python/runner";
+import { PythonRunner, type FigureData, type WrittenFile } from "../python/runner";
 import { onPendingEdits } from "../documentScope";
 import {
   checkBeforeClosing,
@@ -32,7 +32,6 @@ import PythonSendDialog from "./PythonSendDialog";
 import PythonViewMenu from "./PythonViewMenu";
 import PythonFileMenu from "./PythonFileMenu";
 import PythonEditor, { type EditorDocument, type EditorHandle } from "./PythonEditor";
-import PythonFileTabs, { FILE_TYPES, invalidName, tabId } from "./PythonFileTabs";
 import { errorAnnouncement } from "./PythonErrorCard";
 import PythonRunStrip, { type Phase } from "./PythonRunStrip";
 import PythonSplitter from "./PythonSplitter";
@@ -47,7 +46,6 @@ const SHOW_TIME_S = 2;
 const LONG_RUN_S = 30;
 
 const baseName = (file: string) => file.replace(/\.py$/i, "");
-const extension = (name: string) => name.split(".").pop()?.toLowerCase() ?? "";
 
 /** Det Arkiv-menyen kan be panelet om (koples til menyen i en senere bølge). «Ny» er dokumentets. */
 export interface PanelCommands {
@@ -64,12 +62,8 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   /** Figuren eleven vil sende til grafikk, mens dialogen er åpen. */
   const [sending, setSending] = createSignal<{ n: number; data: FigureData } | null>(null);
   const [elapsed, setElapsed] = createSignal(0);
-  /** Feillinjen fra forrige kjøring, i hovedprogrammet ("") eller en annen fil. */
-  const [errorAt, setErrorAt] = createSignal<{ file: string; line: number; word: string | null } | null>(null);
-  /** Elevens andre filer: egne moduler og data. */
-  const [files, setFiles] = createSignal<UserFile[]>([]);
-  /** Fila som vises i editoren; "" er hovedprogrammet. */
-  const [active, setActive] = createSignal("");
+  /** Feillinjen fra forrige kjøring i programmet. */
+  const [errorAt, setErrorAt] = createSignal<{ line: number; word: string | null } | null>(null);
   const [waitingFor, setWaitingFor] = createSignal<string | null>(null);
   const [stale, setStale] = createSignal(false);
   const [ranOnce, setRanOnce] = createSignal(false);
@@ -78,7 +72,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   /** Programmet er hentet fra dokumentet; editoren vises først da. */
   const [loaded, setLoaded] = createSignal(false);
   const [saved, setSaved] = createSignal(false);
-  /** Rust har avvist programmet og filene: utkastet står her, men er ikke lagret i dokumentet. */
+  /** Rust har avvist programmet: utkastet står her, men er ikke lagret i dokumentet. */
   const [rejected, setRejected] = createSignal(false);
   /** Markørens plass i fila som vises, til bunnlinjen. */
   const [position, setPosition] = createSignal({ line: 1, column: 1 });
@@ -98,16 +92,12 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   let strip: HTMLDivElement | undefined;
   let root!: HTMLDivElement;
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
-  let filesTimer: ReturnType<typeof setTimeout> | undefined;
   let stopWaiting: (() => void) | undefined;
   let pendingCode: string | null = null;
-  let filesPending = false;
   /** Meldingen om avvist lagring som står framme, så den kan trekkes når lagringen går gjennom. */
   let rejectionNotice: (() => string) | undefined;
   /** Programmet slik det er lagret; teksten i editoren er nyere når eleven har skrevet. */
   let mainCode = t("python.example");
-  const tabPrefix = createUniqueId();
-  const editorPanel = createUniqueId();
   const codeSide = createUniqueId();
   let clock: ReturnType<typeof setInterval> | undefined;
   let figures = 0;
@@ -157,8 +147,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     checkBeforeClosing();
     runner.start().catch(() => setPhase("failed"));
     void loadPython().then((program) => {
-      if (program.main !== null) mainCode = program.main;
-      setFiles(program.files);
+      if (program !== null) mainCode = program;
       setLoaded(true);
       // Et utkast Rust avviste før panelet ble bygd opp igjen, sendes på nytt så feilen vises.
       if (pythonRejected()) void persist();
@@ -209,7 +198,6 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   async function run() {
     if (busy() || !editor || phase() === "failed") return;
     const code = editor.getCode();
-    const sent = files();
     output.clear();
     announcer.reset();
     setErrorAt(null);
@@ -226,7 +214,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     else setPhase("running");
     announcer.say(t("python.say.running"));
 
-    const result = await runner.run(code, sent);
+    const result = await runner.run(code);
     scene?.finish();
     scene = undefined;
     receiveFiles(result.files);
@@ -239,13 +227,14 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     setFinishedIn(took);
     setStoppedAt(result.stoppedAt);
     if (result.error) {
-      const { line, file } = result.error;
-      const text = file ? sent.find((f) => f.name === file)?.text : code;
-      const source = line && text !== undefined ? (text.split("\n")[line - 1] ?? null) : null;
+      // Feil i en modul fra Python selv har en fil; linjen der hører ikke til programmet.
+      const { file } = result.error;
+      const line = file ? null : result.error.line;
+      const source = line ? (code.split("\n")[line - 1] ?? null) : null;
       output.push({ kind: "error", error: result.error, source });
       setErrorAt(
         line
-          ? { file: file ?? "", line, word: result.error.kind === "NameError" || result.error.kind === "UnboundLocalError" ? result.error.name : null }
+          ? { line, word: result.error.kind === "NameError" || result.error.kind === "UnboundLocalError" ? result.error.name : null }
           : null,
       );
       setPhase("error");
@@ -289,48 +278,34 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     runner.answer(line);
   }
 
-  /** Gå til en linje i hovedprogrammet ("") eller en annen fil. */
-  function goToLine(line: number, file = "") {
-    if (active() !== file) setActive(file);
+  /** Gå til en linje i programmet. */
+  function goToLine(line: number) {
     queueMicrotask(() => editor?.goToLine(line));
   }
 
-  function onEdit(key: string, text: string) {
+  function onEdit(_key: string, text: string) {
     if (ranOnce() && !busy()) setStale(true);
-    if (key === "") {
-      setSaved(false);
-      clearTimeout(saveTimer);
-      pendingCode = text;
-      saveTimer = setTimeout(flushSaves, 400);
-    } else {
-      setFiles((list) => list.map((f) => (f.name === key ? { name: key, text } : f)));
-      storeFiles();
-    }
-  }
-
-  function storeFiles() {
-    clearTimeout(filesTimer);
-    filesPending = true;
-    filesTimer = setTimeout(flushSaves, 400);
+    setSaved(false);
+    clearTimeout(saveTimer);
+    pendingCode = text;
+    saveTimer = setTimeout(flushSaves, 400);
   }
 
   /** Skriv det som venter på å bli lagret, også når vinduet lukkes eller lastes på nytt. Et avvist
    * utkast sendes på nytt hver gang, så Lagre og Ny får samme feil igjen i stedet for en kvittering. */
   function flushSaves() {
     clearTimeout(saveTimer);
-    clearTimeout(filesTimer);
+    const changed = pendingCode !== null;
     if (pendingCode !== null) mainCode = pendingCode;
-    const changed = pendingCode !== null || filesPending;
     pendingCode = null;
-    filesPending = false;
     if (changed || rejected()) void persist();
   }
 
-  /** Send programmet og filene til dokumentet. Avvises de, blir utkastet stående i panelet, med
-   * markering og melding, og sendes på nytt ved neste endring eller lagring. */
+  /** Send programmet til oppgaven. Avvises det, blir utkastet stående i panelet, med markering og
+   * melding, og sendes på nytt ved neste endring eller lagring. */
   async function persist() {
     try {
-      await savePython({ main: mainCode, files: files() });
+      await savePython(mainCode);
     } catch (reason) {
       logError(reason);
       setRejected(true);
@@ -346,77 +321,19 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     rejectionNotice = undefined;
   }
 
-  /** Filer programmet skrev: tekstfiler blir faner, andre kan lastes ned. */
+  /** Filer programmet skrev, kan lastes ned. De lagres ikke i dokumentet. */
   function receiveFiles(written: WrittenFile[]) {
     for (const file of written) {
-      const exists = files().some((f) => f.name === file.name);
-      if (file.text !== null && FILE_TYPES.includes(extension(file.name)) && invalidName(file.name, []) === null) {
-        const text = file.text;
-        if (exists) {
-          setFiles((list) => list.map((f) => (f.name === file.name ? { name: f.name, text } : f)));
-          editor?.setText(file.name, text);
-        } else setFiles((list) => [...list, { name: file.name, text }]);
-        output.push({ kind: "file", name: file.name, changed: exists, bytes: null });
-      } else {
-        const bytes = file.bytes ?? new TextEncoder().encode(file.text ?? "");
-        output.push({ kind: "file", name: file.name, changed: exists, bytes });
-      }
+      const bytes = file.bytes ?? new TextEncoder().encode(file.text ?? "");
+      output.push({ kind: "file", name: file.name, changed: false, bytes });
     }
-    if (written.length) storeFiles();
   }
 
-  function createFile(name: string) {
-    const problem = invalidName(name, [fileName(), ...files().map((f) => f.name)]);
-    if (problem) return problem;
-    setFiles((list) => [...list, { name, text: "" }]);
-    storeFiles();
-    setActive(name);
-    queueMicrotask(() => editor?.focus());
-    return null;
-  }
-
-  async function importFile() {
-    let file;
-    try {
-      file = await openFile("data");
-    } catch (reason) {
-      // Navn, størrelse og tegnsett sjekkes i Rust, som gir en melding på elevens språk.
-      announcer.alert(String(reason));
-      return false;
-    }
-    if (!file) return false;
-    const exists = files().some((f) => f.name === file.name);
-    const problem = exists ? null : invalidName(file.name, [fileName(), ...files().map((f) => f.name)]);
-    if (problem) {
-      announcer.alert(problem);
-      return false;
-    }
-    if (exists) {
-      setFiles((list) => list.map((f) => (f.name === file.name ? file : f)));
-      editor?.setText(file.name, file.text);
-    } else setFiles((list) => [...list, file]);
-    storeFiles();
-    setActive(file.name);
-    return true;
-  }
-
-  function deleteFile(name: string) {
-    setActive("");
-    setFiles((list) => list.filter((f) => f.name !== name));
-    editor?.forget(name);
-    storeFiles();
-    announcer.say(t("python.files.deleted", { name }));
-    queueMicrotask(() => root.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus());
-  }
-
-  /** Dokumentet editoren viser. Teksten leses bare når fila vises første gang. */
+  /** Programmet editoren viser. Teksten leses bare når det vises første gang. */
   const shownDocument = createMemo<EditorDocument>(
     () => {
       if (!loaded()) return undefined as unknown as EditorDocument;
-      const key = active();
-      const name = key === "" ? fileName() : key;
-      const text = untrack(() => (key === "" ? mainCode : (files().find((f) => f.name === key)?.text ?? "")));
-      return { key, text, python: key === "" || key.endsWith(".py"), label: `${t("python.editor")}, ${name}` };
+      return { key: "", text: mainCode, python: true, label: `${t("python.editor")}, ${fileName()}` };
     },
     undefined as unknown as EditorDocument,
     { equals: (a, b) => a?.key === b?.key && a?.label === b?.label },
@@ -463,9 +380,8 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     announcer.say(t("python.say.cleared"));
   }
 
-  /** «Bytt til radius»: rett navnet på feillinjen, i fila feilen står i. */
-  function fixName(line: number, wrong: string, right: string, file = "") {
-    if (active() !== file) setActive(file);
+  /** «Bytt til radius»: rett navnet på feillinjen. */
+  function fixName(line: number, wrong: string, right: string) {
     queueMicrotask(() => editor?.fixName(line, wrong, right));
   }
 
@@ -503,17 +419,16 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     } else if (event.altKey && event.key === "F8") {
       event.preventDefault();
       const at = errorAt();
-      if (at) goToLine(at.line, at.file);
+      if (at) goToLine(at.line);
     }
   }
 
-  /** Åpne et program fra maskinen; det erstatter hovedprogrammet. */
+  /** Åpne et program fra maskinen; det erstatter programmet i oppgaven. */
   async function openProgram() {
     if (busy()) return;
     try {
-      const file = await openFile("program");
+      const file = await openFile();
       if (!file || !editor) return;
-      setActive("");
       editor.setCode(file.text);
       output.clear();
       setStale(false);
@@ -524,12 +439,13 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     }
   }
 
-  /** Lagre fila som vises som .py (eller datafila) gjennom filvelgeren. */
+  /** Lagre programmet som .py gjennom filvelgeren. */
   function exportShown() {
     if (!editor) return;
-    const key = active();
-    const saving = key === "" ? exportFile(fileName(), editor.getCode()) : exportFile(key, editor.getText(key) ?? "");
-    saving.then((done) => done && key === "" && setSaved(true), (reason) => announcer.alert(String(reason)));
+    exportFile(fileName(), editor.getCode()).then(
+      (done) => done && setSaved(true),
+      (reason) => announcer.alert(String(reason)),
+    );
   }
 
   props.ref?.({ open: openProgram, save: exportShown });
@@ -556,16 +472,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     >
       <div class="kort python-code-card" id={codeSide}>
         <div class="korthode python-head">
-          <PythonFileTabs
-            idPrefix={tabPrefix}
-            panelId={editorPanel}
-            mainName={fileName()}
-            files={files().map((f) => f.name)}
-            active={active()}
-            onSelect={setActive}
-            onCreate={createFile}
-            onImport={importFile}
-          />
+          <span class="python-program-name">{fileName()}</span>
           <span class="python-strip-gap" />
           <Show when={rejected()}>
             <span class="statuschip feil">{t("python.file.rejected")}</span>
@@ -581,18 +488,16 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
             copy={stale() ? "runAndCopy" : "copy"}
             canCopy={ranOnce() && !busy() && phase() !== "failed"}
             onCopy={copySheet}
-            deletable={active() === "" ? null : active()}
-            onDelete={deleteFile}
           />
         </div>
-        <div class="python-editor" role="tabpanel" id={editorPanel} aria-labelledby={tabId(tabPrefix, active())}>
+        <div class="python-editor">
           <Show when={loaded()}>
             <PythonEditor
               document={shownDocument()}
               onChange={onEdit}
               onRun={() => void run()}
-              errorLine={errorAt()?.file === active() ? errorAt()!.line : null}
-              errorWord={errorAt()?.file === active() ? errorAt()!.word : null}
+              errorLine={errorAt()?.line ?? null}
+              errorWord={errorAt()?.word ?? null}
               completion={{ enabled: settings.completion(), keywords: settings.keywords() }}
               liveCheck={settings.liveCheck()}
               wrap={settings.wrap()}
@@ -650,10 +555,6 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
           onAnswer={answer}
           onGoTo={goToLine}
           onFix={fixName}
-          onOpenFile={(name) => {
-            setActive(name);
-            queueMicrotask(() => editor?.focus());
-          }}
           onDownload={(name, bytes) => void saveFile(name, bytes as Uint8Array)}
           onCopyFigure={copyFigure}
           onSaveFigure={saveFigure}

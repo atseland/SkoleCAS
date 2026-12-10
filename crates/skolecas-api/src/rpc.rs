@@ -209,6 +209,7 @@ struct Accept {
 /// flate. Uten `surface` virker kommandoen på den valgte flaten (testene og harnessen).
 /// `set_surface` har selv et argument som heter `surface`, og er ikke bundet av dette.
 pub fn call(host: &mut Host, command: &str, mut args: Value) -> Result<Value, ErrorDto> {
+    check_task(host, command, &mut args)?;
     let surface = take_surface(command, &mut args)?;
     Ok(match surface {
         Some(kind) if is_surface_bound(command) => {
@@ -216,6 +217,36 @@ pub fn call(host: &mut Host, command: &str, mut args: Value) -> Result<Value, Er
         }
         _ => owning_rows(host, command, args),
     }?)
+}
+
+/// Tar `task` ut av argumentene, så kommandoene ikke ser det, og avviser kallet når det ble sendt
+/// fra en annen oppgave i dokumentet enn den som er valgt nå: et kall som var underveis da
+/// oppgaven ble byttet, skal ikke treffe den nye (id-er for objekter og rader kan være like i to
+/// oppgaver). Uten `task` gjelder kallet den valgte. Kommandoene som velger oppgave eller gjelder
+/// hele dokumentet, og øyeblikksbildet som henter den valgte, sjekkes ikke.
+fn check_task(host: &Host, command: &str, args: &mut Value) -> Result<(), Message> {
+    let Some(found) = args.as_object_mut().and_then(|all| all.remove("task")) else {
+        return Ok(());
+    };
+    let id = arguments::<u64>(found)?;
+    // Eksamen og appvalgene gjelder hele appen; en eksamenshendelse (f.eks. at vinduet ble forlatt)
+    // skal loggføres selv om den kommer midt i et bytte.
+    let whole_document = crate::tasks::handles(command)
+        || command.starts_with("exam_")
+        || [
+            "ui_snapshot",
+            "new_document",
+            "recover",
+            "save",
+            "open",
+            "app_settings",
+            "set_app_settings",
+        ]
+        .contains(&command);
+    if !whole_document && host.is_parked_task(id) {
+        return Err(msg!("task.notActive"));
+    }
+    Ok(())
 }
 
 /// Tar `surface` ut av argumentene, så kommandoene ikke ser det.
@@ -229,10 +260,11 @@ fn take_surface(command: &str, args: &mut Value) -> Result<Option<SurfaceKind>, 
     arguments::<SurfaceKind>(found).map(Some)
 }
 
-/// Kommandoene som ikke virker på én flate: de velger flate selv, eller gjelder hele dokumentet og
-/// bytter det ut. De kjøres alltid slik de er, og `surface` er uten virkning.
+/// Kommandoene som ikke virker på én flate: de velger flate eller oppgave selv, eller gjelder hele
+/// dokumentet og bytter det ut. De kjøres alltid slik de er, og `surface` er uten virkning.
 fn is_surface_bound(command: &str) -> bool {
     !is_plane_command(command)
+        && !crate::tasks::handles(command)
         && !["set_surface", "cas_move_to_space", "ui_snapshot", "new_document", "recover"]
             .contains(&command)
 }
@@ -322,7 +354,7 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
         }
         "set_surface" => {
             host.session.set_surface(arguments::<Surface>(args)?.surface);
-            reply(host.session.document_state())
+            reply(host.document_state())
         }
         "undo" => reply(host.session.undo()),
         "redo" => reply(host.session.redo()),
@@ -346,7 +378,7 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
         "cas_flip" => reply(host.session.cas_flip(arguments::<Row>(args)?.row)),
         "cas_move_to_space" => {
             host.session.cas_move_to_space(arguments::<Row>(args)?.row)?;
-            reply(host.session.document_state())
+            reply(host.document_state())
         }
         "cas_check" => {
             let Check { row, input } = arguments::<Check>(args)?;
@@ -360,7 +392,7 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
         "calc_history" => reply(host.calc_history()),
         "calc_clear" => reply(host.calc_clear()),
         "calc_restore" => reply(host.calc_restore()),
-        "document_state" => reply(host.session.document_state()),
+        "document_state" => reply(host.document_state()),
         "new_document" => reply(host.new_document()?),
         "recent_files" => reply(host.recent_files()),
         "recoverable" => reply(host.recoverable()),
@@ -375,6 +407,7 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
         c if crate::animate::handles(c) => crate::animate::rpc(host, c, args),
         c if crate::custom_tools::handles(c) => crate::custom_tools::rpc(host, c, args),
         c if crate::python::handles(c) => crate::python::rpc(host, c, args),
+        c if crate::tasks::handles(c) => crate::tasks::rpc(host, c, args),
         c if crate::trace::handles(c) => crate::trace::rpc(&mut host.session, c, args),
         c if crate::protocol::handles(c) => crate::protocol::rpc(&mut host.session, c, args),
         c if crate::perspectives::handles(c) => crate::perspectives::rpc(host, c, args),
@@ -430,6 +463,8 @@ pub fn call_file(
     // Filkommandoene gjelder hele dokumentet; `surface` fra grensesnittet har ingen virkning.
     take_surface(command, &mut args)?;
     let result = crate::guard::catching(host, || {
+        // Noen (import til regnearket, egne verktøy) gjelder likevel den valgte oppgaven.
+        check_task(&crate::guard::lock(host), command, &mut args)?;
         // Eksamensreglene for filkommandoer håndheves her, for alle sammen.
         let _running = FileCommand::begin(host, command)?;
         crate::files::run(host, command, args, &Watched { host, chooser })

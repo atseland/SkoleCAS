@@ -92,26 +92,28 @@ fn ordinary(dir: &TempDir) -> Value {
 const PLACES: &[&str] = &[
     "",
     "/metadata",
-    "/plane",
-    "/space",
-    "/plane/objects/0",
-    "/plane/objects/0/style",
-    "/plane/objects/0/toolDefinition",
-    "/plane/objects/1",
-    "/plane/objects/1/style",
-    "/plane/casRows/0",
-    "/plane/casRows/0/output",
-    "/plane/casRows/1",
-    "/spreadsheetLayout",
-    "/spreadsheetLayout/formats/A1",
-    "/spreadsheetLayout/formats/C5",
-    "/probability",
-    "/views",
-    "/views/graphics",
-    "/views/graphics2",
-    "/views/view3d",
-    "/layout",
-    "/layout/panels/0",
+    "/header",
+    "/tasks/0",
+    "/tasks/0/plane",
+    "/tasks/0/space",
+    "/tasks/0/plane/objects/0",
+    "/tasks/0/plane/objects/0/style",
+    "/tasks/0/plane/objects/0/toolDefinition",
+    "/tasks/0/plane/objects/1",
+    "/tasks/0/plane/objects/1/style",
+    "/tasks/0/plane/casRows/0",
+    "/tasks/0/plane/casRows/0/output",
+    "/tasks/0/plane/casRows/1",
+    "/tasks/0/spreadsheetLayout",
+    "/tasks/0/spreadsheetLayout/formats/A1",
+    "/tasks/0/spreadsheetLayout/formats/C5",
+    "/tasks/0/probability",
+    "/tasks/0/views",
+    "/tasks/0/views/graphics",
+    "/tasks/0/views/graphics2",
+    "/tasks/0/views/view3d",
+    "/tasks/0/layout",
+    "/tasks/0/layout/panels/0",
     "/settings",
 ];
 
@@ -152,14 +154,14 @@ fn unknown_fields_survive_open_and_save() {
     assert!(
         notices
             .iter()
-            .any(|n| n.kind == NoticeKind::NewerFormat && n.version.as_deref() == Some("2.9")),
+            .any(|n| n.kind == NoticeKind::NewerFormat && n.version.as_deref() == Some("3.9")),
         "{notices:?}"
     );
     host.save_to(path.clone()).unwrap();
     let saved = read(&path);
     assert_kept(&saved, PLACES);
     // Filen merkes med formatet den skrives i, og feltene overlever også neste runde.
-    assert_eq!(saved["format"], json!({"major": 2, "minor": 0}));
+    assert_eq!(saved["format"], json!({"major": 3, "minor": 0}));
     let mut again = Host::new(None);
     again.open(path.clone()).unwrap();
     assert!(again.take_notices().iter().all(|n| n.kind != NoticeKind::NewerFormat));
@@ -196,8 +198,8 @@ fn unknown_fields_follow_what_they_belong_to_through_edits() {
     host.session.set_settings(settings);
     host.save_to(path.clone()).unwrap();
     let saved = read(&path);
-    assert_eq!(saved["views"]["graphics"]["gridVisible"], json!(false));
-    assert_eq!(saved["views"]["graphics"]["viewport"]["xmax"], json!(4.0));
+    assert_eq!(saved["tasks"][0]["views"]["graphics"]["gridVisible"], json!(false));
+    assert_eq!(saved["tasks"][0]["views"]["graphics"]["viewport"]["xmax"], json!(4.0));
     assert_kept(&saved, PLACES);
 }
 
@@ -216,13 +218,20 @@ fn unknown_fields_are_not_moved_to_other_content() {
     host.session.sheet_set("A1", "4").unwrap();
     host.save_to(path.clone()).unwrap();
     let saved = read(&path);
-    let new_point =
-        saved["plane"]["objects"].as_array().unwrap().iter().find(|o| o["name"] == "A").unwrap();
+    let new_point = saved["tasks"][0]["plane"]["objects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|o| o["name"] == "A")
+        .unwrap();
     assert_eq!(new_point.get("fraSenere"), None);
     assert_eq!(new_point["style"].get("fraSenere"), None);
-    assert_eq!(saved["plane"]["casRows"][1].get("fraSenere"), None);
-    assert_eq!(saved["spreadsheetLayout"]["formats"]["A1"].get("fraSenere"), None);
-    assert_kept(&saved, &["/plane/objects/0", "/plane/casRows/0", "/spreadsheetLayout"]);
+    assert_eq!(saved["tasks"][0]["plane"]["casRows"][1].get("fraSenere"), None);
+    assert_eq!(saved["tasks"][0]["spreadsheetLayout"]["formats"]["A1"].get("fraSenere"), None);
+    assert_kept(
+        &saved,
+        &["/tasks/0/plane/objects/0", "/tasks/0/plane/casRows/0", "/tasks/0/spreadsheetLayout"],
+    );
     // Appens valg for nye dokumenter får ikke dette dokumentets felt.
     let mut other = Host::new(None);
     other.open(path.clone()).unwrap();
@@ -248,12 +257,15 @@ fn unknown_cell_format_fields_after_a_reset() {
     host.session.sheet_bold("C5", false).unwrap();
     host.save_to(path.clone()).unwrap();
     let saved = read(&path);
-    assert_kept(&saved, &["/spreadsheetLayout", "/spreadsheetLayout/formats/A1"]);
-    assert_eq!(saved.pointer("/spreadsheetLayout/formats/C5"), None);
+    assert_kept(&saved, &["/tasks/0/spreadsheetLayout", "/tasks/0/spreadsheetLayout/formats/A1"]);
+    assert_eq!(saved.pointer("/tasks/0/spreadsheetLayout/formats/C5"), None);
     let mut again = Host::new(None);
     again.open(path.clone()).unwrap();
     again.save_to(path.clone()).unwrap();
-    assert_kept(&read(&path), &["/spreadsheetLayout", "/spreadsheetLayout/formats/A1"]);
+    assert_kept(
+        &read(&path),
+        &["/tasks/0/spreadsheetLayout", "/tasks/0/spreadsheetLayout/formats/A1"],
+    );
 }
 
 /// Sikkerhetskopien tar med seg feltene.
@@ -304,12 +316,12 @@ fn unknown_fields_inside_values_the_app_rewrites_are_not_kept() {
     let mut document = read(&path);
     document["format"]["minor"] = json!(9);
     let places = [
-        "/views/graphics/viewport",
-        "/views/view3d/camera",
+        "/tasks/0/views/graphics/viewport",
+        "/tasks/0/views/view3d/camera",
         "/settings/rounding",
-        "/dynamics",
-        "/dynamics/perspectives/0",
-        "/customTools/0",
+        "/tasks/0/dynamics",
+        "/tasks/0/dynamics/perspectives/0",
+        "/tasks/0/customTools/0",
     ];
     for place in places {
         document.pointer_mut(place).unwrap()["fraSenere"] = json!(1);
@@ -334,9 +346,9 @@ fn newer_content_the_app_cannot_read_rejects_the_file_or_takes_the_default() {
     document["format"]["minor"] = json!(9);
     let path = dir.join("ny.skcas");
     for (place, value) in [
-        ("/plane/objects/0/kind", json!("fraSenere")),
-        ("/plane/objects/0/toolDefinition/tool", json!("FraSenere")),
-        ("/plane/objects/0/style", Value::Null),
+        ("/tasks/0/plane/objects/0/kind", json!("fraSenere")),
+        ("/tasks/0/plane/objects/0/toolDefinition/tool", json!("FraSenere")),
+        ("/tasks/0/plane/objects/0/style", Value::Null),
         ("/settings/fontSize", json!(100_000)),
     ] {
         let mut changed = document.clone();
@@ -364,7 +376,7 @@ fn an_old_interval_command_opens_and_shows_the_error() {
         assert!(matches!(s.eval_input(text), InputResult::Ok { .. }), "{text}");
     }
     let mut document = s.to_document().unwrap();
-    for object in &mut document.plane.objects {
+    for object in &mut document.tasks[0].plane.objects {
         let range = match object.name.as_str() {
             "A" => ["-1", "1"],
             "B" => ["-2", "2"],
@@ -393,6 +405,6 @@ fn an_old_interval_command_opens_and_shows_the_error() {
     assert_eq!(point.error, None);
     // Lagrer en gang til uten å skrive om definisjonen.
     let saved = old.to_document().unwrap();
-    let a = saved.plane.objects.iter().find(|o| o.name == "A").unwrap();
+    let a = saved.tasks[0].plane.objects.iter().find(|o| o.name == "A").unwrap();
     assert!(a.definition.contains("Nullpunkt(f, 1, -1, 1)"), "{}", a.definition);
 }

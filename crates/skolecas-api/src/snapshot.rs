@@ -10,7 +10,7 @@ use skolecas_expr::Message;
 
 use crate::errors::Reason;
 
-use crate::{CasRowDto, DocumentState, ErrorDto, Host, ObjectDto, ToolShelves};
+use crate::{CasRowDto, DocumentState, ErrorDto, Host, ObjectDto, TaskList, ToolShelves};
 
 /// Merkene på listene spørreren har fra før; tom tekst betyr ingen.
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -25,6 +25,8 @@ pub struct Known {
 pub struct Snapshot {
     pub objects: Vec<ObjectDto>,
     pub document: DocumentState,
+    /// Oppgavene i dokumentet, til fanene.
+    pub tasks: TaskList,
     /// CAS-radene, eller ingenting når spørreren har dem.
     pub cas_rows: Option<Vec<CasRowDto>>,
     pub cas_stamp: String,
@@ -48,7 +50,8 @@ impl Host {
         let (tools, tools_stamp) = unless_known(self.custom_tools(), &known.tools)?;
         Ok(Snapshot {
             objects: self.session.objects(),
-            document: self.session.document_state(),
+            document: self.document_state(),
+            tasks: self.task_list(),
             cas_rows,
             cas_stamp,
             tools,

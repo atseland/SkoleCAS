@@ -1,5 +1,6 @@
-//! Python-delappen: filene i dokumentet og filene eleven henter fra og skriver til maskinen.
-//! Kjøringen selv skjer i grensesnittet (Pyodide); her ligger bare det som lagres.
+//! Python-delappen: programmet i oppgaven (ett per oppgave) og filene eleven henter fra og
+//! skriver til maskinen. Kjøringen selv skjer i grensesnittet (Pyodide); her ligger bare det
+//! som lagres.
 
 use std::fs;
 use std::io::Read;
@@ -8,9 +9,7 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use skolecas_doc::{
-    MAX_PYTHON_FILE_BYTES, PYTHON_MAIN, PythonFile, PythonProgram, valid_python_file_name,
-};
+use skolecas_doc::{MAX_PYTHON_FILE_BYTES, PYTHON_MAIN, PythonProgram, valid_python_file_name};
 use skolecas_expr::{Message, msg};
 
 use crate::errors::Reason;
@@ -25,17 +24,10 @@ const MAX_SAVED_BYTES: usize = 32 << 20;
 /// Lengste filnavn en eksport kan foreslå, i tegn.
 const MAX_SAVED_NAME: usize = 100;
 
-/// En fil i programmet.
+/// Python-programmet i den valgte oppgaven. Tom tekst når oppgaven ikke har Python.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct PythonFileDto {
-    pub name: String,
+pub struct PythonCode {
     pub text: String,
-}
-
-/// Filene i dokumentets Python-program. Tom liste når dokumentet ikke har Python.
-#[derive(Debug, Clone, Serialize)]
-pub struct PythonFiles {
-    pub files: Vec<PythonFileDto>,
 }
 
 /// Svaret på `python_open_file`.
@@ -45,25 +37,6 @@ pub struct PythonOpened {
     pub cancelled: bool,
     pub name: String,
     pub text: String,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "camelCase")]
-enum Purpose {
-    /// Et program som erstatter hovedprogrammet; navnet er bare til informasjon.
-    Program,
-    /// En datafil eller modul ved siden av programmet; navnet må kunne brukes i dokumentet.
-    Data,
-}
-
-#[derive(Deserialize)]
-struct Open {
-    purpose: Purpose,
-}
-
-#[derive(Deserialize)]
-struct SetFiles {
-    files: Vec<PythonFileDto>,
 }
 
 #[derive(Deserialize)]
@@ -79,31 +52,20 @@ struct SaveBytes {
 }
 
 impl Session {
-    pub fn python_files(&self) -> PythonFiles {
-        let files = self.frame.python.iter().flat_map(|p| &p.files);
-        PythonFiles {
-            files: files
-                .map(|f| PythonFileDto { name: f.name.clone(), text: f.text.clone() })
-                .collect(),
-        }
+    pub fn python_code(&self) -> PythonCode {
+        PythonCode { text: self.frame.python.as_ref().map(|p| p.text.clone()).unwrap_or_default() }
     }
 
-    /// Erstatt filene. Et program uten innhold er det samme som ingen Python, så å åpne delappen
-    /// gjør ikke dokumentet ulagret. Ved feil endres ingenting.
-    pub fn python_set_files(&mut self, files: Vec<PythonFileDto>) -> Result<(), Message> {
-        let blank = files.iter().all(|f| f.name == PYTHON_MAIN && f.text.is_empty());
-        let mut next = (!blank).then(|| PythonProgram {
-            files: files.into_iter().map(|f| PythonFile { name: f.name, text: f.text }).collect(),
-            // Felt fra nyere versjoner står igjen.
-            unknown: self.frame.python.as_ref().map(|p| p.unknown.clone()).unwrap_or_default(),
-        });
-        if let Some(program) = &next {
-            program.validate().map_err(Reason::reason)?;
-        } else if let Some(old) = &self.frame.python
-            && !old.unknown.is_empty()
-        {
-            next = Some(PythonProgram { files: Vec::new(), unknown: old.unknown.clone() });
+    /// Erstatt programmet. Et tomt program er det samme som ingen Python, så å åpne delappen
+    /// gjør ikke oppgaven ulagret. Ved feil endres ingenting.
+    pub fn python_set_code(&mut self, text: String) -> Result<(), Message> {
+        if text.len() as u64 > MAX_PYTHON_FILE_BYTES {
+            return Err(too_large(PYTHON_MAIN));
         }
+        // Felt fra nyere versjoner står igjen.
+        let unknown = self.frame.python.as_ref().map(|p| p.unknown.clone()).unwrap_or_default();
+        let next =
+            (!text.is_empty() || !unknown.is_empty()).then_some(PythonProgram { text, unknown });
         if next != self.frame.python {
             self.frame.python = next;
             self.frame_revision += 1;
@@ -113,14 +75,14 @@ impl Session {
 }
 
 pub(crate) fn handles(command: &str) -> bool {
-    matches!(command, "python_files" | "python_set_files" | "python_to_graphics")
+    matches!(command, "python_code" | "python_set_code" | "python_to_graphics")
 }
 
 pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     match command {
-        "python_files" => reply(host.session.python_files()),
-        "python_set_files" => {
-            host.session.python_set_files(arguments::<SetFiles>(args)?.files)?;
+        "python_code" => reply(host.session.python_code()),
+        "python_set_code" => {
+            host.session.python_set_code(arguments::<PythonCode>(args)?.text)?;
             reply(serde_json::Map::new())
         }
         "python_to_graphics" => {
@@ -154,17 +116,13 @@ fn read_text(path: &Path, name: &str) -> Result<String, Message> {
 pub(crate) fn open_file(
     _: &Mutex<Host>,
     _: &str,
-    args: Value,
+    _: Value,
     chooser: &dyn FileChooser,
 ) -> Result<Value, Message> {
-    let a: Open = arguments(args)?;
     let Some(path) = chooser.open_python_path() else {
         return reply(PythonOpened { cancelled: true, name: String::new(), text: String::new() });
     };
     let name = file_name(&path);
-    if a.purpose == Purpose::Data && !valid_python_file_name(&name) {
-        return Err(msg!("file.pythonBadName", name = name));
-    }
     let text = read_text(&path, &name)?;
     reply(PythonOpened { cancelled: false, name, text })
 }

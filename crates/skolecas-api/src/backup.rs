@@ -8,7 +8,6 @@ use std::path::Path;
 
 use crate::appdata::AppData;
 use crate::errors::Reason;
-use crate::{Session, deep};
 
 const AUTOSAVE_FILE: &str = "autosave.skcas";
 
@@ -47,38 +46,35 @@ impl Backup {
         self.written = Some(revision);
     }
 
-    /// Skriv ulagrede endringer i `session`, og fjern kopien når alt er lagret. Innholdet
-    /// `suspect` skrives ikke.
-    pub(crate) fn update(
+    /// Skal innholdet `revision` kopieres nå? Er alt lagret (`dirty` usann), fjernes kopien her.
+    /// Innholdet `suspect` skrives ikke. Etter skrivingen meldes det med [`Backup::written`].
+    pub(crate) fn due(
         &mut self,
         dir: &Path,
         files: &AppData,
-        session: &mut Session,
+        dirty: bool,
+        revision: u64,
         suspect: Option<u64>,
-    ) -> Result<(), Message> {
+    ) -> Result<bool, Message> {
         // En kopi brukeren ikke har tatt stilling til, skal ikke overskrives.
         if self.found.is_some() {
-            return Ok(());
+            return Ok(false);
         }
         if files.is_locked(dir, AUTOSAVE_FILE) {
             return Err(msg!("file.oldBackup"));
         }
-        if !session.dirty() {
+        if !dirty {
             if self.written.take().is_some() {
                 skolecas_doc::discard_autosave(dir).map_err(Reason::reason)?;
             }
-            return Ok(());
+            return Ok(false);
         }
-        let revision = session.document_revision();
-        if self.written == Some(revision) || suspect == Some(revision) {
-            return Ok(());
-        }
-        deep::run(session, |session| {
-            let document = session.to_document()?;
-            skolecas_doc::write_autosave(&document, dir).map_err(Reason::reason)
-        })??;
+        Ok(self.written != Some(revision) && suspect != Some(revision))
+    }
+
+    /// Innholdet `revision` er kopiert.
+    pub(crate) fn written(&mut self, revision: u64) {
         self.written = Some(revision);
-        Ok(())
     }
 
     /// Fjern kopien i `dir`. En fra forrige kjøring som brukeren ikke har tatt stilling til, blir

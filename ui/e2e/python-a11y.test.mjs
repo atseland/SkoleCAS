@@ -45,21 +45,15 @@ for (const scheme of ["light", "dark"]) {
       assert.deepEqual(await scan(), []);
     });
 
-    it("filer: faner, skjema for ny fil og turtle", async () => {
+    it("filer: nedlasting, Program-menyen og turtle", async () => {
       await app.setCode("import turtle\nturtle.speed(0)\nturtle.forward(50)\nopen('ut.txt', 'w').write('hei')");
       await app.run();
       await app.finished();
-      await app.page.getByRole("button", { name: "Ny fil", exact: true }).click();
-      await app.page.getByLabel("Navn på fila").fill("feil.exe");
-      await app.page.getByRole("button", { name: "Lag", exact: true }).click();
-      await app.page.locator(".python-files-problem").waitFor();
+      await app.page.getByRole("button", { name: "Last ned ut.txt", exact: true }).waitFor();
+      await app.page.getByRole("button", { name: "Program: åpne, eksporter og del" }).click();
+      await app.page.getByRole("menuitem", { name: "Åpne .py …" }).waitFor();
       assert.deepEqual(await scan(), []);
       await app.page.keyboard.press("Escape");
-      await app.page.getByRole("tab", { name: "ut.txt" }).click();
-      await app.page.getByRole("button", { name: "Program: åpne, eksporter og del" }).click();
-      await app.page.getByRole("menuitem", { name: "Slett ut.txt" }).click();
-      await app.page.getByRole("button", { name: "Slett", exact: true }).click();
-      await app.page.getByRole("tab", { name: "main.py" }).waitFor();
     });
 
     it("Visning åpen, merknad fra sanntidssjekken, side ved side", async () => {

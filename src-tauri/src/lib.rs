@@ -334,7 +334,7 @@ fn closing(state: &AppState) -> Closing {
     let Some(mut host) = rpc::try_lock(&state.host) else {
         return exam_rules::closing(state.exam.load(Ordering::SeqCst), Document::Busy);
     };
-    let document = if host.session.dirty() { Document::Unsaved } else { Document::Saved };
+    let document = if host.dirty() { Document::Unsaved } else { Document::Saved };
     let answer = exam_rules::closing(host.exam_active(), document);
     // Fjerner en utdatert sikkerhetskopi.
     if answer == Closing::Allow

@@ -3,7 +3,7 @@
 
 use crate::errors::Reason;
 use serde::{Deserialize, Serialize};
-use skolecas_doc::Document;
+use skolecas_doc::Task;
 use skolecas_expr::Message;
 
 use crate::perspectives::{self, Perspective};
@@ -24,7 +24,7 @@ struct Saved {
 }
 
 impl Session {
-    pub(crate) fn write_dynamics(&self, document: &mut Document) -> Result<(), Message> {
+    pub(crate) fn write_dynamics(&self, document: &mut Task) -> Result<(), Message> {
         let saved_on = |kind| {
             let surface = self.surface_of(kind);
             surface.traces.saved(&surface.construction)
@@ -46,7 +46,7 @@ impl Session {
     }
 
     /// Les visningsdelen av et dokument, etter at objektene er lastet. En skadet del utelates.
-    pub(crate) fn read_dynamics(&mut self, document: &Document) {
+    pub(crate) fn read_dynamics(&mut self, document: &Task) {
         let saved: Saved = document
             .dynamics
             .as_ref()

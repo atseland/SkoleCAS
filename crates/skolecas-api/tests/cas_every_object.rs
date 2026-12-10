@@ -359,9 +359,9 @@ fn a_rewritten_polygon_row_replaces_its_sides_and_survives_saving() {
     let dir = std::env::temp_dir().join(format!("skolecas-test-{}-sides", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("sider.skcas");
-    host.session.save_to(path.clone()).unwrap();
+    host.save_to(path.clone()).unwrap();
     let mut loaded = Host::new(None);
-    loaded.session.open(path).unwrap();
+    loaded.open(path).unwrap();
     assert_eq!(sides(&loaded), ["AB", "AD", "BD"]);
     assert!(loaded.session.cas_delete(5));
     assert_eq!(ids(&loaded).len(), 4, "ingen sider blir igjen");

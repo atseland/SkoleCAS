@@ -27,8 +27,6 @@ export default function PythonConsole(props: {
   onGoTo: (line: number, file?: string) => void;
   /** Bytt et feilstavet navn på feillinjen med forslaget. */
   onFix: (line: number, wrong: string, right: string, file?: string) => void;
-  /** Vis en fil programmet skrev, i editoren. */
-  onOpenFile: (name: string) => void;
   onDownload: (name: string, bytes: Uint8Array) => void;
   /** Kopier figuren som bilde; gir false hvis utklippstavla ikke var tilgjengelig. */
   onCopyFigure: (n: number, png: ImageSource) => Promise<boolean>;
@@ -132,22 +130,10 @@ export default function PythonConsole(props: {
                 {(c) => (
                   <p class="python-el python-file-el">
                     {c().changed ? t("python.files.changed", { name: c().name }) : t("python.files.created", { name: c().name })}{" "}
-                    <Show
-                      when={c().bytes}
-                      fallback={
-                        <button type="button" class="lenkeknapp" onClick={() => props.onOpenFile(c().name)}>
-                          {t("python.files.show")}
-                          <span class="visually-hidden"> {c().name}</span>
-                        </button>
-                      }
-                    >
-                      {(bytes) => (
-                        <button type="button" class="lenkeknapp" onClick={() => props.onDownload(c().name, bytes())}>
-                          {t("python.files.download")}
-                          <span class="visually-hidden"> {c().name}</span>
-                        </button>
-                      )}
-                    </Show>
+                    <button type="button" class="lenkeknapp" onClick={() => props.onDownload(c().name, c().bytes)}>
+                      {t("python.files.download")}
+                      <span class="visually-hidden"> {c().name}</span>
+                    </button>
                   </p>
                 )}
               </Match>

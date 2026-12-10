@@ -3,7 +3,6 @@
 
 use serde_json::to_value;
 use skolecas_api::{CasMode, CasResult, InputResult, Session};
-use skolecas_doc::Document;
 
 /// Radene kjørt i rekkefølge i én økt; svaret på den siste som tekst, eller feilkoden.
 fn run(rows: &[&str]) -> String {
@@ -210,9 +209,9 @@ fn a_document_saved_with_the_old_conic_command_opens() {
     }
     input(&mut s, "V = KjeglesnittToppunkt(k, 2)");
     input(&mut s, "d = Avstand(KjeglesnittToppunkt(k, 2), (0, 0))");
-    let mut document: Document = s.to_document().unwrap();
+    let mut document = s.to_document().unwrap();
     let mut changed = 0;
-    for object in &mut document.plane.objects {
+    for object in &mut document.tasks[0].plane.objects {
         let before = object.definition.clone();
         object.definition = before.replace("KjeglesnittToppunkt", "Toppunkt");
         if let Some(tool) = &mut object.tool_definition {
@@ -238,9 +237,9 @@ fn an_old_object_named_like_a_new_command_is_renamed_on_load() {
     let mut s = Session::new();
     input(&mut s, "qa := 3");
     input(&mut s, "P = (qa, 1)");
-    let mut document: Document = s.to_document().unwrap();
+    let mut document = s.to_document().unwrap();
     let old = |text: &str| text.replace("qa", "Bunnpunkt");
-    for object in &mut document.plane.objects {
+    for object in &mut document.tasks[0].plane.objects {
         object.name = old(&object.name);
         object.definition = old(&object.definition);
         if let Some(args) = object.tool_definition.as_mut().and_then(|t| t.get_mut("args")) {

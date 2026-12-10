@@ -1,6 +1,7 @@
 // Regnearkets utklipp: det som er merket hentes på forhånd, så kopiering kan svare med en gang,
 // og innliming går gjennom motoren.
-import { createEffect, untrack } from "solid-js";
+import { createEffect, onCleanup, untrack } from "solid-js";
+import { onPendingEdits } from "../documentScope";
 import { allowPaste, copiedInside } from "../exam";
 import { flowApi } from "../flow";
 import { t } from "../i18n";
@@ -43,28 +44,40 @@ export function sheetClipboard(moved: (from: Pos, columns: number, rows: number)
     );
   });
 
+  // En klipping er ferdig når teksten er på utklippstavlen og cellene er tømt. Før oppgaven eller
+  // dokumentet byttes, ventes den ut (`flushEdits`), så tømmingen ikke kommer etter byttet.
+  const running = new Set<Promise<unknown>>();
+  const tracked = (work: Promise<unknown>) => {
+    const done = work.catch(() => undefined);
+    running.add(done);
+    void done.finally(() => running.delete(done));
+  };
+  onCleanup(onPendingEdits(() => Promise.all(running)));
+
   // Rust tar et øyeblikksbilde av cellene når de kopieres, og innlimingen går fra det.
   function copy(cut: boolean, data?: DataTransfer | null) {
     const range = rangeName(selection());
     // Bildet tas i køen foran tømmingen, så en klipping får med innholdet.
     const take = () => inOrder(() => flowApi.sheetClip(range, cut));
-    const clear = () => cut && void edit(() => sheetApi.clear(range));
+    const clear = () => (cut ? edit(() => sheetApi.clear(range)) : undefined);
     if (data && prefetched?.range === range && prefetched.at === revision()) {
       data.setData("text/plain", cut ? prefetched.inputs : prefetched.values);
-      void take().catch(fail);
-      clear();
+      tracked(take().catch(fail));
+      tracked(clear() ?? Promise.resolve());
       return;
     }
-    void take().then(async (text) => {
-      try {
-        await navigator.clipboard.writeText(text);
-      } catch {
-        setSheetProblem(() => t("sheet.clipboard"));
-        return;
-      }
-      copiedInside(text);
-      clear();
-    }, fail);
+    tracked(
+      take().then(async (text) => {
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          setSheetProblem(() => t("sheet.clipboard"));
+          return;
+        }
+        copiedInside(text);
+        await clear();
+      }, fail),
+    );
   }
 
   function paste(text: string) {

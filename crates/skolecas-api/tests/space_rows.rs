@@ -184,9 +184,9 @@ fn check(c: &Case) -> Vec<String> {
     let dir = std::env::temp_dir().join(format!("skolecas-space-rows-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join(format!("{}.skcas", c.tool));
-    s.save_to(path.clone()).unwrap();
+    skolecas_doc::save(&s.to_document().unwrap(), &path).unwrap();
     let mut loaded = Session::new();
-    loaded.open(path).unwrap();
+    loaded.load_document(&skolecas_doc::load(&path).unwrap()).unwrap();
     loaded.set_surface(SurfaceKind::Space);
     let inputs = |s: &Session| s.cas_rows().into_iter().map(|r| r.input).collect::<Vec<_>>();
     if inputs(&loaded) != inputs(&s) {

@@ -315,8 +315,10 @@ fn undo_tracks_unsaved_changes() {
     ok(&mut s, "b = 1");
     assert!(!s.document_state().can_redo);
     // En feilet lagring lar dokumentet stå ulagret.
-    assert!(s.save_to("/finnes/ikke/x.skcas".into()).is_err());
-    assert!(s.document_state().dirty && s.path().is_none());
+    let mut host = crate::Host::new(None);
+    host.session = s;
+    assert!(host.save_to("/finnes/ikke/x.skcas".into()).is_err());
+    assert!(host.document_state().dirty && host.path().is_none());
 }
 
 #[test]

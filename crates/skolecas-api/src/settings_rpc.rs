@@ -78,7 +78,9 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
             reply(host.set_app_settings(arguments::<NewAppSettings>(args)?.settings)?)
         }
         "set_settings" => {
-            host.session.set_settings(arguments::<NewSettings>(args)?.settings);
+            // Valgene gjelder hele dokumentet, så alle oppgavene får dem.
+            let settings = arguments::<NewSettings>(args)?.settings;
+            host.each_session(|session| session.set_settings(settings.clone()));
             reply(host.session.settings())
         }
         "view_state" => reply(host.session.view_state()),

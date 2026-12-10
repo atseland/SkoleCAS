@@ -1,6 +1,6 @@
-// ⋯-menyen i editorhodet, «Program: åpne, eksporter og del»: åpne et program fra maskinen, lagre det som
-// .py, kopiere resultatet som bilde og slette fila som vises. Filvelgerne åpnes av Rust
-// (python_open_file, python_export_file); Arkiv-menyen kjenner ikke Python-filene.
+// ⋯-menyen i editorhodet, «Program: åpne, eksporter og del»: åpne et program fra maskinen (det
+// erstatter programmet i oppgaven), lagre det som .py og kopiere resultatet som bilde. Filvelgerne
+// åpnes av Rust (python_open_file, python_export_file); Arkiv-menyen kjenner ikke Python-programmet.
 import { createSignal, createUniqueId, onCleanup, onMount, Show } from "solid-js";
 import { arrowNav } from "../focus";
 import { t } from "../i18n";
@@ -20,19 +20,14 @@ export default function PythonFileMenu(props: {
   copy: "copy" | "runAndCopy";
   canCopy: boolean;
   onCopy: () => void;
-  /** Fila som vises når den kan slettes (ikke hovedprogrammet), ellers null. */
-  deletable: string | null;
-  onDelete: (name: string) => void;
 }) {
   const [open, setOpen] = createSignal(false);
-  const [confirming, setConfirming] = createSignal(false);
   const panelId = createUniqueId();
   let button!: HTMLButtonElement;
   let panel: HTMLDivElement | undefined;
 
   const close = (refocus: boolean) => {
     setOpen(false);
-    setConfirming(false);
     if (refocus) button.focus();
   };
   const outside = (event: PointerEvent) => {
@@ -60,7 +55,6 @@ export default function PythonFileMenu(props: {
         aria-controls={open() ? panelId : undefined}
         onClick={() => {
           setOpen(!open());
-          setConfirming(false);
           if (open()) queueMicrotask(() => panel?.querySelector<HTMLElement>("button")?.focus());
         }}
       >
@@ -85,22 +79,6 @@ export default function PythonFileMenu(props: {
             } else arrowNav(e);
           }}
         >
-          <Show
-            when={!confirming()}
-            fallback={
-              <div role="group" aria-label={t("python.files.confirmDelete", { name: props.deletable ?? "" })} class="python-confirm">
-                <p>{t("python.files.confirmDelete", { name: props.deletable ?? "" })}</p>
-                <div class="knapperad">
-                  <button type="button" class="tekstknapp primar" onClick={pick(() => props.onDelete(props.deletable!))}>
-                    {t("python.files.deleteYes")}
-                  </button>
-                  <button type="button" class="tekstknapp kant" onClick={() => setConfirming(false)}>
-                    {t("python.files.cancel")}
-                  </button>
-                </div>
-              </div>
-            }
-          >
             <button
               type="button"
               role="menuitem"
@@ -125,18 +103,6 @@ export default function PythonFileMenu(props: {
               <Icon d="M8 8h12v12H8zM16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
               {props.copy === "copy" ? t("python.copySheet") : t("python.runAndCopy")}
             </button>
-            <Show when={props.deletable}>
-              {(name) => (
-                <>
-                  <hr />
-                  <button type="button" role="menuitem" class="menyvalg" onClick={() => setConfirming(true)}>
-                    <Icon d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
-                    {t("python.files.delete", { name: name() })}
-                  </button>
-                </>
-              )}
-            </Show>
-          </Show>
         </div>
       </Show>
     </span>

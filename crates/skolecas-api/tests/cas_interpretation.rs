@@ -67,7 +67,7 @@ fn a_saved_choice_wins_over_the_question_for_a_new_name() {
     assert_eq!(reading(&loaded.cas_rows()[0]), Some(CasReading::Definition));
     // En fil lagret før Q11 (`a = 5` uten lagret valg) åpnes med samme verdier, og spør nå.
     let mut old = document;
-    old.plane.cas_rows[0].interpretation = None;
+    old.tasks[0].plane.cas_rows[0].interpretation = None;
     let mut plain = Session::new();
     plain.load_document(&old).unwrap();
     assert_eq!(reading(&plain.cas_rows()[0]), Some(CasReading::Ask));
@@ -204,7 +204,10 @@ fn the_choice_is_saved_and_a_file_without_it_opens_as_before() {
     put(&mut s, 1, "x = 3");
     s.cas_interpret(1, Some(Interpretation::Definition));
     let document = s.to_document().unwrap();
-    assert_eq!(document.plane.cas_rows[0].interpretation, Some(Interpretation::Definition));
+    assert_eq!(
+        document.tasks[0].plane.cas_rows[0].interpretation,
+        Some(Interpretation::Definition)
+    );
     let reopened = from_bytes(&to_bytes(&document).unwrap()).unwrap();
     let mut loaded = Session::new();
     loaded.load_document(&reopened).unwrap();
@@ -212,7 +215,7 @@ fn the_choice_is_saved_and_a_file_without_it_opens_as_before() {
     assert_eq!(text(&put(&mut loaded, 2, "x + 1")), "4");
 
     let mut old = document;
-    old.plane.cas_rows[0].interpretation = None;
+    old.tasks[0].plane.cas_rows[0].interpretation = None;
     let mut plain = Session::new();
     plain.load_document(&old).unwrap();
     assert_eq!(reading(&plain.cas_rows()[0]), Some(CasReading::Ask), "reglene gjelder igjen");

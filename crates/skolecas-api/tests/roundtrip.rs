@@ -664,11 +664,9 @@ fn every_variant_and_tool_survives_saving() {
 
     let dir = scratch("roundtrip");
     let path = dir.join("alt.skcas");
-    s.save_to(path.clone()).unwrap();
-    assert!(!s.dirty());
-    assert_eq!(s.document_state().name.as_deref(), Some("alt"));
+    skolecas_doc::save(&s.to_document().unwrap(), &path).unwrap();
     let mut loaded = Session::new();
-    loaded.open(path.clone()).unwrap();
+    loaded.load_document(&skolecas_doc::load(&path).unwrap()).unwrap();
     assert!(!loaded.dirty() && !loaded.document_state().can_undo);
     assert_same(&mut s, &mut loaded);
 
@@ -689,9 +687,9 @@ fn every_variant_and_tool_survives_saving() {
     assert_same(&mut s, &mut loaded);
     // En gang til: lagring av det lastede gir samme dokument.
     let second = dir.join("igjen.skcas");
-    loaded.save_to(second.clone()).unwrap();
+    skolecas_doc::save(&loaded.to_document().unwrap(), &second).unwrap();
     let mut again = Session::new();
-    again.open(second).unwrap();
+    again.load_document(&skolecas_doc::load(&second).unwrap()).unwrap();
     assert_same(&mut loaded, &mut again);
     std::fs::remove_dir_all(dir).unwrap();
 }
@@ -746,8 +744,8 @@ fn unsaved_work_is_recovered_after_a_crash() {
     next.autosave().unwrap();
     next.recover(true).unwrap();
     assert_eq!(next.session.objects().len(), 2);
-    assert!(next.session.dirty() && next.session.path().is_none());
-    next.session.new_document();
+    assert!(next.dirty() && next.path().is_none());
+    next.new_document().unwrap();
     next.autosave().unwrap();
     assert!(Host::new(Some(data.clone())).recoverable().is_none());
 

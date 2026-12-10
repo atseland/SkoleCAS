@@ -68,14 +68,14 @@ impl Session {
     pub fn export_markdown(&self) -> Result<String, Message> {
         let marks: Vec<Option<Message>> =
             self.cas_rows().into_iter().map(|r| r.from_figure.map(Message::from)).collect();
-        let document = self.to_document()?;
+        let document = self.to_task()?;
         let rows = &crate::document::content(&document, self.selected_surface()).cas_rows;
         Ok(export_cas_rows_markdown(rows, &marks, self.language))
     }
 
     /// Objektene på den valgte flaten som CSV.
     pub fn export_csv(&self) -> Result<String, Message> {
-        let document = self.to_document()?;
+        let document = self.to_task()?;
         Ok(export_objects_csv(
             &crate::document::content(&document, self.selected_surface()).objects,
         ))
@@ -114,7 +114,7 @@ fn save(
 ) -> Result<Value, Message> {
     // Innholdet lages før filvelgeren vises, og låsen holdes ikke mens den er framme.
     let (content, name) = deep::run(&mut *lock(host), |host| {
-        let name = host.session.document_state().name.unwrap_or_else(|| host.untitled());
+        let name = host.document_state().name.unwrap_or_else(|| host.untitled());
         let content = match command {
             "export_svg" => {
                 host.session.export_svg(&arguments::<ImageRequest>(args)?)?.into_bytes()

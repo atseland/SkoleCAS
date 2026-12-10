@@ -126,22 +126,51 @@ export function onSurface<T>(surface: SurfaceKind, work: () => T): T {
   }
 }
 
+// Oppgaven et kall er sendt fra, på samme måte som flaten: hver kommando får den med som `task`, og
+// motoren avviser kallet hvis en annen oppgave er valgt da det kommer fram (`rpc::check_task`). Et
+// kall som ligger i kø eller er underveis når oppgaven byttes, treffer da ikke den nye.
+let taskSource: () => number = () => 0;
+/** `get` gir id-en til oppgaven som vises (0 før den er kjent). Settes av `state.ts`. */
+export const onTaskSource = (get: () => number) => void (taskSource = get);
+
+let pinnedTask: number | undefined;
+const currentTask = (): number => pinnedTask ?? taskSource();
+
+function onTask<T>(task: number, work: () => T): T {
+  const before = pinnedTask;
+  pinnedTask = task;
+  try {
+    return work();
+  } finally {
+    pinnedTask = before;
+  }
+}
+
 carriedThroughQueues(() => {
   const surface = currentSurface();
-  return (task) => onSurface(surface, task);
+  const task = currentTask();
+  return (work) => onSurface(surface, () => onTask(task, work));
 });
+
+/** Oppgaven kallet er sendt fra, når den er kjent. */
+function withTask(args: object): object {
+  const task = currentTask();
+  if (Array.isArray(args) || task === 0 || "task" in args) return args;
+  return { ...args, task };
+}
 
 /** `set_surface` har selv et argument som heter `surface`; filkommandoene gjelder hele dokumentet. */
 function onItsSurface(command: Command, args: object): object {
-  if (command === "set_surface" || Array.isArray(args) || "surface" in args) return args;
-  return { ...args, surface: currentSurface() };
+  if (command === "set_surface" || Array.isArray(args) || "surface" in args) return withTask(args);
+  return withTask({ ...args, surface: currentSurface() });
 }
 
 export function call<T>(command: Command, args: object = {}): Promise<T> {
   // Skallets egne kommandoer (`SHELL_COMMANDS`) går ikke til motoren.
   if (inApp && (command === "close_window" || command === "check_before_closing"))
     return reported(invoke<T>(command, args as Record<string, unknown>));
-  if (inApp && FILE_COMMANDS.includes(command)) return reported(invoke<T>("file", { command, args }));
+  if (inApp && FILE_COMMANDS.includes(command))
+    return reported(invoke<T>("file", { command, args: withTask(args) }));
   const sent = onItsSurface(command, args);
   if (!inApp) return post<T>(command, sent);
   // Motorkommandoer køes i skallet og kjøres på en egen tråd; svaret kommer på kanalen.

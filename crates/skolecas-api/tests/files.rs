@@ -173,10 +173,10 @@ fn an_object_without_a_name_is_refused_instead_of_hanging() {
         definition: "qq + 1".to_owned(),
         ..ObjectRecord::default()
     };
-    let document = Document {
+    let document = Document::of_task(skolecas_doc::Task {
         plane: skolecas_doc::SurfaceContent { objects: vec![object], ..Default::default() },
-        ..Document::new("t")
-    };
+        ..Default::default()
+    });
     let path = dir.join("tom.skcas");
     skolecas_doc::save(&document, &path).unwrap();
     let error = open_with_deadline(path).unwrap_err();
@@ -218,14 +218,14 @@ fn a_file_with_both_surfaces_opens_and_shows_each_on_its_own() {
     let path = document_file(
         &dir,
         &json!({
-            "format": { "major": 2 },
+            "format": { "major": 3 },
             "metadata": { "title": "to flater", "created": 1, "modified": 1 },
-            "plane": { "objects": [
+            "tasks": [{ "plane": { "objects": [
                 { "name": "a", "kind": "Number", "definition": "2",
                   "style": { "color": "#000000" } },
                 { "name": "b", "kind": "Number", "definition": long_sum, "style": {} },
                 { "name": "A", "kind": "Point", "definition": "(a, 1)", "style": {} },
-            ] },
+            ] } }],
         }),
     );
     let mut host = Host::new(None);
@@ -248,24 +248,26 @@ fn newer_files_say_so() {
     let unknown = document_file(
         &dir,
         &json!({
-            "format": { "major": 2, "minor": 7 },
-            "plane": { "objects": [{ "name": "a", "kind": "hologram", "definition": "2", "style": {} }] },
+            "format": { "major": 3, "minor": 7 },
+            "tasks": [{ "plane": { "objects": [
+                { "name": "a", "kind": "hologram", "definition": "2", "style": {} },
+            ] } }],
         }),
     );
     let error = host.open(unknown).unwrap_err();
     let shown = error.to_string();
-    assert!(shown.contains("nyere versjon") && shown.contains("2.7"), "{error}");
+    assert!(shown.contains("nyere versjon") && shown.contains("3.7"), "{error}");
 
     // Nyere underversjon som kan leses: det meldes fra, og ukjente felt blir med videre.
     let readable = document_file(
         &dir,
-        &json!({ "format": { "major": 2, "minor": 7 }, "futureThing": { "answer": 42 } }),
+        &json!({ "format": { "major": 3, "minor": 7 }, "futureThing": { "answer": 42 } }),
     );
     host.open(readable.clone()).unwrap();
     let found = notices(&mut host);
     assert_eq!(found.len(), 1, "{found:?}");
     assert_eq!(found[0]["kind"], "newerFormat");
-    assert_eq!(found[0]["version"], "2.7");
+    assert_eq!(found[0]["version"], "3.7");
     assert!(notices(&mut host).is_empty(), "meldingen gis én gang");
     host.save_to(readable.clone()).unwrap();
     let mut zip = ZipArchive::new(fs::File::open(readable).unwrap()).unwrap();
@@ -528,12 +530,12 @@ fn the_deepest_stored_expressions_can_be_opened_and_shown() {
     let path = document_file(
         &dir,
         &json!({
-            "format": { "major": 2 },
-            "plane": { "objects": [
+            "format": { "major": 3 },
+            "tasks": [{ "plane": { "objects": [
                 { "name": "a", "kind": "Number", "definition": nested, "style": {} },
                 { "name": "f", "kind": "Function", "definition": format!("f(x) = {powers}"),
                   "style": {} },
-            ] },
+            ] } }],
         }),
     );
     on_stack(32 << 20, || {
@@ -583,8 +585,10 @@ fn many_objects_sharing_a_command_name_are_refused_quickly() {
     let dir = TempDir::new();
     let object = json!({ "name": "Snitt", "kind": "Number", "definition": "1", "style": {} });
     let objects = vec![object; 20_000];
-    let path =
-        document_file(&dir, &json!({ "format": { "major": 2 }, "plane": { "objects": objects } }));
+    let path = document_file(
+        &dir,
+        &json!({ "format": { "major": 3 }, "tasks": [{ "plane": { "objects": objects } }] }),
+    );
     let error = open_with_deadline(path).unwrap_err();
     assert!(error.to_string().contains("Snitt"), "{error}");
 }

@@ -77,7 +77,7 @@ fn large_document() -> Document {
     }
     let sample = h.session.to_document().expect("dokument");
     let template = |name: &str| -> ObjectRecord {
-        sample.plane.objects.iter().find(|o| o.name == name).expect("prøve").clone()
+        sample.tasks[0].plane.objects.iter().find(|o| o.name == name).expect("prøve").clone()
     };
     let [a, s, m, n, c] = ["A", "s", "M", "n", "c"].map(template);
     let mut objects: Vec<ObjectRecord> = Vec::with_capacity(5_000);
@@ -113,14 +113,14 @@ fn large_document() -> Document {
         push(n.clone(), format!("n_{g}"), format!("n_{g} = {g} + 0.5"), Vec::new());
     }
     let mut document = sample.clone();
-    document.plane.objects = objects;
+    document.tasks[0].plane.objects = objects;
     for r in 1..=1000 {
-        document.spreadsheet.insert(format!("A{r}"), r.to_string());
+        document.tasks[0].spreadsheet.insert(format!("A{r}"), r.to_string());
         for (col, left) in ["B", "C", "D", "E", "F", "G", "H", "I", "J"]
             .iter()
             .zip(["A", "B", "C", "D", "E", "F", "G", "H", "I"])
         {
-            document.spreadsheet.insert(format!("{col}{r}"), format!("={left}{r}+1"));
+            document.tasks[0].spreadsheet.insert(format!("{col}{r}"), format!("={left}{r}+1"));
         }
     }
     document
@@ -152,7 +152,7 @@ fn main() {
     let before = live();
     let mut h = host();
     timed("lese og pakke ut filen", || skolecas_doc::load(&path).expect("lesing"));
-    timed("åpne (lese, tolke, bygge, regne)", || h.session.open(path.clone()).expect("åpning"));
+    timed("åpne (lese, tolke, bygge, regne)", || h.open(path.clone()).expect("åpning"));
     assert_eq!(h.session.construction().len(), 5_000);
     assert_eq!(h.session.construction().export_sheet().len(), 10_000);
     timed("første skjerm", || first_screen(&mut h));
@@ -161,7 +161,7 @@ fn main() {
         mib(live() - before),
         mib(PEAK.load(Ordering::Relaxed))
     );
-    timed("lagre", || h.session.save_to(dir.join("ut.skcas")).expect("lagring"));
+    timed("lagre", || h.save_to(dir.join("ut.skcas")).expect("lagring"));
 
     println!("\n# Angreloggen: 200 steg (annenhver punktflytting og celleendring)");
     let opened = live();
@@ -207,7 +207,7 @@ fn main() {
     });
 
     println!("\n# Angreloggen, verste fall: 100 glidertrekk der 9000 celler endrer verdi");
-    h.session.open(path.clone()).expect("åpning");
+    h.open(path.clone()).expect("åpning");
     let a = input(&mut h, "a = 1");
     call(&mut h, "update_object", json!({ "ids": [a], "patch": { "sliderStep": 0.0001 } }));
     let formulas: Vec<String> = (1..=1000).map(|r| format!("=A{r}*a")).collect();

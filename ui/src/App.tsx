@@ -16,6 +16,8 @@ import CustomToolDialogs from "./components/CustomToolDialogs";
 import "./styles/custom-tools.css";
 import Header from "./components/Header";
 import RecoveryDialog from "./components/RecoveryDialog";
+import TaskTabs from "./components/TaskTabs";
+import { switchingTask } from "./tasks";
 import Toasts from "./components/Toasts";
 import ToolValueDialog from "./components/ToolValueDialog";
 import Workspace from "./components/Workspace";
@@ -143,7 +145,9 @@ export default function App() {
     <div class="app" classList={{ examining: examActive() }}>
       <ExamBanner />
       <Header />
-      <div class="body">
+      <TaskTabs />
+      {/* Mens en annen oppgave hentes, viser arbeidsflaten ennå den forrige: den tar ikke imot noe. */}
+      <div class="body" inert={switchingTask()} aria-busy={switchingTask()}>
         {/* Ligger over arbeidsflaten, så ingenting flytter seg. */}
         <Toasts />
         <div class="content">

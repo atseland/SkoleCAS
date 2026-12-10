@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
-use skolecas_doc::Document;
+use skolecas_doc::Task;
 use skolecas_expr::{Message, msg};
 use skolecas_geo::spreadsheet::{CellFormat, CellRef, column_index, column_name, comma_number};
 use skolecas_geo::{Construction, SheetCell};
@@ -18,7 +18,7 @@ struct Layout {
     widths: BTreeMap<String, u16>,
 }
 
-pub(crate) fn write(c: &Construction, document: &mut Document) -> Result<(), Message> {
+pub(crate) fn write(c: &Construction, document: &mut Task) -> Result<(), Message> {
     document.spreadsheet.clear();
     let mut layout = Layout::default();
     for SheetCell { cell, input, format } in c.export_sheet() {
@@ -39,7 +39,7 @@ pub(crate) fn write(c: &Construction, document: &mut Document) -> Result<(), Mes
     Ok(())
 }
 
-pub(crate) fn read(document: &Document, c: &mut Construction) -> Result<(), Message> {
+pub(crate) fn read(document: &Task, c: &mut Construction) -> Result<(), Message> {
     let layout: Layout = match &document.spreadsheet_layout {
         Some(v) => serde_json::from_value(v.clone())
             .map_err(|e| msg!("file.sheetLayout", reason = e.to_string()))?,

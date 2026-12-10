@@ -504,15 +504,9 @@ export interface CsvImport {
   notice?: EngineError;
 }
 
-/** En fil i programmet. */
-export interface PythonFile {
-  name: string;
+/** Python-programmet i den valgte oppgaven. Tom tekst når oppgaven ikke har Python. */
+export interface PythonCode {
   text: string;
-}
-
-/** Filene i dokumentets Python-program. Tom liste når dokumentet ikke har Python. */
-export interface PythonFiles {
-  files: PythonFile[];
 }
 
 /** Svaret på `python_open_file`. */
@@ -592,9 +586,27 @@ export interface Known {
   tools?: string;
 }
 
+/** Én oppgave i fanelisten. */
+export interface Task {
+  id: number;
+  name: string;
+  /** Oppgaven har ikke noe innhold; den kan slettes uten å spørre. */
+  empty: boolean;
+}
+
+/** Oppgavene i fanerekkefølge og hvilken som er valgt. */
+export interface TaskList {
+  tasks: Task[];
+  active: number;
+  /** Navnet på oppgaven `task_restore` gir tilbake, når det er en. */
+  restorable: string | null;
+}
+
 export interface Snapshot {
   objects: ObjectDto[];
   document: DocumentState;
+  /** Oppgavene i dokumentet, til fanene. */
+  tasks: TaskList;
   /** CAS-radene, eller ingenting når spørreren har dem. */
   casRows: CasRow[] | null;
   casStamp: string;

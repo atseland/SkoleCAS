@@ -185,11 +185,11 @@ fn both_surfaces_are_saved_in_one_file_and_come_back() {
     s.cas_eval(1, "2 + 3", CasMode::Exact);
     s.cas_eval(2, "4 + 5", CasMode::Exact);
     let document = s.to_document().unwrap();
-    assert_eq!(document.plane.objects.len(), 1);
-    assert_eq!(document.space.objects.len(), 1);
-    assert_eq!(document.plane.cas_rows.len(), 1);
-    assert_eq!(document.space.cas_rows.len(), 2);
-    assert_eq!(document.format.major, 2);
+    assert_eq!(document.tasks[0].plane.objects.len(), 1);
+    assert_eq!(document.tasks[0].space.objects.len(), 1);
+    assert_eq!(document.tasks[0].plane.cas_rows.len(), 1);
+    assert_eq!(document.tasks[0].space.cas_rows.len(), 2);
+    assert_eq!(document.format.major, 3);
 
     let bytes = skolecas_doc::to_bytes(&document).unwrap();
     let reopened = skolecas_doc::from_bytes(&bytes).unwrap();
@@ -227,9 +227,9 @@ fn a_saved_file_holds_each_surface_under_its_own_key() {
     host.save_to(path.clone()).unwrap();
     let mut zip = zip::ZipArchive::new(fs::File::open(&path).unwrap()).unwrap();
     let saved: Value = serde_json::from_reader(zip.by_name("document.json").unwrap()).unwrap();
-    assert_eq!(saved["format"]["major"], 2);
-    assert_eq!(saved["plane"]["objects"][0]["name"], "A");
-    assert_eq!(saved["space"]["objects"][0]["name"], "B");
+    assert_eq!(saved["format"]["major"], 3);
+    assert_eq!(saved["tasks"][0]["plane"]["objects"][0]["name"], "A");
+    assert_eq!(saved["tasks"][0]["space"]["objects"][0]["name"], "B");
     assert!(saved.get("objects").is_none() && saved.get("casRows").is_none());
     let mut again = Host::new(None);
     again.open(path).unwrap();
@@ -429,7 +429,8 @@ fn a_huge_order_keeps_ids_inside_the_surface_range() {
     on(&mut s, SurfaceKind::Space);
     input(&mut s, "B = (1, 2, 3)");
     let mut document = s.to_document().unwrap();
-    for content in [&mut document.plane, &mut document.space] {
+    let task = &mut document.tasks[0];
+    for content in [&mut task.plane, &mut task.space] {
         for object in &mut content.objects {
             let tool = object.tool_definition.as_mut().expect("verktøydefinisjon");
             tool["order"] = json!(1_u64 << 45);

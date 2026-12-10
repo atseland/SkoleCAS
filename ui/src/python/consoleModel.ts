@@ -28,8 +28,8 @@ export type Chunk =
     }
   /** Tegningen fra turtle; scenen fylles mens programmet kjører. */
   | { kind: "turtle"; scene: TurtleScene; n: number }
-  /** En fil programmet lagde eller endret; `bytes` for filer som ikke er tekst (lastes ned). */
-  | { kind: "file"; name: string; changed: boolean; bytes: Uint8Array | null }
+  /** En fil programmet lagde eller endret; den kan lastes ned. Den lagres ikke i dokumentet. */
+  | { kind: "file"; name: string; changed: boolean; bytes: Uint8Array }
   /** Feilkortet; `source` er linjen i koden slik den var da programmet kjørte. */
   | { kind: "error"; error: PyError; source: string | null }
   /** Sluttlinjen. */

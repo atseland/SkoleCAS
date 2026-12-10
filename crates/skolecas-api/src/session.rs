@@ -5,7 +5,7 @@ use skolecas_expr::Message;
 use skolecas_expr::msg;
 use std::path::{Path, PathBuf};
 
-use skolecas_doc::{Document, Interpretation};
+use skolecas_doc::{Interpretation, Task};
 use skolecas_expr::{Expr, Span};
 use skolecas_geo::{
     Construction, DeferPolicy, GeoError, ObjectId, Point2, Sliders, Suggestion, Tool, ToolOutcome,
@@ -44,7 +44,9 @@ pub struct Session {
     /// Filen dokumentet hører til, og hva som er lagret.
     file: FileStatus,
     /// Tittel, tidsstempler og visningsvalg fra det åpne dokumentet.
-    pub(crate) frame: Document,
+    pub(crate) frame: Task,
+    /// Filformatet oppgaven ble lest fra; det nåværende for en ny.
+    pub(crate) format: skolecas_doc::FormatVersion,
     cas: SymbolicCas,
     /// Felt fra nyere filformater i det som skrives på nytt av konstruksjonene.
     preserved: Preserved,
@@ -115,6 +117,7 @@ impl Session {
             parked: Surface::new(SurfaceKind::Space),
             selected: SurfaceKind::Plane,
             frame: settings::fresh_document(&defaults),
+            format: skolecas_doc::FormatVersion::CURRENT,
             cas: SymbolicCas::default(),
             preserved: Preserved::default(),
             defaults,
@@ -307,12 +310,12 @@ impl Session {
         self.file.path()
     }
 
+    /// Tilstanden til denne oppgaven. Navnet er filens; [`crate::Host::document_state`] gir hele
+    /// dokumentets navn og om noen av oppgavene er ulagret.
     pub fn document_state(&self) -> DocumentState {
-        let from_path =
-            self.path().and_then(Path::file_stem).map(|s| s.to_string_lossy().into_owned());
-        let from_title = Some(self.frame.metadata.title.clone()).filter(|t| !t.is_empty());
+        let name = self.path().and_then(Path::file_stem).map(|s| s.to_string_lossy().into_owned());
         DocumentState {
-            name: from_path.or(from_title),
+            name,
             dirty: self.dirty(),
             can_undo: self.surface.construction.can_undo(),
             can_redo: self.surface.construction.can_redo(),

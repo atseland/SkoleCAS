@@ -166,7 +166,7 @@ pub(crate) fn save(host: &Mutex<Host>, chooser: &dyn FileChooser) -> Result<Valu
             AnimationFormat::Gif => "gif",
             AnimationFormat::Frames => "zip",
         };
-        let name = host.session.document_state().name.unwrap_or_else(|| host.untitled());
+        let name = host.document_state().name.unwrap_or_else(|| host.untitled());
         (name, extension)
     };
     let Some(path) = chooser.save_path(&format!("{name}.{extension}")) else {

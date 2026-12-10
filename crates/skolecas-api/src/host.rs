@@ -8,8 +8,9 @@ use skolecas_doc::{Document, FILE_EXTENSION, Language, RecentFiles};
 
 use crate::appdata::AppData;
 use crate::backup::Backup;
+use crate::errors::Reason;
 use crate::exam::Exam;
-use crate::{AppSettings, RecentDto, Session, deep};
+use crate::{AppSettings, DocumentState, RecentDto, Session, deep, document};
 
 const RECENT_FILE: &str = "recent.json";
 
@@ -17,7 +18,10 @@ pub(crate) const DOCUMENT_REPLACED: Message = msg!("file.documentReplaced");
 
 /// En økt med appens datamappe. Uten datamappe huskes ingenting mellom kjøringene.
 pub struct Host {
+    /// Oppgaven som er valgt. Alle kommandoene virker på den; se [`crate::tasks`].
     pub session: Session,
+    /// De andre oppgavene og det som gjelder hele dokumentet.
+    pub(crate) tasks: crate::tasks::Tasks,
     pub(crate) dir: Option<PathBuf>,
     recent: RecentFiles,
     pub(crate) backup: Backup,
@@ -76,8 +80,11 @@ impl Host {
             .as_deref()
             .map(|d| crate::custom_tools::load_library(d, &mut files))
             .unwrap_or_default();
+        let first =
+            msg!("task.defaultName", n = 1).in_language(app.language.unwrap_or_default().code());
         let mut host = Host {
             session,
+            tasks: crate::tasks::Tasks::new(first),
             dir,
             recent,
             backup,
@@ -109,16 +116,42 @@ impl Host {
 
     /// Vindustittelen, med merke for ulagrede endringer.
     pub fn title(&self) -> String {
-        let state = self.session.document_state();
+        let state = self.document_state();
         let name = state.name.unwrap_or_else(|| self.untitled());
         let mark = if state.dirty { " •" } else { "" };
         format!("{name}{mark} – SkoleCAS")
     }
 
+    /// Tilstanden til den valgte oppgaven, med navnet og «ulagret» for hele dokumentet.
+    pub fn document_state(&self) -> DocumentState {
+        let mut state = self.session.document_state();
+        let from_path =
+            self.path().and_then(Path::file_stem).map(|s| s.to_string_lossy().into_owned());
+        let title = &self.tasks.metadata.title;
+        state.name = from_path.or_else(|| Some(title.clone()).filter(|t| !t.is_empty()));
+        state.dirty = self.dirty();
+        state
+    }
+
+    /// Filen dokumentet hører til.
+    pub fn path(&self) -> Option<&Path> {
+        self.session.path()
+    }
+
     /// Oppdater sikkerhetskopien: skriv ulagrede endringer, fjern den når alt er lagret.
     pub fn autosave(&mut self) -> Result<(), Message> {
-        let Some(dir) = &self.dir else { return Ok(()) };
-        self.backup.update(dir, &self.files, &mut self.session, self.suspect)
+        let Some(dir) = self.dir.clone() else { return Ok(()) };
+        let revision = self.document_revision();
+        let dirty = self.dirty();
+        if !self.backup.due(&dir, &self.files, dirty, revision, self.suspect)? {
+            return Ok(());
+        }
+        deep::run(self, |host| {
+            let document = host.to_document()?;
+            skolecas_doc::write_autosave(&document, &dir).map_err(Reason::reason)
+        })??;
+        self.backup.written(revision);
+        Ok(())
     }
 
     /// Navnet på dokumentet som kan gjenopprettes.
@@ -133,7 +166,7 @@ impl Host {
     /// Gjenopprett sikkerhetskopien (`accept`) eller forkast den.
     pub fn recover(&mut self, accept: bool) -> Result<(), Message> {
         if accept {
-            self.restore(Session::load_document)
+            self.restore(Host::load)
         } else if self.backup.decline() {
             self.discard_autosave()
         } else {
@@ -141,19 +174,26 @@ impl Host {
         }
     }
 
-    /// Last sikkerhetskopien inn i økten med `load`. Den regnes ikke som besvart før det har gått
-    /// bra, heller ikke hvis lastingen får panic; ellers ville neste autolagring skrive over den.
+    /// Last sikkerhetskopien inn med `load`. Den regnes ikke som besvart før det har gått bra,
+    /// heller ikke hvis lastingen får panic; ellers ville neste autolagring skrive over den.
     fn restore(
         &mut self,
-        load: impl FnOnce(&mut Session, &Document) -> Result<(), Message> + Send,
+        load: impl FnOnce(&mut Host, &Document) -> Result<(), Message> + Send,
     ) -> Result<(), Message> {
-        let Some(document) = self.backup.found() else { return Ok(()) };
-        deep::run(&mut self.session, |session| load(session, document))??;
+        let Some(document) = self.backup.found().cloned() else { return Ok(()) };
+        deep::run(self, |host| load(host, &document))??;
         self.document_replaced();
         // Gjenopprettet innhold har ingen fil ennå, så lagring spør hvor.
-        self.session.mark_unsaved();
-        self.backup.restored(self.session.document_revision());
+        self.mark_unsaved();
+        self.backup.restored(self.document_revision());
         self.warn_if_newer();
+        Ok(())
+    }
+
+    /// Erstatt alle oppgavene med dem i `document`. Ved feil endres ingenting.
+    pub fn load(&mut self, document: &Document) -> Result<(), Message> {
+        let sessions = self.sessions_of(document)?;
+        self.replace_tasks(sessions, document);
         Ok(())
     }
 
@@ -168,7 +208,7 @@ impl Host {
     /// samme innholdet.
     pub(crate) fn abandon_changes(&mut self) -> Result<(), Message> {
         self.discard_autosave()?;
-        self.backup.skip(self.session.document_revision());
+        self.backup.skip(self.document_revision());
         Ok(())
     }
 
@@ -178,14 +218,26 @@ impl Host {
         self.suspect = None;
     }
 
-    /// Nummeret på dokumentet som er åpent; et annet etter «Ny» og «Åpne».
+    /// Nummeret på oppgaven som er åpen; et annet etter «Ny», «Åpne» og bytte av oppgave.
+    /// Import til oppgaven sjekkes mot dette.
     pub(crate) fn document(&self) -> u64 {
         self.session.view_state().generation
     }
 
-    /// Avvis arbeid som ble bestilt for et dokument som siden er byttet ut.
+    /// Avvis arbeid som ble bestilt for en oppgave som siden er byttet ut.
     pub(crate) fn same_document(&self, document: u64) -> Result<(), Message> {
         if self.document() == document { Ok(()) } else { Err(DOCUMENT_REPLACED) }
+    }
+
+    /// Nummeret på hele dokumentet; et annet etter «Ny» og «Åpne», men ikke ved bytte av
+    /// oppgave. «Lagre som» sjekkes mot dette.
+    pub(crate) fn whole_document(&self) -> u64 {
+        self.tasks.generation()
+    }
+
+    /// Avvis en lagring som ble bestilt for et dokument som siden er byttet ut.
+    pub(crate) fn same_whole_document(&self, document: u64) -> Result<(), Message> {
+        if self.whole_document() == document { Ok(()) } else { Err(DOCUMENT_REPLACED) }
     }
 
     fn remember(&mut self, path: &Path) {
@@ -200,20 +252,43 @@ impl Host {
 
     /// Navnet «Lagre som» foreslår.
     pub fn suggested_file_name(&self) -> String {
-        let name = self.session.document_state().name.unwrap_or_else(|| self.untitled());
+        let name = self.document_state().name.unwrap_or_else(|| self.untitled());
         format!("{name}.{FILE_EXTENSION}")
     }
 
     /// Lagre til en fil brukeren har valgt.
     pub fn save_to(&mut self, path: PathBuf) -> Result<(), Message> {
-        deep::run(&mut self.session, |session| session.save_to(path.clone()))??;
+        deep::run(self, |host| host.write_to(&path))??;
         self.remember(&path);
         self.discard_autosave()
     }
 
+    /// Skriv alle oppgavene til `path`. Kan noe ikke åpnes igjen, blir den gamle fila stående.
+    fn write_to(&mut self, path: &Path) -> Result<(), Message> {
+        self.session.end_gesture();
+        for (_, session) in self.sessions() {
+            for construction in session.constructions() {
+                document::check_saveable(construction)?;
+            }
+        }
+        let mut out = self.to_document()?;
+        if let Some(stem) = path.file_stem() {
+            out.metadata.title = stem.to_string_lossy().into_owned();
+        }
+        skolecas_doc::save(&out, path).map_err(Reason::reason)?;
+        self.tasks.metadata = out.metadata;
+        self.kept_in(path);
+        Ok(())
+    }
+
     pub fn open(&mut self, path: PathBuf) -> Result<(), Message> {
         self.require_reading()?;
-        let opened = deep::run(&mut self.session, |session| session.open(path.clone()));
+        let opened = deep::run(self, |host| {
+            let source = skolecas_doc::load(&path).map_err(Reason::reason)?;
+            host.load(&source)?;
+            host.kept_in(&path);
+            Ok::<_, Message>(())
+        });
         if let Err(e) = opened.and_then(|r| r) {
             if !path.exists() {
                 self.recent.remove(&path);
@@ -227,7 +302,7 @@ impl Host {
     }
 
     pub fn new_document(&mut self) -> Result<(), Message> {
-        self.session.new_document();
+        self.reset_tasks();
         self.document_replaced();
         self.discard_autosave()
     }

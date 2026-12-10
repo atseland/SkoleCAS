@@ -8,8 +8,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::{Deserialize, Serialize};
 use skolecas_doc::{
-    AngleUnit, AnswerForm, Document, GraphicsView, Labeling, Language, Panel, Rounding,
-    RoundingMode, SubApp, ViewportBounds,
+    AngleUnit, AnswerForm, GraphicsView, Labeling, Language, Panel, Rounding, RoundingMode, SubApp,
+    Task, ViewportBounds,
 };
 use skolecas_geo::Construction;
 
@@ -82,7 +82,7 @@ impl DocSettings {
         self
     }
 
-    pub(crate) fn of(document: &Document) -> Self {
+    pub(crate) fn of(document: &Task) -> Self {
         DocSettings {
             rounding: document.settings.rounding,
             answer_form: document.settings.answer_form,
@@ -94,7 +94,7 @@ impl DocSettings {
     }
 
     /// Skriv valgene inn i dokumentet. Utsnittene beholdes.
-    pub(crate) fn write(&self, document: &mut Document) {
+    pub(crate) fn write(&self, document: &mut Task) {
         document.settings.rounding = self.rounding;
         document.settings.answer_form = self.answer_form;
         document.settings.angle_unit = self.angle_unit;
@@ -127,9 +127,9 @@ pub(crate) fn next_generation() -> u64 {
     NEXT.fetch_add(1, Ordering::Relaxed)
 }
 
-/// Et tomt dokument med appens standardvalg.
-pub(crate) fn fresh_document(defaults: &DocSettings) -> Document {
-    let mut document = Document::new("");
+/// En tom oppgave med appens standardvalg.
+pub(crate) fn fresh_document(defaults: &DocSettings) -> Task {
+    let mut document = Task::default();
     defaults.write(&mut document);
     document
 }
@@ -438,13 +438,23 @@ impl Session {
 
     /// Valgene nye dokumenter får. Et urørt, tomt dokument får dem straks.
     pub(crate) fn set_defaults(&mut self, defaults: DocSettings) {
-        let untouched = SurfaceKind::ALL.iter().all(|kind| {
+        let untouched = self.untouched();
+        self.store_defaults(defaults, untouched);
+    }
+
+    /// Er oppgaven tom, uendret og uten fil, så nye standardvalg kan gjelde den straks?
+    pub(crate) fn untouched(&self) -> bool {
+        SurfaceKind::ALL.iter().all(|kind| {
             let c = self.construction_of(*kind);
             c.is_empty() && c.rows().is_empty()
         }) && !self.dirty()
-            && self.path().is_none();
+            && self.path().is_none()
+    }
+
+    /// Husk `defaults` for nye dokumenter, og gjør dem gjeldende her når `apply`.
+    pub(crate) fn store_defaults(&mut self, defaults: DocSettings, apply: bool) {
         self.defaults = defaults;
-        if untouched {
+        if apply {
             // Valgene byttes på stedet: dokumentet er det samme, så utsnitt og paneler beholdes
             // og grensesnittets oppdateringer av dem gjelder fortsatt.
             self.defaults.write(&mut self.frame);

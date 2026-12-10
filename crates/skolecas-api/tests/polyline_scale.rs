@@ -42,12 +42,12 @@ fn five_thousand_points_make_save_and_open() {
     timed("endre et punkt listen ikke avhenger av", t);
 
     let t = Instant::now();
-    host.session.save_to(path.clone()).unwrap();
+    host.save_to(path.clone()).unwrap();
     timed("lagre (check_saveable + skriving)", t);
     eprintln!("filstørrelse: {} byte", std::fs::metadata(&path).unwrap().len());
     let t = Instant::now();
     let mut other = Host::new(None);
-    other.session.open(path.clone()).unwrap();
+    other.open(path.clone()).unwrap();
     timed("åpne", t);
     let again = other.session.eval_input("Verdi(s, 25)");
     assert!(matches!(again, InputResult::Ok { .. }), "{again:?}");
