@@ -1180,12 +1180,12 @@ fn compute(
         let mut statement = None;
         let mut can_check = false;
         let mut passed = None;
-        let mut references_rows = false;
+        let mut movable = false;
         let definitions = &sequential;
         let (latex, set, outcome) = match parse_row_read(saved, row, c, &locals) {
             Ok((expr, refs, choice)) => {
                 interpretation = choice;
-                references_rows = !refs.is_empty();
+                let references_rows = !refs.is_empty();
                 statement = statement_of(saved, &expr, &locals);
                 redefined = locals.redefinition(saved, &expr);
                 passed = defines(&saved.input, saved.mode, &expr)
@@ -1211,10 +1211,12 @@ fn compute(
                     .map(|(name, at)| msg!("cas.alreadyDefined", name = name, row = *at));
                 // Raden hører til det andre rommet: den regnes ikke ut, men står med tilbudet om å
                 // flytte eller skrive den om (`offer`).
-                let wrong_room = room_error(c, saved, &expr);
-                if wrong_room.is_some() {
+                let wrong_room = room_error(c, saved, &expr, &locals);
+                if let Some(message) = &wrong_room {
                     // Raden regnes ikke ut, så det er ikke noe valg å ta.
                     interpretation = None;
+                    movable = is_space_row(&message.code)
+                        && can_move(saved, row, &expr, rows, c, &locals, references_rows);
                 }
                 let outcome = match (&wrong_room, &already, &full, &sequence) {
                     (Some(message), ..) => Outcome::failed(message.clone()),
@@ -1382,9 +1384,7 @@ fn compute(
             output = Some(equation);
         }
         let from_figure = figure_message(c, cas, &figure);
-        let offer = offer_of(outcome.error.as_ref(), references_rows, || {
-            removal(c, rows, row).rows == [row]
-        });
+        let offer = offer_of(outcome.error.as_ref(), movable);
         marks.push(figure);
         let defined_in =
             redefined.as_ref().map(|(_, at)| *at).or(statement.as_ref().map(|s| s.row));
@@ -1430,34 +1430,126 @@ fn compute(
 /// Feilen når raden hører til det andre rommet enn konstruksjonen tolker i (to flater). Raden
 /// leses slik knappen ber om den (`Løs`, `Deriver` …), så det som bare regnes ut, går gjennom likt
 /// i begge rom (`Løs(x + z = 3; z)`).
-fn room_error(c: &Construction, saved: &Row, expr: &Expr) -> Option<Message> {
-    c.check_room(&cas_engine::with_command(saved.mode, expr)).err().map(|e| e.message())
+///
+/// Raden sjekkes slik motoren ser den: et navn raden leser, og som er definert over (`z := 2`,
+/// så `y = z x`), er verdien sin og ikke koordinaten `z`, og i en sjekk (`z == 2`) er x, y og z
+/// aldri koordinater. Navnene byttes derfor ut før rommet spørres.
+fn room_error(c: &Construction, saved: &Row, expr: &Expr, locals: &Locals) -> Option<Message> {
+    let check = is_check(saved);
+    let bound = |name: &str| UNKNOWNS.contains(&name) && (check || known_name(name, c, locals));
+    let seen = rewrite(expr, &|e| match e {
+        Expr::Symbol(name) if bound(name) => Some(Expr::symbol(format!("{name}_bound"))),
+        _ => None,
+    });
+    c.check_room(&cas_engine::with_command(saved.mode, &seen)).err().map(|e| e.message())
 }
 
-/// Kan `saved` stå som ny rad sist i `rows` på flaten `c`, uten at rommet nekter den? Ingenting
-/// skrives; `cas_move_to_space` spør før den fjerner raden fra 2D.
-pub(crate) fn fits_room(rows: &[Row], saved: &Row, c: &Construction) -> Result<(), Message> {
-    let row = rows.len() + 1;
-    let locals = locals_before(rows, row, c);
-    let (expr, _) = parse_row(saved, row, c, &locals).map_err(|e| e.error)?;
-    room_error(c, saved, &expr).map_or(Ok(()), Err)
+/// Feilkodene til en rad som hører til 3D, og som kan flyttes dit.
+fn is_space_row(code: &str) -> bool {
+    matches!(code, "plane.spaceValue" | "plane.spaceVector")
 }
 
-/// Hva eleven kan gjøre med en rad som står på feil flate, utledet av feilen raden har. En rad som
-/// viser til svaret på en annen (`$n`) kan ikke flyttes: nummeret ville peke på en annen rad i
-/// 3D. Det kan heller ikke en rad som fortsatt eier et objekt andre rader bygger på (en rad som
-/// var gyldig og er skrevet om til et romuttrykk): å fjerne den fra 2D ville tatt de andre med
-/// seg. `alone` sier om raden er den eneste som går når den slettes.
-fn offer_of(
-    error: Option<&ErrorDto>,
+/// Navnene uttrykket bruker: symbolene og funksjonene det kaller. Parametrene i en definisjon
+/// regnes ikke med.
+fn names_in(expr: &Expr) -> BTreeSet<String> {
+    fn calls(expr: &Expr, out: &mut BTreeSet<String>) {
+        if let Expr::Call { name, .. } = expr {
+            out.insert(name.clone());
+        }
+        expr.children().into_iter().for_each(|child| calls(child, out));
+    }
+    let mut names = expr.free_symbols();
+    calls(expr, &mut names);
+    names
+}
+
+/// Kan rad `row` (fra 1) flyttes fra 2D til 3D uten at noe endrer mening? Den kan ikke
+/// - vise til en annen rad med `$n` (nummeret ville peke på en annen rad i 3D),
+/// - lese et navn som er definert i 2D (flatene deler ingen navn; i 3D er det noe annet eller
+///   ukjent). Innebygde funksjoner og konstanter regnes ikke,
+/// - eie objekter andre rader bygger på (de ville gått med når raden fjernes),
+/// - ha andre rader som bygger på den: `$n`, eller et navn raden definerer eller eier,
+/// - være en rad rommet selv nekter (`Sirkel((0, 0, 0), 2)`: en planfigur).
+fn can_move(
+    saved: &Row,
+    row: usize,
+    expr: &Expr,
+    rows: &[Row],
+    c: &Construction,
+    locals: &Locals,
     references_rows: bool,
-    alone: impl FnOnce() -> bool,
-) -> Option<RowOfferDto> {
+) -> bool {
+    if references_rows || removal(c, rows, row).rows != [row] {
+        return false;
+    }
+    let own = defines(&saved.input, saved.mode, expr).map(|(name, _)| name.to_owned());
+    let reads_plane_names =
+        names_in(expr).iter().any(|name| Some(name) != own.as_ref() && known_name(name, c, locals));
+    if reads_plane_names {
+        return false;
+    }
+    let room = Construction::new_space();
+    if room.check_room(&cas_engine::with_command(saved.mode, expr)).is_err() {
+        return false;
+    }
+    let mut mine: BTreeSet<String> = locals.owned_by(row).iter().cloned().collect();
+    mine.extend(own);
+    !others_build_on(rows, row, c, &mine)
+}
+
+/// Bruker en annen rad enn `row` svaret på den (`$row`) eller ett av navnene `names`? Radene leses
+/// både som uttrykk og som tekst, så et navn står selv om raden ikke lar seg tolke.
+fn others_build_on(rows: &[Row], row: usize, c: &Construction, names: &BTreeSet<String>) -> bool {
+    let mut locals = Locals::start(rows, c);
+    for (index, other) in rows.iter().enumerate() {
+        let n = index + 1;
+        let parsed = parse_row(other, n, c, &locals).ok();
+        if n != row {
+            let (source, refs) = placeholders(&other.input);
+            if refs.contains(&row) {
+                return true;
+            }
+            let words = source.split(|ch: char| !(ch.is_alphanumeric() || ch == '_'));
+            let mut used: BTreeSet<String> = words
+                .flat_map(|w| [w, w.trim_start_matches(|ch: char| ch.is_ascii_digit())])
+                .map(str::to_owned)
+                .collect();
+            if let Some((expr, _)) = &parsed {
+                used.extend(names_in(expr));
+            }
+            if used.iter().any(|name| names.contains(name)) {
+                return true;
+            }
+        }
+        advance(&mut locals, other, n, parsed.as_ref().map(|(expr, _)| expr));
+    }
+    false
+}
+
+/// Kan raden `saved` stå som ny, siste rad i `rows` på flaten `c`? Radene regnes ut med den, og
+/// svaret er feilen den får (rommet nekter den, eller navnet er tatt), uten at noe skrives:
+/// `cas_move_to_space` spør før den fjerner raden fra 2D.
+pub(crate) fn fits_surface(
+    rows: &[Row],
+    saved: &Row,
+    c: &Construction,
+    cas: &SymbolicCas,
+    form: AnswerForm,
+) -> Result<(), Message> {
+    let mut all = rows.to_vec();
+    all.push(saved.clone());
+    match evaluate(&all, c, cas, form).pop().and_then(|last| last.error) {
+        Some(error) => Err(error.into()),
+        None => Ok(()),
+    }
+}
+
+/// Hva eleven kan gjøre med en rad som står på feil flate, utledet av feilen raden har.
+/// `movable` sier om en rad med romfeil kan flyttes (se [`can_move`]).
+fn offer_of(error: Option<&ErrorDto>, movable: bool) -> Option<RowOfferDto> {
     let error = error?;
     match error.code.as_str() {
-        "plane.spaceValue" | "plane.spaceVector" => {
-            (!references_rows && alone()).then_some(RowOfferDto::MoveToSpace)
-        }
+        code if is_space_row(code) => movable.then_some(RowOfferDto::MoveToSpace),
         "space.planePoint" => match error.params.get("rewrite") {
             Some(Param::Text(text)) => Some(RowOfferDto::Rewrite { text: text.clone() }),
             _ => None,
@@ -2098,6 +2190,15 @@ fn is_function_row(saved: &Row, row: usize, rows: &[Row], c: &Construction) -> b
         && cas_sequences::classify(&saved.input, saved.mode, &expr).is_none()
 }
 
+/// Gir raden `row` (fra 1) tre koordinater av én variabel (`r(t) := (t, t^2, 3t)`)?
+fn is_space_curve(saved: &Row, row: usize, rows: &[Row], c: &Construction) -> bool {
+    let locals = locals_before(rows, row, c);
+    let Ok((Expr::Assign { pieces, .. }, _)) = parse_row(saved, row, c, &locals) else {
+        return false;
+    };
+    !pieces.is_empty() && pieces.iter().all(|p| matches!(&p.value, Expr::Tuple(v) if v.len() == 3))
+}
+
 /// Kan rad `row` (fra 1) tegnes, slik den er skrevet? En funksjon av én variabel kan det. Ellers
 /// ikke en knapp for en kommando, en følge, en utregning med en CAS-kommando (`Løs`, `Nullpunkt`)
 /// eller en likning uten `y` og `z`: den løses, den tegnes ikke. Om det som lages faktisk kan
@@ -2105,9 +2206,10 @@ fn is_function_row(saved: &Row, row: usize, rows: &[Row], c: &Construction) -> b
 fn may_draw(saved: &Row, row: usize, rows: &[Row], c: &Construction) -> bool {
     let space = c.dimension() == Dimension::Space;
     if is_function_row(saved, row, rows, c) {
-        // En funksjon av én variabel er en kurve i planet; i 3D regnes den ut, men tegnes ikke
-        // (to flater, `docs/to-flater.md`).
-        return !space;
+        // En funksjon av én variabel er en kurve i planet. I 3D tegnes den bare når den gir et
+        // punkt i rommet (`r(t) := (t, t^2, 3t)`, en romkurve); en tallfunksjon regnes ut, men
+        // tegnes ikke (to flater, `docs/to-flater.md`).
+        return !space || is_space_curve(saved, row, rows, c);
     }
     if cas_engine::command_of(saved.mode).is_some() {
         return false;

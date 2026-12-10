@@ -245,18 +245,28 @@ impl Session {
             })
         });
         let Some(moved) = moving else { return Err(msg!("cas.cannotMove")) };
-        // Raden som den står i 3D: sist, uten objekt og uten valg som hørte til 2D.
+        // Raden som den står i 3D: sist, uten objekt og uten valg som hørte til 2D. Den regnes ut
+        // der før noe skrives (rommet nekter den, navnet er tatt), så en rad som ikke fungerer i
+        // 3D, blir stående i 2D uten at noen av flatene er endret.
         let fitted = self.on_surface(SurfaceKind::Space, |s| {
+            let _format = s.format_scope();
             let rows = document::rows(&s.surface.construction);
-            cas_rows::fits_room(&rows, &moved, &s.surface.construction)
+            let form = s.frame.settings.answer_form;
+            cas_rows::fits_surface(&rows, &moved, &s.surface.construction, &s.cas, form)
         });
         fitted?;
         let appended = self.on_surface(SurfaceKind::Space, |s| {
             let next = document::rows(&s.surface.construction).len() + 1;
             s.cas_eval(next, &moved.input, moved.mode)
         });
-        if let CasResult::Error { error, .. } = appended {
-            return Err(error.into());
+        match appended {
+            CasResult::Error { error, .. } => return Err(error.into()),
+            // Skulle raden likevel stå med feil, rulles 3D tilbake før 2D er rørt.
+            CasResult::Ok { row: made } if made.error.is_some() => {
+                self.on_surface(SurfaceKind::Space, |s| s.undo());
+                return Err(made.error.map_or_else(|| msg!("cas.cannotMove"), Into::into));
+            }
+            CasResult::Ok { .. } => {}
         }
         // Raden står i 3D; nå fjernes den fra 2D, med alt den hadde laget der.
         if self.on_plane(|s| s.cas_delete_reporting(row)).is_none() {

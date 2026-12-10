@@ -298,14 +298,16 @@ fn a_row_without_the_offer_is_not_moved() {
 }
 
 #[test]
-fn a_row_3d_refuses_stays_in_2d() {
-    // `Sirkel((0, 0, 0), 2)` er et romuttrykk i 2D, men Sirkel finnes bare i 2D: 3D nekter den.
+fn a_row_3d_refuses_has_no_offer_and_stays_in_2d() {
+    // DF5: `Sirkel((0, 0, 0), 2)` er et romuttrykk i 2D, men Sirkel finnes bare i 2D: 3D nekter
+    // den, så tilbudet om å flytte den gis ikke.
     let mut s = session_on(Plane);
     let row = put(&mut s, "Sirkel((0, 0, 0), 2)");
-    assert_eq!(row.offer, Some(RowOfferDto::MoveToSpace), "{row:?}");
+    assert_eq!(code(&row), Some("plane.spaceValue"));
+    assert_eq!(row.offer, None, "{row:?}");
     let revision = s.document_revision();
     let e = s.cas_move_to_space(1).unwrap_err();
-    assert_eq!(e.code, "space.planeOnly");
+    assert_eq!(e.code, "cas.cannotMove");
     assert_eq!(s.document_revision(), revision, "ingenting er endret");
     assert_eq!(inputs(&s, Plane), ["Sirkel((0, 0, 0), 2)"]);
     assert!(s.cas_rows_of(Space).is_empty());
@@ -327,40 +329,22 @@ fn the_command_answers_like_set_surface() {
 
 // Navn som flyttes
 
-/// Raden som flyttes definerer et navn senere 2D-rader bruker. Valget (agentens): navnene er ikke
-/// delt mellom flatene, så 2D-radene ser navnet like lite etter flyttingen som før. Mens raden sto
-/// i 2D, var den en feil og definerte ingenting, så svaret på radene under endres ikke av at den
-/// forsvinner; navnet er definert i 3D, der raden står.
+/// Radene som ikke bruker raden som flyttes, ser det samme før og etter. Navnet raden definerer er
+/// definert i 3D, der raden står, og bare der.
 #[test]
-fn rows_using_a_moved_name_behave_the_same_before_and_after() {
+fn rows_not_using_a_moved_name_behave_the_same_before_and_after() {
     let mut s = session_on(Plane);
     put(&mut s, "A = (1, 2, 3)");
     put(&mut s, "a = 2");
-    let before = put(&mut s, "a + A");
+    let before = put(&mut s, "a + 1");
     s.cas_move_to_space(1).unwrap();
     s.set_surface(Plane);
     let after = &s.cas_rows()[1];
     assert_eq!(after.row, 2);
     assert_eq!((code(&before), answer(&before)), (code(after), answer(after)));
-    // A er definert i 3D, og bare der.
     s.set_surface(Space);
     assert_eq!(answer(&put(&mut s, "A + (0, 0, 1)")), "(1, 2, 4)");
     assert_eq!(s.cas_rows_of(Plane)[1].defines.as_deref(), None);
-}
-
-#[test]
-fn a_moved_row_that_uses_a_2d_name_lands_with_the_name_unknown() {
-    let mut s = session_on(Plane);
-    put(&mut s, "k = 2");
-    put(&mut s, "k (1, 2, 3)");
-    // Raden regnes ikke i 2D (romvektor), men kan flyttes.
-    assert_eq!(s.cas_rows()[1].offer, Some(RowOfferDto::MoveToSpace));
-    s.cas_move_to_space(2).unwrap();
-    // I 3D er k et fritt symbol: raden regnes, med k som ukjent, og 2D beholder k.
-    let row = &s.cas_rows()[0];
-    assert_eq!(code(row), None);
-    assert_ne!(answer(row), "(2, 4, 6)");
-    assert_eq!(inputs(&s, Plane), ["k = 2"]);
 }
 
 #[test]
@@ -405,16 +389,17 @@ fn a_row_other_rows_build_on_is_not_moved() {
 }
 
 /// Å skrive navnet på nytt under en rad som står på feil flate, er nektet: raden regnes som
-/// definisjonen av navnet. Å flytte raden løser det.
+/// definisjonen av navnet. Raden som skriver navnet på nytt, bruker navnet, så den første raden kan
+/// ikke flyttes før den er borte.
 #[test]
 fn a_name_in_a_wrong_room_row_is_still_taken() {
     let mut s = session_on(Plane);
     put(&mut s, "A = (1, 2, 3)");
     let again = put(&mut s, "A = (1, 2)");
     assert_eq!((code(&again), again.defined_in), (Some("cas.nameTaken"), Some(1)));
-    s.cas_move_to_space(1).unwrap();
-    s.set_surface(Plane);
-    assert_eq!(code(&s.cas_rows()[0]), None, "A er fritt i 2D etter flyttingen");
+    assert_eq!(s.cas_rows()[0].offer, None);
+    s.cas_eval(2, "B = (1, 2)", CasMode::Exact);
+    assert_eq!(s.cas_rows()[0].offer, Some(RowOfferDto::MoveToSpace));
 }
 
 /// «Mente du» prøves mot konstruksjonen, som ikke kjenner navn definert i en CAS-rad: en rad som
@@ -426,4 +411,100 @@ fn a_rewrite_is_not_offered_for_a_row_using_a_row_local_name() {
     let row = put(&mut s, "(k, 1)");
     assert_eq!(code(&row), Some("space.planePoint"));
     assert_eq!(row.offer, None);
+}
+
+// Codex-review, rettingsrunde 1.
+
+/// DF1: flyttingen sjekkes i 3D før noe skrives. `A := (9, 9, 9)` finnes alt i 3D, så raden ville
+/// fått `cas.alreadyDefined` der; da blir begge flater urørt og feilen svares.
+#[test]
+fn df1_a_move_that_fails_in_3d_changes_nothing() {
+    let mut s = session_on(Space);
+    put(&mut s, "A := (9, 9, 9)");
+    s.set_surface(Plane);
+    put(&mut s, "A := (1, 2, 3)");
+    assert_eq!(s.cas_rows()[0].offer, Some(RowOfferDto::MoveToSpace));
+    let revision = s.document_revision();
+    let e = s.cas_move_to_space(1).unwrap_err();
+    assert_eq!(e.code, "cas.alreadyDefined");
+    assert_eq!(s.document_revision(), revision);
+    assert_eq!(s.selected_surface(), Plane);
+    assert_eq!(inputs(&s, Plane), ["A := (1, 2, 3)"]);
+    assert_eq!(inputs(&s, Space), ["A := (9, 9, 9)"]);
+    // Ingen rest etter forsøket: 3D har ingenting å gjøre om igjen.
+    s.set_surface(Space);
+    assert!(!s.redo());
+    assert_eq!(code(&s.cas_rows()[0]), None);
+}
+
+/// DF2: en annen rad som bygger på raden gjør at den ikke kan flyttes, enten den viser til den
+/// med `$n` eller bruker et navn den definerer.
+#[test]
+fn df2_a_row_other_rows_depend_on_is_not_moved() {
+    for dependent in ["B := $1", "Avstand(A, C)", "2 A"] {
+        let mut s = session_on(Plane);
+        put(&mut s, "A := (1, 2, 3)");
+        put(&mut s, "C := (4, 5)");
+        s.cas_eval(3, dependent, CasMode::Exact);
+        assert_eq!(s.cas_rows()[0].offer, None, "{dependent}");
+        let revision = s.document_revision();
+        assert_eq!(s.cas_move_to_space(1).unwrap_err().code, "cas.cannotMove", "{dependent}");
+        assert_eq!(s.document_revision(), revision, "{dependent}");
+        assert!(s.cas_rows_of(Space).is_empty(), "{dependent}");
+    }
+    // Uten rader som bruker den, flyttes raden.
+    let mut s = session_on(Plane);
+    put(&mut s, "A := (1, 2, 3)");
+    put(&mut s, "C := (4, 5)");
+    assert_eq!(s.cas_rows()[0].offer, Some(RowOfferDto::MoveToSpace));
+}
+
+/// DF3: et navn med verdi er ikke koordinaten, og en sjekk (`==`) er aldri en romlikning.
+#[test]
+fn df3_a_bound_name_and_a_check_are_not_space_coordinates() {
+    let mut s = session_on(Plane);
+    put(&mut s, "z := 2");
+    let line = put(&mut s, "y = z x");
+    assert_eq!(code(&line), None, "{line:?}");
+    assert!(line.shown, "{line:?}");
+    assert_eq!(kinds(&s), [K::Line]);
+    let yes = put(&mut s, "z == 2");
+    assert_eq!((code(&yes), yes.boolean), (None, Some(true)), "{yes:?}");
+    let no = put(&mut s, "z == 3");
+    assert_eq!((code(&no), no.boolean), (None, Some(false)), "{no:?}");
+    // Uten verdi er z fortsatt koordinaten: en likning i z hører til 3D.
+    assert_eq!(code(&alone(Plane, "y = z x")), Some("plane.spaceValue"));
+}
+
+/// DF4: en funksjon med tre koordinater er en romkurve i 3D; en tallfunksjon tegnes ikke.
+#[test]
+fn df4_a_vector_function_is_drawn_as_a_space_curve_in_3d() {
+    let mut s = session_on(Space);
+    let curve = put(&mut s, "r(t) := (t, t^2, 3t)");
+    assert_eq!(code(&curve), None, "{curve:?}");
+    assert!(curve.shown, "{curve:?}");
+    assert_eq!(kinds(&s), [K::Curve3]);
+    let scalar = put(&mut s, "f(x) := x^2");
+    assert_eq!(code(&scalar), None);
+    assert!(!scalar.shown, "{scalar:?}");
+    assert_eq!(s.construction().objects().count(), 1);
+}
+
+/// DF6: et navn definert i 2D betyr noe annet (eller ingenting) i 3D, så en rad som leser det,
+/// får ikke tilbudet og kan ikke flyttes. Innebygde funksjoner og konstanter teller ikke.
+#[test]
+fn df6_a_row_reading_a_2d_name_is_not_moved() {
+    let mut s = session_on(Plane);
+    put(&mut s, "k := 2");
+    let row = put(&mut s, "k (1, 2, 3)");
+    assert_eq!(code(&row), Some("plane.spaceVector"));
+    assert_eq!(row.offer, None);
+    assert_eq!(s.cas_move_to_space(2).unwrap_err().code, "cas.cannotMove");
+    assert_eq!(inputs(&s, Plane), ["k := 2", "k (1, 2, 3)"]);
+    assert!(s.cas_rows_of(Space).is_empty());
+
+    let mut s = session_on(Plane);
+    put(&mut s, "k := 2");
+    let builtin = put(&mut s, "sin(pi) (1, 2, 3)");
+    assert_eq!(builtin.offer, Some(RowOfferDto::MoveToSpace), "{builtin:?}");
 }
