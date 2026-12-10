@@ -1,30 +1,41 @@
-//! Regresjon fra lister: `RegLin(l)`, `RegPoly(l, n)`, `RegEksp`, `RegPot`, `RegLog`,
-//! `RegLogistisk` og forklaringsgraden `Forklaringsgrad(…)`. Selve tilpasningen ligger i
-//! [`skolecas_num`].
+//! Regresjon fra lister: modellene i [`RegressionOp`] (`RegLin(l)`, `RegPoly(l; n)` …), elevens
+//! egen modell `RegModell(l; a·x² + b)` og forklaringsgraden `Forklaringsgrad(…)`. Selve
+//! tilpasningen ligger i [`skolecas_num`].
 //!
 //! Kommandoene regnes ut av den symbolske motoren: svaret på `f(x) = RegLin(l)` er funksjonen
 //! tilpasset punktene slik de står nå, så grafen følger punktene.
+//!
+//! **Egen modell.** Alle navn i modellen utenom `x` er konstanter som tilpasses, også et navn som
+//! er et objekt i dokumentet (konstanten skygger det). Modellen må være lineær i konstantene; de
+//! løses direkte med minste kvadrater (Q11 i docs/regresjon.md).
 
 use skolecas_expr::Message;
 use skolecas_expr::commands::{self, Arity, Op, Owner, RegressionOp};
 use skolecas_expr::msg;
-use skolecas_expr::{BindVar, EmptyEnv, Expr, Number, eval_f64};
+use skolecas_expr::{BinaryOp, BindVar, EmptyEnv, Env, Expr, Number, UnaryOp, eval_f64};
 use skolecas_num::{
-    Fit, exponential_regression, linear_regression, logarithmic_regression, logistic_regression,
-    polynomial_regression, power_regression,
+    Fit, exponential_regression, inverse_proportional_regression, linear_model, linear_regression,
+    logarithmic_regression, logistic_regression, natural_exponential_regression,
+    polynomial_regression, power_regression, proportional_regression, sine_regression,
 };
 
+use crate::construction::literal;
 use crate::lists::{self, Literal};
 use crate::symbolic::{self, Lookup};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Model {
+    Proportional,
     Linear,
+    InverseProportional,
     Polynomial,
     Exponential,
+    NaturalExponential,
     Power,
     Logarithmic,
     Logistic,
+    Sine,
+    Custom,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,12 +47,17 @@ pub(crate) enum Command {
 /// Operasjonen i kommandoregisteret ([`skolecas_expr::commands`]) som utføres her.
 fn command(op: RegressionOp) -> Command {
     match op {
+        RegressionOp::Proportional => Command::Fit(Model::Proportional),
         RegressionOp::Linear => Command::Fit(Model::Linear),
+        RegressionOp::InverseProportional => Command::Fit(Model::InverseProportional),
         RegressionOp::Polynomial => Command::Fit(Model::Polynomial),
         RegressionOp::Exponential => Command::Fit(Model::Exponential),
+        RegressionOp::NaturalExponential => Command::Fit(Model::NaturalExponential),
         RegressionOp::Power => Command::Fit(Model::Power),
         RegressionOp::Logarithmic => Command::Fit(Model::Logarithmic),
         RegressionOp::Logistic => Command::Fit(Model::Logistic),
+        RegressionOp::Sine => Command::Fit(Model::Sine),
+        RegressionOp::Custom => Command::Fit(Model::Custom),
         RegressionOp::RSquared => Command::RSquared,
     }
 }
@@ -114,6 +130,10 @@ fn is_point(e: &Expr) -> bool {
 /// punkter, foran semikolonet; kolonnene `RegLin(0, 1, 2; 1, 3, 4)` er x-verdiene foran og
 /// y-verdiene etter; graden til `RegPoly` står etter semikolonet.
 pub(crate) fn points(model: Model, args: &[Expr]) -> Result<(Vec<(f64, f64)>, usize), Message> {
+    if model == Model::Custom {
+        let (data, _) = custom_parts(args)?;
+        return Ok((custom_points(data)?, 0));
+    }
     let (main, options) = Expr::call_groups("", args);
     let degree = match (model, options) {
         (Model::Polynomial, Some([degree])) => {
@@ -152,18 +172,143 @@ pub(crate) fn points(model: Model, args: &[Expr]) -> Result<(Vec<(f64, f64)>, us
     Ok((points, degree))
 }
 
-/// Tilpass modellen til argumentene, der alle navn er satt inn.
-pub(crate) fn fit(model: Model, args: &[Expr]) -> Result<Fit, Message> {
+/// Datapunktene og modellen i `RegModell`: modellen står etter semikolonet, eller sist.
+pub(crate) fn custom_parts(args: &[Expr]) -> Result<(&[Expr], &Expr), Message> {
+    match Expr::call_groups("", args) {
+        (data, Some([model])) if !data.is_empty() => Ok((data, model)),
+        (main, None) if main.len() >= 2 => {
+            let (model, data) = main.split_last().expect("minst to argumenter");
+            Ok((data, model))
+        }
+        _ => Err(msg!("fit.customForm")),
+    }
+}
+
+/// Datapunktene foran modellen: punkter, en liste med punkter, eller x-liste og y-liste.
+fn custom_points(data: &[Expr]) -> Result<Vec<(f64, f64)>, Message> {
+    if data.iter().all(is_point) {
+        data.iter()
+            .map(|p| match p {
+                Expr::Tuple(v) => Ok((coordinate(&v[0])?, coordinate(&v[1])?)),
+                _ => Err(msg!("list.needsPoints")),
+            })
+            .collect()
+    } else {
+        self::data(data)
+    }
+}
+
+/// Tilpass en av de faste modellene til argumentene, der alle navn er satt inn.
+fn fit(model: Model, args: &[Expr]) -> Result<Fit, Message> {
     let (points, degree) = points(model, args)?;
     match model {
+        Model::Proportional => proportional_regression(&points),
         Model::Linear => linear_regression(&points),
+        Model::InverseProportional => inverse_proportional_regression(&points),
         Model::Polynomial => polynomial_regression(&points, degree),
         Model::Exponential => exponential_regression(&points),
+        Model::NaturalExponential => natural_exponential_regression(&points),
         Model::Power => power_regression(&points),
         Model::Logarithmic => logarithmic_regression(&points),
         Model::Logistic => logistic_regression(&points),
+        Model::Sine => sine_regression(&points),
+        Model::Custom => unreachable!("egen modell tilpasses i custom_expression"),
     }
     .map_err(|e| e.message())
+}
+
+/// Verdiene til konstantene og variabelen når en egen modell regnes ut. Regnes i radianer, som
+/// tilpasningen.
+struct Values<'a> {
+    names: &'a [String],
+    values: &'a [f64],
+    var: &'a str,
+    x: f64,
+}
+
+impl Env for Values<'_> {
+    fn var(&self, name: &str) -> Option<f64> {
+        if name == self.var {
+            return Some(self.x);
+        }
+        self.names.iter().position(|n| n == name).map(|i| self.values[i])
+    }
+}
+
+/// Konstantene i en egen modell: alle navn utenom variabelen.
+pub(crate) fn constants(model: &Expr, var: &str) -> Vec<String> {
+    model.free_symbols().into_iter().filter(|n| n != var).collect()
+}
+
+/// Elevens egen modell tilpasset dataene: konstantene løst med minste kvadrater og satt inn.
+fn custom_expression(args: &[Expr], var: &str) -> Result<Expr, Message> {
+    let (data, model) = custom_parts(args)?;
+    let points = custom_points(data)?;
+    let names = constants(model, var);
+    if names.is_empty() {
+        return Err(msg!("fit.noConstants", variable = var));
+    }
+    let at = |values: &[f64], x: f64| {
+        eval_f64(model, &Values { names: &names, values, var, x }).unwrap_or(f64::NAN)
+    };
+    let zero = vec![0.0; names.len()];
+    let offset: Vec<f64> = points.iter().map(|p| at(&zero, p.0)).collect();
+    let columns: Vec<Vec<f64>> = (0..names.len())
+        .map(|k| {
+            let mut unit = zero.clone();
+            unit[k] = 1.0;
+            points.iter().zip(&offset).map(|(p, o)| at(&unit, p.0) - o).collect()
+        })
+        .collect();
+    if let Some(i) = (0..points.len())
+        .find(|&i| !offset[i].is_finite() || columns.iter().any(|c| !c[i].is_finite()))
+    {
+        return Err(msg!("fit.modelUndefined", x = points[i].0));
+    }
+    // Lineær i konstantene: verdien for et par tilfeldige valg av konstanter er summen av leddene.
+    for trial in [0.7, -2.3] {
+        let values: Vec<f64> = (0..names.len()).map(|k| trial + 0.61 * k as f64).collect();
+        let linear = points.iter().enumerate().all(|(i, p)| {
+            let parts = (0..names.len()).map(|k| values[k] * columns[k][i]);
+            let expected = offset[i] + parts.clone().sum::<f64>();
+            let size = offset[i].abs() + parts.map(f64::abs).sum::<f64>();
+            (at(&values, p.0) - expected).abs() <= 1e-9 * size.max(1e-300)
+        });
+        if !linear {
+            return Err(msg!("fit.notLinear", names = names.join(", ")));
+        }
+    }
+    let found = linear_model(&points, &offset, &columns).map_err(|e| e.message())?;
+    let values = names
+        .iter()
+        .zip(found)
+        .map(|(n, v)| Ok((n.clone(), literal(v).map_err(|e| e.message())?)))
+        .collect::<Result<Vec<_>, Message>>()?;
+    let filled = symbolic::rewrite(model, &|e| match e {
+        Expr::Symbol(s) => values.iter().find(|(n, _)| n == s).map(|(_, v)| v.clone()),
+        _ => None,
+    });
+    Ok(with_minus(&tidy(&filled)?))
+}
+
+/// `u + (−v)` skrevet `u − v`, også `u + (−v)·w`.
+fn with_minus(expr: &Expr) -> Expr {
+    let inner = expr.map_children(with_minus);
+    let Expr::Binary { op: BinaryOp::Add, lhs, rhs } = &inner else { return inner };
+    let positive = match rhs.as_ref() {
+        Expr::Unary { op: UnaryOp::Neg, expr } => Some(expr.as_ref().clone()),
+        Expr::Binary { op: BinaryOp::Mul, lhs: factor, rhs: rest } => match factor.as_ref() {
+            Expr::Unary { op: UnaryOp::Neg, expr } => {
+                Some(Expr::binary(BinaryOp::Mul, expr.as_ref().clone(), rest.as_ref().clone()))
+            }
+            _ => None,
+        },
+        _ => None,
+    };
+    match positive {
+        Some(v) => Expr::binary(BinaryOp::Sub, lhs.as_ref().clone(), v),
+        None => inner,
+    }
 }
 
 /// Fjern avrundingsstøyen fra minste kvadrater (`2.0000000000000004`).
@@ -176,6 +321,9 @@ fn tidy(expr: &Expr) -> Result<Expr, Message> {
 
 /// Funksjonsuttrykket til den tilpassede modellen.
 pub(crate) fn expression(model: Model, args: &[Expr], var: &str) -> Result<Expr, Message> {
+    if model == Model::Custom {
+        return custom_expression(args, var);
+    }
     let fitted = fit(model, args)?;
     let expr = fitted.curve.to_expr(var).ok_or_else(|| msg!("fit.failed"))?;
     tidy(&expr)

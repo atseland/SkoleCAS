@@ -23,9 +23,11 @@ pub use dist::{
 pub use implicit::implicit_curve;
 pub use ode::{Effort, slope_field, solve_ivp, solve_path};
 pub use regression::{
-    Curve, Fit, Polynomial, RegressionError, exponential_regression, linear_regression,
-    logarithmic_regression, logistic_regression, polynomial_regression, power_regression,
-    r_squared,
+    Curve, Fit, Polynomial, RegressionError, exponential_least_squares, exponential_regression,
+    inverse_proportional_regression, linear_model, linear_regression, logarithmic_regression,
+    logistic_regression, natural_exponential_least_squares, natural_exponential_regression,
+    polynomial_regression, power_least_squares, power_regression, proportional_regression,
+    r_squared, sine_regression,
 };
 pub use sample::{Polyline, sample_function, sample_parametric};
 pub use search::{Roots, roots_in_checked};
