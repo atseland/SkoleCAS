@@ -4,7 +4,7 @@
 // Teksten gis som en funksjon og lages når den vises, så en melding som står framme, følger med
 // når språket byttes.
 import { createSignal } from "solid-js";
-import { onNewDocument } from "./documentScope";
+import { onNewDocument, onSurfaceChange } from "./documentScope";
 import type { Wording } from "./wording";
 
 export interface Toast {
@@ -39,6 +39,8 @@ export const inform = (
 
 // En knapp som angrer noe i forrige dokument, skal ikke bli stående.
 onNewDocument(() => toast()?.action && setToast(undefined));
+// Det samme for en knapp som angrer noe på den andre flaten: angrelogg og revisjon er per flate.
+onSurfaceChange(() => toast()?.action && setToast(undefined));
 
 /** Hvor lenge beskjeden står, i millisekunder: lengre tekst får lengre tid. */
 export const duration = (shown: Toast) =>

@@ -3,7 +3,8 @@ import { createSignal } from "solid-js";
 import { api, type SurfaceKind } from "./api";
 import { APPS, type AppId, type ToolId } from "./generated/contract";
 import type { Key } from "./i18n";
-import { change } from "./state";
+import { newest, serial } from "./queue";
+import { change, documentState, refresh } from "./state";
 
 export { APPS, type AppId };
 
@@ -157,16 +158,40 @@ export const toggleGraphics = () =>
 /** Flaten motoren arbeider på for en delapp: 3D-fanen er rommet, alle andre er planet. */
 export const surfaceOf = (on: AppId): SurfaceKind => (on === "threeD" ? "space" : "plane");
 
-/** Sørg for at flaten i motoren er den fanen `on` hører til, og vis innholdet derfra. */
-function syncSurface(on: AppId) {
-  void change(api.setSurface(surfaceOf(on)));
+/**
+ * Er innholdet som vises, fra flaten fanen hører til? Mellom et fanebytte og svaret fra motoren er
+ * det ikke det, og da vises ikke arbeidsflaten: objektene og radene er den forrige flatens.
+ */
+export const surfaceReady = () => documentState().surface === surfaceOf(app());
+
+/** Kallene som bytter flate går i rekkefølge, og bare det siste fanevalget får gjøre noe med feil. */
+const surfaceCalls = serial();
+const surfaceRequests = newest();
+
+/**
+ * Sørg for at flaten i motoren er den fanen `on` hører til, og vis innholdet derfra. Et verktøy
+ * som er halvveis (`cancelTool`), avbrytes på flaten det startet på, før byttet; ellers ble det
+ * stående der og avbrutt på den nye flaten i stedet.
+ */
+function syncSurface(on: AppId, cancelTool = false) {
+  const current = surfaceRequests();
+  const call = surfaceCalls(async () => {
+    if (cancelTool) await api.toolCancel();
+    return api.setSurface(surfaceOf(on));
+  });
+  void change(call).then(async (done) => {
+    if (done !== undefined || !current()) return;
+    // Motoren byttet ikke: fanen får gå tilbake til flaten som vises, ellers blir arbeidsflaten tom.
+    await refresh();
+    if (!surfaceReady()) setAppSignal(documentState().surface === "space" ? "threeD" : DEFAULT_APP);
+  });
 }
 
 export function setApp(next: AppId) {
   // Motorens valgte flate følger fanen. Kallet sendes før visningen bytter, så det som hentes for
   // den nye fanen, kommer fra riktig flate; kallene går i rekkefølge. Gjøres også når fanen ikke
   // endres, for et åpnet eller nytt dokument starter på planet i motoren.
-  syncSurface(next);
+  syncSurface(next, tool() !== "move");
   setAppSignal(next);
   setDrill(undefined);
   setProtocolWidth(PROTOCOL_WIDTH);

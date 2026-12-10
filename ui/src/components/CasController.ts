@@ -2,11 +2,11 @@
 // (CasLog, CasRow, CasComposer, CasNextSteps) leser og kaller bare gjennom `CasCtx`. Alt regnes ut i
 // Rust; her styres bare hva som vises og sendes.
 import { createEffect, createRoot, createSignal, on, onCleanup, type Accessor, type Setter } from "solid-js";
-import { api, type CasMode, type CasRow, type Interpretation } from "../api";
-import { documentEpoch, onNewDocument } from "../documentScope";
+import { api, type CasMode, type CasRow, type Interpretation, type SurfaceKind } from "../api";
+import { documentEpoch, onNewDocument, onSurfaceChange } from "../documentScope";
 import { errorText, t, type Key } from "../i18n";
 import { insert } from "../keyboard";
-import { casRows, change, fail } from "../state";
+import { casRows, change, documentState, fail } from "../state";
 import { inform } from "../toast";
 import { informStep } from "../flow";
 import { announce, speak } from "../a11y";
@@ -32,10 +32,18 @@ export type MenuAt = {
   opener?: HTMLElement;
 };
 
-// Uferdige inntastinger overlever bytte av delapp.
-const [drafts, setDrafts] = createSignal<Record<number, string>>({});
+// Uferdige inntastinger overlever bytte av delapp, og står per flate: 2D og 3D har hver sin logg, så
+// utkastet til rad 3 i 2D skal ikke dukke opp som rad 3 i 3D. Flaten som gjelder, er den som vises.
+const [allDrafts, setAllDrafts] = createSignal<Partial<Record<SurfaceKind, Record<number, string>>>>({});
+const drafts = (): Record<number, string> => allDrafts()[documentState().surface] ?? {};
+const setDrafts = ((update: Record<number, string> | ((all: Record<number, string>) => Record<number, string>)) => {
+  const surface = documentState().surface;
+  const next = typeof update === "function" ? update(allDrafts()[surface] ?? {}) : update;
+  setAllDrafts((all) => ({ ...all, [surface]: next }));
+  return next;
+}) as Setter<Record<number, string>>;
 // Utkastene viser til radene i dokumentet.
-onNewDocument(() => setDrafts({}));
+onNewDocument(() => setAllDrafts({}));
 
 /** Der radene ble satt inn eller tatt bort: `at` rader står foran, og `delta` rader kom til (eller gikk). */
 type RowShift = { at: number; delta: number };
@@ -76,7 +84,9 @@ export function movedRow(row: number, { at, delta }: RowShift): number | undefin
 
 const shiftListeners = new Set<(shift: RowShift) => void>();
 let listed: CasRow[] = [];
+// Radene på en annen flate er ikke «før» og «etter» for hverandre, så forskjellen regnes ikke ut over byttet.
 onNewDocument(() => (listed = []));
+onSurfaceChange(() => (listed = []));
 createRoot(() =>
   createEffect(
     on(casRows, (rows) => {

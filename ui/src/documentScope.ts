@@ -6,6 +6,7 @@
 import { createSignal } from "solid-js";
 
 const resets = new Set<() => void>();
+const surfaceResets = new Set<() => void>();
 const queues = new Set<() => unknown>();
 
 function register<T>(set: Set<T>, item: T) {
@@ -15,6 +16,13 @@ function register<T>(set: Set<T>, item: T) {
 
 /** `reset` kalles når dokumentet byttes. Returverdien melder den av. */
 export const onNewDocument = (reset: () => void) => register(resets, reset);
+
+/**
+ * `reset` kalles når flaten som vises, byttes mellom 2D og 3D (hver flate har sine egne objekter og
+ * sin egen CAS-logg). For tilstand som viser til objekter eller rader i den ene flaten; resten av
+ * dokumentet står. Returverdien melder den av.
+ */
+export const onSurfaceChange = (reset: () => void) => register(surfaceResets, reset);
 
 /** `settled` er ferdig når endringene modulen holder i kø, er sendt og utført. */
 export const onPendingEdits = (settled: () => unknown) => register(queues, settled);
@@ -36,7 +44,10 @@ export async function flushEdits() {
 export const settleEdits = () => Promise.all([...queues].map((settled) => settled()));
 
 const [epoch, setEpoch] = createSignal(1);
-/** Øker hver gang dokumentet byttes. Et svar bestilt før det, gjelder ikke lenger. */
+/**
+ * Øker hver gang dokumentet eller flaten (2D/3D) byttes. Et svar bestilt før det, gjelder ikke
+ * lenger, og arbeidsflaten bygges opp på nytt.
+ */
 export { epoch as documentEpoch };
 
 let current: number | undefined;
@@ -47,5 +58,16 @@ export function enterDocument(generation: number) {
   current = generation;
   if (previous === undefined || previous === generation) return;
   resets.forEach((reset) => reset());
+  setEpoch((n) => n + 1);
+}
+
+let currentSurface: string | undefined;
+
+/** Motoren oppgir flaten som vises; er det en annen enn sist, nullstilles flatens tilstand. */
+export function enterSurface(surface: string) {
+  const previous = currentSurface;
+  currentSurface = surface;
+  if (previous === undefined || previous === surface) return;
+  surfaceResets.forEach((reset) => reset());
   setEpoch((n) => n + 1);
 }

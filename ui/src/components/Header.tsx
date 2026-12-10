@@ -3,7 +3,7 @@ import { createEffect, For, on, onCleanup, onMount } from "solid-js";
 import { appSettings, fontSize } from "../prefs";
 import { arrowNav } from "../focus";
 import { t } from "../i18n";
-import { app, APPS, setApp } from "../layout";
+import { app, APPS, setApp, surfaceReady } from "../layout";
 import { redo, undo, documentState } from "../state";
 import { shortcut, withShortcut } from "../shortcuts";
 import { SkipLink } from "./A11yAnnouncer";
@@ -104,7 +104,7 @@ export default function Header() {
             aria-label={t("graphics.undo")}
             title={withShortcut(t("graphics.undo"), "undo")}
             aria-keyshortcuts={shortcut("undo").keys}
-            disabled={!documentState().canUndo}
+            disabled={!surfaceReady() || !documentState().canUndo}
             onClick={undo}
           >
             <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
@@ -118,7 +118,7 @@ export default function Header() {
             aria-label={t("graphics.redo")}
             title={withShortcut(t("graphics.redo"), "redo")}
             aria-keyshortcuts={shortcut("redo").keys}
-            disabled={!documentState().canRedo}
+            disabled={!surfaceReady() || !documentState().canRedo}
             onClick={redo}
           >
             <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">

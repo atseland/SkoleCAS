@@ -2,7 +2,7 @@
 import { batch, createEffect, createRoot, createSignal, on } from "solid-js";
 import { reducedMotion } from "./a11y";
 import { api, type CasRow, type DocumentState, type ObjectDto, type Slider, type SweepPhase } from "./api";
-import { enterDocument, onNewDocument } from "./documentScope";
+import { enterDocument, enterSurface, onNewDocument, onSurfaceChange } from "./documentScope";
 import { t } from "./i18n";
 import { EngineCrashed, logError, onEngineCrash, onHostFailure, track } from "./transport";
 import { warnUser } from "./toast";
@@ -66,6 +66,8 @@ const reload = coalescing(async () => {
     batch(() => {
       // Før innholdet vises, så ingenting fra forrige dokument treffer det.
       enterDocument(next.document.documentGeneration);
+      // Likedan for flaten: det som viser til den forrige flatens objekter og rader, nullstilles.
+      enterSurface(next.document.surface);
       setObjects(next.objects);
       if (next.casRows) setCasRows(next.casRows);
       if (next.tools) setShelves(next.tools);
@@ -189,6 +191,8 @@ export function pause(id: number) {
 
 export const pauseAll = () => [...running.keys()].forEach(pause);
 onNewDocument(pauseAll);
+// Glideren som går, hører til flaten den står på; i den andre finnes den ikke.
+onSurfaceChange(pauseAll);
 
 export function play(id: number) {
   const slider = (): Slider | undefined => objects().find((o) => o.id === id)?.slider ?? undefined;

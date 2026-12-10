@@ -1,6 +1,6 @@
 // Objektene som er merket for felles endring, og hvilke egenskapsdialogen viser.
 import { createEffect, createRoot, createSignal, on } from "solid-js";
-import { onNewDocument } from "./documentScope";
+import { onNewDocument, onSurfaceChange } from "./documentScope";
 import { objects } from "./state";
 
 export const [marked, setMarked] = createSignal<ReadonlySet<number>>(new Set<number>());
@@ -36,8 +36,13 @@ export const closeProperties = () => setPropertiesFor(undefined);
 /** Objektet som skal få nytt navn. */
 export const [renaming, setRenaming] = createSignal<number>();
 
-onNewDocument(() => {
+const clearSelection = () => {
   clearMarks();
   setPropertiesFor(undefined);
   setRenaming(undefined);
-});
+};
+onNewDocument(clearSelection);
+// Utvalget følger ikke med til den andre flaten, som har sine egne objekter. Det tømmes i stedet for
+// å huskes per flate: id-ene er ulike i 2D og 3D, så det som var merket, kan ikke merkes fra den
+// andre flaten, og en gammel merking som dukker opp igjen ved retur, er ikke noe eleven ba om.
+onSurfaceChange(clearSelection);

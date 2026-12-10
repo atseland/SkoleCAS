@@ -27,7 +27,7 @@ import { closeKeyboard, hideKeyboard, keyboardOpen, watchFocus } from "./keyboar
 import { openHelp } from "./help";
 import { onMac } from "./shortcuts";
 import { CORE, hasColumn, selectTool, variantOf } from "./geometryTools";
-import { app, graphicsShown, setTool, tool } from "./layout";
+import { app, graphicsShown, setTool, surfaceReady, tool } from "./layout";
 import { documentState, redo, refresh, undo } from "./state";
 import { applyTheme } from "./theme";
 import { cancel } from "./tools";
@@ -147,8 +147,9 @@ export default function App() {
         {/* Ligger over arbeidsflaten, så ingenting flytter seg. */}
         <Toasts />
         <div class="content">
-          {/* Et nytt dokument får en ny arbeidsflate. */}
-          <Show when={documentEpoch()} keyed>
+          {/* Et nytt dokument og en annen flate (2D/3D) får en ny arbeidsflate. Mellom fanebyttet og
+              svaret fra motoren står den tom: innholdet er ennå den forrige flatens. */}
+          <Show when={surfaceReady() && documentEpoch()} keyed>
             {(_) => <Workspace />}
           </Show>
         </div>

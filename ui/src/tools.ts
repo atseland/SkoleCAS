@@ -3,7 +3,7 @@ import { createSignal } from "solid-js";
 import { a11yApi, announce, announceObjects } from "./a11y";
 import { api, type ToolClick, type ToolResult, type Viewport } from "./api";
 import { toolHint } from "./customTools";
-import { onNewDocument } from "./documentScope";
+import { onNewDocument, onSurfaceChange } from "./documentScope";
 import { errorText, t } from "./i18n";
 import { app, tool } from "./layout";
 import type { NextPick, ValueQuestion } from "./generated/dto";
@@ -22,14 +22,16 @@ export const [pickNext, setPickNext] = createSignal<NextPick>();
 export const [asked, setAsked] = createSignal<ValueQuestion>();
 export const needsValue = () => asked() !== undefined;
 
-// Valgene er objekter i dokumentet.
-onNewDocument(() => {
+// Valgene er objekter i dokumentet, på flaten verktøyet startet på (`setApp` avbryter det i motoren).
+const forgetPicks = () => {
   setPicked([]);
   setPickCount(0);
   setPickedNames([]);
   setPickNext(undefined);
   setAsked(undefined);
-});
+};
+onNewDocument(forgetPicks);
+onSurfaceChange(forgetPicks);
 
 export async function apply(result: ToolResult) {
   setPicked(result.selected);

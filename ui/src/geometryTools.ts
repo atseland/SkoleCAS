@@ -5,6 +5,7 @@ import { chosenVariants, pinnedTools, recentTools, setChosenVariants, setPinnedT
 import { PREFIX, usableTools } from "./customTools";
 import type { ToolId } from "./generated/contract";
 import { iconOr } from "./components/Icon";
+import { onSurfaceChange } from "./documentScope";
 import type { Key } from "./i18n";
 import { app, PRESETS, setTool, type AppId, type ToolGroup } from "./layout";
 
@@ -38,6 +39,8 @@ const MAX_RECENT = 8;
 
 /** «Alle verktøy» er åpent (kolonnen i CAS og knappen i 3D åpner det samme vinduet). */
 export const [allToolsOpen, setAllToolsOpen] = createSignal(false);
+// Verktøylistene er ulike i 2D og 3D, så vinduet lukkes når flaten byttes.
+onSurfaceChange(() => setAllToolsOpen(false));
 
 /** Ikonet til et verktøy; et av brukerens egne har det ikonet brukeren valgte. */
 export function iconFor(id: string): string {
