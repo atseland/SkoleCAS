@@ -54,19 +54,19 @@ Agentens forslag K8–K13 og A3, godkjent samlet av brukeren.
 - Ikke lest: vurderingskriteriene i eksamensveiledningen og hjelpemiddelmodellen for matematikk i
   2027. Den siste avgjør om SkoleCAS er tillatt på eksamen, og er den største risikoen.
 
-## Forslag fra agenten, ikke vedtatt (2026-12-10)
-Bygger på en kartlegging av koden (lest, ikke kjørt).
-- **P1 Én `Session` per oppgave.** `Host` får en liste med `Session` og hvilken som er aktiv. Hver
+## Agentens forslag P1–P6 (2026-12-10)
+Bygger på en kartlegging av koden (lest, ikke kjørt). P1, P2 og P4 er godtatt av brukeren
+2026-12-10; P3, P5 og P6 er ikke vedtatt.
+- **P1 Én `Session` per oppgave (godtatt).** `Host` får en liste med `Session` og hvilken som er aktiv. Hver
   oppgave er det et dokument er i dag: 2D og 3D med CAS-logg og angrehistorikk, regneark, Python,
   sannsynlighet og dynamikk, og egne navn. Angrehistorikken ligger i `Construction` per flate, så
   bytte med `load_document` ville mistet den; en liste beholder alt. Felles for alle oppgaver blir
   det `Host` har i dag (kalkulatorhistorikk, appvalg, verktøybibliotek, perspektiver) og toppteksten.
   `customTools` og `layout` følger oppgaven i første omgang, fordi de ligger i dokumentet i dag.
-- **P2 Filformat 3.0.** `document.json` får topptekst og en liste med oppgaver. En 2.x-fil åpnes som
-  «Oppgave 1». Ny major gjør at et eldre bygg avviser filen med beskjed (`NewerVersion`); med ny
-  minor ville det åpnet bare første oppgave og latt resten ligge usynlig. Det finnes ingen
-  migrering i dag og bare én testfil (`auto_sliders.skcas` i testene); dine egne 2.0-filer er ikke
-  sjekket.
+- **P2 Filformat 3.0 (godtatt).** `document.json` får topptekst og en liste med oppgaver. Ny major
+  gjør at et eldre bygg avviser filen med beskjed (`NewerVersion`). Brukeren: ingen gamle filer
+  finnes, og bakoverkompatibilitet er ikke viktig. Derfor ingen migrering: en 2.x-fil avvises som
+  for gammel (`file.formatTooOld`), og testfilen `auto_sliders.skcas` skrives på nytt.
 - **P3 Merket er en rad med bare `b)`.** Den tolkes ikke som uttrykk (i dag gir den feilen
   `parse.unmatched`) og lagres som vanlig inndata, så merket trenger ikke noe nytt felt. Rader før
   første merke står øverst uten bokstav. Samme bokstav i 2D og 3D er samme deloppgave: 2D-radene
@@ -75,6 +75,8 @@ Bygger på en kartlegging av koden (lest, ikke kjørt).
 - **P4 Svarteksten hører til bokstaven, ikke til en rad.** Lagres per oppgave som `answers` (bokstav
   til tekst). Den slettes aldri av seg selv: forsvinner merket, vises teksten som «Svar uten
   deloppgave (b)» til eleven sletter den. Å miste elevens tekst på eksamen er den verste feilen her.
+  Godtatt av brukeren som vern mot feilklikk: angre hjelper bare rett etterpå, mens et slettet
+  merke ofte oppdages etter mer arbeid, og da tar angre det arbeidet med seg.
 - **P5 Lagring av elevens valg (A3).** ●/○ blir et felt på CAS-raden: tomt betyr automatisk (feil
   er ute, resten inne), ellers elevens valg. Utsnittet per deloppgave lagres per oppgave (bokstav
   til utsnitt); tomt betyr tilpasset objektene.
@@ -91,8 +93,8 @@ sjekket i den ekte appen.
   (eller PDF laget i Rust) slås opp i dokumentasjonen, ikke fra hukommelsen. Ferdig når filen ser
   riktig ut på begge. Avgjør hvordan fase 4 bygges.
 - **Fase 1: Oppgavefaner (P1, P2).** Ferdig når to oppgaver i appen har hver sin `f`, sitt regneark,
-  sin Python og sin angrehistorikk; lagre og åpne gir det samme tilbake; en 2.0-fil åpnes som
-  «Oppgave 1»; sikkerhetskopien tar med alle oppgavene.
+  sin Python og sin angrehistorikk; lagre og åpne gir det samme tilbake; sikkerhetskopien tar med
+  alle oppgavene.
 - **Fase 2: Merker (P3, P6).** `b)` vises som overskrift i CAS-loggen, <kbd>Alt</kbd>+<kbd>D</kbd> setter
   inn neste, og dobbelt merke gir melding.
 - **Fase 3: Besvarelsespanelet (K3–K5, K8–K10, K12, A3, P4, P5).** Nytt panel ved siden av CAS.
