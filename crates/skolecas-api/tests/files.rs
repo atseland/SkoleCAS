@@ -265,7 +265,7 @@ fn newer_files_say_so() {
     let found = notices(&mut host);
     assert_eq!(found.len(), 1, "{found:?}");
     assert_eq!(found[0]["kind"], "newerFormat");
-    assert_eq!(found[0]["version"], "1.7");
+    assert_eq!(found[0]["version"], "2.7");
     assert!(notices(&mut host).is_empty(), "meldingen gis én gang");
     host.save_to(readable.clone()).unwrap();
     let mut zip = ZipArchive::new(fs::File::open(readable).unwrap()).unwrap();
