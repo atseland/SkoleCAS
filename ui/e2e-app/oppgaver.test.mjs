@@ -68,10 +68,14 @@ describe("oppgavefaner i den ekte appen", () => {
     await until("oppgave 1 er urørt", async () => /x\s*\^\s*2/.test(await first()));
   });
 
-  // Driverens `waitForDisplayed` godtar ikke navnefeltet (målt: det finnes og har fokus), så testen
-  // venter på fokus og skriver med tastene. Skjermbildet viser feltet.
+  // Den innebygde driveren lager ikke `dblclick` av `doubleClick()` (målt), så hendelsen sendes
+  // direkte; resten (feltet, fokus, tastene) går som for brukeren. Skjermbildet viser feltet.
   it("dobbeltklikk gir oppgaven nytt navn", async () => {
-    await (await tab("Oppgave 1")).doubleClick();
+    await b.execute(() =>
+      document
+        .querySelector('nav[aria-label="Oppgaver"] [role="tab"][aria-selected="true"]')
+        .dispatchEvent(new MouseEvent("dblclick", { bubbles: true })),
+    );
     await until("navnefeltet har fokus", () =>
       b.execute(() => document.activeElement?.getAttribute("aria-label") === "Navn på oppgaven"),
     );
