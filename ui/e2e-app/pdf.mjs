@@ -12,7 +12,10 @@ const IMAGE_OPS = new Set(
   ),
 );
 
-/** `{ pages: [{ width, height, text, images }] }` for PDF-filen på `file`. */
+/**
+ * `{ pages: [{ width, height, text, items, images }] }` for PDF-filen på `file`. `items` er
+ * tekstbitene hver for seg (en aksetekst i en figur er sin egen bit).
+ */
 export async function readPdf(file) {
   const data = new Uint8Array(readFileSync(file));
   const task = getDocument({ data, useSystemFonts: false, isEvalSupported: false });
@@ -22,13 +25,11 @@ export async function readPdf(file) {
     for (let n = 1; n <= pdf.numPages; n++) {
       const page = await pdf.getPage(n);
       const { width, height } = page.getViewport({ scale: 1 });
-      const text = (await page.getTextContent()).items
-        .filter((item) => "str" in item)
-        .map((item) => item.str)
-        .join(" ");
+      const items = (await page.getTextContent()).items.filter((item) => "str" in item).map((item) => item.str);
+      const text = items.join(" ");
       const ops = await page.getOperatorList();
       const images = ops.fnArray.filter((op) => IMAGE_OPS.has(op)).length;
-      pages.push({ width, height, text, images });
+      pages.push({ width, height, text, items, images });
     }
     return { pages };
   } finally {

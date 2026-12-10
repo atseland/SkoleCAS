@@ -175,11 +175,27 @@ sjekket i den ekte appen.
     tilstanden); valget «Arbeid / Forhåndsvis PDF» står i oppgaveraden.
   - Kopien som skrives ut, legges inn mens eksporten pågår (`height: 0` på skjermen). Den første
     eksporten i en økt ga tomme sider i WKWebView og de neste innholdet; en enkel side som lå inne
-    lenge før utskriften, ble riktig også første gang. Årsaken er ikke funnet. Skallet skriver
-    derfor den første utskriften på macOS til en fil som kastes (målt i `ui/e2e-app`). Eksporten
-    må ikke vente på `requestAnimationFrame`: den kommer ikke når webviewen er skjult.
-  - `delivery_*` og `export_pdf` gjelder hele dokumentet i oppgavesjekken (`rpc.rs`).
+    lenge før utskriften, ble riktig også første gang. Årsaken er ikke funnet (docs/gjenstar.md).
+    Eksporten må ikke vente på `requestAnimationFrame`: den kommer ikke når webviewen er skjult.
   - «Skriv ut …» viser også merket som overskrift, med nummeret beholdt.
+- Etter Codex-review (rettingsrunde 1, 2026-12-10; orkestratorens triage, agentens løsninger):
+  - Motoren sjekker PDF-en før den skrives (`files.rs` `check_pdf`, med `lopdf`): like mange sider
+    som grensesnittet la ut, og minst én skrift på hver side. Feiler sjekken, skrives den ut én
+    gang til; feiler den igjen, skrives ingen fil (`export.pdfIncomplete`). Dette erstatter
+    oppvarmingen i skallet, så den blanke første utskriften fanges av samme sjekk.
+  - Eksporten skriver bare til `.pdf` (endelsen legges til når den mangler, andre avvises) og aldri
+    over det åpne dokumentet (stiene sammenlignes etter `canonicalize`).
+  - Utskriftsjobben (`pdf.rs` `Job`) eier en egen midlertidig fil og svaret til den er ferdig eller
+    feilet; går ventetiden (120 s) ut, svarer eksporten med feil, mens jobben rydder selv når
+    webviewen svarer. En ny eksport avvises mens en jobb pågår. Avsluttes appen midt i, ryddes
+    den midlertidige fila ved neste eksport. macOS før 11 får `export.pdfOldSystem`.
+  - `delivery_*` og `export_pdf` godtar alle oppgavene i dokumentet (også en slettet som kan
+    angres), men ikke id-er fra et dokument som er byttet ut (`rpc.rs`).
+  - Grensesnittet: animasjoner stoppes før eksporten; hurtigtastene for angre og verktøy virker
+    ikke i forhåndsvisningen, og arbeidsflaten bak er `inert`; toppteksten tar ikke imot tekst
+    mens dokumentet byttes. En rad som er for bred, legges under figuren og krympes så langt det
+    trengs. Vedlegget og svarradene viser feilmeldinger og merknader (nye punkter) som i CAS.
+    Figuren har navnet «Figur til a)».
 
 ## Fase 0: resultat (2026-12-10, agentens anbefaling, godtatt av brukeren samme dag)
 Webviewens egen utskrift lager PDF uten dialog: på macOS `WKWebView.printOperationWithPrintInfo:`
@@ -187,7 +203,8 @@ med egen `NSPrintInfo` (A4, lagres rett til fil); på Windows `ICoreWebView2_7::
 bruker utskrifts-CSS og deler i sider selv. Avgjørende: matten er MathML satt i STIX Two Math av
 webviewen, og ingen Rust-vei (typst, krilla/svg2pdf) setter den likt med appen.
 - Kjørt på macOS i den ekte appen: 2 A4-sider, sideskift med `break-before: page`, ingen bilder,
-  alle skrifter innebygd, æøå og matte kan søkes i.
+  alle skrifter innebygd, æøå og matte kan søkes i. (Rettet i fase 4: variablene i matteskriften
+  kan ikke hentes ut som tekst, se docs/gjenstar.md.)
 - Kjørt på Windows 11 (WebView2, VM-en på hermes, GitHub-kjøring 48568200012): samme resultat, 2
   A4-sider, ingen bilder, alle skrifter innebygd, æøå kan søkes i. Figurteksten ble Segoe UI.
 - For fase 4: alt må holde seg innenfor sidebredden (ellers krymper WebKit hele siden); besvarelsen

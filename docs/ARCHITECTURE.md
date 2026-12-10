@@ -172,7 +172,8 @@ leveres (`delivery_view`: oppgavene i rekkefølge med radene som er med, figur o
 deloppgave, og hele CAS-loggen når den er lagt ved), toppteksten (`Document::header`) og valget om
 vedlegg (`cas_log_attached`); begge endrer revisjonen og gjør dokumentet ulagret. `export_pdf` er en
 filkommando (`files.rs`) som ber skallet skrive ut (`FileChooser::print_pdf`, `src-tauri/src/pdf.rs`:
-WKWebView på macOS, WebView2 `PrintToPdf` på Windows) og skriver fila selv. Grensesnittet eier sidene:
+WKWebView på macOS, WebView2 `PrintToPdf` på Windows) og skriver fila selv, etter å ha sjekket at
+PDF-en har sidetallet grensesnittet la ut og tekst på hver side (`check_pdf`, `lopdf`). Grensesnittet eier sidene:
 `ui/src/delivery.ts` (utkast til topptekst, sendt før bytte som svarene, og eksporten) og
 `components/DeliveryPages.tsx` (deler i A4-sider), brukt både i forhåndsvisningen og i kopien som
 skrives ut (`delivery.css`).

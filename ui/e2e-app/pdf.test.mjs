@@ -96,10 +96,6 @@ describe("besvarelsen som PDF i den ekte appen", () => {
     await (await button("Eksporter PDF …")).click();
     await until("PDF-fila", async () => existsSync(target) && statSync(target).size > 0);
     await until("kvitteringen", async () => (await b.$("body").getText()).includes("PDF-en er lagret"));
-    // a) har en figur (punktet A), som skrives ut som vektorgrafikk: se `images` under.
-    const { tasks } = await engine("delivery_view");
-    assert.match(tasks[0].sections.find((s) => s.letter === "a")?.figure ?? "", /<svg/, "figuren til a)");
-
     // Til å se på etterpå, som skjermbildene.
     mkdirSync(SHOTS, { recursive: true });
     copyFileSync(target, path.join(SHOTS, "besvarelse.pdf"));
@@ -113,6 +109,16 @@ describe("besvarelsen som PDF i den ekte appen", () => {
       assert.equal(page.images, 0, `side ${n + 1} har bilder; matten skal være tekst`);
       assert.doesNotMatch(page.text, /Eksporter|Forhåndsvis|Arbeid/, "ingen knapper i PDF-en");
     }
+    // a) har en figur (punktet A). Den skrives ut som vektorgrafikk (ingen bilder, se over) med
+    // aksetekstene og punktnavnet som egne tekstbiter. I CAS-radene kommer ikke variablene ut som
+    // tekst (matteskriften mangler ToUnicode, docs/gjenstar.md), så en «A» for seg er figurens.
+    for (const label of ["x", "y", "A"]) {
+      assert.ok(pages[0].items.includes(label), `figuren til a): «${label}» i ${JSON.stringify(pages[0].items)}`);
+    }
+    assert.ok(
+      pages[0].items.some((item) => /^[-−]2$/.test(item)),
+      "figuren til a): et tall på aksen",
+    );
     assert.match(pages[0].text, /Summen er fem, skrevet med æøå\./);
     assert.match(pages[0].text, /\(ikke besvart\)/);
     assert.match(pages[1].text, /Oppgave 2/);
