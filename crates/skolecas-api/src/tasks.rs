@@ -224,13 +224,11 @@ impl Host {
             .map(|slot| (slot.name.as_str(), slot.session.as_ref().unwrap_or(&self.session)))
     }
 
-    /// Er `id` en annen oppgave i dokumentet enn den valgte, også den slettede? Et kall
-    /// grensesnittet sendte fra den, ville ellers truffet den valgte (se `rpc::call`). En ukjent id
-    /// (fra et dokument som er byttet ut) er ikke parkert.
-    pub(crate) fn is_parked_task(&self, id: u64) -> bool {
-        let active = self.tasks.list[self.tasks.active].id;
-        let deleted = self.tasks.deleted.as_ref().map(|d| &d.slot);
-        id != active && self.tasks.list.iter().chain(deleted).any(|slot| slot.id == id)
+    /// Er `id` en annen oppgave enn den valgte: en parkert, den slettede eller en fra et dokument
+    /// som er byttet ut? Et kall grensesnittet sendte fra den, ville ellers truffet den valgte (se
+    /// `rpc::call`). Id-ene brukes aldri på nytt (`next_task_id`), så en ukjent id er aldri den valgte.
+    pub(crate) fn is_other_task(&self, id: u64) -> bool {
+        id != self.tasks.list[self.tasks.active].id
     }
 
     pub fn task_list(&self) -> TaskList {

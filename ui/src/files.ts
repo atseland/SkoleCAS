@@ -9,7 +9,7 @@ import { examRules } from "./exam";
 import { t } from "./i18n";
 import { setTool } from "./layout";
 import { flushView, holdView, loadView } from "./prefs";
-import { documentState, fail, pauseAll, refresh } from "./state";
+import { documentState, fail, followTasks, pauseAll, refresh } from "./state";
 import { inform, warnUser } from "./toast";
 import { logError } from "./transport";
 
@@ -50,6 +50,7 @@ export function replacing(action: () => Promise<unknown>) {
       logError(reason);
       warnUser(() => t("open.failed", { reason: String(reason) }));
     }
+    await followTasks();
     await loadView();
     await refresh();
     if (working && document.activeElement === document.body) {

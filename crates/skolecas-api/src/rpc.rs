@@ -228,9 +228,9 @@ pub fn call(host: &mut Host, command: &str, mut args: Value) -> Result<Value, Er
 }
 
 /// Tar `task` ut av argumentene, så kommandoene ikke ser det, og avviser kallet når det ble sendt
-/// fra en annen oppgave i dokumentet enn den som er valgt nå: et kall som var underveis da
-/// oppgaven ble byttet, skal ikke treffe den nye (id-er for objekter og rader kan være like i to
-/// oppgaver). Uten `task` gjelder kallet den valgte. Kommandoene som velger oppgave eller gjelder
+/// fra en annen oppgave enn den som er valgt nå, også en fra et dokument som er byttet ut: et kall
+/// som var underveis da oppgaven eller dokumentet ble byttet, skal ikke treffe den nye (id-er for
+/// objekter og rader kan være like i to oppgaver). Uten `task` gjelder kallet den valgte. Kommandoene som velger oppgave eller gjelder
 /// hele dokumentet, og øyeblikksbildet som henter den valgte, sjekkes ikke.
 fn check_task(host: &Host, command: &str, args: &mut Value) -> Result<(), Message> {
     let Some(found) = args.as_object_mut().and_then(|all| all.remove("task")) else {
@@ -251,7 +251,7 @@ fn check_task(host: &Host, command: &str, args: &mut Value) -> Result<(), Messag
             "set_app_settings",
         ]
         .contains(&command);
-    if !whole_document && host.is_parked_task(id) {
+    if !whole_document && host.is_other_task(id) {
         return Err(msg!("task.notActive"));
     }
     Ok(())
