@@ -13,6 +13,7 @@ use skolecas_geo::{
 };
 
 use crate::cas_engine::SymbolicCas;
+use crate::cas_names;
 use crate::cas_rows::{self, Row};
 use crate::errors::geo_error;
 use crate::format::pixel_decimals;

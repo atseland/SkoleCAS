@@ -17,7 +17,6 @@ use skolecas_geo::{angles, symbolic};
 
 use crate::cas_engine::{self, shown};
 use crate::cas_engine::{Definition, Definitions, SymbolicCas};
-use crate::cas_names;
 use crate::cas_sequences;
 use crate::format;
 use crate::result;
@@ -1182,16 +1181,10 @@ fn compute(
         let mut can_check = false;
         let mut passed = None;
         let mut movable = false;
-        // Svaret er verdien til objektet raden viser (ikke løsningene av `Nullpunkt(f)`).
-        let mut answers_object = true;
         let definitions = &sequential;
         let (latex, set, outcome) = match parse_row_read(saved, row, c, &locals) {
             Ok((expr, refs, choice)) => {
                 interpretation = choice;
-                answers_object = !matches!(
-                    expr.assigned_value().unwrap_or(&expr),
-                    Expr::Call { name, .. } if drawn_by_cas(name)
-                );
                 let references_rows = !refs.is_empty();
                 statement = statement_of(saved, &expr, &locals);
                 redefined = locals.redefinition(saved, &expr);
@@ -1389,15 +1382,6 @@ fn compute(
             // Bare det som vises; `$n` bruker fortsatt det motoren regnet (`result`).
             lines = vec![result::line(sign, equation.clone())];
             output = Some(equation);
-        }
-        // Navnet grafikken viser, står også i raden (`→ A = (1, 2)`), og raden definerer det.
-        if outcome.error.is_none() {
-            let naming = cas_names::Naming { defined: defined.as_deref(), answers_object };
-            if let Some(name) =
-                cas_names::name_answer(c, rows, saved, &naming, &mut lines, &mut output)
-            {
-                defined = Some(name);
-            }
         }
         let from_figure = figure_message(c, cas, &figure);
         let offer = offer_of(outcome.error.as_ref(), movable);
@@ -1949,6 +1933,44 @@ fn graphics_source(rows: &[Row], row: usize, c: &Construction) -> Result<Expr, G
         built.push(full);
     }
     answer
+}
+
+/// Er objektet rad `row` (fra 1) viser, det raden sier nå? Skrives en vist rad om til noe
+/// grafikken avviser (`g(x) := a x^2` uten glider a), står det gamle objektet igjen ([`sync`]).
+pub(crate) fn follows_text(c: &Construction, rows: &[Row], row: usize) -> bool {
+    let Some(object) = rows.get(row.wrapping_sub(1)).and_then(|r| r.object(c)) else {
+        return false;
+    };
+    let (Ok(own), Ok(now)) = (graphics_source(rows, row, c), c.definition_expr(object.id)) else {
+        return false;
+    };
+    // Navnet og `navn =` regnes ikke med; en delt forskrift står som en definisjon uten navn.
+    let bare = |e: &Expr| match e {
+        Expr::Assign { .. } => e.assigned_value().unwrap_or(e).clone(),
+        Expr::Equation { lhs, rhs } if matches!(&**lhs, Expr::Symbol(n) if *n == object.name) => {
+            (**rhs).clone()
+        }
+        other => other.clone(),
+    };
+    // En kommando lagres skrevet om (`Skjæring(c, l)` som `GrafSkjæring(c, l, 1)`): de samme
+    // argumentene, med løsningsnummeret på slutten, er den samme raden.
+    let call_args = |e: &Expr| match bare(e) {
+        Expr::Call { args, .. } => Some(args),
+        _ => None,
+    };
+    if let (Some(a), Some(b)) = (call_args(&own), call_args(&now)) {
+        let index = |v: &[Expr]| matches!(v.last(), Some(Expr::Number(_)));
+        if a == b || (b.len() == a.len() + 1 && index(&b) && a[..] == b[..a.len()]) {
+            return true;
+        }
+    }
+    let unnamed = |e: &Expr| match e {
+        Expr::Assign { params, pieces, .. } => {
+            Expr::Assign { name: String::new(), params: params.clone(), pieces: pieces.clone() }
+        }
+        other => other.clone(),
+    };
+    bare(&own) == bare(&now) || unnamed(&own) == unnamed(&now)
 }
 
 /// Objektene teksten i raden lager i tillegg til `main`, og som ingen rad viser: sidene i en

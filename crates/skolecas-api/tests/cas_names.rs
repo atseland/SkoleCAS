@@ -4,7 +4,8 @@
 //! skrevet i begge og raden som flyttes med «Flytt til 3D».
 
 use SurfaceKind::{Plane, Space};
-use skolecas_api::{CasMode, CasResult, CasRowDto, ResultSign, Session, SurfaceKind};
+use skolecas_api::{CasMode, CasResult, CasRowDto, ResultSign, Session, SurfaceKind, ViewUpdate};
+use skolecas_doc::ViewportBounds;
 
 fn session_on(kind: SurfaceKind) -> Session {
     let mut s = Session::new();
@@ -258,4 +259,135 @@ fn a_moved_function_of_space_keeps_the_name_graphics_gives_it() {
     let moved = &s.cas_rows_of(Space)[0];
     assert_eq!(lines(moved), ["plan1: x + y + z = 3"]);
     assert_eq!(moved.defines.as_deref(), Some("plan1"));
+}
+
+// Rettingsrunde 1: ett funn, én test.
+
+/// F1: punktene en CAS-kommando tegner følger visningen, så navnelinjene følger den også. Radene
+/// huskes på innholdet, ikke på visningen; navnene legges på ved hver lesing.
+#[test]
+fn f1_the_named_points_follow_the_view_after_a_pan() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := sin(x)");
+    put(&mut s, "Nullpunkt(f)");
+    let before = lines(&s.cas_rows()[1]);
+    let bounds = |xmin: f64| ViewportBounds { xmin, xmax: xmin + 8.0, ymin: -3.0, ymax: 3.0 };
+    let generation = s.view_state().generation;
+    for xmin in [-4.0, 20.0] {
+        let ack = s.set_view_state(ViewUpdate {
+            generation,
+            graphics: Some(bounds(xmin)),
+            ..Default::default()
+        });
+        assert!(ack.accepted);
+    }
+    let after = lines(&s.cas_rows()[1]);
+    assert_ne!(before, after, "punktene i raden står der visningen ble flyttet fra");
+    // Linjene sier det samme som punktene i grafikken.
+    let c = s.construction_of(Plane);
+    let point = c.objects().find(|o| o.name == "A").unwrap();
+    let shown = s.cas_rows()[1].result.iter().any(|l| l.value.text.starts_with("A = "));
+    assert!(shown, "{after:?} {:?}", point.value);
+}
+
+/// F2: en omskriving grafikken avviser (`g(x) := a x^2` uten glider) lar det gamle objektet stå.
+/// Raden sier ikke navnet til det; `defines` kommer fra inndataen.
+#[test]
+fn f2_a_rejected_rewrite_gets_no_name_from_the_old_object() {
+    let mut s = session_on(Plane);
+    put(&mut s, "x^2");
+    let CasResult::Ok { row } = s.cas_eval(1, "g(x) := a x^2", CasMode::Exact) else { panic!() };
+    assert_eq!(row.defines.as_deref(), Some("g"));
+    assert_eq!(lines(&row), ["g(x) = a*x^2"]);
+    assert!(!lines(&row).iter().any(|l| l.starts_with("f(x)")), "{row:?}");
+}
+
+/// F3: `$2` viser til svaret `x = 0` på raden over; det er ikke et punkt. Navnet står på en egen
+/// linje i raden som tegner punktet, ikke foran `x = 0`.
+#[test]
+fn f3_a_row_reference_is_classified_by_what_it_computes() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x");
+    let roots = put(&mut s, "Nullpunkt(f)");
+    assert_eq!(lines(&roots)[0], "x = 0");
+    assert_eq!(lines(&roots).len(), 2);
+    assert!(lines(&roots)[1].starts_with("A = "), "{roots:?}");
+    assert_eq!(roots.defines.as_deref(), Some("A"));
+    // Raden som viser til svaret, regner `x = 0` og tegner ikke punktet en gang til.
+    let reference = put(&mut s, "$2");
+    assert_eq!(lines(&reference), ["x = 0"], "{reference:?}");
+    assert_eq!(reference.defines, None);
+}
+
+/// F4: en rad uten navn i inndataen sier det første synlige navnet, også når hovedobjektet
+/// (mangekanten) ikke har noen navnelapp.
+#[test]
+fn f4_defines_is_the_first_visible_name_of_the_row() {
+    let mut s = session_on(Plane);
+    put(&mut s, "A := (0, 0)");
+    put(&mut s, "B := (4, 0)");
+    let row = put(&mut s, "RegulærMangekant(A, B, 5)");
+    let names: Vec<String> =
+        owned(&s, Plane, &row).into_iter().filter(|(_, label)| *label).map(|(n, _)| n).collect();
+    assert!(!names.is_empty());
+    let first = lines(&row)[0].split(" = ").next().unwrap().to_owned();
+    assert_eq!(row.defines.as_deref(), Some(first.as_str()), "{row:?}");
+    assert!(names.contains(&first), "{names:?}");
+}
+
+/// F5: skrives `Nullpunkt(f)` to ganger, viser hver rad bare punktene den selv tegner.
+#[test]
+fn f5_two_rows_with_the_same_call_do_not_show_each_others_points() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x^2 - 1");
+    put(&mut s, "Nullpunkt(f)");
+    put(&mut s, "Nullpunkt(f)");
+    let named = |row: &CasRowDto| -> Vec<String> {
+        lines(row).into_iter().filter(|l| l.contains(" = (")).collect()
+    };
+    // Bare én av radene tegner punktene om gangen; den andre sier ingenting om dem.
+    let rows = s.cas_rows();
+    assert_eq!((named(&rows[1]).len(), named(&rows[2]).len()), (2, 0), "{rows:?}");
+    assert!(matches!(s.cas_show(2, false), CasResult::Ok { .. }));
+    assert!(matches!(s.cas_show(3, true), CasResult::Ok { .. }));
+    let rows = s.cas_rows();
+    assert_eq!((named(&rows[1]).len(), named(&rows[2]).len()), (0, 2), "{rows:?}");
+    assert_eq!((rows[1].defines.as_deref(), rows[2].defines.as_deref()), (None, Some("A")));
+}
+
+/// F6: punkter uten verdi (f endret til `x^2 + 1`) kommer ikke med i raden.
+#[test]
+fn f6_undefined_points_are_left_out() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x^2 - 1");
+    put(&mut s, "Nullpunkt(f)");
+    let CasResult::Ok { .. } = s.cas_eval(1, "f(x) := x^2 + 1", CasMode::Exact) else { panic!() };
+    let row = &s.cas_rows()[1];
+    assert!(row.result.iter().all(|l| !l.value.text.contains("A =")), "{row:?}");
+    assert!(row.result.iter().all(|l| !l.value.text.contains("B =")), "{row:?}");
+    assert_eq!(row.defines, None);
+}
+
+/// F7: svar som er likninger står som en definisjon av likningen, `navn: likning`, på begge flater.
+#[test]
+fn f7_equation_answers_use_the_colon_form() {
+    let mut s = session_on(Space);
+    assert_eq!(lines(&put(&mut s, "x = 3")), ["plan1: x = 3"]);
+    assert_eq!(lines(&put(&mut s, "Kule((0, 0, 0), 2)")), ["kule1: x^2 + y^2 + z^2 = 4"]);
+    // I 2D har likninger av linjer og kjeglesnitt ingen navnelapp, og svaret er uten navn.
+    let mut s = session_on(Plane);
+    assert_eq!(lines(&put(&mut s, "x^2 + y^2 = 4")), ["x^2 + y^2 = 4"]);
+}
+
+/// F8: `Nullpunkt(f)` for `x^2 - 2` gir punktene eksakt når de finnes, med ≈ til slutt.
+#[test]
+fn f8_exact_points_keep_their_exact_form() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x^2 - 2");
+    let row = put(&mut s, "Nullpunkt(f)");
+    let texts = lines(&row);
+    assert!(texts.iter().any(|l| l.starts_with("A = (-sqrt(2)")), "{texts:?}");
+    assert!(texts.iter().any(|l| l.starts_with("B = (sqrt(2)")), "{texts:?}");
+    let approx: Vec<_> = row.result.iter().filter(|l| l.sign == ResultSign::Approx).collect();
+    assert!(!approx.is_empty(), "≈-linjene beholdes: {texts:?}");
 }

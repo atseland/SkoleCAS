@@ -26,11 +26,17 @@ impl Session {
             angle_unit: settings.angle_unit,
             language: self.language,
         };
-        surface.row_memo.borrow_mut().get(stamp, || {
+        let mut answers = surface.row_memo.borrow_mut().get(stamp, || {
             let _format = self.format_scope();
             let rows = document::rows(construction);
             cas_rows::evaluate(&rows, construction, &self.cas, settings.answer_form)
-        })
+        });
+        // Navnene grafikken viser, legges på etter det husket: punktene en CAS-kommando tegner
+        // følger visningen, og den endrer ikke nøkkelen over (`cas_names`).
+        let _format = self.format_scope();
+        let rows = document::rows(construction);
+        cas_names::name_rows(&mut answers, &rows, construction, &self.cas, settings.answer_form);
+        answers
     }
 
     /// Endre radene og objektene de viser, som ett angresteg.
