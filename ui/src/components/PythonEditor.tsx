@@ -45,7 +45,7 @@ import {
   type ViewUpdate,
 } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
-import { createEffect, createSignal, onCleanup, onSettled, untrack } from "solid-js";
+import { createEffect, createSignal, onSettled, untrack } from "solid-js";
 import { openPythonHelp } from "../help";
 import { t } from "../i18n";
 import { completion, type CompletionSettings } from "./pythonCompletion";
@@ -525,6 +525,7 @@ export default function PythonEditor(props: {
       },
     });
     setReady(true);
+    return () => view?.destroy();
   });
 
   // Bytt dokument: ta vare på tilstanden til det forrige, og vis det nye med dagens innstillinger.
@@ -567,8 +568,6 @@ export default function PythonEditor(props: {
       if (ready) view?.dispatch({ effects: [setErrorLine.of(line), setErrorWord.of(word)] });
     },
   );
-
-  onCleanup(() => view?.destroy());
 
   return <div class="python-code" ref={host} />;
 }

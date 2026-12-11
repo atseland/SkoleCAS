@@ -1,4 +1,4 @@
-import { createUniqueId, onCleanup, onSettled, Show } from "solid-js";
+import { createUniqueId, onSettled, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { t } from "../i18n";
 import { mainInput } from "./A11yAnnouncer";
@@ -23,14 +23,16 @@ export default function Dialog(props: {
   const before = document.activeElement;
   let leaving = false;
   const titleId = createUniqueId();
-  onSettled(() => dialog.showModal());
-  onCleanup(() => {
-    leaving = true;
-    dialog.close();
-    // Fokus tilbake dit det var; er elementet borte, til inntastingen.
-    if (before instanceof HTMLElement && before.isConnected && before !== document.body) {
-      before.focus();
-    } else mainInput()?.focus();
+  onSettled(() => {
+    dialog.showModal();
+    return () => {
+      leaving = true;
+      dialog.close();
+      // Fokus tilbake dit det var; er elementet borte, til inntastingen.
+      if (before instanceof HTMLElement && before.isConnected && before !== document.body) {
+        before.focus();
+      } else mainInput()?.focus();
+    };
   });
   return (
     <dialog

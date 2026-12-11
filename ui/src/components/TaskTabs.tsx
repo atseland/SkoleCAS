@@ -1,7 +1,7 @@
 // Oppgavefanene: en egen rad under toppfeltet. Velg en oppgave, legg til med «+», gi nytt navn med
 // dobbeltklikk (eller F2), og slett med × (eller Delete). En oppgave med innhold slettes først
 // etter et spørsmål, og slettingen kan angres fra beskjeden etterpå.
-import { createSignal, For, onCleanup, Show } from "solid-js";
+import { createSignal, For, onSettled, Show } from "solid-js";
 import { onNewDocument } from "../documentScope";
 import type { Task } from "../generated/dto";
 import { t } from "../i18n";
@@ -18,7 +18,7 @@ import "../styles/delivery.css";
 export default function TaskTabs() {
   const [editing, setEditing] = createSignal<number>();
   const [asking, setAsking] = createSignal<Task>();
-  onCleanup(onNewDocument(() => setEditing(undefined)));
+  onSettled(() => onNewDocument(() => setEditing(undefined)));
   let row!: HTMLElement;
 
   const several = () => taskList().tasks.length > 1;

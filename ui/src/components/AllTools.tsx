@@ -83,8 +83,10 @@ export default function AllTools(props: {
     event.stopPropagation();
     close();
   }
-  window.addEventListener("keydown", escape, true);
-  onCleanup(() => window.removeEventListener("keydown", escape, true));
+  onSettled(() => {
+    window.addEventListener("keydown", escape, true);
+    return () => window.removeEventListener("keydown", escape, true);
+  });
 
   /** Pil opp og ned går mellom verktøyene (ikke festeknappene); fra søkefeltet ned til det første. */
   function arrows(event: KeyboardEvent) {

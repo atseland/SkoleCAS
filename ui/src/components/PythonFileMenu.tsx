@@ -1,7 +1,7 @@
 // ⋯-menyen i editorhodet, «Program: åpne, eksporter og del»: åpne et program fra maskinen (det
 // erstatter programmet i oppgaven), lagre det som .py og kopiere resultatet som bilde. Filvelgerne
 // åpnes av Rust (python_open_file, python_export_file); Arkiv-menyen kjenner ikke Python-programmet.
-import { createSignal, createUniqueId, onCleanup, onSettled, Show } from "solid-js";
+import { createSignal, createUniqueId, onSettled, Show } from "solid-js";
 import { arrowNav } from "../focus";
 import { t } from "../i18n";
 import { ariaBool } from "../aria";
@@ -35,8 +35,10 @@ export default function PythonFileMenu(props: {
     const target = event.target as Node;
     if (open() && !panel?.contains(target) && !button.contains(target)) close(false);
   };
-  onSettled(() => document.addEventListener("pointerdown", outside));
-  onCleanup(() => document.removeEventListener("pointerdown", outside));
+  onSettled(() => {
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  });
 
   const pick = (action: () => void) => () => {
     close(false);

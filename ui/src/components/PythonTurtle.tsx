@@ -1,7 +1,7 @@
 // Turtle-tegningen i resultatfeltet: lerretet som animeres, alt-tekst når tegningen er ferdig, og
 // «Vis ferdig» mens den tegnes. Lerretet står alltid på sin egen bakgrunn (hvit som standard), også
 // i mørkt tema, som plottene.
-import { createSignal, onCleanup, onSettled, Show } from "solid-js";
+import { createSignal, onSettled, Show } from "solid-js";
 import { t } from "../i18n";
 import { FigureActions, type ImageSource } from "./PythonFigureActions";
 import { TurtlePlayer, type TurtleScene } from "../python/turtleScene";
@@ -44,8 +44,8 @@ export default function PythonTurtle(props: {
         setLabel(turtleText(props.n, props.scene));
       },
     });
+    return () => player?.dispose();
   });
-  onCleanup(() => player?.dispose());
 
   return (
     <figure class="figurkort python-figure python-turtle">

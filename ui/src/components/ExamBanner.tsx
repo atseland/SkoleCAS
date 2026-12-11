@@ -1,5 +1,5 @@
 // Banneret og rammen som viser at eksamensmodus er aktiv: klokke, brukt tid og hendelser.
-import { createEffect, createSignal, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, onSettled, Show } from "solid-js";
 import { dialogCommand } from "../commands";
 import { exam, examActive, refreshExam } from "../exam";
 import { language, t } from "../i18n";
@@ -10,12 +10,14 @@ const POLL_MS = 1000;
 
 function Active() {
   const [now, setNow] = createSignal(Date.now());
-  const timer = setInterval(() => {
-    setNow(Date.now());
-    // Vinduet melder selv fra om fokus, så tellerne hentes jevnlig.
-    void refreshExam();
-  }, POLL_MS);
-  onCleanup(() => clearInterval(timer));
+  onSettled(() => {
+    const timer = setInterval(() => {
+      setNow(Date.now());
+      // Vinduet melder selv fra om fokus, så tellerne hentes jevnlig.
+      void refreshExam();
+    }, POLL_MS);
+    return () => clearInterval(timer);
+  });
 
   const [warning, setWarning] = createSignal(false);
   const incidents = () => exam().focusLosses + exam().closeAttempts + exam().minimizeAttempts;

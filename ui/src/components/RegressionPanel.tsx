@@ -1,7 +1,7 @@
 // Regresjon i CAS-panelet (docs/regresjon.md): en x/y-tabell som skriver raden `data := {…}`,
 // modellene med forklaringsgrad, og «Bruk modellen», som skriver `g(x) := RegLin(data)`. Visningen
 // eier ingen data; alt står i CAS-radene og hentes fra motoren.
-import { createEffect, createSignal, flush, For, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, flush, For, onCleanup, onSettled, Show } from "solid-js";
 import { documentEpoch, leavingDocument, onPendingEdits } from "../documentScope";
 import { fitPoints } from "../dataView";
 import { errorText, t, type Key } from "../i18n";
@@ -157,8 +157,14 @@ export default function RegressionPanel() {
 
   // Det som står i tabellen, sendes før oppgave- eller dokumentbytte, lagring og lukking, også det
   // som ikke venter på tidtakeren. Avvises det, stopper handlingen som venter, og utkastet står.
-  onCleanup(onPendingEdits(() => commit()));
-  onCleanup(onRegressionClose(() => holding(() => commit())));
+  onSettled(() => {
+    const stopWaiting = onPendingEdits(() => commit());
+    const stopClosing = onRegressionClose(() => holding(() => commit()));
+    return () => {
+      stopWaiting();
+      stopClosing();
+    };
+  });
 
   /** Svaret med modellene, også et foreldet; til hvilke modeller som kan velges og hvorfor ikke. */
   const latest = (kind: RegressionModel) => answered()?.models.find((m) => m.kind === kind);

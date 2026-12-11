@@ -5,7 +5,7 @@
 // Tastatur: Ctrl/⌘+Enter og Shift+Enter kjører, Ctrl/⌘+. stopper, F6 og Shift+F6 bytter mellom
 // editor, kjørestripe og resultat, Alt+F8 går til feillinjen, F8 til neste merknad fra sanntidssjekken.
 import "../styles/python.css";
-import { createMemo, createSignal, createUniqueId, onCleanup, onSettled, Show } from "solid-js";
+import { createMemo, createSignal, createUniqueId, onSettled, Show } from "solid-js";
 import { t } from "../i18n";
 import { PythonRunner, type FigureData, type WrittenFile } from "../python/runner";
 import { onPendingEdits } from "../documentScope";
@@ -92,7 +92,6 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   let strip: HTMLDivElement | undefined;
   let root!: HTMLDivElement;
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
-  let stopWaiting: (() => void) | undefined;
   let pendingCode: string | null = null;
   /** Meldingen om avvist lagring som står framme, så den kan trekkes når lagringen går gjennom. */
   let rejectionNotice: (() => string) | undefined;
@@ -166,17 +165,17 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     });
     window.addEventListener("pagehide", flushSaves);
     // Lagre, åpne og lukke venter på det eleven har skrevet.
-    stopWaiting = onPendingEdits(() => {
+    const stopWaiting = onPendingEdits(() => {
       flushSaves();
       return pythonSaved();
     });
-  });
-  onCleanup(() => {
-    stopWaiting?.();
-    flushSaves();
-    window.removeEventListener("pagehide", flushSaves);
-    runner.dispose();
-    clearInterval(clock);
+    return () => {
+      stopWaiting();
+      flushSaves();
+      window.removeEventListener("pagehide", flushSaves);
+      runner.dispose();
+      clearInterval(clock);
+    };
   });
 
   const busy = () => queued() || phase() === "running" || phase() === "waiting";

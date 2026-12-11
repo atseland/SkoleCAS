@@ -1,5 +1,5 @@
 // Merkingen og redigeringen av den aktive cellen.
-import { createEffect, createSignal, onCleanup } from "solid-js";
+import { createEffect, createSignal, onSettled } from "solid-js";
 import { onNewDocument } from "../documentScope";
 import { cellName, edit, rangeName, selection, setSelection, sheetApi, type Pos } from "../sheet";
 import { moved, type SheetDom, type SheetViewport } from "./sheetViewport";
@@ -18,7 +18,7 @@ export function sheetEditing(view: SheetViewport, dom: SheetDom) {
   // `ownedWrite`: en dialog som lukkes, gir fokus tilbake til formellinja i sin opprydding.
   const [editing, setEditing] = createSignal<Editing | undefined>(undefined, { ownedWrite: true });
   // Det halvskrevne hører til dokumentet; byttes det ut, skal det ikke skrives dit.
-  onCleanup(onNewDocument(() => setEditing(undefined)));
+  onSettled(() => onNewDocument(() => setEditing(undefined)));
 
   function select(active: Pos, end: Pos = active) {
     setSelection({ active, end });

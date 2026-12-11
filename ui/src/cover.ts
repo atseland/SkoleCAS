@@ -1,6 +1,6 @@
 // En visning som dekker appen uten å være en `<dialog>`, f.eks. utskrift: fokus flyttes dit, alt
 // utenfor tas ut av tastaturrekkefølgen og skjermleseren, og fokus gis tilbake etterpå.
-import { onCleanup, onSettled } from "solid-js";
+import { onSettled } from "solid-js";
 
 export function useCover(view: () => HTMLElement) {
   const before = document.activeElement;
@@ -18,9 +18,9 @@ export function useCover(view: () => HTMLElement) {
     }
     covered.forEach((e) => (e.inert = true));
     view().querySelector("button")?.focus();
-  });
-  onCleanup(() => {
-    covered.forEach((e) => (e.inert = false));
-    if (before instanceof HTMLElement && before.isConnected) before.focus();
+    return () => {
+      covered.forEach((e) => (e.inert = false));
+      if (before instanceof HTMLElement && before.isConnected) before.focus();
+    };
   });
 }

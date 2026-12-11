@@ -1,7 +1,7 @@
 // Python-valg: det som bare gjelder Python (plassering, kodehjelp, hva skjermleseren leser). Tekststørrelse,
 // fargetema, storskjerm og figurer ligger i Visning-menyen i toppfeltet. Et ikke-modalt panel under knappen;
 // Escape eller klikk utenfor lukker det, og fokus går tilbake til knappen.
-import { createSignal, createUniqueId, For, onCleanup, onSettled, Show } from "solid-js";
+import { createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
 import { t } from "../i18n";
 import type { Verbosity } from "../python/announcer";
 import { type Layout, settings } from "./pythonSettings";
@@ -90,8 +90,10 @@ export default function PythonViewMenu() {
     const target = event.target as Node;
     if (open() && !panel?.contains(target) && !button.contains(target)) close(false);
   };
-  onSettled(() => document.addEventListener("pointerdown", outside));
-  onCleanup(() => document.removeEventListener("pointerdown", outside));
+  onSettled(() => {
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  });
 
   return (
     <span class="python-view">

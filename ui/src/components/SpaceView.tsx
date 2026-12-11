@@ -1,7 +1,7 @@
 // 3D-visningen: scenen, tegningen og verktøyene. Innholdet regnes ut av motoren og tegnes av
 // `space/renderer.ts`; pekerne, tastene, kamerabevegelsene og merkene over lerretet har hver sin
 // modul i `space/`.
-import { createEffect, createMemo, createSignal, For, onCleanup, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { patternOf, type A11yObject } from "../a11y";
 import type { Vec2, Viewport } from "../api";
 import { allToolsOpen, setAllToolsOpen } from "../geometryTools";
@@ -85,16 +85,16 @@ export default function SpaceView() {
   createEffect(
     () => [box(), revision(), clicks(), tool()],
     () => {
-      unsettle();
       void load("coarse");
       settling = track();
       settle = setTimeout(() => {
         void load("fine");
         settling?.();
       }, SETTLE_MS);
+      // Ryddes før neste kjøring og når visningen lukkes.
+      return unsettle;
     },
   );
-  onCleanup(unsettle);
 
   // Tegning.
 

@@ -1,6 +1,6 @@
 // Regnearkets utklipp: det som er merket hentes på forhånd, så kopiering kan svare med en gang,
 // og innliming går gjennom motoren.
-import { createEffect, onCleanup, untrack } from "solid-js";
+import { createEffect, onSettled, untrack } from "solid-js";
 import { onPendingEdits } from "../documentScope";
 import { allowPaste, copiedInside } from "../exam";
 import { flowApi } from "../flow";
@@ -54,7 +54,7 @@ export function sheetClipboard(moved: (from: Pos, columns: number, rows: number)
     running.add(done);
     void done.finally(() => running.delete(done));
   };
-  onCleanup(onPendingEdits(() => Promise.all(running)));
+  onSettled(() => onPendingEdits(() => Promise.all(running)));
 
   // Rust tar et øyeblikksbilde av cellene når de kopieres, og innlimingen går fra det.
   function copy(cut: boolean, data?: DataTransfer | null) {

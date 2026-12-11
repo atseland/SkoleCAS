@@ -86,10 +86,11 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
   }
   // Ctrl/⌘+S og bytte av dokument venter på det som er skrevet i feltene her. Avvises det, kastes
   // feilen, så lagringen stopper (som for Python-filer); feilen står også i dialogen.
-  const unregister = onPendingEdits(async () => {
-    if (!(await commit())) throw new Error(problem() ?? t("props.rejected"));
-  });
-  onCleanup(unregister);
+  onSettled(() =>
+    onPendingEdits(async () => {
+      if (!(await commit())) throw new Error(problem() ?? t("props.rejected"));
+    }),
+  );
 
   function set<K extends keyof ObjectProps>(key: K, value: ObjectProps[K], now = true) {
     changed.add(key);
@@ -109,26 +110,27 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
   // Tastaturet følger med inn i visningen, så Escape virker, og tilbake til raden når den lukkes.
   let form!: HTMLFormElement;
   const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const beforeObject = before?.getAttribute("data-a11y-object");
   onSettled(() => {
     form
       .querySelector<HTMLElement>("button, input, select, textarea")
       ?.focus({ preventScroll: true });
-  });
-  const beforeObject = before?.getAttribute("data-a11y-object");
-  onCleanup(() => {
-    // Raden kan være tegnet på nytt mens visningen var åpen (ny beskrivelse); finn den igjen. Står
-    // fokus ikke lenger på en rad, går det til raden som er valgt i objektlisten, om den er åpen.
-    requestAnimationFrame(() => {
-      if (document.activeElement && document.activeElement !== document.body) return;
-      const row = before?.isConnected
-        ? before
-        : document.querySelector<HTMLElement>(
-            beforeObject
-              ? `[data-a11y-object="${CSS.escape(beforeObject)}"]`
-              : '.a11y-navigator.open [data-a11y-object][aria-pressed="true"]',
-          );
-      row?.focus({ preventScroll: true });
-    });
+    return () => {
+      // Raden kan være tegnet på nytt mens visningen var åpen (ny beskrivelse); finn den igjen.
+      // Står fokus ikke lenger på en rad, går det til raden som er valgt i objektlisten, om den er
+      // åpen.
+      requestAnimationFrame(() => {
+        if (document.activeElement && document.activeElement !== document.body) return;
+        const row = before?.isConnected
+          ? before
+          : document.querySelector<HTMLElement>(
+              beforeObject
+                ? `[data-a11y-object="${CSS.escape(beforeObject)}"]`
+                : '.a11y-navigator.open [data-a11y-object][aria-pressed="true"]',
+            );
+        row?.focus({ preventScroll: true });
+      });
+    };
   });
 
   const text = (
