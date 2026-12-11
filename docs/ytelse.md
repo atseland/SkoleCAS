@@ -107,8 +107,10 @@ laget med koden før rettingen. Formatet, angreloggen og DTO-ene er ikke endret.
 Ikke endret (forslag fra rådgiveren, ikke brukerens valg): `name_rows` huskes fortsatt ikke
 sammen med radene, fordi svaret avhenger av utsnittet; `Host::snapshot` regner fortsatt radene før
 den sammenligner (`snapshot.rs`). `withdraw`, `set_shown`, `sync_where` og `session/rows.rs`
-bygger fortsatt oppslaget én gang per kall til `companions`; det koster én gjennomgang, ikke én per
-rad.
+bygger fortsatt oppslaget én gang per kall til `companions`. `sync_where` (etter en endret rad med
+`$n` eller vist grafikk) kaller `locals_before`, `graphics_source` og `companions` for hver rad
+som berøres, og vokser derfor fortsatt med kvadratet av antall slike rader; det måles ikke av
+`--skala` [kode, ikke målt].
 
 Skalering (`bench_dokument -- --skala`, ms, før / etter):
 
@@ -125,10 +127,11 @@ Skalering (`bench_dokument -- --skala`, ms, før / etter):
 
 `cas_rows` vokser nå lineært (ca. 0,03 ms per objekt). 1000-målingene før gikk samtidig med bygg.
 
-Stor fil (5000 objekter, 10 000 celler, `bench_dokument` uten argumenter), etter: åpne 91 ms
-(før 6,1–6,6 s), første skjerm 177 ms (før ikke innen 90 s), lagre 70 ms (før over 10 min), minne
-26 MiB (topp 53 MiB). Flytte ett punkt: motorsteg 8,8 ms i median, hel UI-runde 157 ms, der
-`objects` (1,75 MB per runde) er det meste.
+Stor fil (5000 objekter, 10 000 celler, `bench_dokument` uten argumenter, to kjøringer), etter:
+åpne 91–96 ms (før 6,1–6,6 s), første skjerm 177–196 ms (før ikke innen 90 s), minne 26 MiB
+(topp 53 MiB). Lagre rett etter åpning tar 70–76 ms; lagring etter en innskriving, som hang i over
+10 min før, er ikke målt på nytt. Flytte ett punkt: motorsteg 9–10 ms i median, hel UI-runde
+157–184 ms, der `objects` (1,75 MB per runde) er det meste. Angre 200 steg: 49–50 ms.
 
 Grensesnittet (`e2e:ytelse --runder 3 --scenario drag --scenario cas --scenario dokument
 --scenario apne`, synlig median i ms, før / etter; motor i parentes):
@@ -277,8 +280,8 @@ ikke funnet; kandidater er større bunt (+71 kB) og oppstarten i Solid 2 [ikke v
 Forslag: profiler `reload` med CDP i begge utgavene.
 
 `objects` sendes nå i `ui_snapshot` ved hver endring, ca. 0,73 kB per objekt; for 5000 objekter
-gir det rundt 3,6 MB (regnet ut, ikke målt, siden filen ikke kommer til første skjerm). Kostnaden
-i dag domineres av `cas_rows`, ikke av størrelsen.
+gir det rundt 3,6 MB (regnet ut). Etter rettingen av `cas_rows` er det målt: øyeblikksbildet for
+5000 objekter er 3,7 MB, og `objects` alene 1,75 MB per UI-runde.
 
 ## Resultater (3. desember 2026)
 
