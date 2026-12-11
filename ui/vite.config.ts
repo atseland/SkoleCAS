@@ -1,5 +1,5 @@
 import { defineConfig, searchForWorkspaceRoot } from "vite";
-import solid from "vite-plugin-solid";
+import solid from "@solidjs/vite-plugin";
 
 // Python-delappen bruker delt minne (input() og Stopp), som krever at siden er
 // cross-origin-isolert. Appen (tauri.conf.json) og e2e-testserveren sender de samme headerne.

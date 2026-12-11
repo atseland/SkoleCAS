@@ -32,12 +32,14 @@
     "@fontsource/stix-two-math": "^5.3.1",
     "@fontsource/stix-two-text": "^5.3.1",
     "@lezer/highlight": "^1.2.5",
+    "@solidjs/web": "^2.0.5",
     "@tauri-apps/api": "~2.13.0",
     "katex": "^0.19.1",
-    "solid-js": "^1.9.20",
+    "solid-js": "^2.0.5",
     "three": "0.187.0"
   },
   "devDependencies": {
+    "@solidjs/vite-plugin": "^3.0.1",
     "@types/katex": "^0.16.8",
     "@types/three": "0.187.0",
     "@wdio/tauri-service": "2.0.0-next.2",
@@ -48,7 +50,6 @@
     "typescript": "~7.0.2",
     "typescript-api": "npm:typescript@~6.0.3",
     "vite": "^8.4.2",
-    "vite-plugin-solid": "^2.11.17",
     "webdriverio": "^10.2.0"
   }
 }
