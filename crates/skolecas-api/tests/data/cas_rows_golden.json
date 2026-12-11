@@ -1,0 +1,4593 @@
+{
+  "avvist omskriving": {
+    "plan": [
+      {
+        "defines": "g",
+        "error": null,
+        "input": "g(x) := a x^2",
+        "inputLatex": "g(x) \\coloneqq a x^{2}",
+        "mode": "exact",
+        "object": 1,
+        "output": {
+          "latex": "g(x) = a x^{2}",
+          "text": "g(x) = a*x^2"
+        },
+        "owns": [
+          1
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "g(x) = a x^{2}",
+              "text": "g(x) = a*x^2"
+            }
+          }
+        ],
+        "row": 1,
+        "shown": true,
+        "status": "ok",
+        "undefinedNames": [
+          "a"
+        ]
+      },
+      {
+        "definedIn": 1,
+        "error": {
+          "code": "cas.alreadyDefined",
+          "message": "f er alt definert i rad 1.",
+          "params": {
+            "name": "f",
+            "row": "1"
+          }
+        },
+        "input": "f(x) := x",
+        "inputLatex": "f(x) \\coloneqq x",
+        "mode": "exact",
+        "output": null,
+        "result": [],
+        "row": 2,
+        "shown": false,
+        "status": "error"
+      },
+      {
+        "defines": "A",
+        "error": null,
+        "input": "Nullpunkt(f)",
+        "inputLatex": "\\operatorname{Nullpunkt}(f)",
+        "mode": "exact",
+        "object": 4,
+        "output": {
+          "latex": "x = 0",
+          "text": "x = 0"
+        },
+        "owns": [
+          4
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "x = 0",
+              "text": "x = 0"
+            }
+          },
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "A = (0, 0)",
+              "text": "A = (0, 0)"
+            }
+          }
+        ],
+        "row": 3,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "B",
+        "error": null,
+        "input": "Ekstremalpunkt(f)",
+        "inputLatex": "\\operatorname{Ekstremalpunkt}(f)",
+        "mode": "exact",
+        "object": 5,
+        "output": {
+          "latex": "\\{\\mathrm{Bunnpunkt} = (0, 0)\\}",
+          "text": "{Bunnpunkt = (0, 0)}"
+        },
+        "owns": [
+          5
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "\\{\\mathrm{Bunnpunkt} = (0, 0)\\}",
+              "text": "{Bunnpunkt = (0, 0)}"
+            }
+          },
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "B = (0, 0)",
+              "text": "B = (0, 0)"
+            }
+          }
+        ],
+        "row": 4,
+        "shown": true,
+        "status": "ok"
+      }
+    ],
+    "rom": [],
+    "svar": [
+      {
+        "row": {
+          "defines": "f",
+          "error": null,
+          "input": "x^2",
+          "inputLatex": "x^{2}",
+          "mode": "exact",
+          "object": 1,
+          "output": {
+            "latex": "f(x) = x^{2}",
+            "text": "f(x) = x^2"
+          },
+          "owns": [
+            1
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "f(x) = x^{2}",
+                "text": "f(x) = x^2"
+              }
+            }
+          ],
+          "row": 1,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "g",
+          "error": null,
+          "input": "g(x) := a x^2",
+          "inputLatex": "g(x) \\coloneqq a x^{2}",
+          "mode": "exact",
+          "object": 1,
+          "output": {
+            "latex": "g(x) = a x^{2}",
+            "text": "g(x) = a*x^2"
+          },
+          "owns": [
+            1
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "g(x) = a x^{2}",
+                "text": "g(x) = a*x^2"
+              }
+            }
+          ],
+          "row": 1,
+          "shown": true,
+          "status": "ok",
+          "undefinedNames": [
+            "a"
+          ]
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "definedIn": 1,
+          "error": {
+            "code": "cas.alreadyDefined",
+            "message": "f er alt definert i rad 1.",
+            "params": {
+              "name": "f",
+              "row": "1"
+            }
+          },
+          "input": "f(x) := x",
+          "inputLatex": "f(x) \\coloneqq x",
+          "mode": "exact",
+          "output": null,
+          "result": [],
+          "row": 2,
+          "shown": false,
+          "status": "error"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "A",
+          "error": null,
+          "input": "Nullpunkt(f)",
+          "inputLatex": "\\operatorname{Nullpunkt}(f)",
+          "mode": "exact",
+          "object": 4,
+          "output": {
+            "latex": "x = 0",
+            "text": "x = 0"
+          },
+          "owns": [
+            4
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "x = 0",
+                "text": "x = 0"
+              }
+            },
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "A = (0, 0)",
+                "text": "A = (0, 0)"
+              }
+            }
+          ],
+          "row": 3,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "B",
+          "error": null,
+          "input": "Ekstremalpunkt(f)",
+          "inputLatex": "\\operatorname{Ekstremalpunkt}(f)",
+          "mode": "exact",
+          "object": 5,
+          "output": {
+            "latex": "\\{\\mathrm{Bunnpunkt} = (0, 0)\\}",
+            "text": "{Bunnpunkt = (0, 0)}"
+          },
+          "owns": [
+            5
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "\\{\\mathrm{Bunnpunkt} = (0, 0)\\}",
+                "text": "{Bunnpunkt = (0, 0)}"
+              }
+            },
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "B = (0, 0)",
+                "text": "B = (0, 0)"
+              }
+            }
+          ],
+          "row": 4,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      }
+    ]
+  },
+  "flyttet utsnitt": {
+    "plan": [
+      {
+        "defines": "f",
+        "error": null,
+        "input": "f(x) := sin(x)",
+        "inputLatex": "f(x) \\coloneqq \\sin(x)",
+        "mode": "exact",
+        "object": 1,
+        "output": {
+          "latex": "f(x) = \\sin(x)",
+          "text": "f(x) = sin(x)"
+        },
+        "owns": [
+          1
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "f(x) = \\sin(x)",
+              "text": "f(x) = sin(x)"
+            }
+          }
+        ],
+        "row": 1,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "A",
+        "error": null,
+        "input": "Nullpunkt(f)",
+        "inputLatex": "\\operatorname{Nullpunkt}(f)",
+        "mode": "exact",
+        "object": 2,
+        "output": {
+          "latex": "x = k \\cdot \\pi \\quad (k \\in \\mathbb{Z})",
+          "text": "x = k·π (k ∈ ℤ)"
+        },
+        "owns": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "x = k \\cdot \\pi \\quad (k \\in \\mathbb{Z})",
+              "text": "x = k·π (k ∈ ℤ)"
+            }
+          },
+          {
+            "sign": "approx",
+            "value": {
+              "latex": "A = (21.99114858, 0)",
+              "text": "A = (21.99114858, 0)"
+            }
+          },
+          {
+            "sign": "approx",
+            "value": {
+              "latex": "B = (25.13274123, 0)",
+              "text": "B = (25.13274123, 0)"
+            }
+          }
+        ],
+        "row": 2,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "l",
+        "error": null,
+        "input": "l: y = 0",
+        "inputLatex": "l\\colon\\ y = 0",
+        "interpretation": {
+          "reading": "definition",
+          "variable": "l"
+        },
+        "mode": "exact",
+        "object": 9,
+        "output": {
+          "latex": "l\\colon\\ y = 0",
+          "text": "l: y = 0"
+        },
+        "owns": [
+          9
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "l\\colon\\ y = 0",
+              "text": "l: y = 0"
+            }
+          }
+        ],
+        "row": 3,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "H",
+        "error": null,
+        "figure": true,
+        "input": "Skjæring(f, l)",
+        "inputLatex": "\\text{Skjæring}(f, l)",
+        "mode": "exact",
+        "object": 10,
+        "output": {
+          "latex": "H = (21.99114858, 8.572527594 \\cdot 10^{-16})",
+          "text": "H = (21.99114858, 8.572527594·10^-16)"
+        },
+        "owns": [
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "result": [
+          {
+            "sign": "approx",
+            "value": {
+              "latex": "H = (21.99114858, 8.572527594 \\cdot 10^{-16})",
+              "text": "H = (21.99114858, 8.572527594·10^-16)"
+            }
+          },
+          {
+            "sign": "approx",
+            "value": {
+              "latex": "I = (25.13274123, -9.797174393 \\cdot 10^{-16})",
+              "text": "I = (25.13274123, -9.797174393·10^-16)"
+            }
+          }
+        ],
+        "row": 4,
+        "shown": true,
+        "status": "ok"
+      }
+    ],
+    "rom": [],
+    "svar": [
+      {
+        "row": {
+          "defines": "f",
+          "error": null,
+          "input": "f(x) := sin(x)",
+          "inputLatex": "f(x) \\coloneqq \\sin(x)",
+          "mode": "exact",
+          "object": 1,
+          "output": {
+            "latex": "f(x) = \\sin(x)",
+            "text": "f(x) = sin(x)"
+          },
+          "owns": [
+            1
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "f(x) = \\sin(x)",
+                "text": "f(x) = sin(x)"
+              }
+            }
+          ],
+          "row": 1,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "A",
+          "error": null,
+          "input": "Nullpunkt(f)",
+          "inputLatex": "\\operatorname{Nullpunkt}(f)",
+          "mode": "exact",
+          "object": 2,
+          "output": {
+            "latex": "x = k \\cdot \\pi \\quad (k \\in \\mathbb{Z})",
+            "text": "x = k·π (k ∈ ℤ)"
+          },
+          "owns": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "x = k \\cdot \\pi \\quad (k \\in \\mathbb{Z})",
+                "text": "x = k·π (k ∈ ℤ)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "A = ({-9.424777961, 0})",
+                "text": "A = (-9.424777961, 0)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "B = ({-6.283185307, 0})",
+                "text": "B = (-6.283185307, 0)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "C = ({-3.141592654, 0})",
+                "text": "C = (-3.141592654, 0)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "D = (0, 0)",
+                "text": "D = (0, 0)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "E = (3.141592654, 0)",
+                "text": "E = (3.141592654, 0)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "F = (6.283185307, 0)",
+                "text": "F = (6.283185307, 0)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "G = (9.424777961, 0)",
+                "text": "G = (9.424777961, 0)"
+              }
+            }
+          ],
+          "row": 2,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "l",
+          "error": null,
+          "input": "l: y = 0",
+          "inputLatex": "l\\colon\\ y = 0",
+          "interpretation": {
+            "reading": "definition",
+            "variable": "l"
+          },
+          "mode": "exact",
+          "object": 9,
+          "output": {
+            "latex": "l\\colon\\ y = 0",
+            "text": "l: y = 0"
+          },
+          "owns": [
+            9
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "l\\colon\\ y = 0",
+                "text": "l: y = 0"
+              }
+            }
+          ],
+          "row": 3,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "H",
+          "error": null,
+          "figure": true,
+          "input": "Skjæring(f, l)",
+          "inputLatex": "\\text{Skjæring}(f, l)",
+          "mode": "exact",
+          "object": 10,
+          "output": {
+            "latex": "H = ({-9.424777961, -3.673940397 \\cdot 10^{-16}})",
+            "text": "H = (-9.424777961, -3.673940397·10^-16)"
+          },
+          "owns": [
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16
+          ],
+          "result": [
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "H = ({-9.424777961, -3.673940397 \\cdot 10^{-16}})",
+                "text": "H = (-9.424777961, -3.673940397·10^-16)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "I = ({-6.283185307, 2.449293598 \\cdot 10^{-16}})",
+                "text": "I = (-6.283185307, 2.449293598·10^-16)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "J = ({-3.141592654, -1.224646799 \\cdot 10^{-16}})",
+                "text": "J = (-3.141592654, -1.224646799·10^-16)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "K = (0, 0)",
+                "text": "K = (0, 0)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "L = (3.141592654, 1.224646799 \\cdot 10^{-16})",
+                "text": "L = (3.141592654, 1.224646799·10^-16)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "M = (6.283185307, -2.449293598 \\cdot 10^{-16})",
+                "text": "M = (6.283185307, -2.449293598·10^-16)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "N = (9.424777961, 3.673940397 \\cdot 10^{-16})",
+                "text": "N = (9.424777961, 3.673940397·10^-16)"
+              }
+            }
+          ],
+          "row": 4,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      true
+    ]
+  },
+  "grafikk og rader": {
+    "plan": [
+      {
+        "defines": "f",
+        "error": null,
+        "fromFigure": {
+          "code": "cas.fromFigure",
+          "message": "Fra figuren: n = 2.5",
+          "params": {
+            "names": [
+              {
+                "code": "math.value",
+                "params": {
+                  "latex": "n = 2.5",
+                  "text": "n = 2.5"
+                }
+              }
+            ]
+          }
+        },
+        "input": "f(x) := x^2 - n",
+        "inputLatex": "f(x) \\coloneqq x^{2} - n",
+        "mode": "exact",
+        "object": 12,
+        "output": {
+          "latex": "f(x) = x^{2} - n",
+          "text": "f(x) = x^2 - n"
+        },
+        "owns": [
+          12
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "f(x) = x^{2} - n",
+              "text": "f(x) = x^2 - n"
+            }
+          }
+        ],
+        "row": 1,
+        "shown": true,
+        "sliders": [
+          6
+        ],
+        "status": "ok"
+      },
+      {
+        "defines": "E",
+        "error": null,
+        "fromFigure": {
+          "code": "cas.fromFigure",
+          "message": "Fra figuren: n = 2.5",
+          "params": {
+            "names": [
+              {
+                "code": "math.value",
+                "params": {
+                  "latex": "n = 2.5",
+                  "text": "n = 2.5"
+                }
+              }
+            ]
+          }
+        },
+        "input": "Ekstremalpunkt(f)",
+        "inputLatex": "\\operatorname{Ekstremalpunkt}(f)",
+        "mode": "exact",
+        "object": 13,
+        "output": {
+          "latex": "\\{\\mathrm{Bunnpunkt} = (0, {-2.5})\\}",
+          "text": "{Bunnpunkt = (0, -2.5)}"
+        },
+        "owns": [
+          13
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "\\{\\mathrm{Bunnpunkt} = (0, {-2.5})\\}",
+              "text": "{Bunnpunkt = (0, -2.5)}"
+            }
+          },
+          {
+            "sign": "approx",
+            "value": {
+              "latex": "E = (0, -2.5)",
+              "text": "E = (0, -2.5)"
+            }
+          }
+        ],
+        "row": 2,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "F",
+        "error": null,
+        "fromFigure": {
+          "code": "cas.fromFigure",
+          "message": "Fra figuren: a",
+          "params": {
+            "names": [
+              {
+                "code": "math.value",
+                "params": {
+                  "latex": "a",
+                  "text": "a"
+                }
+              }
+            ]
+          }
+        },
+        "input": "(a, 3)",
+        "inputLatex": "(a, 3)",
+        "mode": "exact",
+        "object": 15,
+        "output": {
+          "latex": "F = (1.118033989, 3)",
+          "text": "F = (1.118033989, 3)"
+        },
+        "owns": [
+          15
+        ],
+        "result": [
+          {
+            "sign": "approx",
+            "value": {
+              "latex": "F = (1.118033989, 3)",
+              "text": "F = (1.118033989, 3)"
+            }
+          }
+        ],
+        "row": 3,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "alternate": true,
+        "error": null,
+        "fromFigure": {
+          "code": "cas.fromFigure",
+          "message": "Fra figuren: A, B",
+          "params": {
+            "names": [
+              {
+                "code": "math.value",
+                "params": {
+                  "latex": "A",
+                  "text": "A"
+                }
+              },
+              {
+                "code": "math.value",
+                "params": {
+                  "latex": "B",
+                  "text": "B"
+                }
+              }
+            ]
+          }
+        },
+        "input": "Avstand(A, B)",
+        "inputLatex": "\\operatorname{Avstand}(A, B)",
+        "mode": "exact",
+        "numberOnly": true,
+        "output": {
+          "latex": "\\sqrt{5}",
+          "text": "sqrt(5)"
+        },
+        "result": [
+          {
+            "sign": "equals",
+            "value": {
+              "latex": "\\sqrt{5}",
+              "text": "sqrt(5)"
+            }
+          }
+        ],
+        "row": 4,
+        "shown": false,
+        "status": "ok"
+      }
+    ],
+    "rom": [],
+    "svar": [
+      {
+        "object": {
+          "color": "--geo-ink",
+          "decimalValue": null,
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 1,
+          "kind": "point",
+          "latex": "A = (1, 2)",
+          "lineWidth": 2.0,
+          "name": "A",
+          "result": [],
+          "slider": null,
+          "text": "A = (1, 2)",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "object": {
+          "color": "--geo-ink",
+          "decimalValue": null,
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 2,
+          "kind": "point",
+          "latex": "B = (3, 1)",
+          "lineWidth": 2.0,
+          "name": "B",
+          "result": [],
+          "slider": null,
+          "text": "B = (3, 1)",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "object": {
+          "color": "--geo-ink",
+          "decimalValue": {
+            "latex": "2.236067977",
+            "text": "2.236067977"
+          },
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 3,
+          "kind": "segment",
+          "latex": "s = \\operatorname{Linjestykke}(A, B)",
+          "lineWidth": 2.0,
+          "name": "s",
+          "result": [
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "2.236067977",
+                "text": "2.236067977"
+              }
+            }
+          ],
+          "slider": null,
+          "text": "s = Linjestykke(A, B)",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "object": {
+          "color": "--geo-dependent",
+          "decimalValue": {
+            "latex": "(2, 1.5)",
+            "text": "(2, 1.5)"
+          },
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 4,
+          "kind": "point",
+          "latex": "M = \\operatorname{Midtpunkt}(A, B)",
+          "lineWidth": 2.0,
+          "name": "M",
+          "result": [
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "(2, 1.5)",
+                "text": "(2, 1.5)"
+              }
+            }
+          ],
+          "slider": null,
+          "text": "M = Midtpunkt(A, B)",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "object": {
+          "color": "--geo-ink",
+          "decimalValue": {
+            "latex": "(x - 1)^{2} + (y - 2)^{2} = 5",
+            "text": "(x - 1)^2 + (y - 2)^2 = 5"
+          },
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 5,
+          "kind": "circle",
+          "latex": "c = \\operatorname{Sirkel}(A, B)",
+          "lineWidth": 2.0,
+          "name": "c",
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "(x - 1)^{2} + (y - 2)^{2} = 5",
+                "text": "(x - 1)^2 + (y - 2)^2 = 5"
+              }
+            }
+          ],
+          "slider": null,
+          "text": "c = Sirkel(A, B)",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "object": {
+          "color": "--obj-1",
+          "decimalValue": null,
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 6,
+          "kind": "number",
+          "latex": "n = 2.5",
+          "lineWidth": 2.0,
+          "name": "n",
+          "result": [],
+          "slider": {
+            "max": 5.0,
+            "min": -5.0,
+            "step": 0.1,
+            "value": 2.5
+          },
+          "text": "n = 2.5",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "object": {
+          "color": "--obj-1",
+          "decimalValue": {
+            "latex": "0",
+            "text": "0"
+          },
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 7,
+          "kind": "polygon",
+          "latex": "\\mathrm{trekant1} = \\operatorname{Mangekant}(A, B, M)",
+          "lineWidth": 2.0,
+          "name": "trekant1",
+          "result": [
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "0",
+                "text": "0"
+              }
+            }
+          ],
+          "slider": null,
+          "text": "trekant1 := Mangekant(A, B, M)",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "object": {
+          "color": "--geo-dependent",
+          "decimalValue": {
+            "latex": "({-1, 3})",
+            "text": "(-1, 3)"
+          },
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 10,
+          "kind": "point",
+          "latex": "C = \\text{Skjæring}(c, \\operatorname{Linje}(A, M), 1)",
+          "lineWidth": 2.0,
+          "name": "C",
+          "result": [
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "({-1, 3})",
+                "text": "(-1, 3)"
+              }
+            }
+          ],
+          "slider": null,
+          "text": "C = Skjæring(c, Linje(A, M), 1)",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "f",
+          "error": null,
+          "fromFigure": {
+            "code": "cas.fromFigure",
+            "message": "Fra figuren: n = 2.5",
+            "params": {
+              "names": [
+                {
+                  "code": "math.value",
+                  "params": {
+                    "latex": "n = 2.5",
+                    "text": "n = 2.5"
+                  }
+                }
+              ]
+            }
+          },
+          "input": "f(x) := x^2 - n",
+          "inputLatex": "f(x) \\coloneqq x^{2} - n",
+          "mode": "exact",
+          "object": 12,
+          "output": {
+            "latex": "f(x) = x^{2} - n",
+            "text": "f(x) = x^2 - n"
+          },
+          "owns": [
+            12
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "f(x) = x^{2} - n",
+                "text": "f(x) = x^2 - n"
+              }
+            }
+          ],
+          "row": 1,
+          "shown": true,
+          "sliders": [
+            6
+          ],
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "E",
+          "error": null,
+          "fromFigure": {
+            "code": "cas.fromFigure",
+            "message": "Fra figuren: n = 2.5",
+            "params": {
+              "names": [
+                {
+                  "code": "math.value",
+                  "params": {
+                    "latex": "n = 2.5",
+                    "text": "n = 2.5"
+                  }
+                }
+              ]
+            }
+          },
+          "input": "Ekstremalpunkt(f)",
+          "inputLatex": "\\operatorname{Ekstremalpunkt}(f)",
+          "mode": "exact",
+          "object": 13,
+          "output": {
+            "latex": "\\{\\mathrm{Bunnpunkt} = (0, {-2.5})\\}",
+            "text": "{Bunnpunkt = (0, -2.5)}"
+          },
+          "owns": [
+            13
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "\\{\\mathrm{Bunnpunkt} = (0, {-2.5})\\}",
+                "text": "{Bunnpunkt = (0, -2.5)}"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "E = (0, -2.5)",
+                "text": "E = (0, -2.5)"
+              }
+            }
+          ],
+          "row": 2,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "g",
+          "error": null,
+          "fromFigure": {
+            "code": "cas.fromFigure",
+            "message": "Fra figuren: n = 2.5",
+            "params": {
+              "names": [
+                {
+                  "code": "math.value",
+                  "params": {
+                    "latex": "n = 2.5",
+                    "text": "n = 2.5"
+                  }
+                }
+              ]
+            }
+          },
+          "input": "Tangent(1, f)",
+          "inputLatex": "\\operatorname{Tangent}(1, f)",
+          "mode": "exact",
+          "object": 14,
+          "output": {
+            "latex": "g: y = 2 x - 3.5",
+            "text": "g: y = 2*x - 3.5"
+          },
+          "owns": [
+            14
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "g: y = 2 x - 3.5",
+                "text": "g: y = 2*x - 3.5"
+              }
+            }
+          ],
+          "row": 3,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "code": "parse.optionsSemicolon",
+        "end": 8,
+        "message": "Valgene i «Integral» står etter semikolon. Skriv Integral(f; 0, 1).",
+        "params": {
+          "example": "Integral(f; 0, 1)",
+          "name": "Integral"
+        },
+        "start": 0,
+        "status": "error"
+      },
+      {
+        "row": {
+          "defines": "F",
+          "error": null,
+          "fromFigure": {
+            "code": "cas.fromFigure",
+            "message": "Fra figuren: a",
+            "params": {
+              "names": [
+                {
+                  "code": "math.value",
+                  "params": {
+                    "latex": "a",
+                    "text": "a"
+                  }
+                }
+              ]
+            }
+          },
+          "input": "(a, 3)",
+          "inputLatex": "(a, 3)",
+          "mode": "exact",
+          "object": 15,
+          "output": {
+            "latex": "F = (1.118033989, 3)",
+            "text": "F = (1.118033989, 3)"
+          },
+          "owns": [
+            15
+          ],
+          "result": [
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "F = (1.118033989, 3)",
+                "text": "F = (1.118033989, 3)"
+              }
+            }
+          ],
+          "row": 4,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "alternate": true,
+          "error": null,
+          "fromFigure": {
+            "code": "cas.fromFigure",
+            "message": "Fra figuren: A, B",
+            "params": {
+              "names": [
+                {
+                  "code": "math.value",
+                  "params": {
+                    "latex": "A",
+                    "text": "A"
+                  }
+                },
+                {
+                  "code": "math.value",
+                  "params": {
+                    "latex": "B",
+                    "text": "B"
+                  }
+                }
+              ]
+            }
+          },
+          "input": "Avstand(A, B)",
+          "inputLatex": "\\operatorname{Avstand}(A, B)",
+          "mode": "exact",
+          "numberOnly": true,
+          "output": {
+            "latex": "\\sqrt{5}",
+            "text": "sqrt(5)"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "\\sqrt{5}",
+                "text": "sqrt(5)"
+              }
+            }
+          ],
+          "row": 5,
+          "shown": false,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      true
+    ]
+  },
+  "lastet fil": {
+    "plan": [
+      {
+        "defines": "A",
+        "error": null,
+        "input": "A := (1, 2)",
+        "inputLatex": "A \\coloneqq (1, 2)",
+        "mode": "exact",
+        "object": 1,
+        "output": {
+          "latex": "A = (1, 2)",
+          "text": "A = (1, 2)"
+        },
+        "owns": [
+          1
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "A = (1, 2)",
+              "text": "A = (1, 2)"
+            }
+          }
+        ],
+        "row": 1,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "B",
+        "error": null,
+        "input": "B := (3, 1)",
+        "inputLatex": "B \\coloneqq (3, 1)",
+        "mode": "exact",
+        "object": 2,
+        "output": {
+          "latex": "B = (3, 1)",
+          "text": "B = (3, 1)"
+        },
+        "owns": [
+          2
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "B = (3, 1)",
+              "text": "B = (3, 1)"
+            }
+          }
+        ],
+        "row": 2,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "s",
+        "error": null,
+        "figure": true,
+        "input": "s := Linjestykke(A, B)",
+        "inputLatex": "s \\coloneqq \\operatorname{Linjestykke}(A, B)",
+        "mode": "exact",
+        "object": 3,
+        "output": {
+          "latex": "s = \\operatorname{Linjestykke}(A, B)",
+          "text": "s = Linjestykke(A, B)"
+        },
+        "owns": [
+          3,
+          1,
+          2
+        ],
+        "result": [],
+        "row": 3,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "M",
+        "error": null,
+        "figure": true,
+        "input": "M := Midtpunkt(A, B)",
+        "inputLatex": "M \\coloneqq \\operatorname{Midtpunkt}(A, B)",
+        "mode": "exact",
+        "object": 4,
+        "output": {
+          "latex": "(2, 1.5)",
+          "text": "(2, 1.5)"
+        },
+        "owns": [
+          4,
+          1,
+          2
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "(2, 1.5)",
+              "text": "(2, 1.5)"
+            }
+          }
+        ],
+        "row": 4,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "c",
+        "error": null,
+        "figure": true,
+        "input": "c := Sirkel(A, B)",
+        "inputLatex": "c \\coloneqq \\operatorname{Sirkel}(A, B)",
+        "mode": "exact",
+        "object": 5,
+        "output": {
+          "latex": "(x - 1)^{2} + (y - 2)^{2} = 5",
+          "text": "(x - 1)^2 + (y - 2)^2 = 5"
+        },
+        "owns": [
+          5,
+          1,
+          2
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "(x - 1)^{2} + (y - 2)^{2} = 5",
+              "text": "(x - 1)^2 + (y - 2)^2 = 5"
+            }
+          }
+        ],
+        "row": 5,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "n",
+        "error": null,
+        "input": "n := 2.5",
+        "inputLatex": "n \\coloneqq 2.5",
+        "mode": "exact",
+        "object": 6,
+        "output": {
+          "latex": "n = 2.5",
+          "text": "n = 2.5"
+        },
+        "owns": [
+          6
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "n = 2.5",
+              "text": "n = 2.5"
+            }
+          }
+        ],
+        "row": 6,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "trekant1",
+        "error": null,
+        "figure": true,
+        "input": "trekant1 := Mangekant(A, B, M)",
+        "inputLatex": "\\mathrm{trekant1} \\coloneqq \\operatorname{Mangekant}(A, B, M)",
+        "mode": "exact",
+        "object": 7,
+        "output": {
+          "latex": "\\mathrm{trekant1} = \\operatorname{Mangekant}(A, B, M)",
+          "text": "trekant1 := Mangekant(A, B, M)"
+        },
+        "owns": [
+          7,
+          8,
+          9,
+          1,
+          2
+        ],
+        "result": [],
+        "row": 7,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "mangekant1",
+        "error": null,
+        "figure": true,
+        "input": "mangekant1 := RegulærMangekant(A, M, 4)",
+        "inputLatex": "\\mathrm{mangekant1} \\coloneqq \\text{RegulærMangekant}(A, M, 4)",
+        "mode": "exact",
+        "object": 10,
+        "output": {
+          "latex": "\\mathrm{mangekant1} = \\text{RegulærMangekant}(A, M, 4)",
+          "text": "mangekant1 := RegulærMangekant(A, M, 4)"
+        },
+        "owns": [
+          10,
+          11,
+          12,
+          1
+        ],
+        "result": [
+          {
+            "sign": "approx",
+            "value": {
+              "latex": "C = (2.5, 2.5)",
+              "text": "C = (2.5, 2.5)"
+            }
+          },
+          {
+            "sign": "approx",
+            "value": {
+              "latex": "D = (1.5, 3)",
+              "text": "D = (1.5, 3)"
+            }
+          }
+        ],
+        "row": 8,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "E",
+        "error": null,
+        "figure": true,
+        "input": "E := Skjæring(c, Linje(A, M), 1)",
+        "inputLatex": "E \\coloneqq \\text{Skjæring}(c, \\operatorname{Linje}(A, M), 1)",
+        "mode": "exact",
+        "object": 13,
+        "output": {
+          "latex": "({-1, 3})",
+          "text": "(-1, 3)"
+        },
+        "owns": [
+          13,
+          1
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "({-1, 3})",
+              "text": "(-1, 3)"
+            }
+          }
+        ],
+        "row": 9,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "F",
+        "error": null,
+        "figure": true,
+        "input": "F := Skjæring(c, Linje(A, M), 2)",
+        "inputLatex": "F \\coloneqq \\text{Skjæring}(c, \\operatorname{Linje}(A, M), 2)",
+        "mode": "exact",
+        "object": 14,
+        "output": {
+          "latex": "(3, 1)",
+          "text": "(3, 1)"
+        },
+        "owns": [
+          14,
+          1
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "(3, 1)",
+              "text": "(3, 1)"
+            }
+          }
+        ],
+        "row": 10,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "f",
+        "error": null,
+        "input": "f(x) = x^2 - 1",
+        "inputLatex": "f(x) = x^{2} - 1",
+        "interpretation": {
+          "reading": "definition",
+          "variable": "x"
+        },
+        "mode": "exact",
+        "object": 15,
+        "output": {
+          "latex": "f(x) = x^{2} - 1",
+          "text": "f(x) = x^2 - 1"
+        },
+        "owns": [
+          15
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "f(x) = x^{2} - 1",
+              "text": "f(x) = x^2 - 1"
+            }
+          }
+        ],
+        "row": 11,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "G",
+        "error": null,
+        "input": "Nullpunkt(f)",
+        "inputLatex": "\\operatorname{Nullpunkt}(f)",
+        "mode": "exact",
+        "object": 16,
+        "output": {
+          "latex": "x = {-1} \\lor x = 1",
+          "text": "x = -1 ∨ x = 1"
+        },
+        "owns": [
+          16,
+          17
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "x = {-1} \\lor x = 1",
+              "text": "x = -1 ∨ x = 1"
+            }
+          },
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "G = ({-1}, 0)",
+              "text": "G = (-1, 0)"
+            }
+          },
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "H = (1, 0)",
+              "text": "H = (1, 0)"
+            }
+          }
+        ],
+        "row": 12,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "I",
+        "error": null,
+        "input": "Ekstremalpunkt(f)",
+        "inputLatex": "\\operatorname{Ekstremalpunkt}(f)",
+        "mode": "exact",
+        "object": 18,
+        "output": {
+          "latex": "\\{\\mathrm{Bunnpunkt} = (0, {-1})\\}",
+          "text": "{Bunnpunkt = (0, -1)}"
+        },
+        "owns": [
+          18
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "\\{\\mathrm{Bunnpunkt} = (0, {-1})\\}",
+              "text": "{Bunnpunkt = (0, -1)}"
+            }
+          },
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "I = (0, {-1})",
+              "text": "I = (0, -1)"
+            }
+          }
+        ],
+        "row": 13,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "error": null,
+        "input": "Avstand(A, M)",
+        "inputLatex": "\\operatorname{Avstand}(A, M)",
+        "mode": "exact",
+        "numberOnly": true,
+        "output": {
+          "latex": "1.118033989",
+          "text": "1.118033989"
+        },
+        "result": [
+          {
+            "sign": "approx",
+            "value": {
+              "latex": "1.118033989",
+              "text": "1.118033989"
+            }
+          }
+        ],
+        "row": 14,
+        "shown": false,
+        "status": "ok"
+      },
+      {
+        "error": null,
+        "input": "Nullpunkt(f)",
+        "inputLatex": "\\operatorname{Nullpunkt}(f)",
+        "mode": "exact",
+        "output": {
+          "latex": "x = {-1} \\lor x = 1",
+          "text": "x = -1 ∨ x = 1"
+        },
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "x = {-1} \\lor x = 1",
+              "text": "x = -1 ∨ x = 1"
+            }
+          }
+        ],
+        "row": 15,
+        "shown": false,
+        "status": "ok"
+      }
+    ],
+    "rom": [],
+    "svar": [
+      {
+        "object": {
+          "color": "--geo-ink",
+          "decimalValue": null,
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 1,
+          "kind": "point",
+          "latex": "A = (1, 2)",
+          "lineWidth": 2.0,
+          "name": "A",
+          "result": [],
+          "slider": null,
+          "text": "A = (1, 2)",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "object": {
+          "color": "--geo-ink",
+          "decimalValue": null,
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 2,
+          "kind": "point",
+          "latex": "B = (3, 1)",
+          "lineWidth": 2.0,
+          "name": "B",
+          "result": [],
+          "slider": null,
+          "text": "B = (3, 1)",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "object": {
+          "color": "--geo-ink",
+          "decimalValue": {
+            "latex": "2.236067977",
+            "text": "2.236067977"
+          },
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 3,
+          "kind": "segment",
+          "latex": "s = \\operatorname{Linjestykke}(A, B)",
+          "lineWidth": 2.0,
+          "name": "s",
+          "result": [
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "2.236067977",
+                "text": "2.236067977"
+              }
+            }
+          ],
+          "slider": null,
+          "text": "s = Linjestykke(A, B)",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "object": {
+          "color": "--geo-dependent",
+          "decimalValue": {
+            "latex": "(2, 1.5)",
+            "text": "(2, 1.5)"
+          },
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 4,
+          "kind": "point",
+          "latex": "M = \\operatorname{Midtpunkt}(A, B)",
+          "lineWidth": 2.0,
+          "name": "M",
+          "result": [
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "(2, 1.5)",
+                "text": "(2, 1.5)"
+              }
+            }
+          ],
+          "slider": null,
+          "text": "M = Midtpunkt(A, B)",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "object": {
+          "color": "--geo-ink",
+          "decimalValue": {
+            "latex": "(x - 1)^{2} + (y - 2)^{2} = 5",
+            "text": "(x - 1)^2 + (y - 2)^2 = 5"
+          },
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 5,
+          "kind": "circle",
+          "latex": "c = \\operatorname{Sirkel}(A, B)",
+          "lineWidth": 2.0,
+          "name": "c",
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "(x - 1)^{2} + (y - 2)^{2} = 5",
+                "text": "(x - 1)^2 + (y - 2)^2 = 5"
+              }
+            }
+          ],
+          "slider": null,
+          "text": "c = Sirkel(A, B)",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "object": {
+          "color": "--obj-1",
+          "decimalValue": null,
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 6,
+          "kind": "number",
+          "latex": "n = 2.5",
+          "lineWidth": 2.0,
+          "name": "n",
+          "result": [],
+          "slider": {
+            "max": 5.0,
+            "min": -5.0,
+            "step": 0.1,
+            "value": 2.5
+          },
+          "text": "n = 2.5",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "object": {
+          "color": "--obj-1",
+          "decimalValue": {
+            "latex": "0",
+            "text": "0"
+          },
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 7,
+          "kind": "polygon",
+          "latex": "\\mathrm{trekant1} = \\operatorname{Mangekant}(A, B, M)",
+          "lineWidth": 2.0,
+          "name": "trekant1",
+          "result": [
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "0",
+                "text": "0"
+              }
+            }
+          ],
+          "slider": null,
+          "text": "trekant1 := Mangekant(A, B, M)",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "object": {
+          "color": "--obj-1",
+          "decimalValue": {
+            "latex": "1.25",
+            "text": "1.25"
+          },
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 10,
+          "kind": "polygon",
+          "latex": "\\mathrm{mangekant1} = \\text{RegulærMangekant}(A, M, 4)",
+          "lineWidth": 2.0,
+          "name": "mangekant1",
+          "result": [
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "1.25",
+                "text": "1.25"
+              }
+            }
+          ],
+          "slider": null,
+          "text": "mangekant1 := RegulærMangekant(A, M, 4)",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "object": {
+          "color": "--geo-dependent",
+          "decimalValue": {
+            "latex": "({-1, 3})",
+            "text": "(-1, 3)"
+          },
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 13,
+          "kind": "point",
+          "latex": "E = \\text{Skjæring}(c, \\operatorname{Linje}(A, M), 1)",
+          "lineWidth": 2.0,
+          "name": "E",
+          "result": [
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "({-1, 3})",
+                "text": "(-1, 3)"
+              }
+            }
+          ],
+          "slider": null,
+          "text": "E = Skjæring(c, Linje(A, M), 1)",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "object": {
+          "color": "--obj-1",
+          "decimalValue": null,
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 15,
+          "kind": "function",
+          "latex": "f(x) = x^{2} - 1",
+          "lineWidth": 3.0,
+          "name": "f",
+          "result": [],
+          "slider": null,
+          "text": "f(x) = x^2 - 1",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "object": {
+          "color": "--geo-dependent",
+          "decimalValue": {
+            "latex": "({-1, 0})",
+            "text": "(-1, 0)"
+          },
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 16,
+          "kind": "point",
+          "latex": "G = \\operatorname{Nullpunkt}(f, 1)",
+          "lineWidth": 2.0,
+          "name": "G",
+          "result": [
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "({-1, 0})",
+                "text": "(-1, 0)"
+              }
+            }
+          ],
+          "slider": null,
+          "text": "G = Nullpunkt(f, 1)",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "object": {
+          "color": "--geo-dependent",
+          "decimalValue": {
+            "latex": "(0, -1)",
+            "text": "(0, -1)"
+          },
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "extremum": "min",
+          "id": 18,
+          "kind": "point",
+          "latex": "I = \\operatorname{Ekstremalpunkt}(f, 1)",
+          "lineWidth": 2.0,
+          "name": "I",
+          "result": [
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "(0, -1)",
+                "text": "(0, -1)"
+              }
+            }
+          ],
+          "slider": null,
+          "text": "I = Ekstremalpunkt(f, 1)",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": null,
+          "input": "Avstand(A, M)",
+          "inputLatex": "\\operatorname{Avstand}(A, M)",
+          "mode": "exact",
+          "numberOnly": true,
+          "output": {
+            "latex": "1.118033989",
+            "text": "1.118033989"
+          },
+          "result": [
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "1.118033989",
+                "text": "1.118033989"
+              }
+            }
+          ],
+          "row": 14,
+          "shown": false,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": null,
+          "input": "Nullpunkt(f)",
+          "inputLatex": "\\operatorname{Nullpunkt}(f)",
+          "mode": "exact",
+          "output": {
+            "latex": "x = {-1} \\lor x = 1",
+            "text": "x = -1 ∨ x = 1"
+          },
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "x = {-1} \\lor x = 1",
+                "text": "x = -1 ∨ x = 1"
+              }
+            }
+          ],
+          "row": 15,
+          "shown": false,
+          "status": "ok"
+        },
+        "status": "ok"
+      }
+    ]
+  },
+  "mangekanter": {
+    "plan": [
+      {
+        "defines": "A",
+        "error": null,
+        "input": "A := (0, 0)",
+        "inputLatex": "A \\coloneqq (0, 0)",
+        "mode": "exact",
+        "object": 1,
+        "output": {
+          "latex": "A = (0, 0)",
+          "text": "A = (0, 0)"
+        },
+        "owns": [
+          1
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "A = (0, 0)",
+              "text": "A = (0, 0)"
+            }
+          }
+        ],
+        "row": 1,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "B",
+        "error": null,
+        "input": "B := (4, 0)",
+        "inputLatex": "B \\coloneqq (4, 0)",
+        "mode": "exact",
+        "object": 2,
+        "output": {
+          "latex": "B = (4, 0)",
+          "text": "B = (4, 0)"
+        },
+        "owns": [
+          2
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "B = (4, 0)",
+              "text": "B = (4, 0)"
+            }
+          }
+        ],
+        "row": 2,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "error": null,
+        "figure": true,
+        "input": "Mangekant(A, B, (2, 3))",
+        "inputLatex": "\\operatorname{Mangekant}(A, B, (2, 3))",
+        "mode": "exact",
+        "object": 3,
+        "output": {
+          "latex": "\\operatorname{Mangekant}(A, B, (2, 3))",
+          "text": "Mangekant(A, B, (2, 3))"
+        },
+        "owns": [
+          3,
+          1,
+          2
+        ],
+        "result": [],
+        "row": 3,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "C",
+        "error": null,
+        "figure": true,
+        "input": "RegulærMangekant(A, B, 5)",
+        "inputLatex": "\\text{RegulærMangekant}(A, B, 5)",
+        "mode": "exact",
+        "object": 4,
+        "output": {
+          "latex": "\\text{RegulærMangekant}(A, B, 5)",
+          "text": "RegulærMangekant(A, B, 5)"
+        },
+        "owns": [
+          4,
+          5,
+          6,
+          7,
+          1,
+          2
+        ],
+        "result": [
+          {
+            "sign": "approx",
+            "value": {
+              "latex": "C = (5.236067977, 3.804226065)",
+              "text": "C = (5.236067977, 3.804226065)"
+            }
+          },
+          {
+            "sign": "approx",
+            "value": {
+              "latex": "D = (2, 6.155367074)",
+              "text": "D = (2, 6.155367074)"
+            }
+          },
+          {
+            "sign": "approx",
+            "value": {
+              "latex": "E = ({-1.236067977, 3.804226065})",
+              "text": "E = (-1.236067977, 3.804226065)"
+            }
+          }
+        ],
+        "row": 4,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "F",
+        "error": null,
+        "figure": true,
+        "input": "Hjørne(Mangekant((5, 5), (6, 5), (5, 6)), 1)",
+        "inputLatex": "\\text{Hjørne}(\\operatorname{Mangekant}((5, 5), (6, 5), (5, 6)), 1)",
+        "mode": "exact",
+        "object": 8,
+        "output": {
+          "latex": "F = (5, 5)",
+          "text": "F = (5, 5)"
+        },
+        "owns": [
+          8
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "F = (5, 5)",
+              "text": "F = (5, 5)"
+            }
+          }
+        ],
+        "row": 5,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "error": null,
+        "figure": true,
+        "input": "Mangekant((0, 0), (1, 0), (0, 1))",
+        "inputLatex": "\\operatorname{Mangekant}((0, 0), (1, 0), (0, 1))",
+        "mode": "exact",
+        "object": 9,
+        "output": {
+          "latex": "\\operatorname{Mangekant}((0, 0), (1, 0), (0, 1))",
+          "text": "Mangekant((0, 0), (1, 0), (0, 1))"
+        },
+        "owns": [
+          9
+        ],
+        "result": [],
+        "row": 6,
+        "shown": true,
+        "status": "ok"
+      }
+    ],
+    "rom": [],
+    "svar": [
+      {
+        "row": {
+          "defines": "A",
+          "error": null,
+          "input": "A := (0, 0)",
+          "inputLatex": "A \\coloneqq (0, 0)",
+          "mode": "exact",
+          "object": 1,
+          "output": {
+            "latex": "A = (0, 0)",
+            "text": "A = (0, 0)"
+          },
+          "owns": [
+            1
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "A = (0, 0)",
+                "text": "A = (0, 0)"
+              }
+            }
+          ],
+          "row": 1,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "B",
+          "error": null,
+          "input": "B := (4, 0)",
+          "inputLatex": "B \\coloneqq (4, 0)",
+          "mode": "exact",
+          "object": 2,
+          "output": {
+            "latex": "B = (4, 0)",
+            "text": "B = (4, 0)"
+          },
+          "owns": [
+            2
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "B = (4, 0)",
+                "text": "B = (4, 0)"
+              }
+            }
+          ],
+          "row": 2,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": null,
+          "figure": true,
+          "input": "Mangekant(A, B, (2, 3))",
+          "inputLatex": "\\operatorname{Mangekant}(A, B, (2, 3))",
+          "mode": "exact",
+          "object": 3,
+          "output": {
+            "latex": "\\operatorname{Mangekant}(A, B, (2, 3))",
+            "text": "Mangekant(A, B, (2, 3))"
+          },
+          "owns": [
+            3,
+            1,
+            2
+          ],
+          "result": [],
+          "row": 3,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "C",
+          "error": null,
+          "figure": true,
+          "input": "RegulærMangekant(A, B, 5)",
+          "inputLatex": "\\text{RegulærMangekant}(A, B, 5)",
+          "mode": "exact",
+          "object": 4,
+          "output": {
+            "latex": "\\text{RegulærMangekant}(A, B, 5)",
+            "text": "RegulærMangekant(A, B, 5)"
+          },
+          "owns": [
+            4,
+            5,
+            6,
+            7,
+            1,
+            2
+          ],
+          "result": [
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "C = (5.236067977, 3.804226065)",
+                "text": "C = (5.236067977, 3.804226065)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "D = (2, 6.155367074)",
+                "text": "D = (2, 6.155367074)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "E = ({-1.236067977, 3.804226065})",
+                "text": "E = (-1.236067977, 3.804226065)"
+              }
+            }
+          ],
+          "row": 4,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "F",
+          "error": null,
+          "figure": true,
+          "input": "Hjørne(Mangekant((5, 5), (6, 5), (5, 6)), 1)",
+          "inputLatex": "\\text{Hjørne}(\\operatorname{Mangekant}((5, 5), (6, 5), (5, 6)), 1)",
+          "mode": "exact",
+          "object": 8,
+          "output": {
+            "latex": "F = (5, 5)",
+            "text": "F = (5, 5)"
+          },
+          "owns": [
+            8
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "F = (5, 5)",
+                "text": "F = (5, 5)"
+              }
+            }
+          ],
+          "row": 5,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": null,
+          "figure": true,
+          "input": "Mangekant((0, 0), (1, 0), (0, 1))",
+          "inputLatex": "\\operatorname{Mangekant}((0, 0), (1, 0), (0, 1))",
+          "mode": "exact",
+          "object": 9,
+          "output": {
+            "latex": "\\operatorname{Mangekant}((0, 0), (1, 0), (0, 1))",
+            "text": "Mangekant((0, 0), (1, 0), (0, 1))"
+          },
+          "owns": [
+            9
+          ],
+          "result": [],
+          "row": 6,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      }
+    ]
+  },
+  "merker og R-a": {
+    "plan": [
+      {
+        "defines": "a",
+        "error": null,
+        "input": "a := 3",
+        "inputLatex": "a \\coloneqq 3",
+        "mode": "exact",
+        "output": {
+          "latex": "a = 3",
+          "text": "a = 3"
+        },
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "a = 3",
+              "text": "a = 3"
+            }
+          }
+        ],
+        "row": 1,
+        "shown": false,
+        "status": "ok"
+      },
+      {
+        "error": null,
+        "input": "b)",
+        "inputLatex": "",
+        "mode": "exact",
+        "output": null,
+        "result": [],
+        "row": 2,
+        "shown": false,
+        "status": "ok",
+        "subtask": "b"
+      },
+      {
+        "definedIn": 1,
+        "error": {
+          "code": "cas.alreadyDefined",
+          "message": "a er alt definert i rad 1.",
+          "params": {
+            "name": "a",
+            "row": "1"
+          }
+        },
+        "input": "a := 4",
+        "inputLatex": "a \\coloneqq 4",
+        "mode": "exact",
+        "output": null,
+        "result": [],
+        "row": 3,
+        "shown": false,
+        "status": "error"
+      },
+      {
+        "error": null,
+        "input": "a + 1",
+        "inputLatex": "a + 1",
+        "mode": "exact",
+        "numberOnly": true,
+        "output": {
+          "latex": "4",
+          "text": "4"
+        },
+        "result": [
+          {
+            "sign": "equals",
+            "value": {
+              "latex": "4",
+              "text": "4"
+            }
+          }
+        ],
+        "row": 4,
+        "shown": false,
+        "status": "ok"
+      },
+      {
+        "error": null,
+        "input": "c)",
+        "inputLatex": "",
+        "mode": "exact",
+        "output": null,
+        "result": [],
+        "row": 5,
+        "shown": false,
+        "status": "ok",
+        "subtask": "c"
+      },
+      {
+        "canCheck": true,
+        "definedIn": 1,
+        "error": {
+          "code": "cas.nameTaken",
+          "message": "a er definert i rad 1. I CAS kan et navn bare defineres ett sted, så bruk et annet navn.",
+          "params": {
+            "name": "a",
+            "row": "1"
+          }
+        },
+        "input": "a = 3",
+        "inputLatex": "a = 3",
+        "mode": "exact",
+        "output": null,
+        "result": [],
+        "row": 6,
+        "shown": false,
+        "status": "error"
+      }
+    ],
+    "rom": [],
+    "svar": [
+      {
+        "row": {
+          "defines": "a",
+          "error": null,
+          "input": "a := 3",
+          "inputLatex": "a \\coloneqq 3",
+          "mode": "exact",
+          "output": {
+            "latex": "a = 3",
+            "text": "a = 3"
+          },
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "a = 3",
+                "text": "a = 3"
+              }
+            }
+          ],
+          "row": 1,
+          "shown": false,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "A",
+          "error": null,
+          "input": "(1, 2)",
+          "inputLatex": "(1, 2)",
+          "mode": "exact",
+          "object": 2,
+          "output": {
+            "latex": "A = (1, 2)",
+            "text": "A = (1, 2)"
+          },
+          "owns": [
+            2
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "A = (1, 2)",
+                "text": "A = (1, 2)"
+              }
+            }
+          ],
+          "row": 2,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "definedIn": 1,
+          "error": {
+            "code": "cas.alreadyDefined",
+            "message": "a er alt definert i rad 1.",
+            "params": {
+              "name": "a",
+              "row": "1"
+            }
+          },
+          "input": "a := 4",
+          "inputLatex": "a \\coloneqq 4",
+          "mode": "exact",
+          "output": null,
+          "result": [],
+          "row": 3,
+          "shown": false,
+          "status": "error"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": null,
+          "input": "b)",
+          "inputLatex": "",
+          "mode": "exact",
+          "output": null,
+          "result": [],
+          "row": 2,
+          "shown": false,
+          "status": "ok",
+          "subtask": "b"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": null,
+          "input": "a + 1",
+          "inputLatex": "a + 1",
+          "mode": "exact",
+          "numberOnly": true,
+          "output": {
+            "latex": "4",
+            "text": "4"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "4",
+                "text": "4"
+              }
+            }
+          ],
+          "row": 4,
+          "shown": false,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": null,
+          "input": "c)",
+          "inputLatex": "",
+          "mode": "exact",
+          "output": null,
+          "result": [],
+          "row": 5,
+          "shown": false,
+          "status": "ok",
+          "subtask": "c"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "canCheck": true,
+          "definedIn": 1,
+          "error": {
+            "code": "cas.nameTaken",
+            "message": "a er definert i rad 1. I CAS kan et navn bare defineres ett sted, så bruk et annet navn.",
+            "params": {
+              "name": "a",
+              "row": "1"
+            }
+          },
+          "input": "a = 3",
+          "inputLatex": "a = 3",
+          "mode": "exact",
+          "output": null,
+          "result": [],
+          "row": 6,
+          "shown": false,
+          "status": "error"
+        },
+        "status": "ok"
+      }
+    ]
+  },
+  "referanser": {
+    "plan": [
+      {
+        "defines": "a",
+        "error": null,
+        "input": "a := 2",
+        "inputLatex": "a \\coloneqq 2",
+        "mode": "exact",
+        "output": {
+          "latex": "a = 2",
+          "text": "a = 2"
+        },
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "a = 2",
+              "text": "a = 2"
+            }
+          }
+        ],
+        "row": 1,
+        "shown": false,
+        "status": "ok"
+      },
+      {
+        "defines": "b",
+        "error": null,
+        "input": "b := a + 1",
+        "inputLatex": "b \\coloneqq a + 1",
+        "mode": "exact",
+        "output": {
+          "latex": "b = 3",
+          "text": "b = 3"
+        },
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "b = 3",
+              "text": "b = 3"
+            }
+          }
+        ],
+        "row": 2,
+        "shown": false,
+        "status": "ok"
+      },
+      {
+        "error": null,
+        "input": "$2 * 2",
+        "inputLatex": "\\$ 2 \\cdot 2",
+        "mode": "exact",
+        "numberOnly": true,
+        "output": {
+          "latex": "6",
+          "text": "6"
+        },
+        "result": [
+          {
+            "sign": "equals",
+            "value": {
+              "latex": "6",
+              "text": "6"
+            }
+          }
+        ],
+        "row": 3,
+        "shown": false,
+        "status": "ok"
+      },
+      {
+        "defines": "h",
+        "error": null,
+        "input": "h(x) := a x + b",
+        "inputLatex": "h(x) \\coloneqq a x + b",
+        "mode": "exact",
+        "object": 4,
+        "output": {
+          "latex": "h(x) = 2 x + 3",
+          "text": "h(x) = 2*x + 3"
+        },
+        "owns": [
+          4
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "h(x) = 2 x + 3",
+              "text": "h(x) = 2*x + 3"
+            }
+          }
+        ],
+        "row": 4,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "error": null,
+        "input": "h(2)",
+        "inputLatex": "h(2)",
+        "mode": "exact",
+        "numberOnly": true,
+        "output": {
+          "latex": "7",
+          "text": "7"
+        },
+        "result": [
+          {
+            "sign": "equals",
+            "value": {
+              "latex": "7",
+              "text": "7"
+            }
+          }
+        ],
+        "row": 5,
+        "shown": false,
+        "status": "ok"
+      },
+      {
+        "alternate": true,
+        "defines": "A",
+        "error": null,
+        "input": "Nullpunkt(h)",
+        "inputLatex": "\\operatorname{Nullpunkt}(h)",
+        "mode": "exact",
+        "object": 6,
+        "output": {
+          "latex": "x = \\frac{-3}{2}",
+          "text": "x = -3/2"
+        },
+        "owns": [
+          6
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "x = \\frac{-3}{2}",
+              "text": "x = -3/2"
+            }
+          },
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "A = \\left(\\frac{-3}{2}, 0\\right)",
+              "text": "A = (-3/2, 0)"
+            }
+          },
+          {
+            "sign": "approx",
+            "value": {
+              "latex": "A = ({-1.5, 0})",
+              "text": "A = (-1.5, 0)"
+            }
+          }
+        ],
+        "row": 6,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "error": null,
+        "input": "6 + 1",
+        "inputLatex": "6 + 1",
+        "mode": "exact",
+        "numberOnly": true,
+        "output": {
+          "latex": "7",
+          "text": "7"
+        },
+        "result": [
+          {
+            "sign": "equals",
+            "value": {
+              "latex": "7",
+              "text": "7"
+            }
+          }
+        ],
+        "row": 7,
+        "shown": false,
+        "status": "ok"
+      },
+      {
+        "defines": "f",
+        "equation": true,
+        "error": null,
+        "input": "x + y = 3",
+        "inputLatex": "x + y = 3",
+        "mode": "exact",
+        "object": 8,
+        "output": {
+          "latex": "f: x + y = 3",
+          "text": "f: x + y = 3"
+        },
+        "owns": [
+          8
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "f: x + y = 3",
+              "text": "f: x + y = 3"
+            }
+          }
+        ],
+        "row": 8,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "error": {
+          "code": "cas.solveUnknowns",
+          "message": "De ukjente skrives etter semikolon: «Løs(a x + y = 2, x - y = 0; a, x, y)»."
+        },
+        "input": "Løs($8, x)",
+        "inputDisplay": "\\text{Løs}\\left(\\begin{cases} \\$ 8 \\\\ x \\end{cases}\\right)",
+        "inputLatex": "\\text{Løs}\\left(\\begin{cases} \\$ 8 \\\\ x \\end{cases}\\right)",
+        "mode": "exact",
+        "output": null,
+        "result": [],
+        "row": 9,
+        "shown": false,
+        "status": "error"
+      },
+      {
+        "defines": "B",
+        "error": null,
+        "input": "(1, 2) + (3, 4)",
+        "inputLatex": "(1, 2) + (3, 4)",
+        "mode": "exact",
+        "object": 9,
+        "output": {
+          "latex": "B = (4, 6)",
+          "text": "B = (4, 6)"
+        },
+        "owns": [
+          9
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "B = (4, 6)",
+              "text": "B = (4, 6)"
+            }
+          }
+        ],
+        "row": 10,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "u",
+        "error": null,
+        "figure": true,
+        "input": "Vektor((1, 2))",
+        "inputLatex": "\\operatorname{Vektor}((1, 2))",
+        "mode": "exact",
+        "object": 10,
+        "output": {
+          "latex": "u = (1, 2)",
+          "text": "u = (1, 2)"
+        },
+        "owns": [
+          10
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "u = (1, 2)",
+              "text": "u = (1, 2)"
+            }
+          }
+        ],
+        "row": 11,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "kurve1",
+        "error": null,
+        "input": "Kurve(t, t^2, t, 0, 1)",
+        "inputLatex": "\\operatorname{Kurve}(t, t^{2}, t, 0, 1)",
+        "mode": "exact",
+        "object": 11,
+        "output": {
+          "latex": "\\mathrm{kurve1} = \\operatorname{Kurve}(t, t^{2}, t, 0, 1)",
+          "text": "kurve1 = Kurve(t, t^2, t, 0, 1)"
+        },
+        "owns": [
+          11
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "\\mathrm{kurve1} = \\operatorname{Kurve}(t, t^{2}, t, 0, 1)",
+              "text": "kurve1 = Kurve(t, t^2, t, 0, 1)"
+            }
+          }
+        ],
+        "row": 12,
+        "shown": true,
+        "status": "ok"
+      }
+    ],
+    "rom": [],
+    "svar": [
+      {
+        "row": {
+          "defines": "a",
+          "error": null,
+          "input": "a := 2",
+          "inputLatex": "a \\coloneqq 2",
+          "mode": "exact",
+          "output": {
+            "latex": "a = 2",
+            "text": "a = 2"
+          },
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "a = 2",
+                "text": "a = 2"
+              }
+            }
+          ],
+          "row": 1,
+          "shown": false,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "b",
+          "error": null,
+          "input": "b := a + 1",
+          "inputLatex": "b \\coloneqq a + 1",
+          "mode": "exact",
+          "output": {
+            "latex": "b = 3",
+            "text": "b = 3"
+          },
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "b = 3",
+                "text": "b = 3"
+              }
+            }
+          ],
+          "row": 2,
+          "shown": false,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": null,
+          "input": "$2 * 2",
+          "inputLatex": "\\$ 2 \\cdot 2",
+          "mode": "exact",
+          "numberOnly": true,
+          "output": {
+            "latex": "6",
+            "text": "6"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "6",
+                "text": "6"
+              }
+            }
+          ],
+          "row": 3,
+          "shown": false,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "h",
+          "error": null,
+          "input": "h(x) := a x + b",
+          "inputLatex": "h(x) \\coloneqq a x + b",
+          "mode": "exact",
+          "object": 4,
+          "output": {
+            "latex": "h(x) = 2 x + 3",
+            "text": "h(x) = 2*x + 3"
+          },
+          "owns": [
+            4
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "h(x) = 2 x + 3",
+                "text": "h(x) = 2*x + 3"
+              }
+            }
+          ],
+          "row": 4,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": null,
+          "input": "h(2)",
+          "inputLatex": "h(2)",
+          "mode": "exact",
+          "numberOnly": true,
+          "output": {
+            "latex": "7",
+            "text": "7"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "7",
+                "text": "7"
+              }
+            }
+          ],
+          "row": 5,
+          "shown": false,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "alternate": true,
+          "defines": "A",
+          "error": null,
+          "input": "Nullpunkt(h)",
+          "inputLatex": "\\operatorname{Nullpunkt}(h)",
+          "mode": "exact",
+          "object": 6,
+          "output": {
+            "latex": "x = \\frac{-3}{2}",
+            "text": "x = -3/2"
+          },
+          "owns": [
+            6
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "x = \\frac{-3}{2}",
+                "text": "x = -3/2"
+              }
+            },
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "A = \\left(\\frac{-3}{2}, 0\\right)",
+                "text": "A = (-3/2, 0)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "A = ({-1.5, 0})",
+                "text": "A = (-1.5, 0)"
+              }
+            }
+          ],
+          "row": 6,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": null,
+          "input": "6 + 1",
+          "inputLatex": "6 + 1",
+          "mode": "exact",
+          "numberOnly": true,
+          "output": {
+            "latex": "7",
+            "text": "7"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "7",
+                "text": "7"
+              }
+            }
+          ],
+          "row": 7,
+          "shown": false,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "f",
+          "equation": true,
+          "error": null,
+          "input": "x + y = 3",
+          "inputLatex": "x + y = 3",
+          "mode": "exact",
+          "object": 8,
+          "output": {
+            "latex": "f: x + y = 3",
+            "text": "f: x + y = 3"
+          },
+          "owns": [
+            8
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "f: x + y = 3",
+                "text": "f: x + y = 3"
+              }
+            }
+          ],
+          "row": 8,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": {
+            "code": "cas.solveUnknowns",
+            "message": "De ukjente skrives etter semikolon: «Løs(a x + y = 2, x - y = 0; a, x, y)»."
+          },
+          "input": "Løs($8, x)",
+          "inputDisplay": "\\text{Løs}\\left(\\begin{cases} \\$ 8 \\\\ x \\end{cases}\\right)",
+          "inputLatex": "\\text{Løs}\\left(\\begin{cases} \\$ 8 \\\\ x \\end{cases}\\right)",
+          "mode": "exact",
+          "output": null,
+          "result": [],
+          "row": 9,
+          "shown": false,
+          "status": "error"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "B",
+          "error": null,
+          "input": "(1, 2) + (3, 4)",
+          "inputLatex": "(1, 2) + (3, 4)",
+          "mode": "exact",
+          "object": 9,
+          "output": {
+            "latex": "B = (4, 6)",
+            "text": "B = (4, 6)"
+          },
+          "owns": [
+            9
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "B = (4, 6)",
+                "text": "B = (4, 6)"
+              }
+            }
+          ],
+          "row": 10,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "u",
+          "error": null,
+          "figure": true,
+          "input": "Vektor((1, 2))",
+          "inputLatex": "\\operatorname{Vektor}((1, 2))",
+          "mode": "exact",
+          "object": 10,
+          "output": {
+            "latex": "u = (1, 2)",
+            "text": "u = (1, 2)"
+          },
+          "owns": [
+            10
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "u = (1, 2)",
+                "text": "u = (1, 2)"
+              }
+            }
+          ],
+          "row": 11,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "kurve1",
+          "error": null,
+          "input": "Kurve(t, t^2, t, 0, 1)",
+          "inputLatex": "\\operatorname{Kurve}(t, t^{2}, t, 0, 1)",
+          "mode": "exact",
+          "object": 11,
+          "output": {
+            "latex": "\\mathrm{kurve1} = \\operatorname{Kurve}(t, t^{2}, t, 0, 1)",
+            "text": "kurve1 = Kurve(t, t^2, t, 0, 1)"
+          },
+          "owns": [
+            11
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "\\mathrm{kurve1} = \\operatorname{Kurve}(t, t^{2}, t, 0, 1)",
+                "text": "kurve1 = Kurve(t, t^2, t, 0, 1)"
+              }
+            }
+          ],
+          "row": 12,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      }
+    ]
+  },
+  "rommet": {
+    "plan": [],
+    "rom": [
+      {
+        "defines": "A",
+        "error": null,
+        "input": "(1, 2, 3)",
+        "inputLatex": "(1, 2, 3)",
+        "mode": "exact",
+        "object": 1099511627777,
+        "output": {
+          "latex": "A = (1, 2, 3)",
+          "text": "A = (1, 2, 3)"
+        },
+        "owns": [
+          1099511627777
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "A = (1, 2, 3)",
+              "text": "A = (1, 2, 3)"
+            }
+          }
+        ],
+        "row": 1,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "B",
+        "error": null,
+        "figure": true,
+        "input": "Midtpunkt((0, 0, 0), (2, 2, 2))",
+        "inputLatex": "\\operatorname{Midtpunkt}((0, 0, 0), (2, 2, 2))",
+        "mode": "exact",
+        "object": 1099511627778,
+        "output": {
+          "latex": "B = (1, 1, 1)",
+          "text": "B = (1, 1, 1)"
+        },
+        "owns": [
+          1099511627778
+        ],
+        "result": [
+          {
+            "sign": "approx",
+            "value": {
+              "latex": "B = (1, 1, 1)",
+              "text": "B = (1, 1, 1)"
+            }
+          }
+        ],
+        "row": 2,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "plan1",
+        "equation": true,
+        "error": null,
+        "input": "x + y + z = 3",
+        "inputLatex": "x + y + z = 3",
+        "mode": "exact",
+        "object": 1099511627779,
+        "output": {
+          "latex": "\\mathrm{plan1}: x + y + z = 3",
+          "text": "plan1: x + y + z = 3"
+        },
+        "owns": [
+          1099511627779
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "\\mathrm{plan1}: x + y + z = 3",
+              "text": "plan1: x + y + z = 3"
+            }
+          }
+        ],
+        "row": 3,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "kule1",
+        "error": null,
+        "figure": true,
+        "input": "Kule((0, 0, 0), 2)",
+        "inputLatex": "\\operatorname{Kule}((0, 0, 0), 2)",
+        "mode": "exact",
+        "object": 1099511627780,
+        "output": {
+          "latex": "\\mathrm{kule1}: x^{2} + y^{2} + z^{2} = 4",
+          "text": "kule1: x^2 + y^2 + z^2 = 4"
+        },
+        "owns": [
+          1099511627780
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "\\mathrm{kule1}: x^{2} + y^{2} + z^{2} = 4",
+              "text": "kule1: x^2 + y^2 + z^2 = 4"
+            }
+          }
+        ],
+        "row": 4,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "plan2",
+        "error": null,
+        "figure": true,
+        "input": "Plan((1, 0, 0), (0, 1, 0), (0, 0, 1))",
+        "inputLatex": "\\operatorname{Plan}((1, 0, 0), (0, 1, 0), (0, 0, 1))",
+        "mode": "exact",
+        "object": 1099511627781,
+        "output": {
+          "latex": "\\mathrm{plan2}: x + y + z = 1",
+          "text": "plan2: x + y + z = 1"
+        },
+        "owns": [
+          1099511627781
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "\\mathrm{plan2}: x + y + z = 1",
+              "text": "plan2: x + y + z = 1"
+            }
+          }
+        ],
+        "row": 5,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "g",
+        "error": null,
+        "figure": true,
+        "input": "Linje((0, 0, 0), (1, 1, 1))",
+        "inputLatex": "\\operatorname{Linje}((0, 0, 0), (1, 1, 1))",
+        "mode": "exact",
+        "object": 1099511627782,
+        "output": {
+          "latex": "g = (0, 0, 0) + t (1, 1, 1)",
+          "text": "g = (0, 0, 0) + t·(1, 1, 1)"
+        },
+        "owns": [
+          1099511627782
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "g = (0, 0, 0) + t (1, 1, 1)",
+              "text": "g = (0, 0, 0) + t·(1, 1, 1)"
+            }
+          }
+        ],
+        "row": 6,
+        "shown": true,
+        "status": "ok"
+      }
+    ],
+    "svar": [
+      true,
+      {
+        "row": {
+          "defines": "A",
+          "error": null,
+          "input": "(1, 2, 3)",
+          "inputLatex": "(1, 2, 3)",
+          "mode": "exact",
+          "object": 1099511627777,
+          "output": {
+            "latex": "A = (1, 2, 3)",
+            "text": "A = (1, 2, 3)"
+          },
+          "owns": [
+            1099511627777
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "A = (1, 2, 3)",
+                "text": "A = (1, 2, 3)"
+              }
+            }
+          ],
+          "row": 1,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "B",
+          "error": null,
+          "figure": true,
+          "input": "Midtpunkt((0, 0, 0), (2, 2, 2))",
+          "inputLatex": "\\operatorname{Midtpunkt}((0, 0, 0), (2, 2, 2))",
+          "mode": "exact",
+          "object": 1099511627778,
+          "output": {
+            "latex": "B = (1, 1, 1)",
+            "text": "B = (1, 1, 1)"
+          },
+          "owns": [
+            1099511627778
+          ],
+          "result": [
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "B = (1, 1, 1)",
+                "text": "B = (1, 1, 1)"
+              }
+            }
+          ],
+          "row": 2,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "plan1",
+          "equation": true,
+          "error": null,
+          "input": "x + y + z = 3",
+          "inputLatex": "x + y + z = 3",
+          "mode": "exact",
+          "object": 1099511627779,
+          "output": {
+            "latex": "\\mathrm{plan1}: x + y + z = 3",
+            "text": "plan1: x + y + z = 3"
+          },
+          "owns": [
+            1099511627779
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "\\mathrm{plan1}: x + y + z = 3",
+                "text": "plan1: x + y + z = 3"
+              }
+            }
+          ],
+          "row": 3,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "kule1",
+          "error": null,
+          "figure": true,
+          "input": "Kule((0, 0, 0), 2)",
+          "inputLatex": "\\operatorname{Kule}((0, 0, 0), 2)",
+          "mode": "exact",
+          "object": 1099511627780,
+          "output": {
+            "latex": "\\mathrm{kule1}: x^{2} + y^{2} + z^{2} = 4",
+            "text": "kule1: x^2 + y^2 + z^2 = 4"
+          },
+          "owns": [
+            1099511627780
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "\\mathrm{kule1}: x^{2} + y^{2} + z^{2} = 4",
+                "text": "kule1: x^2 + y^2 + z^2 = 4"
+              }
+            }
+          ],
+          "row": 4,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "plan2",
+          "error": null,
+          "figure": true,
+          "input": "Plan((1, 0, 0), (0, 1, 0), (0, 0, 1))",
+          "inputLatex": "\\operatorname{Plan}((1, 0, 0), (0, 1, 0), (0, 0, 1))",
+          "mode": "exact",
+          "object": 1099511627781,
+          "output": {
+            "latex": "\\mathrm{plan2}: x + y + z = 1",
+            "text": "plan2: x + y + z = 1"
+          },
+          "owns": [
+            1099511627781
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "\\mathrm{plan2}: x + y + z = 1",
+                "text": "plan2: x + y + z = 1"
+              }
+            }
+          ],
+          "row": 5,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "g",
+          "error": null,
+          "figure": true,
+          "input": "Linje((0, 0, 0), (1, 1, 1))",
+          "inputLatex": "\\operatorname{Linje}((0, 0, 0), (1, 1, 1))",
+          "mode": "exact",
+          "object": 1099511627782,
+          "output": {
+            "latex": "g = (0, 0, 0) + t (1, 1, 1)",
+            "text": "g = (0, 0, 0) + t·(1, 1, 1)"
+          },
+          "owns": [
+            1099511627782
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "g = (0, 0, 0) + t (1, 1, 1)",
+                "text": "g = (0, 0, 0) + t·(1, 1, 1)"
+              }
+            }
+          ],
+          "row": 6,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      }
+    ]
+  },
+  "skjæringer": {
+    "plan": [
+      {
+        "defines": "c",
+        "error": null,
+        "input": "c: x^2 + y^2 = 4",
+        "inputLatex": "c\\colon\\ x^{2} + y^{2} = 4",
+        "interpretation": {
+          "reading": "definition",
+          "variable": "c"
+        },
+        "mode": "exact",
+        "object": 1,
+        "output": {
+          "latex": "c\\colon\\ x^{2} + y^{2} = 4",
+          "text": "c: x^2 + y^2 = 4"
+        },
+        "owns": [
+          1
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "c\\colon\\ x^{2} + y^{2} = 4",
+              "text": "c: x^2 + y^2 = 4"
+            }
+          }
+        ],
+        "row": 1,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "l",
+        "error": null,
+        "input": "l: y = x",
+        "inputLatex": "l\\colon\\ y = x",
+        "interpretation": {
+          "reading": "definition",
+          "variable": "l"
+        },
+        "mode": "exact",
+        "object": 2,
+        "output": {
+          "latex": "l\\colon\\ y = x",
+          "text": "l: y = x"
+        },
+        "owns": [
+          2
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "l\\colon\\ y = x",
+              "text": "l: y = x"
+            }
+          }
+        ],
+        "row": 2,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "A",
+        "error": null,
+        "figure": true,
+        "input": "Skjæring(c, l)",
+        "inputLatex": "\\text{Skjæring}(c, l)",
+        "mode": "exact",
+        "object": 3,
+        "output": {
+          "latex": "A = ({-\\sqrt{2}}, {-\\sqrt{2}})",
+          "text": "A = (-sqrt(2), -sqrt(2))"
+        },
+        "owns": [
+          3,
+          4
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "A = ({-\\sqrt{2}}, {-\\sqrt{2}})",
+              "text": "A = (-sqrt(2), -sqrt(2))"
+            }
+          },
+          {
+            "sign": "approx",
+            "value": {
+              "latex": "A = ({-1.414213562, -1.414213562})",
+              "text": "A = (-1.414213562, -1.414213562)"
+            }
+          },
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "B = (\\sqrt{2}, \\sqrt{2})",
+              "text": "B = (sqrt(2), sqrt(2))"
+            }
+          },
+          {
+            "sign": "approx",
+            "value": {
+              "latex": "B = (1.414213562, 1.414213562)",
+              "text": "B = (1.414213562, 1.414213562)"
+            }
+          }
+        ],
+        "row": 3,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "C",
+        "error": null,
+        "figure": true,
+        "input": "Skjæring(c, l, 1)",
+        "inputLatex": "\\text{Skjæring}(c, l, 1)",
+        "mode": "exact",
+        "object": 5,
+        "output": {
+          "latex": "C = ({-\\sqrt{2}}, {-\\sqrt{2}})",
+          "text": "C = (-sqrt(2), -sqrt(2))"
+        },
+        "owns": [
+          5
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "C = ({-\\sqrt{2}}, {-\\sqrt{2}})",
+              "text": "C = (-sqrt(2), -sqrt(2))"
+            }
+          },
+          {
+            "sign": "approx",
+            "value": {
+              "latex": "C = ({-1.414213562, -1.414213562})",
+              "text": "C = (-1.414213562, -1.414213562)"
+            }
+          }
+        ],
+        "row": 4,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "D",
+        "error": null,
+        "figure": true,
+        "input": "Skjæring(Sirkel((0, 0), 2), Linje((0, 0), (1, 0)))",
+        "inputLatex": "\\text{Skjæring}(\\operatorname{Sirkel}((0, 0), 2), \\operatorname{Linje}((0, 0), (1, 0)))",
+        "mode": "exact",
+        "object": 6,
+        "output": {
+          "latex": "D = ({-2, 0})",
+          "text": "D = (-2, 0)"
+        },
+        "owns": [
+          6,
+          7
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "D = ({-2, 0})",
+              "text": "D = (-2, 0)"
+            }
+          },
+          {
+            "sign": "approx",
+            "value": {
+              "latex": "E = (2, 0)",
+              "text": "E = (2, 0)"
+            }
+          }
+        ],
+        "row": 5,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "F",
+        "error": null,
+        "figure": true,
+        "input": "Skjæring(x^2 - 1, y = 0)",
+        "inputLatex": "\\text{Skjæring}(x^{2} - 1, y = 0)",
+        "mode": "exact",
+        "object": 8,
+        "output": {
+          "latex": "F = ({-1}, 0)",
+          "text": "F = (-1, 0)"
+        },
+        "owns": [
+          8,
+          9
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "F = ({-1}, 0)",
+              "text": "F = (-1, 0)"
+            }
+          },
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "G = (1, 0)",
+              "text": "G = (1, 0)"
+            }
+          }
+        ],
+        "row": 6,
+        "shown": true,
+        "status": "ok"
+      }
+    ],
+    "rom": [],
+    "svar": [
+      {
+        "row": {
+          "defines": "c",
+          "error": null,
+          "input": "c: x^2 + y^2 = 4",
+          "inputLatex": "c\\colon\\ x^{2} + y^{2} = 4",
+          "interpretation": {
+            "reading": "definition",
+            "variable": "c"
+          },
+          "mode": "exact",
+          "object": 1,
+          "output": {
+            "latex": "c\\colon\\ x^{2} + y^{2} = 4",
+            "text": "c: x^2 + y^2 = 4"
+          },
+          "owns": [
+            1
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "c\\colon\\ x^{2} + y^{2} = 4",
+                "text": "c: x^2 + y^2 = 4"
+              }
+            }
+          ],
+          "row": 1,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "l",
+          "error": null,
+          "input": "l: y = x",
+          "inputLatex": "l\\colon\\ y = x",
+          "interpretation": {
+            "reading": "definition",
+            "variable": "l"
+          },
+          "mode": "exact",
+          "object": 2,
+          "output": {
+            "latex": "l\\colon\\ y = x",
+            "text": "l: y = x"
+          },
+          "owns": [
+            2
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "l\\colon\\ y = x",
+                "text": "l: y = x"
+              }
+            }
+          ],
+          "row": 2,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "A",
+          "error": null,
+          "figure": true,
+          "input": "Skjæring(c, l)",
+          "inputLatex": "\\text{Skjæring}(c, l)",
+          "mode": "exact",
+          "object": 3,
+          "output": {
+            "latex": "A = ({-\\sqrt{2}}, {-\\sqrt{2}})",
+            "text": "A = (-sqrt(2), -sqrt(2))"
+          },
+          "owns": [
+            3,
+            4
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "A = ({-\\sqrt{2}}, {-\\sqrt{2}})",
+                "text": "A = (-sqrt(2), -sqrt(2))"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "A = ({-1.414213562, -1.414213562})",
+                "text": "A = (-1.414213562, -1.414213562)"
+              }
+            },
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "B = (\\sqrt{2}, \\sqrt{2})",
+                "text": "B = (sqrt(2), sqrt(2))"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "B = (1.414213562, 1.414213562)",
+                "text": "B = (1.414213562, 1.414213562)"
+              }
+            }
+          ],
+          "row": 3,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "C",
+          "error": null,
+          "figure": true,
+          "input": "Skjæring(c, l, 1)",
+          "inputLatex": "\\text{Skjæring}(c, l, 1)",
+          "mode": "exact",
+          "object": 5,
+          "output": {
+            "latex": "C = ({-\\sqrt{2}}, {-\\sqrt{2}})",
+            "text": "C = (-sqrt(2), -sqrt(2))"
+          },
+          "owns": [
+            5
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "C = ({-\\sqrt{2}}, {-\\sqrt{2}})",
+                "text": "C = (-sqrt(2), -sqrt(2))"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "C = ({-1.414213562, -1.414213562})",
+                "text": "C = (-1.414213562, -1.414213562)"
+              }
+            }
+          ],
+          "row": 4,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "D",
+          "error": null,
+          "figure": true,
+          "input": "Skjæring(Sirkel((0, 0), 2), Linje((0, 0), (1, 0)))",
+          "inputLatex": "\\text{Skjæring}(\\operatorname{Sirkel}((0, 0), 2), \\operatorname{Linje}((0, 0), (1, 0)))",
+          "mode": "exact",
+          "object": 6,
+          "output": {
+            "latex": "D = ({-2, 0})",
+            "text": "D = (-2, 0)"
+          },
+          "owns": [
+            6,
+            7
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "D = ({-2, 0})",
+                "text": "D = (-2, 0)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "E = (2, 0)",
+                "text": "E = (2, 0)"
+              }
+            }
+          ],
+          "row": 5,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "F",
+          "error": null,
+          "figure": true,
+          "input": "Skjæring(x^2 - 1, y = 0)",
+          "inputLatex": "\\text{Skjæring}(x^{2} - 1, y = 0)",
+          "mode": "exact",
+          "object": 8,
+          "output": {
+            "latex": "F = ({-1}, 0)",
+            "text": "F = (-1, 0)"
+          },
+          "owns": [
+            8,
+            9
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "F = ({-1}, 0)",
+                "text": "F = (-1, 0)"
+              }
+            },
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "G = (1, 0)",
+                "text": "G = (1, 0)"
+              }
+            }
+          ],
+          "row": 6,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      }
+    ]
+  },
+  "to like kall": {
+    "plan": [
+      {
+        "defines": "f",
+        "error": null,
+        "input": "f(x) := x^2 - 1",
+        "inputLatex": "f(x) \\coloneqq x^{2} - 1",
+        "mode": "exact",
+        "object": 1,
+        "output": {
+          "latex": "f(x) = x^{2} - 1",
+          "text": "f(x) = x^2 - 1"
+        },
+        "owns": [
+          1
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "f(x) = x^{2} - 1",
+              "text": "f(x) = x^2 - 1"
+            }
+          }
+        ],
+        "row": 1,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "error": null,
+        "input": "Nullpunkt(f)",
+        "inputLatex": "\\operatorname{Nullpunkt}(f)",
+        "mode": "exact",
+        "output": {
+          "latex": "x = {-1} \\lor x = 1",
+          "text": "x = -1 ∨ x = 1"
+        },
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "x = {-1} \\lor x = 1",
+              "text": "x = -1 ∨ x = 1"
+            }
+          }
+        ],
+        "row": 2,
+        "shown": false,
+        "status": "ok"
+      },
+      {
+        "defines": "A",
+        "error": null,
+        "input": "Nullpunkt(f)",
+        "inputLatex": "\\operatorname{Nullpunkt}(f)",
+        "mode": "exact",
+        "object": 4,
+        "output": {
+          "latex": "x = {-1} \\lor x = 1",
+          "text": "x = -1 ∨ x = 1"
+        },
+        "owns": [
+          4,
+          5
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "x = {-1} \\lor x = 1",
+              "text": "x = -1 ∨ x = 1"
+            }
+          },
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "A = ({-1}, 0)",
+              "text": "A = (-1, 0)"
+            }
+          },
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "B = (1, 0)",
+              "text": "B = (1, 0)"
+            }
+          }
+        ],
+        "row": 3,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "C",
+        "error": null,
+        "input": "Ekstremalpunkt(f)",
+        "inputLatex": "\\operatorname{Ekstremalpunkt}(f)",
+        "mode": "exact",
+        "object": 6,
+        "output": {
+          "latex": "\\{\\mathrm{Bunnpunkt} = (0, {-1})\\}",
+          "text": "{Bunnpunkt = (0, -1)}"
+        },
+        "owns": [
+          6
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "\\{\\mathrm{Bunnpunkt} = (0, {-1})\\}",
+              "text": "{Bunnpunkt = (0, -1)}"
+            }
+          },
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "C = (0, {-1})",
+              "text": "C = (0, -1)"
+            }
+          }
+        ],
+        "row": 4,
+        "shown": true,
+        "status": "ok"
+      }
+    ],
+    "rom": [],
+    "svar": [
+      {
+        "row": {
+          "defines": "f",
+          "error": null,
+          "input": "f(x) := x^2 - 1",
+          "inputLatex": "f(x) \\coloneqq x^{2} - 1",
+          "mode": "exact",
+          "object": 1,
+          "output": {
+            "latex": "f(x) = x^{2} - 1",
+            "text": "f(x) = x^2 - 1"
+          },
+          "owns": [
+            1
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "f(x) = x^{2} - 1",
+                "text": "f(x) = x^2 - 1"
+              }
+            }
+          ],
+          "row": 1,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "A",
+          "error": null,
+          "input": "Nullpunkt(f)",
+          "inputLatex": "\\operatorname{Nullpunkt}(f)",
+          "mode": "exact",
+          "object": 2,
+          "output": {
+            "latex": "x = {-1} \\lor x = 1",
+            "text": "x = -1 ∨ x = 1"
+          },
+          "owns": [
+            2,
+            3
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "x = {-1} \\lor x = 1",
+                "text": "x = -1 ∨ x = 1"
+              }
+            },
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "A = ({-1}, 0)",
+                "text": "A = (-1, 0)"
+              }
+            },
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "B = (1, 0)",
+                "text": "B = (1, 0)"
+              }
+            }
+          ],
+          "row": 2,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": null,
+          "input": "Nullpunkt(f)",
+          "inputLatex": "\\operatorname{Nullpunkt}(f)",
+          "mode": "exact",
+          "output": {
+            "latex": "x = {-1} \\lor x = 1",
+            "text": "x = -1 ∨ x = 1"
+          },
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "x = {-1} \\lor x = 1",
+                "text": "x = -1 ∨ x = 1"
+              }
+            }
+          ],
+          "row": 3,
+          "shown": false,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": null,
+          "input": "Nullpunkt(f)",
+          "inputLatex": "\\operatorname{Nullpunkt}(f)",
+          "mode": "exact",
+          "output": {
+            "latex": "x = {-1} \\lor x = 1",
+            "text": "x = -1 ∨ x = 1"
+          },
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "x = {-1} \\lor x = 1",
+                "text": "x = -1 ∨ x = 1"
+              }
+            }
+          ],
+          "row": 2,
+          "shown": false,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "A",
+          "error": null,
+          "input": "Nullpunkt(f)",
+          "inputLatex": "\\operatorname{Nullpunkt}(f)",
+          "mode": "exact",
+          "object": 4,
+          "output": {
+            "latex": "x = {-1} \\lor x = 1",
+            "text": "x = -1 ∨ x = 1"
+          },
+          "owns": [
+            4,
+            5
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "x = {-1} \\lor x = 1",
+                "text": "x = -1 ∨ x = 1"
+              }
+            },
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "A = ({-1}, 0)",
+                "text": "A = (-1, 0)"
+              }
+            },
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "B = (1, 0)",
+                "text": "B = (1, 0)"
+              }
+            }
+          ],
+          "row": 3,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "C",
+          "error": null,
+          "input": "Ekstremalpunkt(f)",
+          "inputLatex": "\\operatorname{Ekstremalpunkt}(f)",
+          "mode": "exact",
+          "object": 6,
+          "output": {
+            "latex": "\\{\\mathrm{Bunnpunkt} = (0, {-1})\\}",
+            "text": "{Bunnpunkt = (0, -1)}"
+          },
+          "owns": [
+            6
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "\\{\\mathrm{Bunnpunkt} = (0, {-1})\\}",
+                "text": "{Bunnpunkt = (0, -1)}"
+              }
+            },
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "C = (0, {-1})",
+                "text": "C = (0, -1)"
+              }
+            }
+          ],
+          "row": 4,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      }
+    ]
+  }
+}
