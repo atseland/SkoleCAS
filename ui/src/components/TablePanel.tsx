@@ -223,7 +223,8 @@ function Points() {
           if (id !== null && !list) {
             setManualId(null);
             synced = "";
-            return setRows([["", ""]]);
+            setRows([["", ""]]);
+            return;
           }
           if (list) show(list);
         })

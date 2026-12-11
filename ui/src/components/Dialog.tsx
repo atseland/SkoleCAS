@@ -35,7 +35,7 @@ export default function Dialog(props: {
   return (
     <dialog
       ref={dialog}
-      class={`dialog ${props.size ? `dialog-${props.size}` : ""} ${props.class ?? ""}`}
+      class={["dialog", props.size && `dialog-${props.size}`, props.class]}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();

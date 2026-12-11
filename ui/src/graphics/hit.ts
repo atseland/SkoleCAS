@@ -57,6 +57,7 @@ export function widgetAt(shown: Shown, at: Vec2): Widget | undefined {
       return { type: "text", item };
     }
   }
+  return undefined;
 }
 
 /** Objektet en høyreklikkmeny i `at` gjelder: et punkt, en tekst eller en glider. */

@@ -123,7 +123,7 @@ function Boxplot(props: { stats: OneVariable }) {
         d={`M${ends().min} 28V52M${ends().min} 40H${ends().q1}M${ends().q3} 40H${ends().max}M${ends().max} 28V52`}
       />
       <rect class="stats-bar" x={ends().q1} y="22" width={ends().q3 - ends().q1} height="36" />
-      <path d={`M${ends().median} 22v36`} style={{ stroke: "var(--blekk)", "stroke-width": 3 }} />
+      <path d={`M${ends().median} 22v36`} style={{ stroke: "var(--blekk)", "stroke-width": "3" }} />
       <text class="g-tall" x={ends().min} y="74" text-anchor="middle">
         {value(props.stats, "min")}
       </text>

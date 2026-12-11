@@ -16,7 +16,7 @@ export default function SettingsTabs(props: { label: string; tabs: Tab[]; class?
   return (
     <>
       <div
-        class={`dialog-tabs ${props.class ?? ""}`}
+        class={["dialog-tabs", props.class]}
         role="tablist"
         aria-label={props.label}
         onKeyDown={arrowNav}

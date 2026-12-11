@@ -311,9 +311,15 @@ export default function ProbabilityChart(props: Props) {
     const box = canvas.getBoundingClientRect();
     const share =
       (event.clientX - box.left - MARGIN.left) / (box.width - MARGIN.left - MARGIN.right);
-    if (share < 0 || share > 1) return setHover(undefined);
+    if (share < 0 || share > 1) {
+      setHover(undefined);
+      return;
+    }
     const x = chart.xMin + share * (chart.xMax - chart.xMin);
-    if (!props.discrete) return setHover(x);
+    if (!props.discrete) {
+      setHover(x);
+      return;
+    }
     const nearest = chart.bars.reduce<Bar | undefined>(
       (best, bar) => (!best || Math.abs(bar.x - x) < Math.abs(best.x - x) ? bar : best),
       undefined,

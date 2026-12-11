@@ -80,6 +80,7 @@ export default function Formula(props: {
       class="math"
       role={label() ? "math" : undefined}
       aria-label={label()}
+      // oxlint-disable-next-line solid/no-innerhtml -- KaTeX lager markupen og escaper teksten i formelen.
       innerHTML={html()}
     />
   );

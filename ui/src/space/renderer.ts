@@ -157,7 +157,10 @@ export class SpaceRenderer {
   labels: LabelItem[] = [];
   points: PointItem[] = [];
 
-  constructor(readonly canvas: HTMLCanvasElement) {
+  readonly canvas: HTMLCanvasElement;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.autoClear = false;
     this.renderer.setClearColor(0x000000, 0);

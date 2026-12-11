@@ -104,7 +104,8 @@ function Contents(props: { request: HelpRequest }) {
     if (python) {
       setHelpRequest(undefined);
       // Dialogen gir fokus tilbake først; deretter settes eksempelet inn i editoren.
-      return void requestAnimationFrame(() => python.insert(example.line));
+      requestAnimationFrame(() => python.insert(example.line));
+      return;
     }
     const origin = props.request.origin;
     const field = origin?.isConnected ? fieldOf(origin) : exampleField(example.fields);
@@ -112,7 +113,8 @@ function Contents(props: { request: HelpRequest }) {
     try {
       prepared = await helpApi.example(entry.id, example.index, field, language());
     } catch (reason) {
-      return setProblem(String(reason));
+      setProblem(String(reason));
+      return;
     }
     setHelpRequest(undefined);
     // Objektene eksempelet laget skal vises.

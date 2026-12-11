@@ -87,7 +87,13 @@ function work(rows: HTMLElement[], figure: string | null | "space", name = ""): 
           svg() === "space" ? (
             <div class="d-figure d-figure-space" aria-hidden="true" />
           ) : (
-            <div class="d-figure" role="img" aria-label={name} innerHTML={svg()} />
+            <div
+              class="d-figure"
+              role="img"
+              aria-label={name}
+              // oxlint-disable-next-line solid/no-innerhtml -- SVG-en er appens egen tegning av figuren, ikke brukertekst.
+              innerHTML={svg()}
+            />
           )
         }
       </Show>

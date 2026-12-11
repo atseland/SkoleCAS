@@ -182,11 +182,16 @@ export class TurtlePlayer {
   private scale: number;
   private unsubscribe: () => void;
 
+  private readonly scene: TurtleScene;
+  private readonly canvas: HTMLCanvasElement;
+
   constructor(
-    private readonly scene: TurtleScene,
-    private readonly canvas: HTMLCanvasElement,
+    scene: TurtleScene,
+    canvas: HTMLCanvasElement,
     options: { instant?: boolean; scale?: number; onDone?: () => void } = {},
   ) {
+    this.scene = scene;
+    this.canvas = canvas;
     this.instant = options.instant ?? false;
     this.scale = options.scale ?? Math.max(1, Math.min(pixelRatio(), 2));
     this.onDone = options.onDone;
