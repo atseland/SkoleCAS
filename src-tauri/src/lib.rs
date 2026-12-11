@@ -1,5 +1,7 @@
 //! Tauri-skallet: tynne kommandoer rundt [`skolecas_api::rpc`], filvelgere, vindustittel og
 //! automatisk sikkerhetskopi.
+// unwrap/expect bare i src, ikke i hjelpekode under tests/ og examples/ (S13, orkestratorens forslag).
+#![warn(clippy::unwrap_used, clippy::expect_used)]
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -196,6 +198,7 @@ fn log_frontend_error(text: String) {
 }
 
 /// Motortråden, se [`engine::run`].
+#[expect(clippy::expect_used, reason = "uten motortråd kan appen ikke virke; stopp ved oppstart")]
 fn start_engine(app: AppHandle, inbox: mpsc::Receiver<Message<Channel<EngineReply>>>) {
     let host = Arc::clone(&app.state::<AppState>().host);
     engine::spawn(move || {
@@ -313,7 +316,7 @@ async fn close_window(app: AppHandle, save: bool) -> Result<bool, ErrorDto> {
 
 /// Grensesnittet har en del som sender endringer etter hvert (se `AppState::check_interface`).
 #[tauri::command]
-fn check_before_closing(state: tauri::State<'_, AppState>) {
+fn check_before_closing(state: State<'_, AppState>) {
     state.check_interface.store(true, Ordering::SeqCst);
 }
 
@@ -490,6 +493,7 @@ fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
 #[cfg(all(feature = "e2e-webdriver", not(debug_assertions)))]
 compile_error!("featuren `e2e-webdriver` er bare for debug-bygg (ikke --release)");
 
+#[expect(clippy::expect_used, reason = "kan ikke appen starte, er det ingenting å vise feilen i")]
 pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())

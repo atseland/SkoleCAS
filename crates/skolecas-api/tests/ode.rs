@@ -281,7 +281,7 @@ fn the_slope_field_is_drawn_and_updates() {
         assert!(drawn.len() > 200, "{}", drawn.len());
         for line in &drawn {
             let [a, b] = line.as_slice() else { panic!("{line:?}") };
-            let (x, y) = ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0);
+            let (x, y) = (f64::midpoint(a[0], b[0]), f64::midpoint(a[1], b[1]));
             let slope = (b[1] - a[1]) / (b[0] - a[0]);
             let want = value * x - y;
             assert!((slope - want).abs() < 1e-6 * (1.0 + want.abs()), "({x}, {y}): {slope}");

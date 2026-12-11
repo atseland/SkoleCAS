@@ -218,7 +218,7 @@ fn restore_conditions(c: &mut Construction, objects: &[ObjectRecord]) -> Result<
         let mut style = c
             .get(id)
             .map(|o| o.style.clone())
-            .unwrap_or_else(|| Style::for_kind(skolecas_geo::ObjectKind::Number, false));
+            .unwrap_or_else(|| Style::for_kind(ObjectKind::Number, false));
         style.look.condition = Some(condition);
         c.set_style(id, style).map_err(|e| broken(e.message()))?;
     }

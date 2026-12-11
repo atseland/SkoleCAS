@@ -55,7 +55,7 @@ mod tests {
     fn fixed_part_is_subtracted() {
         // y = x³ + k·x, der x³ står uten konstant.
         let points: Vec<_> =
-            (1..6).map(|i| (i as f64, (i * i * i) as f64 + 4.0 * i as f64)).collect();
+            (1..6).map(|i| (f64::from(i), f64::from(i * i * i) + 4.0 * f64::from(i))).collect();
         let offset: Vec<f64> = points.iter().map(|p| p.0.powi(3)).collect();
         let c = linear_model(&points, &offset, &[points.iter().map(|p| p.0).collect()]).unwrap();
         assert!((c[0] - 4.0).abs() < 1e-12);
@@ -71,7 +71,7 @@ mod tests {
             Err(RegressionError::Dependent)
         );
         // Fire konstanter, tre punkter.
-        let four = vec![x.clone(), x.clone(), x.clone(), x.clone()];
+        let four = vec![x.clone(), x.clone(), x.clone(), x];
         assert_eq!(linear_model(&points, &[0.0; 3], &four), Err(RegressionError::TooFewPoints));
         assert_eq!(
             linear_model(&points, &[0.0; 3], &[vec![1.0, f64::NAN, 2.0]]),

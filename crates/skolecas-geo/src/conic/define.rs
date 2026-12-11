@@ -259,7 +259,7 @@ pub(crate) fn evaluate(state: &State, def: &ConicDef) -> Option<GeoValue> {
     match def {
         C::EllipsePoint { f1, f2, point: p } => {
             let (f1, f2, p) = (point(f1)?, point(f2)?, point(p)?);
-            conic(Conic::ellipse(f1, f2, (p.distance(f1) + p.distance(f2)) / 2.0))
+            conic(Conic::ellipse(f1, f2, f64::midpoint(p.distance(f1), p.distance(f2))))
         }
         C::EllipseRadius { f1, f2, a } => conic(Conic::ellipse(point(f1)?, point(f2)?, number(a)?)),
         C::HyperbolaPoint { f1, f2, point: p } => {

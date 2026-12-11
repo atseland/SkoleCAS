@@ -66,8 +66,8 @@ fn the_curve_is_smooth_between_neighbouring_points() {
     // Hver korde ligger nær kurven: midtpunktet av kordens ender er innenfor 1e-4 av høyden.
     let height = f64::exp(3.0) - 1.0;
     for w in line.windows(2) {
-        let mid_x = (w[0].x + w[1].x) / 2.0;
-        let mid_y = (w[0].y + w[1].y) / 2.0;
+        let mid_x = f64::midpoint(w[0].x, w[1].x);
+        let mid_y = f64::midpoint(w[0].y, w[1].y);
         assert!((mid_y - mid_x.exp()).abs() < 1e-4 * height, "x = {mid_x}");
     }
     // Største vinkelendring mellom nabokorder, med en rimelig skala (x og y i samme størrelsesorden).

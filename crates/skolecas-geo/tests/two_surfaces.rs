@@ -6,8 +6,8 @@ use skolecas_geo::{Construction, Dimension, GeoError, GeoValue, ObjectKind as K,
 
 fn construction(dimension: Dimension) -> Construction {
     match dimension {
-        Dimension::Plane => Construction::new(),
-        Dimension::Space => Construction::new_space(),
+        Plane => Construction::new(),
+        Space => Construction::new_space(),
     }
 }
 

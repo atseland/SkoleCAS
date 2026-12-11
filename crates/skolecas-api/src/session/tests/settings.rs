@@ -30,7 +30,7 @@ fn degrees(s: &mut Session) {
 fn cas(s: &mut Session, text: &str, mode: CasMode) -> String {
     let line = s.cas_rows().len() + 1;
     match s.cas_eval(line, text, mode) {
-        crate::CasResult::Ok { row } => {
+        CasResult::Ok { row } => {
             row.output.unwrap_or_else(|| panic!("{text}: {:?}", row.error)).text
         }
         error => panic!("{text}: {error:?}"),
@@ -225,6 +225,7 @@ fn drawn_ids(s: &Session) -> Vec<u64> {
         .collect()
 }
 
+#[expect(clippy::float_cmp, reason = "glideren har nøyaktig verdien 2")]
 #[test]
 fn inequalities_texts_and_sliders_are_drawn_and_exported() {
     let mut s = session();

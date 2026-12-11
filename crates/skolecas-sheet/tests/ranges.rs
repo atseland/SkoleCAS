@@ -31,6 +31,7 @@ fn range(row: u16, shape: usize) -> (u16, u16) {
 
 type Reference = fn(&[f64]) -> Option<f64>;
 
+#[expect(clippy::float_cmp, reason = "2.5 er en verdi som står urørt i dataene")]
 #[test]
 fn overlapping_ranges_agree_with_the_statistics_functions() {
     // Medianen, kvartilene og tellingene skal være like ned til siste bit. Snitt og spredning

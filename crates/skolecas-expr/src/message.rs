@@ -105,6 +105,10 @@ impl Message {
     }
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "feiltekstene er bakt inn med include_str og sjekkes av cargo test"
+)]
 fn catalog(language: usize) -> &'static HashMap<String, String> {
     static READ: [OnceLock<HashMap<String, String>>; 3] = [const { OnceLock::new() }; 3];
     READ[language].get_or_init(|| {

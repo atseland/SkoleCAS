@@ -61,7 +61,7 @@ pub fn sine_regression(points: &Points) -> Result<Fit, RegressionError> {
     let highest = PI / typical_gap;
     let step = (lowest / 8.0).max((highest - lowest) / MAX_GRID as f64);
     let grid: Vec<(f64, [f64; 3], f64)> = (0..)
-        .map(|i| lowest + step * i as f64)
+        .map(|i| lowest + step * f64::from(i))
         .take_while(|omega| *omega <= highest * (1.0 + 1e-12))
         .filter_map(|omega| linear_step(points, omega, lo).map(|(c, e)| (omega, c, e)))
         .collect();
@@ -133,7 +133,7 @@ mod tests {
     fn even_data() {
         let points: Vec<_> = (0..30)
             .map(|i| {
-                let x = 0.3 * i as f64;
+                let x = 0.3 * f64::from(i);
                 (x, 3.0 * (2.0 * x + 0.5).sin() + 1.0)
             })
             .collect();
@@ -174,7 +174,7 @@ mod tests {
     fn negative_amplitude_and_phase_are_normalized() {
         let points: Vec<_> = (0..20)
             .map(|i| {
-                let x = 0.5 * i as f64;
+                let x = 0.5 * f64::from(i);
                 (x, -2.0 * (1.3 * x - 2.8).sin())
             })
             .collect();
@@ -192,7 +192,7 @@ mod tests {
     fn errors() {
         let three = [(0.0, 1.0), (1.0, 2.0), (2.0, 0.0)];
         assert_eq!(sine_regression(&three), Err(RegressionError::TooFewPoints));
-        let flat: Vec<_> = (0..8).map(|i| (i as f64, 5.0)).collect();
+        let flat: Vec<_> = (0..8).map(|i| (f64::from(i), 5.0)).collect();
         assert_eq!(sine_regression(&flat), Err(RegressionError::NoSine));
         assert_eq!(
             sine_regression(&[(0.0, 1.0), (1.0, f64::NAN), (2.0, 0.0), (3.0, 1.0)]),

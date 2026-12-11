@@ -1,6 +1,9 @@
 //! Uavhengig fasit: alle svar fra motoren kontrolleres numerisk med `eval_f64`.
 //! Ingenting her bruker motorens egen forenkling, innsetting eller numerikk.
-
+#![allow(
+    clippy::float_cmp,
+    reason = "fasiten sammenlikner som brukeren skrev, med egne toleranser der det trengs"
+)]
 #![allow(dead_code, reason = "delt mellom flere testfiler, og hver bruker bare en del av fasiten")]
 
 pub mod ode;
@@ -234,7 +237,7 @@ fn is_solution(l: &Expr, r: &Expr, v: &Vals, var: &str, tol: f64) -> Check {
             continue;
         }
         for _ in 0..100 {
-            let m = 0.5 * (a + b);
+            let m = f64::midpoint(a, b);
             let Some((dm, _)) = at(m) else { break };
             if (dm < 0.0) == (da < 0.0) {
                 a = m;
@@ -296,7 +299,7 @@ pub fn scan_roots(
             if y.is_finite() && z.is_finite() && z != 0.0 && (y < 0.0) != (z < 0.0) {
                 let (mut lo, mut hi, mut flo) = (x, xs[i + 1], y);
                 for _ in 0..100 {
-                    let m = 0.5 * (lo + hi);
+                    let m = f64::midpoint(lo, hi);
                     let fm = f(m);
                     if (fm < 0.0) == (flo < 0.0) {
                         lo = m;
@@ -551,7 +554,7 @@ pub fn inequality(input: &Expr, var: &str, sols: &[Solution]) -> Check {
             (x - a).abs() <= 1e-6 * x.abs().max(1.0) || (x - b).abs() <= 1e-6 * x.abs().max(1.0)
         })
     };
-    let mut xs: Vec<f64> = (0..4000).map(|i| -50.0 + 0.025 * i as f64 + 0.00731).collect();
+    let mut xs: Vec<f64> = (0..4000).map(|i| -50.0 + 0.025 * f64::from(i) + 0.00731).collect();
     for (a, b, ..) in &pieces {
         for e in [*a, *b] {
             if e.is_finite() {
@@ -887,8 +890,8 @@ fn tanh_sinh(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> f64 {
 /// Adaptiv Simpson (egen implementasjon).
 pub fn simpson(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> f64 {
     fn rec(f: &dyn Fn(f64) -> f64, a: f64, b: f64, whole: f64, eps: f64, d: u32) -> f64 {
-        let part = |a: f64, b: f64| (b - a) / 6.0 * (f(a) + 4.0 * f(0.5 * (a + b)) + f(b));
-        let m = 0.5 * (a + b);
+        let part = |a: f64, b: f64| (b - a) / 6.0 * (f(a) + 4.0 * f(f64::midpoint(a, b)) + f(b));
+        let m = f64::midpoint(a, b);
         let (left, right) = (part(a, m), part(m, b));
         if d == 0 || (left + right - whole).abs() <= 15.0 * eps {
             return left + right;
@@ -903,7 +906,7 @@ pub fn simpson(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> f64 {
     (0..4000)
         .map(|i| {
             let (lo, hi) = (a + h * f64::from(i), a + h * f64::from(i + 1));
-            let whole = (hi - lo) / 6.0 * (g(lo) + 4.0 * g(0.5 * (lo + hi)) + g(hi));
+            let whole = (hi - lo) / 6.0 * (g(lo) + 4.0 * g(f64::midpoint(lo, hi)) + g(hi));
             rec(&g, lo, hi, whole, 1e-11, 18)
         })
         .sum()
@@ -938,7 +941,7 @@ pub fn divergent(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Option<f64> {
                 lo = c;
             }
         }
-        let s = 0.5 * (lo + hi);
+        let s = f64::midpoint(lo, hi);
         let weight =
             |d: f64| size(s + d).max(if s - d.abs() >= a { size(s - d) } else { 0.0 }) * d.abs();
         for side in [1.0, -1.0] {
@@ -1408,7 +1411,7 @@ pub fn partial_form(e: &Expr, var: &str) -> Check {
             if d == 2 {
                 let at = |x: f64| ev(base, &Vals::one(var, x));
                 let (c, p, m) = (at(0.0), at(1.0), at(-1.0));
-                let (a, b) = ((p + m) / 2.0 - c, (p - m) / 2.0);
+                let (a, b) = (f64::midpoint(p, m) - c, (p - m) / 2.0);
                 let disc = b * b - 4.0 * a * c;
                 if disc >= 0.0 && disc.sqrt().fract() == 0.0 {
                     return Err(format!("{} kan faktoriseres", to_text(base)));

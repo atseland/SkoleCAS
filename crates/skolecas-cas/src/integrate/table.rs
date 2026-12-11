@@ -152,7 +152,7 @@ fn inverse_roots(b: &Node, e: &Node, x: &str) -> Option<Node> {
         ));
     }
     if k.is_positive() && !c.is_zero() {
-        let root = node::sqrt(node::num(k.clone()));
+        let root = node::sqrt(node::num(k));
         let inside = node::add(vec![node::mul(vec![root.clone(), x]), node::sqrt(b.clone())]);
         return Some(node::div(node::ln(func1("abs", inside)), root));
     }

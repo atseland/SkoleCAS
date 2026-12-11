@@ -1,6 +1,8 @@
 //! Numerikk: funksjonssampling, implisitte kurver, rotsøk ([`search`]), integrasjon
 //! ([`quadrature`]), grenseanslag ([`limit`]), regresjon og sannsynlighet. Bygger bare på `skolecas-expr`; den symbolske
 //! motoren bygger på denne craten.
+// unwrap/expect bare i src, ikke i hjelpekode under tests/ og examples/ (S13, orkestratorens forslag).
+#![warn(clippy::unwrap_used, clippy::expect_used)]
 
 mod dist;
 mod func;

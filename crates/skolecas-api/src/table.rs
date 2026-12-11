@@ -138,8 +138,12 @@ impl Session {
     ) -> Result<TableDto, ErrorDto> {
         let _format = self.format_scope();
         let steps = (end - start) / step;
-        if !(start.is_finite() && end.is_finite() && step.is_finite() && step != 0.0)
-            || !(steps.is_finite() && steps >= 0.0)
+        if !(start.is_finite()
+            && end.is_finite()
+            && step.is_finite()
+            && step != 0.0
+            && steps.is_finite()
+            && steps >= 0.0)
         {
             return Err(interval_error());
         }

@@ -355,7 +355,7 @@ fn fitted(
     for &(x, y) in &points {
         (xmin, xmax, ymin, ymax) = (xmin.min(x), xmax.max(x), ymin.min(y), ymax.max(y));
     }
-    let (cx, cy) = ((xmin + xmax) / 2.0, (ymin + ymax) / 2.0);
+    let (cx, cy) = (f64::midpoint(xmin, xmax), f64::midpoint(ymin, ymax));
     let w = (xmax - xmin).max(MIN_SPAN) * (1.0 + 2.0 * MARGIN);
     let h = (ymax - ymin).max(MIN_SPAN) * (1.0 + 2.0 * MARGIN);
     let (w, h) = if w / h < aspect { (h * aspect, h) } else { (w, w / aspect) };
@@ -371,7 +371,8 @@ fn fitted(
 /// `bounds` utvidet om midten til sideforholdet til et bilde på `width_px` × `height_px`, så en
 /// enhet er like lang begge veier.
 fn with_aspect(bounds: ViewportBounds, width_px: f64, height_px: f64) -> Viewport {
-    let (cx, cy) = ((bounds.xmin + bounds.xmax) / 2.0, (bounds.ymin + bounds.ymax) / 2.0);
+    let (cx, cy) =
+        (f64::midpoint(bounds.xmin, bounds.xmax), f64::midpoint(bounds.ymin, bounds.ymax));
     let (mut w, mut h) = (bounds.xmax - bounds.xmin, bounds.ymax - bounds.ymin);
     let aspect = width_px / height_px;
     if w / h < aspect {

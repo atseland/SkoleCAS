@@ -2,6 +2,8 @@
 //!
 //! Objekter lagres som kanonisk tekst og tolkes på nytt av den som laster dokumentet.
 //! Denne craten kjenner derfor verken uttrykkstreet, geometrikjernen eller CAS-motoren.
+// unwrap/expect bare i src, ikke i hjelpekode under tests/ og examples/ (S13, orkestratorens forslag).
+#![warn(clippy::unwrap_used, clippy::expect_used)]
 
 mod error;
 mod export;

@@ -789,7 +789,7 @@ fn input_latex(text: &str, expr: &Expr, refs: &[usize]) -> String {
 }
 
 struct Outcome {
-    output: Option<crate::ValueDto>,
+    output: Option<ValueDto>,
     status: CasStatus,
     error: Option<ErrorDto>,
     /// Det senere rader får når de viser til denne.
@@ -1097,6 +1097,7 @@ fn is_predicate(expr: &Expr) -> bool {
 }
 
 /// Svaret 1 eller 0 (også `p = 0`) på et ja/nei-spørsmål som sann eller usann.
+#[expect(clippy::float_cmp, reason = "et sannhetssvar regnes ut til nøyaktig 1 eller 0")]
 fn predicate_truth(result: &Expr) -> Option<bool> {
     let value = match result {
         Expr::Assign { params: None, .. } => result.assigned_value()?,
@@ -1117,7 +1118,7 @@ fn truth_outcome(truth: bool, outcome: Outcome) -> Outcome {
     let text = if truth { "true" } else { "false" };
     let value = ValueDto { text: text.to_owned(), latex: format!(r"\text{{{text}}}") };
     Outcome {
-        lines: vec![result::line(crate::ResultSign::Gives, value.clone())],
+        lines: vec![result::line(ResultSign::Gives, value.clone())],
         decimal: None,
         output: Some(value),
         ..outcome
@@ -1167,7 +1168,7 @@ fn with_parameters(
 fn define(name: &str, outcome: Outcome, definitions: &mut Definitions) -> Outcome {
     definitions.remove(name);
     let Some(Expr::Assign { params, pieces, .. }) = &outcome.result else { return outcome };
-    let mut free = std::collections::BTreeSet::new();
+    let mut free = BTreeSet::new();
     for piece in pieces {
         free.extend(piece.value.free_symbols());
     }
@@ -1186,6 +1187,7 @@ fn define(name: &str, outcome: Outcome, definitions: &mut Definitions) -> Outcom
 /// videre. En rad ser bare oppover (R-b, brukerens valg 2026-12-09, Q10): et navn som ikke er
 /// definert over raden, er et fritt symbol i den, selv om det defineres lenger ned. Hvert navn
 /// har én definisjon (R-a); en rad som definerer det på nytt, gir feil.
+#[expect(clippy::expect_used, reason = "pass uten gjenbruk (None) gir alltid Some")]
 fn compute(
     rows: &[Row],
     c: &Construction,
@@ -1301,7 +1303,7 @@ fn pass(
         // Alle navnene motoren slår opp for raden, også i utregninger som ikke blir svaret og
         // navn som ikke var definert: får et av dem en definisjon, kan svaret bli et annet
         // (Codex F4).
-        let seen = crate::cas_engine::Seen::start();
+        let seen = cas_engine::Seen::start();
         let mut after = None;
         let mut defined = None;
         let mut equation = false;
@@ -2157,6 +2159,7 @@ pub(crate) struct Memo {
 
 impl Memo {
     /// Radene `rows` for innholdet `stamp`, regnet ut når de ikke huskes.
+    #[expect(clippy::expect_used, reason = "pass uten gjenbruk (None) gir alltid Some")]
     pub(crate) fn get(
         &mut self,
         stamp: Stamp,
@@ -2215,6 +2218,7 @@ impl Memo {
     }
 
     /// Det navnene i radene regnes av, for radene [`Memo::get`] sist ga.
+    #[expect(clippy::expect_used, reason = "kalles bare etter Memo::get, som setter last")]
     pub(crate) fn names(&mut self) -> &mut Names {
         &mut self.last.as_mut().expect("radene er regnet ut").names
     }
@@ -2224,6 +2228,7 @@ impl Memo {
 /// testene og e2e prøver gjenbruken). Utregningen bruker en egen motor uten hukommelse, så et
 /// husket svar ikke kan skjule en feil.
 #[cfg(debug_assertions)]
+#[expect(clippy::expect_used, reason = "pass uten gjenbruk (None) gir alltid Some")]
 fn same_as_full(reused: &Pass, rows: &[Row], c: &Construction, form: AnswerForm) {
     let fresh = SymbolicCas::default();
     let full = pass(rows, c, &fresh, form, None).expect("uten gjenbruk gir gjennomgangen svar");

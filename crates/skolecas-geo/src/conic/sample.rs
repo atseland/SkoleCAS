@@ -79,7 +79,7 @@ fn refine(
     depth: u32,
     out: &mut Vec<(f64, f64)>,
 ) {
-    let mid = 0.5 * (s + t);
+    let mid = f64::midpoint(s, t);
     let m = f(mid);
     if depth < MAX_DEPTH && out.len() < MAX_POINTS && frame.near([a, m, b]) && !frame.flat(a, m, b)
     {

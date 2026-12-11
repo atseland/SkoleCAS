@@ -81,6 +81,7 @@ impl Host {
 
 /// Panic på bestilling, til testene. Finnes ikke i en utgivelse.
 #[cfg(debug_assertions)]
+#[expect(clippy::expect_used, reason = "bare i debug-bygg, til testene; uttrykket er fast")]
 pub(crate) fn test_panic(host: &mut Host, args: Value) -> Result<Value, Message> {
     use skolecas_geo::Definition;
 

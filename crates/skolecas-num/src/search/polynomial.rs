@@ -11,7 +11,7 @@ fn halve(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> f64 {
         let v = f(m);
         if v == 0.0 { Half::Here } else { Half::first_if((v < 0.0) == negative) }
     });
-    0.5 * (a + b)
+    f64::midpoint(a, b)
 }
 
 /// Verdien av polynomet med koeffisientene `c` (fra grad 0) i `x`.

@@ -182,6 +182,7 @@ fn bool_f(b: bool) -> f64 {
 }
 
 /// Likhet med slingringsmonn for avrunding (`0.1 + 0.2 == 0.3`).
+#[expect(clippy::float_cmp, reason = "nøyaktig likhet først, så toleranse")]
 fn approximately(a: f64, b: f64) -> bool {
     a == b || (a - b).abs() <= 1e-12 * a.abs().max(b.abs())
 }
@@ -285,6 +286,7 @@ fn replace_constant(expr: &Expr, constant: Constant, name: &str) -> Expr {
 
 /// Reell potens: negative grunntall med odde rasjonal-nevner (f.eks. `(-8)^(1/3)`) gir reelt svar.
 /// Nevnere til og med 99 kjennes igjen; `root(x, n)` gjelder alle odde `n`.
+#[expect(clippy::float_cmp, reason = "rem_euclid(2.0) er nøyaktig 1 for odde heltall")]
 fn pow(a: f64, b: f64) -> f64 {
     if a < 0.0 && b.fract() != 0.0 {
         for den in (3..=99).step_by(2) {
@@ -341,6 +343,7 @@ fn call(name: &str, args: &[Expr], env: &dyn Env) -> Result<f64, EvalError> {
 }
 
 /// En funksjon brukt på utregnede argumenter, med vinkler i radianer.
+#[expect(clippy::float_cmp, reason = "rem_euclid(2.0) er nøyaktig 1 for odde heltall")]
 fn in_radians(name: &str, v: &[f64], env: &dyn Env) -> Result<f64, EvalError> {
     let one = |f: fn(f64) -> f64| match v {
         [x] => Ok(f(*x)),
@@ -415,6 +418,7 @@ fn of_degrees(name: &str, x: f64) -> Option<f64> {
 }
 
 /// Sinus av en vinkel i grader, eksakt for hele rette vinkler (`sin(180°)` er 0).
+#[expect(clippy::float_cmp, reason = "eksakte vinkler gir eksakte verdier")]
 fn sin_degrees(x: f64) -> f64 {
     let turn = x.rem_euclid(360.0);
     if turn == 0.0 || turn == 180.0 {
@@ -459,7 +463,7 @@ pub fn gamma(x: f64) -> f64 {
     let t = x + 7.5;
     let s = G.iter().enumerate().skip(1).fold(G[0], |acc, (i, g)| acc + g / (x + i as f64));
     // Potensen deles i to; hel flyter den over lenge før svaret gjør det.
-    let half = t.powf(0.5 * (x + 0.5));
+    let half = t.powf(f64::midpoint(x, 0.5));
     (2.0 * std::f64::consts::PI).sqrt() * half * (half * (-t).exp()) * s
 }
 
@@ -526,6 +530,7 @@ mod tests {
 
     /// Hver funksjon med en vinkel regnes annerledes i gradmodus, og ingen andre.
     #[test]
+    #[expect(clippy::float_cmp, reason = "nøyaktig likhet først, så toleranse")]
     fn the_angle_unit_reaches_every_angle_function() {
         struct Degrees;
         impl Env for Degrees {

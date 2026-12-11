@@ -136,6 +136,10 @@ fn command(
 }
 
 /// Et ledig navn i `c` og i CAS-radene: `stem`, ellers `stem_2`, `stem_3` …
+#[expect(
+    clippy::expect_used,
+    reason = "søket går gjennom uendelig mange navn, og bare endelig mange er tatt"
+)]
 fn free_name(c: &Construction, stem: &str) -> String {
     let taken = defined_names(&document::rows(c));
     let free = |n: &String| !c.name_taken(n) && !taken.contains(n);

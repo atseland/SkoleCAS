@@ -365,6 +365,7 @@ fn sorted(source: &dyn Source, list: Vec<Expr>) -> Result<Vec<Expr>, Message> {
     Ok(keyed.into_iter().map(|(_, e)| e).collect())
 }
 
+#[expect(clippy::float_cmp, reason = "nøyaktig likhet først, så toleranse")]
 fn same(a: f64, b: f64) -> bool {
     a == b || (a - b).abs() <= 1e-12 * a.abs().max(b.abs())
 }

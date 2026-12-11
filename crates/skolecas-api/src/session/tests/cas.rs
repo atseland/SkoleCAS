@@ -531,7 +531,7 @@ fn remembered_rows_follow_every_change() {
         let fresh = cas_rows::evaluate(
             &document::rows(&s.surface.construction),
             &s.surface.construction,
-            &crate::cas_engine::SymbolicCas::default(),
+            &SymbolicCas::default(),
             skolecas_doc::AnswerForm::Exact,
         );
         assert_eq!(remembered, fresh);
@@ -543,7 +543,7 @@ fn remembered_rows_follow_every_change() {
         }
         s.cas_eval(5, "Løs(x^2 = 2)", CasMode::Numeric);
     }
-    fn change(s: &mut Session, f: impl FnOnce(&mut crate::DocSettings)) {
+    fn change(s: &mut Session, f: impl FnOnce(&mut DocSettings)) {
         let mut settings = s.settings();
         f(&mut settings);
         s.set_settings(settings);
@@ -620,7 +620,7 @@ fn answer_and_graph(s: &Session, row: usize, name: &str, x: f64) -> (f64, f64) {
     let text = output(&rows[row - 1]);
     let expr = skolecas_expr::parse(text).unwrap_or_else(|e| panic!("{text}: {e:?}"));
     let value = match &expr {
-        skolecas_expr::Expr::Equation { rhs, .. } => rhs.as_ref(),
+        Expr::Equation { rhs, .. } => rhs.as_ref(),
         other => other.assigned_value().unwrap_or(other),
     };
     let env = skolecas_expr::BindVar { name: "x", value: x, parent: &skolecas_expr::EmptyEnv };
@@ -738,7 +738,7 @@ fn an_equation_in_a_name_defined_only_below_asks_what_was_meant() {
     assert_eq!(rows[1].error.as_ref().map(|e| e.code.as_str()), Some("cas.alreadyDefined"));
     assert_eq!(rows[1].defined_in, Some(1));
     // Velger eleven Likning, er b fri og rad 2 definerer den.
-    s.cas_interpret(1, Some(skolecas_doc::Interpretation::Equation));
+    s.cas_interpret(1, Some(Interpretation::Equation));
     let rows = s.cas_rows();
     assert_eq!(rows[1].error, None);
     assert_eq!(rows[1].defined_in, None);

@@ -38,7 +38,7 @@ pub(crate) fn is_nonneg(node: &Node) -> bool {
             is_positive(node)
                 || is_even_integer(x)
                 || x.as_num().is_some_and(|r| r.denom().is_even())
-                || (is_nonneg(b) && x.as_num().is_some_and(num_traits::Signed::is_positive))
+                || (is_nonneg(b) && x.as_num().is_some_and(Signed::is_positive))
         }
         Node::Mul(f) => f.iter().all(is_nonneg),
         Node::Add(t) => t.iter().all(is_nonneg),

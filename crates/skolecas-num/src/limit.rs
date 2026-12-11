@@ -109,6 +109,7 @@ pub fn approach(f: &dyn Fn(f64) -> f64, at: f64, side: f64) -> Approach {
 /// Avstander (fra punktet, eller ut fra origo) for stikkprøver langt forbi de vanlige.
 const FAR: [i32; 5] = [12, 20, 40, 90, 200];
 
+#[expect(clippy::float_cmp, reason = "punktet er for nær til å skille seg fra `at` i flyttall")]
 pub fn far_points(at: f64, side: f64) -> impl Iterator<Item = f64> {
     FAR.into_iter().filter_map(move |k| {
         if at.is_infinite() {

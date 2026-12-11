@@ -91,7 +91,7 @@ fn the_program_survives_save_open_backup_and_new_document() {
     set(&mut host, PROGRAM).unwrap();
     // Sikkerhetskopien tar det med.
     host.autosave().unwrap();
-    let mut again = Host::new(Some(data.clone()));
+    let mut again = Host::new(Some(data));
     assert!(again.recoverable().is_some());
     again.recover(true).unwrap();
     assert_eq!(code(&mut again), PROGRAM);
@@ -255,7 +255,7 @@ fn app_wide_display_options_default_are_cleaned_and_migrate_old_files() {
     fs::write(data.join("settings.json"), all.to_string()).unwrap();
     assert_eq!(load(&data)["hiddenApps"].as_array().unwrap().len(), 5);
     // En hel fil i formatet fra før redesignet leses som før og settes ikke til side.
-    let mut old = fresh.clone();
+    let mut old = fresh;
     let object = old.as_object_mut().unwrap();
     for key in ["hiddenApps", "dyslexia", "largeScreen", "pythonFigures"] {
         object.remove(key);

@@ -34,6 +34,7 @@ fn number(e: &Expr) -> Option<f64> {
 }
 
 /// Er de to grensene samme tall?
+#[expect(clippy::float_cmp, reason = "nøyaktig likhet først, så toleranse")]
 fn same(a: &Expr, b: &Expr) -> bool {
     a == b
         || number(a)
@@ -71,6 +72,10 @@ fn open_breakpoints(pieces: &[Piece], var: &str, name: &str) -> Result<Vec<Piece
 }
 
 /// Snittet av to mengder. `None` når en grense ikke er et tall; `Some(None)` når snittet er tomt.
+#[expect(
+    clippy::float_cmp,
+    reason = "like grenser; et snitt med like endepunkter er tomt når ikke begge er lukket"
+)]
 fn intersect(a: &Bounds, b: &Bounds) -> Option<Option<Bounds>> {
     fn pick(a: &Option<Bound>, b: &Option<Bound>, lower: bool) -> Option<Option<Bound>> {
         match (a, b) {
@@ -130,10 +135,15 @@ fn combine(sites: &[Site], var: &str) -> Result<Vec<Combination>, Message> {
         }
         combos = next;
     }
-    let low =
-        |b: &Bounds| b.lower.as_ref().map_or(f64::NEG_INFINITY, |l| number(&l.value).unwrap());
-    combos.sort_by(|a, b| low(&a.1).total_cmp(&low(&b.1)));
-    Ok(combos.into_iter().map(|(picks, bounds)| (picks, bounds.to_expr(var))).collect())
+    // En nedre grense som står alene, er ikke sjekket som tall i `intersect`.
+    let low = |b: &Bounds| b.lower.as_ref().map_or(Some(f64::NEG_INFINITY), |l| number(&l.value));
+    let mut keyed = combos
+        .into_iter()
+        .map(|(picks, bounds)| Some((low(&bounds)?, picks, bounds)))
+        .collect::<Option<Vec<_>>>()
+        .ok_or_else(|| unsupported(sites.first().map_or("", |s| s.name.as_str())))?;
+    keyed.sort_by(|a, b| a.0.total_cmp(&b.0));
+    Ok(keyed.into_iter().map(|(_, picks, bounds)| (picks, bounds.to_expr(var))).collect())
 }
 
 impl Evaluator<'_> {
@@ -606,11 +616,8 @@ impl Split<'_> {
     }
 
     fn outside(&self, at: f64) -> Message {
-        let domain: Vec<String> = self
-            .pieces
-            .iter()
-            .filter_map(|p| p.condition.as_ref().map(skolecas_expr::domain::text))
-            .collect();
+        let domain: Vec<String> =
+            self.pieces.iter().filter_map(|p| p.condition.as_ref().map(domain::text)).collect();
         msg!(
             "fn.outsideDomain",
             name = self.label,

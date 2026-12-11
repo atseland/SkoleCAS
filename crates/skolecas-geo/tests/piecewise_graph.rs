@@ -47,6 +47,7 @@ fn each_piece_is_drawn_only_on_its_interval() {
     assert!(lines.iter().flatten().all(|p| !(p.0 > -1.0 + 1e-9 && p.0 < -1e-9)));
 }
 
+#[expect(clippy::float_cmp, reason = "en konstant bit har nøyaktig samme y overalt")]
 #[test]
 fn a_jump_has_no_vertical_stroke() {
     let mut c = Construction::new();

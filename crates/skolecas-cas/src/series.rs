@@ -143,7 +143,7 @@ fn exponential(b: &Node, x: &Node, var: &str) -> Option<(Node, Node)> {
     let slope = simplify(&calculus::differentiate(x, var).ok()?).ok()?;
     let alpha = slope.as_num().filter(|r| r.is_integer())?.clone();
     let beta = simplify(&x.subs(var, &node::n(0))).ok()?;
-    let line = node::add(vec![node::mul(vec![slope.clone(), node::sym(var)]), beta.clone()]);
+    let line = node::add(vec![node::mul(vec![slope, node::sym(var)]), beta.clone()]);
     if !simplify::is_zero(&node::sub(x.clone(), line)) {
         return None;
     }
@@ -213,7 +213,7 @@ fn known(
             &|n| node::div(node::pow(z.clone(), node::n(n)), node::n((1..=n).product::<i64>())),
             from,
         );
-        node::sub(node::pow(node::e(), z.clone()), missing)
+        node::sub(node::pow(node::e(), z), missing)
     } else {
         if from < 1 {
             return Ok(None);
@@ -242,9 +242,9 @@ fn known(
         );
         // Σ_{n≥1} zⁿ/n = −ln(1 − z).
         let whole = if z.has_symbols() {
-            node::neg(node::ln(node::sub(node::n(1), z.clone())))
+            node::neg(node::ln(node::sub(node::n(1), z)))
         } else {
-            node::ln(node::pow(node::sub(node::n(1), z.clone()), node::n(-1)))
+            node::ln(node::pow(node::sub(node::n(1), z), node::n(-1)))
         };
         node::sub(whole, missing)
     };

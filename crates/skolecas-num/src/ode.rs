@@ -73,6 +73,7 @@ struct Node {
 
 /// Skrittene fra `x0` mot `to`, med stigningen i hvert punkt. Stopper der løsningen ikke kan
 /// følges, eller når den går ut av `(low, high)`.
+#[expect(clippy::float_cmp, reason = "siste skritt er nøyaktig det som er igjen")]
 fn integrate(
     f: &dyn Fn(f64, f64) -> f64,
     (x0, y0): (f64, f64),
@@ -373,7 +374,9 @@ mod tests {
             let height = 5.0;
             let sag = line
                 .windows(2)
-                .map(|w| (exact((w[0].0 + w[1].0) / 2.0) - (w[0].1 + w[1].1) / 2.0).abs())
+                .map(|w| {
+                    (exact(f64::midpoint(w[0].0, w[1].0)) - f64::midpoint(w[0].1, w[1].1)).abs()
+                })
                 .fold(0.0, f64::max);
             let limit = if effort == Effort::Fine { 3e-5 } else { 2e-3 } * height;
             assert!(sag < limit, "{effort:?}: {sag}");
@@ -403,7 +406,7 @@ mod tests {
         assert!(field.len() > 300, "{}", field.len());
         for line in &field {
             let [a, b] = line.as_slice() else { panic!("{line:?}") };
-            let (mx, my) = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
+            let (mx, my) = (f64::midpoint(a.0, b.0), f64::midpoint(a.1, b.1));
             assert!(((b.1 - a.1) / (b.0 - a.0) - f(mx, my)).abs() < 1e-6);
             let pixels = ((b.0 - a.0) * 60.0).hypot((b.1 - a.1) * 150.0);
             assert!((pixels - 21.0).abs() < 1e-6, "{pixels}");

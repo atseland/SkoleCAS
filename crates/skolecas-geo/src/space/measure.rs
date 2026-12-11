@@ -72,6 +72,7 @@ fn thing(v: &GeoValue) -> Option<Thing> {
         .or_else(|| value::plane(v).map(Thing::Plane))
 }
 
+#[expect(clippy::float_cmp, reason = "et segment har parameteren nøyaktig fra 0 til 1")]
 fn point_straight(p: Point3, s: &Straight) -> f64 {
     let t = s.line.parameter_of(p);
     if s.min == 0.0 && s.max == 1.0 {

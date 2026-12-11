@@ -146,6 +146,7 @@ impl Parser {
 
     /// Setter kallet sammen etter reglene for semikolon: `Liste` og `Matrise` blir liste og matrise,
     /// og i en kommando står valgene etter semikolon (se [`commands::Layout`]).
+    #[expect(clippy::expect_used, reason = "armen 2 => har nøyaktig to grupper")]
     pub(super) fn command_call(
         &mut self,
         name: String,
@@ -242,6 +243,7 @@ impl Parser {
         }
     }
 
+    #[expect(clippy::expect_used, reason = "lengden på items er sjekket før hver pop")]
     fn after_paren(&mut self) -> Result<Expr, ParseError> {
         let before = std::mem::take(&mut self.tallest);
         let mut items = vec![self.expr(0)?];

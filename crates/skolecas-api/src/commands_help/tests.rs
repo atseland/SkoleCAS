@@ -368,7 +368,7 @@ fn own_objects_are_suggested_and_finished_words_left_alone() {
     for text in ["x + pi", "areal1", "ab", "a og", "A1", "b = 2", "Løs(x^2 = 4)", "a + "] {
         assert!(at_end(&s, text, &algebra).suggestions.is_empty(), "{text}");
     }
-    let forced = CompletionContext { force: true, ..algebra.clone() };
+    let forced = CompletionContext { force: true, ..algebra };
     assert!(!at_end(&s, "a + ", &forced).suggestions.is_empty());
     assert!(labels(&at_end(&s, "pi", &forced)).contains(&"pi"));
 }

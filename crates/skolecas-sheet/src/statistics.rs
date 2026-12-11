@@ -3,6 +3,7 @@
 use crate::aggregate::{Collected, Ordered};
 
 /// Likhet i regnearket, med litt slingringsmonn for avrunding.
+#[expect(clippy::float_cmp, reason = "nøyaktig likhet først, så toleranse")]
 pub(crate) fn approx(a: f64, b: f64) -> bool {
     a == b || (a - b).abs() <= 1e-12 * a.abs().max(b.abs())
 }
@@ -112,6 +113,7 @@ pub(crate) struct Sorted<'a> {
 
 impl Sorted<'_> {
     /// Tallet på plass `k` (fra 0, og mindre enn `count`) i den sorterte rekken.
+    #[expect(clippy::expect_used, reason = "k < count gir minst én ikke-tom liste")]
     fn at(&self, mut k: usize) -> f64 {
         if let [only] = self.parts[..] {
             return only[k];

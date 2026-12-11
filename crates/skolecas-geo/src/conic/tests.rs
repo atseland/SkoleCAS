@@ -63,7 +63,7 @@ fn classification_and_properties() {
     near(e.vertices()[1], p(3.0, 0.0));
     near(e.vertices()[3], p(0.0, 2.0));
     assert_eq!((e.axes().len(), e.directrices().len(), e.asymptotes().len()), (2, 2, 0));
-    close(e.area().unwrap(), 6.0 * std::f64::consts::PI);
+    close(e.area().unwrap(), 6.0 * PI);
 
     // Storaksen loddrett.
     let tall = conic([0.25, 0.0, 1.0 / 9.0, 0.0, 0.0, -1.0]);

@@ -416,7 +416,7 @@ pub(crate) fn shown(expr: &Expr) -> ValueDto {
 /// Verdien og alt den bygger på er skrevet inn, så den kan regnes eksakt.
 pub(crate) fn written_all_the_way(c: &Construction, object: &GeoObject) -> bool {
     let mut stack: Vec<ObjectId> = object.parents().to_vec();
-    let mut seen = std::collections::BTreeSet::new();
+    let mut seen = BTreeSet::new();
     while let Some(id) = stack.pop() {
         if !seen.insert(id) {
             continue;
@@ -470,7 +470,7 @@ pub(crate) fn answer(
             decimal_of(degrees, result)
                 .map_or_else(|_| exact.clone(), |e| shown(&format::rounded_expr(&e)))
         }
-        _ => exact.clone(),
+        _ => exact,
     };
     Some(Ok((result.clone(), decimal)))
 }

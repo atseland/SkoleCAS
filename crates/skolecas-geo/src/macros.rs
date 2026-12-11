@@ -224,6 +224,7 @@ const TEXT_DEPTH: u32 = 8;
 /// Viser objektet `x` i `a` det samme som `y` i `b`? Tekster sammenlignes slik de leses, siden
 /// henvisningene kan stå med navnet på et hjelpeobjekt.
 fn gives_the_same(a: &Construction, x: ObjectId, b: &Construction, y: ObjectId) -> bool {
+    #[expect(clippy::float_cmp, reason = "samme tall, eller begge NaN")]
     fn same(a: &Construction, x: ObjectId, b: &Construction, y: ObjectId, depth: u32) -> bool {
         match (a.value(x), b.value(y)) {
             (Some(GeoValue::Text(first)), Some(GeoValue::Text(second))) => {
@@ -769,7 +770,7 @@ mod tests {
 
     fn line_x(c: &Construction, id: ObjectId) -> f64 {
         match c.value(id) {
-            Some(crate::GeoValue::Line(l)) => {
+            Some(GeoValue::Line(l)) => {
                 assert!(l.b.abs() < 1e-9, "linjen er ikke loddrett: {l:?}");
                 -l.c / l.a
             }
@@ -836,7 +837,7 @@ mod tests {
         let made = other.apply_tool(&tool, &args, None).unwrap();
         assert_eq!(made.len(), 2);
         match other.value(made[0]) {
-            Some(crate::GeoValue::Circle { radius, .. }) => assert!((radius - 3.0).abs() < 1e-9),
+            Some(GeoValue::Circle { radius, .. }) => assert!((radius - 3.0).abs() < 1e-9),
             value => panic!("{value:?}"),
         }
         let again = reload(&other);
@@ -882,7 +883,7 @@ mod tests {
     fn clicking_creates_points_and_outputs_in_one_step() {
         let (mut c, tool) = bisector();
         let before = c.len();
-        let mut session = CustomToolSession::new(tool.clone());
+        let mut session = CustomToolSession::new(tool);
         let first = session.click_world(&mut c, Point2::new(10.0, 10.0), 0.1).unwrap();
         assert_eq!(first, ToolOutcome::Pending);
         let second = session.click_world(&mut c, Point2::new(14.0, 10.0), 0.1).unwrap();
@@ -967,6 +968,6 @@ mod tests {
     fn a_template_needs_inputs() {
         let (_, tool) = bisector();
         assert!(tool.validate().is_ok());
-        assert!(CustomTool { inputs: Vec::new(), ..tool.clone() }.validate().is_err());
+        assert!(CustomTool { inputs: Vec::new(), ..tool }.validate().is_err());
     }
 }

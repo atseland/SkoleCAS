@@ -210,7 +210,7 @@ fn a_list_with_exact_values_can_be_opened_and_stays_exact() {
     assert_eq!(set.rows[0], ["1/2".to_owned(), "2".to_owned()]);
     // Åpning endrer ingenting; en retting beholder uttrykkene.
     assert_eq!(s.cas_rows()[0].input, "data := {(1/2, 2), (1, 4), (3/2, log(2, 64))}");
-    let mut edited = set.rows.clone();
+    let mut edited = set.rows;
     edited[1][1] = "4.5".into();
     s.regression_data_set(Some(id), &edited).unwrap();
     assert_eq!(s.cas_rows()[0].input, "data := {(1/2, 2), (1, 4.5), (3/2, log(2, 64))}");

@@ -659,7 +659,7 @@ fn markdown_export_escapes_table_syntax() {
         full_task().plane.cas_rows.remove(0),
     ];
     assert_eq!(
-        export_cas_rows_markdown(&rows, &[], &[], skolecas_doc::Language::Nb),
+        export_cas_rows_markdown(&rows, &[], &[], Language::Nb),
         "| # | Inndata | Modus | Resultat |\n|---|---|---|---|\n\
          | 1 | abs(x) \\| 2\\*x\\_1<br>y | Eksakt |  |\n\
          | 2 | solve(x^2 = 2) | Numerisk | x = 1.41 |\n"
@@ -671,7 +671,7 @@ fn markdown_export_shows_a_subtask_marker_as_a_heading() {
     let row = |input: &str| CasRow { input: input.into(), ..full_task().plane.cas_rows.remove(0) };
     let rows = [row("1+1"), row("b)"), row("2+2")];
     let subtasks = [None, Some("b".to_owned()), None];
-    let out = export_cas_rows_markdown(&rows, &[], &subtasks, skolecas_doc::Language::Nb);
+    let out = export_cas_rows_markdown(&rows, &[], &subtasks, Language::Nb);
     let head = "| # | Inndata | Modus | Resultat |\n|---|---|---|---|\n";
     // Merket teller i nummereringen (som `$n`), men står som overskrift, ikke som en rad uten svar.
     assert_eq!(
@@ -682,7 +682,7 @@ fn markdown_export_shows_a_subtask_marker_as_a_heading() {
     );
     assert!(!out.contains("| 2 |"), "{out}");
     // Et merke øverst gir ingen tom tabell foran overskriften.
-    let out = export_cas_rows_markdown(&rows[1..], &[], &subtasks[1..], skolecas_doc::Language::Nb);
+    let out = export_cas_rows_markdown(&rows[1..], &[], &subtasks[1..], Language::Nb);
     assert!(out.starts_with("### b)\n\n| #"), "{out}");
 }
 

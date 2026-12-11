@@ -186,7 +186,7 @@ fn a_half_open_domain_gives_families_limited_in_k_and_exact_points_in_any_view()
     let found = all.in_view((-10.0, 7.0));
     assert!(!found.approximate && found.searched.is_none());
     // 0, π, 2π; ingenting for x < 0.
-    close(&xs(&found), &[0.0, std::f64::consts::PI, 2.0 * std::f64::consts::PI]);
+    close(&xs(&found), &[0.0, PI, 2.0 * PI]);
     let tops = graph_points(Wanted::Extrema, &f, "x", None).in_view((-10.0, 7.0));
     // π/2 er en topp og 3π/2 en bunn; ingenting under null.
     assert_eq!(tops.points.len(), 2);
@@ -198,5 +198,5 @@ fn a_domain_with_two_ends_still_gives_the_finite_list() {
     let f = parse("f(x) := sin(x), 0 <= x <= 7").unwrap();
     let found = graph_points(Wanted::Roots, &f, "x", None);
     assert!(found.families.is_empty() && !found.approximate);
-    close(&xs(&found), &[0.0, std::f64::consts::PI, 2.0 * std::f64::consts::PI]);
+    close(&xs(&found), &[0.0, PI, 2.0 * PI]);
 }

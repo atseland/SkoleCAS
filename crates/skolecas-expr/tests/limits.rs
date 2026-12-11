@@ -32,7 +32,7 @@ fn the_longest_inputs_can_be_read_back_as_stored_text() {
         // Den største lista av dette leddet som godtas.
         let (mut low, mut high) = (1, 200_000);
         while low + 1 < high {
-            let middle = (low + high) / 2;
+            let middle = usize::midpoint(low, high);
             match accepted(middle) {
                 Ok(_) => low = middle,
                 Err(_) => high = middle,

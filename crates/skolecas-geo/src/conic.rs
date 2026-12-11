@@ -483,7 +483,7 @@ fn minimize(f: &dyn Fn(f64) -> f64, from: f64, to: f64, samples: u32) -> f64 {
             lo = s;
         }
     }
-    (lo + hi) / 2.0
+    f64::midpoint(lo, hi)
 }
 
 fn classify(q: [f64; 6], largest: f64) -> Option<ConicShape> {

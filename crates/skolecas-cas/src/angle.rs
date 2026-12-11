@@ -41,7 +41,7 @@ pub(crate) fn mark_periodic(solutions: &mut [Solution], question: &Expr, vars: &
             .collect();
         let mut new = new.into_iter();
         let (Some(old), None) = (new.next(), new.next()) else { continue };
-        if !crate::solve::PARAMETER_NAMES.contains(&old.as_str()) && !old.starts_with("n_") {
+        if !solve::PARAMETER_NAMES.contains(&old.as_str()) && !old.starts_with("n_") {
             continue;
         }
         for (_, e) in values.iter_mut() {
@@ -238,8 +238,7 @@ fn has_degree_marker(e: &Expr) -> bool {
 
 /// Desimalformen av et svar fra [`degree_solutions`]. `None` for svar uten gradmerke.
 pub fn degree_decimal(read: &Expr, digits: u8) -> Option<Result<Expr>> {
-    has_degree_marker(read)
-        .then(|| inverses_in_degrees(read).and_then(|e| crate::numeric(&e, digits)))
+    has_degree_marker(read).then(|| inverses_in_degrees(read).and_then(|e| numeric(&e, digits)))
 }
 
 // Visning.

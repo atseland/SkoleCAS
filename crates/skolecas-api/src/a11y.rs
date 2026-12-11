@@ -361,8 +361,9 @@ fn describe_value(
 /// Et punkt på objektet, brukt når et verktøy får objektet fra listen.
 fn anchor(c: &Construction, o: &GeoObject, vp: (f64, f64, f64, f64)) -> Point2 {
     let (xmin, xmax, ymin, ymax) = vp;
-    let middle = Point2::new((xmin + xmax) / 2.0, (ymin + ymax) / 2.0);
-    let between = |a: Point2, b: Point2| Point2::new((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
+    let middle = Point2::new(f64::midpoint(xmin, xmax), f64::midpoint(ymin, ymax));
+    let between =
+        |a: Point2, b: Point2| Point2::new(f64::midpoint(a.x, b.x), f64::midpoint(a.y, b.y));
     match &o.value {
         GeoValue::Point(p) => *p,
         GeoValue::Segment { start, end } | GeoValue::Vector { start, end } => between(*start, *end),

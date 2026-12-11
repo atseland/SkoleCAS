@@ -43,6 +43,8 @@
 //! Alle metoder som regner om tar et [`Env`](skolecas_expr::Env) for navn utenfor regnearket
 //! (f.eks. en glider `a`). Gi det samme miljøet hver gang, og kall
 //! [`Sheet::recalculate_external`] når et eksternt objekt endres.
+// unwrap/expect bare i src, ikke i hjelpekode under tests/ og examples/ (S13, orkestratorens forslag).
+#![warn(clippy::unwrap_used, clippy::expect_used)]
 
 mod aggregate;
 mod csv;

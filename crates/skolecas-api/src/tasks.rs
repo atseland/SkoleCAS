@@ -263,15 +263,18 @@ impl Host {
         }
     }
 
-    /// Gjør oppgave nummer `index` aktiv. Bevegelsen som pågikk, avsluttes først.
-    fn activate(&mut self, index: usize) {
+    /// Gjør oppgave nummer `index` aktiv. Bevegelsen som pågikk, avsluttes først. Feil når det
+    /// ikke finnes noen parkert økt på plassen.
+    fn activate(&mut self, index: usize) -> Result<(), Message> {
         if index == self.tasks.active {
-            return;
+            return Ok(());
         }
-        let incoming = self.tasks.list[index].session.take().expect("parkert økt");
+        let incoming =
+            self.tasks.list.get_mut(index).and_then(|slot| slot.session.take()).ok_or(NOT_FOUND)?;
         let outgoing = self.swap_session(incoming);
         self.tasks.list[self.tasks.active].session = Some(outgoing);
         self.tasks.active = index;
+        Ok(())
     }
 
     /// Gjør `incoming` til den aktive økten og gi tilbake den forrige. Utklippet hører til
@@ -285,7 +288,7 @@ impl Host {
 
     pub fn task_select(&mut self, id: u64) -> Result<TaskList, Message> {
         let index = self.tasks.index_of(id)?;
-        self.activate(index);
+        self.activate(index)?;
         Ok(self.task_list())
     }
 
@@ -317,7 +320,7 @@ impl Host {
         let index = self.tasks.active + 1;
         self.tasks.list.insert(index, Slot { id, name, session: Some(session) });
         self.tasks.changed();
-        self.activate(index);
+        self.activate(index)?;
         Ok(self.task_list())
     }
 
@@ -354,7 +357,7 @@ impl Host {
         }
         if index == self.tasks.active {
             // Naboen til høyre, eller til venstre for den siste.
-            self.activate(if index + 1 < self.tasks.list.len() { index + 1 } else { index - 1 });
+            self.activate(if index + 1 < self.tasks.list.len() { index + 1 } else { index - 1 })?;
         }
         let slot = self.tasks.list.remove(index);
         if self.tasks.active > index {
@@ -380,7 +383,7 @@ impl Host {
             self.tasks.active += 1;
         }
         self.tasks.changed();
-        self.activate(index);
+        self.activate(index)?;
         Ok(self.task_list())
     }
 
@@ -427,6 +430,7 @@ impl Host {
     }
 
     /// Bygg en økt per oppgave i `document`. Ingenting byttes før alle er lest.
+    #[expect(clippy::expect_used, reason = "index går over 0..document.tasks.len()")]
     pub(crate) fn sessions_of(
         &self,
         document: &Document,
@@ -455,6 +459,10 @@ impl Host {
     }
 
     /// Erstatt alle oppgavene med `sessions`; den første blir valgt. Den slettede glemmes.
+    #[expect(
+        clippy::expect_used,
+        reason = "sessions kommer fra sessions_of, som alltid gir minst én økt"
+    )]
     pub(crate) fn replace_tasks(&mut self, sessions: Vec<(String, Session)>, document: &Document) {
         let mut tasks = Tasks::new(String::new());
         tasks.list.clear();

@@ -22,6 +22,7 @@ pub(crate) const PLANE: Rules =
 pub(crate) const CONIC: Rules = Rules { variables: &["x", "y"], max: 2, exponents: &[0, 1, 2] };
 
 impl Rules {
+    #[expect(clippy::float_cmp, reason = "eksponenten er et heltall")]
     fn exponent(&self, expr: &Expr) -> Option<u32> {
         let Expr::Number(n) = expr else { return None };
         let value = n.to_f64();

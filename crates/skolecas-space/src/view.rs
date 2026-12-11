@@ -133,6 +133,7 @@ impl ViewBox {
         p
     }
 
+    #[expect(clippy::float_cmp, reason = "t1 = 1 betyr at segmentet ikke klippes")]
     pub fn clip_segment(&self, s: &Segment3) -> Option<Segment3> {
         if !s.a.is_finite() || !s.b.is_finite() {
             return None;

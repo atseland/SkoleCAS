@@ -715,6 +715,10 @@ pub(super) fn command_at(text: &str, caret: usize) -> Option<CommandAt> {
 
 /// Bytt ut navnene i et eksempel som brukeren allerede har gitt noe annet, så ingenting
 /// overskrives. Returnerer oppsettslinjene og linjen.
+#[expect(
+    clippy::expect_used,
+    reason = "søket går gjennom uendelig mange navn, og bare endelig mange er tatt"
+)]
 pub(super) fn rename_taken(session: &Session, setup: &[&str], line: &str) -> (Vec<String>, String) {
     let mut taken: Vec<String> = session.construction().objects().map(|o| o.name.clone()).collect();
     let defined: Vec<&str> = setup

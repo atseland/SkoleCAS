@@ -116,7 +116,7 @@ impl Tracer<'_> {
 
     /// Behandler `(t0, t1]`. Hvis `p0` er endelig, er det allerede siste punkt i `current`.
     fn refine(&mut self, t0: f64, p0: Point, t1: f64, p1: Point, depth: u32) {
-        let tm = 0.5 * (t0 + t1);
+        let tm = f64::midpoint(t0, t1);
         let pm = self.eval(tm);
         let finite = [is_finite(p0), is_finite(pm), is_finite(p1)];
         if finite == [false; 3] {
@@ -173,7 +173,7 @@ impl Tracer<'_> {
 
     fn is_continuous(&self, mut ta: f64, mut a: Point, mut tb: f64, mut b: Point) -> bool {
         for _ in 0..BISECTIONS {
-            let tm = 0.5 * (ta + tb);
+            let tm = f64::midpoint(ta, tb);
             if tm <= ta || tm >= tb {
                 break;
             }
@@ -195,9 +195,13 @@ impl Tracer<'_> {
     }
 
     /// Siste endelige punkt på vei fra `good` mot `bad`.
+    #[expect(
+        clippy::float_cmp,
+        reason = "halveringen stopper når midtpunktet er et av endepunktene: ingen flere flyttall mellom"
+    )]
     fn domain_edge(&self, mut good: f64, mut point: Point, mut bad: f64) -> Point {
         for _ in 0..BISECTIONS {
-            let tm = 0.5 * (good + bad);
+            let tm = f64::midpoint(good, bad);
             if tm == good || tm == bad {
                 break;
             }
@@ -342,7 +346,7 @@ fn sample_curve(
     (tmin, tmax): (f64, f64),
     view: &Viewport,
 ) -> Vec<Polyline> {
-    if !view.is_valid() || !(tmax > tmin && (tmax - tmin).is_finite()) {
+    if !(view.is_valid() && tmax > tmin && (tmax - tmin).is_finite()) {
         return Vec::new();
     }
     let samples = (view.px_width as usize).clamp(600, 4000);
@@ -386,8 +390,8 @@ mod tests {
         assert_eq!(line[line.len() - 1].0, 10.0);
         for w in line.windows(2) {
             assert!(w[1].0 > w[0].0);
-            let mid = 0.5 * (w[0].0 + w[1].0);
-            assert!((0.5 * (w[0].1 + w[1].1) - mid.sin()).abs() < 0.01);
+            let mid = f64::midpoint(w[0].0, w[1].0);
+            assert!((f64::midpoint(w[0].1, w[1].1) - mid.sin()).abs() < 0.01);
         }
     }
 
@@ -424,6 +428,7 @@ mod tests {
         assert_clipped(&lines);
     }
 
+    #[expect(clippy::float_cmp, reason = "en trinnfunksjon har nøyaktig samme y på hvert trinn")]
     #[test]
     fn floor_breaks_at_jumps() {
         let lines = plot("floor(x)", -2.5, 2.5);
@@ -433,6 +438,7 @@ mod tests {
         }
     }
 
+    #[expect(clippy::float_cmp, reason = "en trinnfunksjon har nøyaktig samme y på hvert trinn")]
     #[test]
     fn sign_has_no_connecting_line() {
         let lines = plot("sign(x)", -5.0, 5.0);

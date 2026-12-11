@@ -59,6 +59,10 @@ enum Intent {
 }
 
 /// Navnet en løsning uten navn får: `L`, `L_1`, …
+#[expect(
+    clippy::expect_used,
+    reason = "søket går gjennom uendelig mange navn, og bare endelig mange er tatt"
+)]
 fn solution_name(taken: impl Fn(&str) -> bool) -> String {
     std::iter::once("L".to_owned())
         .chain((1..).map(|n| format!("L_{n}")))

@@ -232,7 +232,7 @@ pub(super) fn command_variables(
     if kind == Family::Ode {
         return cas::ode_names(args).map_or_else(
             |_| BTreeSet::new(),
-            |n| n.unknowns().into_iter().chain([n.independent.clone()]).collect(),
+            |n| n.unknowns().into_iter().chain([n.independent]).collect(),
         );
     }
     let at = |i: usize| args.get(i).map(symbols_in).unwrap_or_default();

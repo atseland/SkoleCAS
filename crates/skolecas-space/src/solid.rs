@@ -174,7 +174,7 @@ fn oriented_base(base: &[Point3], toward: Vec3) -> Result<Vec<Point3>, SpaceErro
 }
 
 fn regular_vertices(kind: Regular) -> Vec<Vec3> {
-    let phi = (1.0 + 5.0_f64.sqrt()) / 2.0;
+    let phi = f64::midpoint(1.0, 5.0_f64.sqrt());
     let signs = [-1.0, 1.0];
     let mut v = Vec::new();
     match kind {

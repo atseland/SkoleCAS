@@ -316,7 +316,7 @@ fn sides(g: &Node, op: RelOp) -> Result<(Node, RelOp, Node)> {
     if let [s] = symbols.iter().collect::<Vec<_>>().as_slice()
         && let Ok(d) = crate::calculus::differentiate(g, s)
         && let Ok(d) = simplify(&d)
-        && let Some(k) = d.as_num().filter(|k| !num_traits::Zero::is_zero(*k))
+        && let Some(k) = d.as_num().filter(|k| !Zero::is_zero(*k))
     {
         let rest = simplify(&g.subs(s, &node::n(0)))?;
         if !rest.has_symbols() && rest != Node::Undefined {

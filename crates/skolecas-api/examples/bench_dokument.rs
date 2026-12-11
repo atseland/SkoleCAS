@@ -127,7 +127,7 @@ fn document_with(groups: u32, points_only: bool) -> Document {
                 vec![x.to_string(), y.to_string()],
             );
         }
-        let pair = vec![p.clone(), q.clone()];
+        let pair = vec![p, q];
         match g % 2 {
             0 => push(s.clone(), format!("s_{g}"), String::new(), pair.clone()),
             _ => push(c.clone(), format!("c_{g}"), String::new(), pair.clone()),
@@ -494,7 +494,7 @@ fn main() {
     });
 
     println!("\n# Angreloggen, verste fall: 100 glidertrekk der 9000 celler endrer verdi");
-    h.open(path.clone()).expect("åpning");
+    h.open(path).expect("åpning");
     let a = input(&mut h, "a = 1");
     call(&mut h, "update_object", json!({ "ids": [a], "patch": { "sliderStep": 0.0001 } }));
     let formulas: Vec<String> = (1..=1000).map(|r| format!("=A{r}*a")).collect();

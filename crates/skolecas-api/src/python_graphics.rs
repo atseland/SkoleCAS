@@ -99,16 +99,17 @@ fn undefined_point() -> Expr {
     Expr::Tuple(vec![nan(), nan()])
 }
 
-/// Et tall som `Expr`; negative tall er et minustegn foran, som parseren lager dem.
-fn number(value: f64) -> Expr {
+/// Et tall som `Expr`; negative tall er et minustegn foran, som parseren lager dem. `None` for
+/// NaN og uendelig.
+fn number(value: f64) -> Option<Expr> {
     let magnitude = value.abs();
     let n = if magnitude.fract() == 0.0 && magnitude < 1e15 {
         Number::from(magnitude as i64)
     } else {
-        Number::decimal(magnitude).expect("endelig tall")
+        Number::decimal(magnitude)?
     };
     let expr = Expr::Number(n);
-    if value < 0.0 && magnitude != 0.0 { Expr::negate(expr) } else { expr }
+    Some(if value < 0.0 && magnitude != 0.0 { Expr::negate(expr) } else { expr })
 }
 
 /// Jevn uttynning som beholder første og siste punkt.
@@ -259,6 +260,10 @@ impl Session {
     /// Navn på en serie: fra `label=` når det går, ellers første ledige `data1`, `data2` …. Et navn
     /// som er en punktliste fra før, brukes på nytt (listen defineres om); er det tatt av noe
     /// annet, tas neste ledige variant.
+    #[expect(
+        clippy::expect_used,
+        reason = "søket går gjennom uendelig mange navn, og bare endelig mange er tatt"
+    )]
     fn series_name(&self, label: &str, used: &HashSet<String>) -> (String, bool) {
         let c = self.construction();
         if let Some(base) = label_name(label).filter(|n| usable(n)) {
@@ -295,6 +300,7 @@ impl Session {
 
     /// Legg seriene inn i grafikken som ett angresteg, og sett utsnittet. Ved feil er ingenting
     /// endret.
+    #[expect(clippy::expect_used, reason = "parts starter med én del og blir aldri tom")]
     pub fn python_to_graphics(&mut self, request: PythonSeries) -> Result<PythonSent, Message> {
         if request.series.is_empty() {
             return Err(msg!("python.noSeries"));
@@ -355,7 +361,12 @@ impl Session {
                         .points
                         .iter()
                         .map(|p| match p {
-                            Some(p) => Expr::Tuple(vec![number(p[0]), number(p[1])]),
+                            // Punktene er filtrert til endelige tall over; et som likevel
+                            // ikke er det, blir et brudd.
+                            Some(p) => match (number(p[0]), number(p[1])) {
+                                (Some(x), Some(y)) => Expr::Tuple(vec![x, y]),
+                                _ => undefined_point(),
+                            },
                             None => undefined_point(),
                         })
                         .collect();
@@ -410,6 +421,14 @@ mod tests {
     }
 
     #[test]
+    fn number_refuses_nan_and_infinity() {
+        assert_eq!(number(f64::NAN), None);
+        assert_eq!(number(f64::INFINITY), None);
+        assert_eq!(number(f64::NEG_INFINITY), None);
+        assert!(number(-2.5).is_some());
+    }
+
+    #[test]
     fn thinning_keeps_the_ends_and_the_cap() {
         let points = wave(20_000);
         for kind in [SeriesKind::Line, SeriesKind::Points] {
@@ -421,6 +440,7 @@ mod tests {
         }
     }
 
+    #[expect(clippy::float_cmp, reason = "testen ser etter en verdi som står urørt i dataene")]
     #[test]
     fn shape_thinning_keeps_a_lone_spike() {
         let mut points = wave(10_000);

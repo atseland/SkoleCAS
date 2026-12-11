@@ -166,7 +166,7 @@ impl<F: FnMut(Point3) -> f64> Marcher<F> {
     fn locate(&mut self, a: Point3, va: f64, b: Point3, vb: f64) -> Option<Point3> {
         let (mut t0, mut f0, mut t1, mut f1) = (0.0, va, 1.0, vb);
         for _ in 0..BISECTIONS {
-            let t = 0.5 * (t0 + t1);
+            let t = f64::midpoint(t0, t1);
             let f = (self.f)(a.lerp(b, t));
             if !f.is_finite() {
                 return None;

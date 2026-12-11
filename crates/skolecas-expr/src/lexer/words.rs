@@ -34,6 +34,10 @@ fn join_name(base: &str, sub: Option<&str>, primes: usize) -> String {
 }
 
 /// Les et ord som starter på `start` (som må være en bokstav).
+#[expect(
+    clippy::expect_used,
+    reason = "kallerne sjekker at `start` er en bokstav i teksten før de kaller"
+)]
 pub(crate) fn scan_word(src: &str, start: usize) -> Result<Word, ParseError> {
     let first = char_at(src, start).expect("ordet starter inne i teksten");
     let mut pos = start + first.len_utf8();
@@ -248,7 +252,9 @@ impl Lexer<'_> {
         let mut pos = 0;
         while pos < base.len() {
             let rest = &base[pos..];
-            let c = rest.chars().next().expect("ikke tom rest");
+            let Some(c) = rest.chars().next() else {
+                break;
+            };
             if c.is_ascii_digit() {
                 // Siffer etter et funksjonsnavn: `sin2`.
                 let len = take_while(rest, 0, |c| c.is_ascii_digit());

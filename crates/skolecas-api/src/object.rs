@@ -328,7 +328,7 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &SymbolicCas) -> Ob
             (Some(value), decimal)
         }
         Some(Err(message)) => {
-            problem = Some(ErrorDto::from(message.clone()));
+            problem = Some(ErrorDto::from(message));
             (None, None)
         }
         // En eldre fil kan ha intervallet som argument; objektet beholdes uten verdi.

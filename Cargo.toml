@@ -45,10 +45,30 @@ dbg_macro = "warn"
 todo = "warn"
 uninlined_format_args = "warn"
 allow_attributes_without_reason = "warn"
-# `nonminimal_bool` venter: 2 av 7 treff er i `skolecas-api/src/session.rs`, som ytelsessporet endrer nå.
 semicolon_if_nothing_returned = "warn"
 redundant_closure_for_method_calls = "warn"
 ignored_unit_patterns = "warn"
+# Lint trinn 2 (S13): regelvalgene under er orkestratorens forslag (B11/S13), ikke brukerens.
+# Brukeren ga frie tøyler for trinn 2 (2026-12-11).
+nonminimal_bool = "warn"
+# `unwrap_used` og `expect_used` står ikke her, men som `#![warn]` i hver `lib.rs`/`main.rs`: her
+# ville de gjelde hjelpekoden i 94 filer under `tests/` og `examples/` også. `clippy.toml` slipper
+# dem i `#[test]` og `#[cfg(test)]`.
+cast_lossless = "warn"
+# `f64::midpoint` er bitlikt `(a + b) / 2.0` når |a|, |b| <= MAX/2 (målt 2026-12-11); svaret endres bare nær overflyt.
+manual_midpoint = "warn"
+# Alle 79 treff 2026-12-11 var eksakte med vilje (kanttilfeller, halvering, «likt først, så toleranse»)
+# og har `#[expect]` med grunn. Nye sammenlikninger må begrunnes på samme måte.
+float_cmp = "warn"
+# Nursery: autofiksen flytter verdien i stedet for å klone; kompilatoren sjekker at den ikke brukes etterpå.
+redundant_clone = "warn"
+# Ikke slått på (orkestratorens valg, S13): casts (`cast_possible_truncation`, `cast_sign_loss`,
+# `cast_possible_wrap`, `cast_precision_loss`, `as_conversions`), `needless_pass_by_value`,
+# `match_same_arms` og hele `pedantic`: mye støy, liten gevinst.
+
+# Orkestratorens forslag (B11/S13): rustc-lint som fjerner unødvendige stier (`std::collections::` o.l.).
+[workspace.lints.rust]
+unused_qualifications = "warn"
 
 # Mindre byggemapper: mange parallelle worktrees fylte disken 3. desember 2026.
 [profile.dev]

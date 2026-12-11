@@ -25,7 +25,7 @@ fn bisect(f: &dyn Fn(f64) -> f64, a: f64, b: f64, charge: Charge) -> Option<f64>
     if undefined {
         return None;
     }
-    let m = 0.5 * (a + b);
+    let m = f64::midpoint(a, b);
     let fm = f(m).abs();
     (fm <= 1e-6 || fm < 1e-3 * reference).then_some(m)
 }
@@ -36,10 +36,11 @@ fn edge(f: &dyn Fn(f64) -> f64, a: f64, b: f64, holds: impl Fn(f64) -> bool) -> 
         let v = f(m);
         Half::first_if(v.is_finite() && holds(v))
     });
-    0.5 * (a + b)
+    f64::midpoint(a, b)
 }
 
 /// Let etter fortegnsskifter i punkter som nærmer seg `edge` logaritmisk fra `from`.
+#[expect(clippy::float_cmp, reason = "søket stopper når x ikke lenger flytter seg")]
 fn approach_edge(f: &dyn Fn(f64) -> f64, edge: f64, from: f64, charge: Charge, out: &mut Vec<f64>) {
     let width = from - edge;
     let mut previous = (from, f(from));
@@ -71,7 +72,7 @@ fn refine_tangent(f: &dyn Fn(f64) -> f64, m: f64) -> f64 {
         return m;
     }
     (a, b) = bisection(a, b, 40, |c| Half::first_if((slope(c) > 0.0) == rising));
-    let c = 0.5 * (a + b);
+    let c = f64::midpoint(a, b);
     if f(c).abs() < 1e-10 { c } else { m }
 }
 
@@ -339,10 +340,10 @@ pub fn roots_global_around(
     charge: Charge,
 ) -> (Vec<f64>, bool) {
     let mut points: Vec<f64> = Vec::new();
-    let far: Vec<f64> = (1..=600).map(|i| 100.0 * 10f64.powf(4.0 * i as f64 / 600.0)).collect();
+    let far: Vec<f64> = (1..=600).map(|i| 100.0 * 10f64.powf(4.0 * f64::from(i) / 600.0)).collect();
     points.extend(far.iter().rev().map(|x| -x));
     // Forskyvningen hindrer at prøvepunktene treffer poler i heltall.
-    points.extend((-10_000..=10_000).map(|i| i as f64 * 0.01));
+    points.extend((-10_000..=10_000).map(|i| f64::from(i) * 0.01));
     points.extend(far.iter());
     if !special.is_empty() {
         for s in special {

@@ -32,7 +32,7 @@ fn largest(f: &dyn Fn(f64) -> f64, mut a: f64, mut b: f64) -> f64 {
         let v = f(x).abs();
         if v.is_nan() { f64::INFINITY } else { v }
     };
-    let mut best = (0.5 * (a + b), size(0.5 * (a + b)));
+    let mut best = (f64::midpoint(a, b), size(f64::midpoint(a, b)));
     for _ in 0..60 {
         let step = (b - a) / 8.0;
         for i in 0..=8 {
@@ -133,7 +133,7 @@ fn adaptive(
                 worst = (err, (a, b));
             }
         } else {
-            let m = 0.5 * (a + b);
+            let m = f64::midpoint(a, b);
             stack.push((m, b, depth + 1, kronrod(f, m, b)));
             stack.push((a, m, depth + 1, kronrod(f, a, m)));
         }

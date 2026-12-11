@@ -36,6 +36,7 @@ pub trait Discrete {
 
     /// Minste `k` med P(X ≤ k) ≥ p. `p = 0` gir minste mulige verdi; `p = 1` gir den største,
     /// eller `None` når den ikke finnes.
+    #[expect(clippy::float_cmp, reason = "sannsynligheten nøyaktig 1 er et kanttilfelle")]
     fn inverse_cdf(&self, p: f64) -> Option<i64> {
         let (min, max) = self.support();
         if !(0.0..=1.0).contains(&p) {
@@ -156,6 +157,7 @@ impl Binomial {
 }
 
 impl Discrete for Binomial {
+    #[expect(clippy::float_cmp, reason = "sannsynlighetene 0 og 1 er eksakte kanttilfeller")]
     fn pmf(&self, k: i64) -> f64 {
         if k < 0 || k as u64 > self.n {
             return 0.0;
@@ -377,6 +379,7 @@ impl Continuous for Normal {
         0.5 * erfc((x - self.mu) / (self.sigma * std::f64::consts::SQRT_2))
     }
 
+    #[expect(clippy::float_cmp, reason = "sannsynlighetene 0, 1/2 og 1 er eksakte kanttilfeller")]
     fn inverse_cdf(&self, p: f64) -> Option<f64> {
         if !probability(p) {
             return None;
@@ -432,7 +435,7 @@ impl Continuous for Uniform {
     }
 
     fn mean(&self) -> f64 {
-        0.5 * (self.a + self.b)
+        f64::midpoint(self.a, self.b)
     }
 
     fn variance(&self) -> f64 {
@@ -503,8 +506,10 @@ impl StudentT {
 impl Continuous for StudentT {
     fn pdf(&self, x: f64) -> f64 {
         let v = self.df;
-        (ln_gamma(0.5 * (v + 1.0)) - ln_gamma(0.5 * v) - 0.5 * (v + 1.0) * (x * x / v).ln_1p())
-            .exp()
+        (ln_gamma(f64::midpoint(v, 1.0))
+            - ln_gamma(0.5 * v)
+            - f64::midpoint(v, 1.0) * (x * x / v).ln_1p())
+        .exp()
             / (v * PI).sqrt()
     }
 
@@ -516,6 +521,7 @@ impl Continuous for StudentT {
         self.cdf(-x)
     }
 
+    #[expect(clippy::float_cmp, reason = "sannsynlighetene 0, 1/2 og 1 er eksakte kanttilfeller")]
     fn inverse_cdf(&self, p: f64) -> Option<f64> {
         if !probability(p) {
             return None;
@@ -559,6 +565,7 @@ impl ChiSquared {
 }
 
 impl Continuous for ChiSquared {
+    #[expect(clippy::float_cmp, reason = "to frihetsgrader har en egen formel")]
     fn pdf(&self, x: f64) -> f64 {
         let half = 0.5 * self.df;
         if x < 0.0 || x == f64::INFINITY {
@@ -584,6 +591,7 @@ impl Continuous for ChiSquared {
         gamma_pq(0.5 * self.df, 0.5 * x).1
     }
 
+    #[expect(clippy::float_cmp, reason = "sannsynlighetene 0 og 1 er eksakte kanttilfeller")]
     fn inverse_cdf(&self, p: f64) -> Option<f64> {
         if !probability(p) {
             return None;

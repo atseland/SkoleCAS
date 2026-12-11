@@ -304,7 +304,7 @@ fn curve_of(cx: &Ctx, tag: &str, args: &[Expr]) -> Option<Expr> {
         }
         ("LineThrough", [p, q]) => {
             let ((x1, y1), (x2, y2)) = (point(cx, p)?, point(cx, q)?);
-            let lhs = mul(sub(y, y1.clone()), sub(x2.clone(), x1.clone()));
+            let lhs = mul(sub(y, y1.clone()), sub(x2, x1.clone()));
             Some(Expr::equation(lhs, mul(sub(x, x1), sub(y2, y1))))
         }
         _ => None,

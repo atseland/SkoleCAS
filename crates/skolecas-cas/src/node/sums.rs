@@ -43,8 +43,8 @@ pub(crate) fn add(terms: Vec<Node>) -> Node {
     let mut out: Vec<Node> =
         map.into_iter().filter(|(_, c)| !c.is_zero()).map(|(r, c)| make_term(c, r)).collect();
     match out.len() {
-        0 => n(0),
-        1 => out.pop().expect("ett ledd"),
+        // Ingen ledd gir 0, ett ledd gir leddet selv.
+        0 | 1 => out.pop().unwrap_or_else(|| n(0)),
         _ => {
             out.sort();
             Node::Add(out)

@@ -160,6 +160,7 @@ impl Curve {
 
     /// Modellen som uttrykk i `var`, til plotting og visning. `None` hvis en koeffisient ikke er
     /// endelig.
+    #[expect(clippy::float_cmp, reason = "x0 = 1 gir et enklere uttrykk")]
     pub fn to_expr(&self, var: &str) -> Option<Expr> {
         let x = || Expr::symbol(var);
         let num = |v: f64| {
@@ -589,7 +590,7 @@ pub fn logistic_regression(points: &Points) -> Result<Fit, RegressionError> {
     // En «midte» langt utenfor dataene betyr at de ikke har noen S-form å bestemme c fra.
     let lo = points.iter().map(|p| p.0).fold(f64::INFINITY, f64::min);
     let hi = points.iter().map(|p| p.0).fold(f64::NEG_INFINITY, f64::max);
-    if c > 1e6 * top || (midpoint - 0.5 * (lo + hi)).abs() > 20.0 * (hi - lo) {
+    if c > 1e6 * top || (midpoint - f64::midpoint(lo, hi)).abs() > 20.0 * (hi - lo) {
         return Err(RegressionError::NoFit);
     }
     let x0 = if far_from_origin(points) || (b * midpoint).abs() > READABLE {

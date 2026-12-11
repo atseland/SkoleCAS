@@ -274,6 +274,10 @@ impl Session {
 
     /// Legg modellen og punktene inn i konstruksjonen som ett angresteg. Listen heter `data1`,
     /// `data2` og så videre. Gir id-ene til listen og funksjonen.
+    #[expect(
+        clippy::expect_used,
+        reason = "søket går gjennom uendelig mange navn, og bare endelig mange er tatt"
+    )]
     pub fn stats_to_graphics(&mut self, range: &str, model: Model) -> Result<Vec<u64>, ErrorDto> {
         let range = two_columns(range)?;
         let points = self.points_in(range);

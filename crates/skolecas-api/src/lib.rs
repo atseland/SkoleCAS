@@ -3,6 +3,8 @@
 //! TypeScript-typene for JSON-formen skrives til `ui/src/generated/` (se [`contract`]).
 //! Alle objekter ligger i [`skolecas_geo::Construction`]; CAS-radene regnes av den symbolske
 //! motoren (`skolecas-cas`).
+// unwrap/expect bare i src, ikke i hjelpekode under tests/ og examples/ (S13, orkestratorens forslag).
+#![warn(clippy::unwrap_used, clippy::expect_used)]
 
 mod a11y;
 mod calculator;

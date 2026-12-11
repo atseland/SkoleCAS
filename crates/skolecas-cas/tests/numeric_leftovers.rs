@@ -346,7 +346,7 @@ fn offsets_below_rounding_noise_are_still_reported_as_roots() {
     // Det numeriske søket i et valgt intervall (biblioteket; kommandoen har ikke intervallet) kan
     // ikke skille et tillegg under `10^-12` fra avrunding. Med definisjonsmengden på funksjonen
     // løses likningen eksakt først og har da ingen reelle røtter.
-    let f = skolecas_expr::parse("(x - 0.3)^2 + 10^(-18)").unwrap();
+    let f = parse("(x - 0.3)^2 + 10^(-18)").unwrap();
     let found = skolecas_cas::roots(&f, "x", Some((-1.0, 1.0))).unwrap();
     assert_eq!(found.iter().map(to_text).collect::<Vec<_>>(), ["x = 0.3"]);
     assert_eq!(shown("Nullpunkt((x - 0.3)^2 + 10^(-18), -1, 1)"), "{}");

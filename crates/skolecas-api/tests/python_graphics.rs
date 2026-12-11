@@ -176,7 +176,7 @@ fn a_name_taken_by_something_else_gets_the_next_variant() {
 #[test]
 fn long_series_are_thinned_with_a_message() {
     let mut host = Host::new(None);
-    let wave: Vec<Value> = (0..12_000).map(|i| json!([i, (i as f64 * 0.01).sin()])).collect();
+    let wave: Vec<Value> = (0..12_000).map(|i| json!([i, (f64::from(i) * 0.01).sin()])).collect();
     let sent = send(
         &mut host,
         json!({ "series": [plot("lang", json!(wave)), scatter("kort", json!([[0, 0], [1, 1]]))] }),
@@ -337,7 +337,7 @@ fn thinning_with_breaks_keeps_every_part_and_the_cap() {
         if part > 0 {
             points.push(Value::Null);
         }
-        points.extend((0..3_000).map(|i| json!([part * 10_000 + i, (i as f64 * 0.01).sin()])));
+        points.extend((0..3_000).map(|i| json!([part * 10_000 + i, (f64::from(i) * 0.01).sin()])));
     }
     let sent = send(&mut host, json!({ "series": [plot("lang", json!(points))] })).unwrap();
     let lens = parts(&host, "langLinje");
