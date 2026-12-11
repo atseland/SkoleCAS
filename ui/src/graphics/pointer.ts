@@ -166,14 +166,19 @@ export function graphicsPointers(options: {
     drag?.type === "object" ||
     drag?.type === "value" ||
     drag?.type === "widget";
-  /** Stedet som sist ble sendt for draingen; samme sted sendes ikke to ganger. */
-  let sent: Vec2 | undefined;
+  /**
+   * Stedet (i piksler og i planet) som sist ble sendt for draingen; samme sted sendes ikke to
+   * ganger. Planet er med, så et nytt kamera under draingen (piltast) sender det nye stedet
+   * (Codex 4b F2).
+   */
+  let sent: string | undefined;
 
   /** Dra det som holdes, til `at`. */
   function follow(at: Vec2, to: Vec2) {
     if (engineDrag()) {
-      if (sent && sent[0] === at[0] && sent[1] === at[1]) return;
-      sent = at;
+      const place = `${at[0]},${at[1]},${to[0]},${to[1]}`;
+      if (place === sent) return;
+      sent = place;
     }
     if (drag?.type === "click") {
       if (beyondClick([drag.x, drag.y], at)) {

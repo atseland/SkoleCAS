@@ -139,13 +139,21 @@ function equal(a: unknown, b: unknown): boolean {
 
 /**
  * `next`, men med det fra `previous` som har samme innhold: hele verdien, eller elementene på samme
- * plass i en liste. Signalet varsler da ikke om det som er uendret, så under draing regnes bare de
- * radene og objektene som er endret, ut på nytt (docs/ytelse.md, «Dra-steget i hovedtråden»).
+ * plass i en liste, også i listene i et objekt (`TaskList.tasks`, Codex 4b F3). Signalet varsler da
+ * ikke om det som er uendret, så under draing regnes bare de radene og objektene som er endret, ut
+ * på nytt (docs/ytelse.md, «Dra-steget i hovedtråden»).
  */
-function kept<T>(previous: T, next: T): T {
+function kept<T>(previous: T, next: T, depth = 0): T {
   if (equal(previous, next)) return previous;
-  if (!Array.isArray(previous) || !Array.isArray(next)) return next;
-  return next.map((item, i) => (equal(previous[i], item) ? previous[i] : item)) as T;
+  if (Array.isArray(previous) && Array.isArray(next)) {
+    return next.map((item, i) => (equal(previous[i], item) ? previous[i] : item)) as T;
+  }
+  const plain = (v: unknown): v is Record<string, unknown> =>
+    typeof v === "object" && v !== null && !Array.isArray(v);
+  if (depth > 0 || !plain(previous) || !plain(next)) return next;
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(next)) out[key] = kept(previous[key], next[key], depth + 1);
+  return out as T;
 }
 
 /** Er det bedt om en henting som skyldes mer enn at noe flytter på seg? */

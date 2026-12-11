@@ -9,7 +9,7 @@ import type { Task, TaskList } from "./generated/dto";
 import { t } from "./i18n";
 import { setTool } from "./layout";
 import { flushView, holdView, loadView } from "./prefs";
-import { pauseAll, refresh, setTaskList, taskList } from "./state";
+import { holdDrawing, pauseAll, refresh, setTaskList, taskList } from "./state";
 import { inform, warnUser } from "./toast";
 import { call, logError } from "./transport";
 
@@ -63,6 +63,9 @@ async function switchNow(action: () => Promise<TaskList>): Promise<boolean> {
   try {
     pauseAll();
     holdView();
+    // Fra byttet sendes: en tegneliste bedt om nå, hadde gått med den gamle oppgavens id (Codex
+    // 4b F1). `loadView` slipper grafikken.
+    holdDrawing();
     let done = true;
     try {
       setTaskList(await action());
