@@ -377,13 +377,15 @@ opplest etiketten i en effekt etter første tegning, også når den ligger i min
 `ui/src/components/Formula.tsx` avhang av etiketten (for `aria-hidden` på `<math>`). Hver formel
 kjørte derfor KaTeX og byttet `innerHTML` to ganger, og hele CAS-lista måtte legges ut på nytt.
 Rettingen: MathML-en lages uten etiketten, og en effekt setter eller fjerner bare `aria-hidden`
-på `<math>`. Det som vises og leses opp er det samme; `e2e/a11y.test.mjs` sjekker at MathML under
-en etikett er `aria-hidden`.
+på `<math>` (inne i KaTeX sitt `span.katex`). Det som vises og leses opp er det samme;
+`e2e/a11y.test.mjs` sjekker at MathML under en etikett er `aria-hidden`, og feiler uten
+rettingen. Tallene under er målt med `f7acd2cd`; `0f2d825d` flytter bare attributtet fra
+`span.katex` til `<math>`.
 
 `Clip` er ikke endret. Etter rettingen koster den tvungne layouten i `check` 0,5 ms over 6 bytter
 (sporet), så en `ResizeObserver` ville ikke gitt noe å måle. Den tvungne layouten i `painter` er
 igjen, men er nå den eneste fulle layouten per bytte (layouten i bildet etterpå er under 1 ms);
-å flytte den ville bare flyttet tiden.
+å flytte den ville trolig bare flyttet tiden [ikke verifisert].
 
 Før er `e76bb532`, etter er grenen; samme testserver, annenhver gang, 8 runder, lastsnitt 1,5–3,8.
 Synlig er median / p95 / maks i ms; layout og stil er CPU-tid fra CDP (`Performance.getMetrics`),
