@@ -61,8 +61,15 @@ steg() {
     return 0
   fi
   echo "FEILET (${t} s, exit $kode)"
-  echo "----- slutten av loggen -----"
-  tail -n 40 "$logg"
+  if grep -q '^testkjor:' "$logg"; then
+    # e2e: loggen er allerede køens sammendrag. Vis alt, også «gjenbrukt resultat»: en lagret
+    # feil kjøres bare om igjen med ny kode eller --på-nytt (brukerens ord).
+    echo "----- sammendrag fra køen -----"
+    cat "$logg"
+  else
+    echo "----- slutten av loggen -----"
+    tail -n 40 "$logg"
+  fi
   echo "----- hele loggen: $logg"
   if [ $kode -eq 75 ]; then
     echo "pre-push: e2e-køen er full (exit 75). Ikke en testfeil; push igjen om litt."
