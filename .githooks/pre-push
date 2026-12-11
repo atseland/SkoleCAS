@@ -1,0 +1,80 @@
+#!/bin/sh
+# G3 i docs/TESTING.md (brukerens valg): sjekker før push av main. Andre grener slipper gjennom.
+# Slås på per klon med `git config core.hooksPath .githooks` (ikke globalt).
+# Nødutgang: `git push --no-verify`, bare når brukeren sier det.
+#
+# Steg, billigst først: fmt, ui-bygg (Biome, oxlint, tsc, vite), clippy, alle Rust-tester
+# (nextest og doc-tester, kontrakten med), LU-filene og eksamenstesten i shell, og røyktesten
+# mot den ekte appen (e2e:app). e2e går gjennom køen (testkjor), som gir lagret resultat på
+# samme kode. Hele G3 på en commit som har bestått, hoppes over.
+#
+# Hooken tester arbeidstreet. Derfor må commiten som pushes være HEAD, og sporede filer må
+# være uendret; ellers kunne en ucommittet rettelse gi grønt på kode som ikke pushes.
+
+z40=0000000000000000000000000000000000000000
+sjekk=""
+while read -r lref lsha rref rsha; do
+  [ "$rref" = "refs/heads/main" ] || continue
+  [ "$lsha" = "$z40" ] && continue # sletting av main: ingen kode å teste
+  sjekk="$lsha"
+done
+[ -n "$sjekk" ] || exit 0
+
+rot=$(git rev-parse --show-toplevel) || exit 1
+cd "$rot" || exit 1
+head=$(git rev-parse HEAD)
+if [ "$sjekk" != "$head" ]; then
+  echo "pre-push: main pushes som $sjekk, men HEAD her er $head." >&2
+  echo "pre-push: sjekk ut commiten som pushes (f.eks. main) og push derfra." >&2
+  exit 1
+fi
+if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+  echo "pre-push: sporede filer er endret. Commit eller legg dem bort før push av main." >&2
+  exit 1
+fi
+
+mappe="$(git rev-parse --path-format=absolute --git-common-dir)/pre-push"
+mkdir -p "$mappe" || exit 1
+if [ -f "$mappe/ok-$head" ]; then
+  echo "pre-push: G3 bestod allerede på $head ($(cat "$mappe/ok-$head")); hopper over."
+  exit 0
+fi
+
+unset UPDATE_TS # kontrakttesten skal sammenligne, ikke skrive filene på nytt
+start_alt=$(date +%s)
+
+# steg <navn> <kommando>: kjører med utdata i en logg; ved feil skrives halen og stien.
+steg() {
+  navn=$1
+  shift
+  logg="$mappe/$(echo "$navn" | tr ' /' '--').log"
+  printf 'pre-push: %-28s ' "$navn"
+  t0=$(date +%s)
+  "$@" >"$logg" 2>&1 </dev/null
+  kode=$?
+  t=$(($(date +%s) - t0))
+  if [ $kode -eq 0 ]; then
+    echo "ok (${t} s)"
+    return 0
+  fi
+  echo "FEILET (${t} s, exit $kode)"
+  echo "----- slutten av loggen -----"
+  tail -n 40 "$logg"
+  echo "----- hele loggen: $logg"
+  if [ $kode -eq 75 ]; then
+    echo "pre-push: e2e-køen er full (exit 75). Ikke en testfeil; push igjen om litt."
+  fi
+  echo "pre-push: push av main stoppet. Nødutgang (bare når brukeren sier det): git push --no-verify"
+  exit 1
+}
+
+steg "cargo fmt --check" cargo fmt --all --check
+steg "ui build (lint, tsc)" pnpm -C ui build
+steg "cargo clippy" cargo clippy --workspace --all-targets -- -D warnings
+steg "cargo nextest (workspace)" cargo nextest run --workspace
+steg "cargo test --doc" cargo test --doc --workspace
+steg "LU + eksamenstest (e2e)" pnpm -C ui e2e:files e2e/queue.test.mjs e2e/shared-ui.test.mjs e2e/i18n-text.test.mjs e2e/shell.test.mjs
+steg "røyktest (e2e:app)" pnpm -C ui e2e:app
+
+echo "$(date '+%Y-%m-%d %H:%M'), $(($(date +%s) - start_alt)) s" >"$mappe/ok-$head"
+echo "pre-push: G3 bestått på $(($(date +%s) - start_alt)) s."
