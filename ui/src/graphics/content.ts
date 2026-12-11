@@ -6,7 +6,7 @@ import { t } from "../i18n";
 import { tool } from "../layout";
 import type { Camera, Size } from "../render";
 import { coalescing } from "../queue";
-import { drawingHeld, fail, revision } from "../state";
+import { drawingHeld, drawRevision, fail, revision } from "../state";
 import { viewportOf } from "../viewstate";
 import { createWording } from "../wording";
 
@@ -59,7 +59,7 @@ export function drawListOf(view: ViewId, camera: () => Camera, size: () => Size)
   /** Innholdet og utsnittet sist bedt om; et nytt kamera- eller størrelsesobjekt med samme verdi gir ikke et nytt kall. */
   let last = "";
   createEffect(
-    () => ({ rev: revision(), cam: camera(), s: size(), held: drawingHeld() }),
+    () => ({ rev: drawRevision(), cam: camera(), s: size(), held: drawingHeld() }),
     ({ rev, cam, s, held }) => {
       if (held || s.width < 1 || s.height < 1) return;
       const viewport = viewportOf(cam, s);

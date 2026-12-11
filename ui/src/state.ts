@@ -44,6 +44,14 @@ const [documentState, setDocumentState] = createSignal<DocumentState>({
 onSurfaceSource(() => untrack(() => documentState().surface));
 /** Øker hver gang innholdet kan ha endret seg. */
 const [revision, setRevision] = createSignal(0);
+/**
+ * Som [`revision`], men til tegnelistene (`graphics/content.ts`). Når noe bare flyttes (draing,
+ * animasjon), øker den før øyeblikksbildet er hentet, så tegnelisten bes om rett etter det og ikke
+ * først når hele grensesnittet har tatt det imot (docs/ytelse.md, «Dra-steget i hovedtråden»).
+ * Ellers øker den sammen med `revision`, etter at flaten og dokumentet i bildet er tatt i bruk.
+ */
+const [drawRevision, setDrawRevision] = createSignal(0);
+export { drawRevision };
 /** Oppgavene i dokumentet, til fanene. Kommer med øyeblikksbildet og svarene på `task_*`. */
 const [taskList, setTaskListSignal] = createSignal<TaskList>({
   tasks: [],
@@ -125,6 +133,10 @@ const [calm, setCalm] = createSignal(0);
 const reload = coalescing(async () => {
   const onlyMoved = !more;
   more = false;
+  const nextDraw = () => setDrawRevision(untrack(drawRevision) + 1);
+  // Motoren svarer i rekkefølge, så tegnelisten som bes om nå, gjelder samme innhold som bildet, og
+  // svaret på den kommer etter bildet. En flytting bytter verken flate eller dokument.
+  if (onlyMoved) nextDraw();
   try {
     const next = await api.snapshot({ ...known });
     // Skrivingene samles til én oppdatering av Solid selv (Solid 2 har ikke `batch`).
@@ -143,6 +155,7 @@ const reload = coalescing(async () => {
     // Den nye verdien brukes direkte: i Solid 2 gir `revision()` her fortsatt den gamle.
     const nextRevision = untrack(revision) + 1;
     setRevision(nextRevision);
+    if (!onlyMoved) nextDraw();
     if (!onlyMoved || !inMotion()) setCalm(nextRevision);
   } catch (reason) {
     fail(reason);

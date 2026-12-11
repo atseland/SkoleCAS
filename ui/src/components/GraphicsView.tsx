@@ -189,9 +189,12 @@ export default function GraphicsView(props: { view: ViewId }) {
     });
     observer.observe(canvas.parentElement!);
     const unzoom = listenZoom(canvas, (factor, at) => zoom(factor, localPoint(canvas, at)));
+    // Finnes bare i Chromium og i sikre sammenhenger; ellers følger draingen `pointermove`.
+    canvas.addEventListener("pointerrawupdate", pointers.raw);
     return () => {
       observer.disconnect();
       unzoom();
+      canvas.removeEventListener("pointerrawupdate", pointers.raw);
     };
   });
 
