@@ -282,6 +282,666 @@
       }
     ]
   },
+  "celler gjennom objekter": {
+    "plan": [
+      {
+        "error": null,
+        "input": "Normal(0, 1, f(1), false)",
+        "inputLatex": "\\operatorname{Normal}(0, 1, f(1), \\mathrm{false})",
+        "mode": "exact",
+        "numberOnly": true,
+        "output": {
+          "latex": "0.004431848412",
+          "text": "0.004431848412"
+        },
+        "result": [
+          {
+            "sign": "equals",
+            "value": {
+              "latex": "0.004431848412",
+              "text": "0.004431848412"
+            }
+          }
+        ],
+        "row": 1,
+        "shown": false,
+        "status": "ok"
+      },
+      {
+        "error": null,
+        "fromFigure": {
+          "code": "cas.fromFigure",
+          "message": "Fra figuren: f(x) = A1*x",
+          "params": {
+            "names": [
+              {
+                "code": "math.value",
+                "params": {
+                  "latex": "f(x) = A_{1} x",
+                  "text": "f(x) = A1*x"
+                }
+              }
+            ]
+          }
+        },
+        "input": "f(2)",
+        "inputLatex": "f(2)",
+        "mode": "exact",
+        "output": {
+          "latex": "2 A_{1}",
+          "text": "2*A1"
+        },
+        "result": [
+          {
+            "sign": "equals",
+            "value": {
+              "latex": "2 A_{1}",
+              "text": "2*A1"
+            }
+          }
+        ],
+        "row": 2,
+        "shown": false,
+        "status": "ok"
+      },
+      {
+        "error": null,
+        "input": "Normal(0, 1, g(1), false)",
+        "inputLatex": "\\operatorname{Normal}(0, 1, g(1), \\mathrm{false})",
+        "mode": "exact",
+        "numberOnly": true,
+        "output": {
+          "latex": "0.2419707245",
+          "text": "0.2419707245"
+        },
+        "result": [
+          {
+            "sign": "equals",
+            "value": {
+              "latex": "0.2419707245",
+              "text": "0.2419707245"
+            }
+          }
+        ],
+        "row": 3,
+        "shown": false,
+        "status": "ok"
+      }
+    ],
+    "rom": [],
+    "svar": [
+      {
+        "endret": true,
+        "rader": []
+      },
+      {
+        "object": {
+          "color": "--obj-1",
+          "decimalValue": null,
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 1,
+          "kind": "function",
+          "latex": "f(x) = A_{1} x",
+          "lineWidth": 3.0,
+          "name": "f",
+          "result": [],
+          "slider": null,
+          "text": "f(x) = A1*x",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": null,
+          "input": "Normal(0, 1, f(1), false)",
+          "inputLatex": "\\operatorname{Normal}(0, 1, f(1), \\mathrm{false})",
+          "mode": "exact",
+          "numberOnly": true,
+          "output": {
+            "latex": "0.2419707245",
+            "text": "0.2419707245"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "0.2419707245",
+                "text": "0.2419707245"
+              }
+            }
+          ],
+          "row": 1,
+          "shown": false,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": null,
+          "fromFigure": {
+            "code": "cas.fromFigure",
+            "message": "Fra figuren: f(x) = A1*x",
+            "params": {
+              "names": [
+                {
+                  "code": "math.value",
+                  "params": {
+                    "latex": "f(x) = A_{1} x",
+                    "text": "f(x) = A1*x"
+                  }
+                }
+              ]
+            }
+          },
+          "input": "f(2)",
+          "inputLatex": "f(2)",
+          "mode": "exact",
+          "output": {
+            "latex": "2 A_{1}",
+            "text": "2*A1"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "2 A_{1}",
+                "text": "2*A1"
+              }
+            }
+          ],
+          "row": 2,
+          "shown": false,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "object": {
+          "color": "--geo-ink",
+          "decimalValue": null,
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 4,
+          "kind": "point",
+          "latex": "P = (1, 2)",
+          "lineWidth": 2.0,
+          "name": "P",
+          "result": [],
+          "slider": null,
+          "text": "P = (1, 2)",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "endret": true,
+        "rader": [
+          {
+            "error": null,
+            "input": "Normal(0, 1, f(1), false)",
+            "inputLatex": "\\operatorname{Normal}(0, 1, f(1), \\mathrm{false})",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "0.2419707245",
+              "text": "0.2419707245"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "0.2419707245",
+                  "text": "0.2419707245"
+                }
+              }
+            ],
+            "row": 1,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "fromFigure": {
+              "code": "cas.fromFigure",
+              "message": "Fra figuren: f(x) = A1*x",
+              "params": {
+                "names": [
+                  {
+                    "code": "math.value",
+                    "params": {
+                      "latex": "f(x) = A_{1} x",
+                      "text": "f(x) = A1*x"
+                    }
+                  }
+                ]
+              }
+            },
+            "input": "f(2)",
+            "inputLatex": "f(2)",
+            "mode": "exact",
+            "output": {
+              "latex": "2 A_{1}",
+              "text": "2*A1"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "2 A_{1}",
+                  "text": "2*A1"
+                }
+              }
+            ],
+            "row": 2,
+            "shown": false,
+            "status": "ok"
+          }
+        ]
+      },
+      {
+        "object": {
+          "color": "--obj-2",
+          "decimalValue": null,
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 5,
+          "kind": "function",
+          "latex": "g(x) = B_{1} x",
+          "lineWidth": 3.0,
+          "name": "g",
+          "result": [],
+          "slider": null,
+          "text": "g(x) = B1*x",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": null,
+          "input": "Normal(0, 1, g(1), false)",
+          "inputLatex": "\\operatorname{Normal}(0, 1, g(1), \\mathrm{false})",
+          "mode": "exact",
+          "numberOnly": true,
+          "output": {
+            "latex": "0.2419707245",
+            "text": "0.2419707245"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "0.2419707245",
+                "text": "0.2419707245"
+              }
+            }
+          ],
+          "row": 3,
+          "shown": false,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "endret": true,
+        "rader": [
+          {
+            "error": null,
+            "input": "Normal(0, 1, f(1), false)",
+            "inputLatex": "\\operatorname{Normal}(0, 1, f(1), \\mathrm{false})",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "0.05399096651",
+              "text": "0.05399096651"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "0.05399096651",
+                  "text": "0.05399096651"
+                }
+              }
+            ],
+            "row": 1,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "fromFigure": {
+              "code": "cas.fromFigure",
+              "message": "Fra figuren: f(x) = A1*x",
+              "params": {
+                "names": [
+                  {
+                    "code": "math.value",
+                    "params": {
+                      "latex": "f(x) = A_{1} x",
+                      "text": "f(x) = A1*x"
+                    }
+                  }
+                ]
+              }
+            },
+            "input": "f(2)",
+            "inputLatex": "f(2)",
+            "mode": "exact",
+            "output": {
+              "latex": "2 A_{1}",
+              "text": "2*A1"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "2 A_{1}",
+                  "text": "2*A1"
+                }
+              }
+            ],
+            "row": 2,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "input": "Normal(0, 1, g(1), false)",
+            "inputLatex": "\\operatorname{Normal}(0, 1, g(1), \\mathrm{false})",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "0.2419707245",
+              "text": "0.2419707245"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "0.2419707245",
+                  "text": "0.2419707245"
+                }
+              }
+            ],
+            "row": 3,
+            "shown": false,
+            "status": "ok"
+          }
+        ]
+      },
+      {
+        "endret": true,
+        "rader": [
+          {
+            "error": null,
+            "input": "Normal(0, 1, f(1), false)",
+            "inputLatex": "\\operatorname{Normal}(0, 1, f(1), \\mathrm{false})",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "0.05399096651",
+              "text": "0.05399096651"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "0.05399096651",
+                  "text": "0.05399096651"
+                }
+              }
+            ],
+            "row": 1,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "fromFigure": {
+              "code": "cas.fromFigure",
+              "message": "Fra figuren: f(x) = A1*x",
+              "params": {
+                "names": [
+                  {
+                    "code": "math.value",
+                    "params": {
+                      "latex": "f(x) = A_{1} x",
+                      "text": "f(x) = A1*x"
+                    }
+                  }
+                ]
+              }
+            },
+            "input": "f(2)",
+            "inputLatex": "f(2)",
+            "mode": "exact",
+            "output": {
+              "latex": "2 A_{1}",
+              "text": "2*A1"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "2 A_{1}",
+                  "text": "2*A1"
+                }
+              }
+            ],
+            "row": 2,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "input": "Normal(0, 1, g(1), false)",
+            "inputLatex": "\\operatorname{Normal}(0, 1, g(1), \\mathrm{false})",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "0.05399096651",
+              "text": "0.05399096651"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "0.05399096651",
+                  "text": "0.05399096651"
+                }
+              }
+            ],
+            "row": 3,
+            "shown": false,
+            "status": "ok"
+          }
+        ]
+      },
+      {
+        "endret": true,
+        "rader": [
+          {
+            "error": null,
+            "input": "Normal(0, 1, f(1), false)",
+            "inputLatex": "\\operatorname{Normal}(0, 1, f(1), \\mathrm{false})",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "0.05399096651",
+              "text": "0.05399096651"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "0.05399096651",
+                  "text": "0.05399096651"
+                }
+              }
+            ],
+            "row": 1,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "fromFigure": {
+              "code": "cas.fromFigure",
+              "message": "Fra figuren: f(x) = A1*x",
+              "params": {
+                "names": [
+                  {
+                    "code": "math.value",
+                    "params": {
+                      "latex": "f(x) = A_{1} x",
+                      "text": "f(x) = A1*x"
+                    }
+                  }
+                ]
+              }
+            },
+            "input": "f(2)",
+            "inputLatex": "f(2)",
+            "mode": "exact",
+            "output": {
+              "latex": "2 A_{1}",
+              "text": "2*A1"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "2 A_{1}",
+                  "text": "2*A1"
+                }
+              }
+            ],
+            "row": 2,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "input": "Normal(0, 1, g(1), false)",
+            "inputLatex": "\\operatorname{Normal}(0, 1, g(1), \\mathrm{false})",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "0.2419707245",
+              "text": "0.2419707245"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "0.2419707245",
+                  "text": "0.2419707245"
+                }
+              }
+            ],
+            "row": 3,
+            "shown": false,
+            "status": "ok"
+          }
+        ]
+      },
+      {
+        "endret": true,
+        "rader": [
+          {
+            "error": null,
+            "input": "Normal(0, 1, f(1), false)",
+            "inputLatex": "\\operatorname{Normal}(0, 1, f(1), \\mathrm{false})",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "0.004431848412",
+              "text": "0.004431848412"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "0.004431848412",
+                  "text": "0.004431848412"
+                }
+              }
+            ],
+            "row": 1,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "fromFigure": {
+              "code": "cas.fromFigure",
+              "message": "Fra figuren: f(x) = A1*x",
+              "params": {
+                "names": [
+                  {
+                    "code": "math.value",
+                    "params": {
+                      "latex": "f(x) = A_{1} x",
+                      "text": "f(x) = A1*x"
+                    }
+                  }
+                ]
+              }
+            },
+            "input": "f(2)",
+            "inputLatex": "f(2)",
+            "mode": "exact",
+            "output": {
+              "latex": "2 A_{1}",
+              "text": "2*A1"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "2 A_{1}",
+                  "text": "2*A1"
+                }
+              }
+            ],
+            "row": 2,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "input": "Normal(0, 1, g(1), false)",
+            "inputLatex": "\\operatorname{Normal}(0, 1, g(1), \\mathrm{false})",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "0.2419707245",
+              "text": "0.2419707245"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "0.2419707245",
+                  "text": "0.2419707245"
+                }
+              }
+            ],
+            "row": 3,
+            "shown": false,
+            "status": "ok"
+          }
+        ]
+      }
+    ]
+  },
   "celler og følger": {
     "plan": [
       {
@@ -2041,6 +2701,986 @@
             "row": 7,
             "shown": true,
             "status": "ok"
+          }
+        ]
+      }
+    ]
+  },
+  "feil som blir svar": {
+    "plan": [
+      {
+        "error": null,
+        "input": "a",
+        "inputLatex": "a",
+        "mode": "exact",
+        "output": {
+          "latex": "a",
+          "text": "a"
+        },
+        "result": [
+          {
+            "sign": "equals",
+            "value": {
+              "latex": "a",
+              "text": "a"
+            }
+          }
+        ],
+        "row": 1,
+        "shown": false,
+        "status": "ok",
+        "undefinedNames": [
+          "a"
+        ]
+      },
+      {
+        "defines": "a",
+        "error": null,
+        "input": "a := 2",
+        "inputLatex": "a \\coloneqq 2",
+        "mode": "exact",
+        "output": {
+          "latex": "a = 2",
+          "text": "a = 2"
+        },
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "a = 2",
+              "text": "a = 2"
+            }
+          }
+        ],
+        "row": 2,
+        "shown": false,
+        "status": "ok"
+      },
+      {
+        "error": {
+          "code": "cas.undefined",
+          "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+        },
+        "input": "1 / ($1 - 2)",
+        "inputLatex": "\\frac{1}{\\$ 1 - 2}",
+        "mode": "exact",
+        "output": null,
+        "result": [],
+        "row": 3,
+        "shown": false,
+        "status": "error"
+      },
+      {
+        "error": null,
+        "fromFigure": {
+          "code": "cas.fromFigure",
+          "message": "Fra figuren: k = 2",
+          "params": {
+            "names": [
+              {
+                "code": "math.value",
+                "params": {
+                  "latex": "k = 2",
+                  "text": "k = 2"
+                }
+              }
+            ]
+          }
+        },
+        "input": "k",
+        "inputLatex": "k",
+        "mode": "exact",
+        "numberOnly": true,
+        "output": {
+          "latex": "2",
+          "text": "2"
+        },
+        "result": [
+          {
+            "sign": "equals",
+            "value": {
+              "latex": "2",
+              "text": "2"
+            }
+          }
+        ],
+        "row": 4,
+        "shown": false,
+        "sliders": [
+          7
+        ],
+        "status": "ok"
+      },
+      {
+        "error": {
+          "code": "cas.undefined",
+          "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+        },
+        "input": "1 / ($4 - 2)",
+        "inputLatex": "\\frac{1}{\\$ 4 - 2}",
+        "mode": "exact",
+        "output": null,
+        "result": [],
+        "row": 5,
+        "shown": false,
+        "status": "error"
+      },
+      {
+        "defines": "h",
+        "error": null,
+        "fromFigure": {
+          "code": "cas.fromFigure",
+          "message": "Fra figuren: k = 2",
+          "params": {
+            "names": [
+              {
+                "code": "math.value",
+                "params": {
+                  "latex": "k = 2",
+                  "text": "k = 2"
+                }
+              }
+            ]
+          }
+        },
+        "input": "h(x) := 1 / (x - k)",
+        "inputLatex": "h(x) \\coloneqq \\frac{1}{x - k}",
+        "mode": "exact",
+        "object": 10,
+        "output": {
+          "latex": "h(x) = \\frac{-1}{k - x}",
+          "text": "h(x) = -1/(k - x)"
+        },
+        "owns": [
+          10
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "h(x) = \\frac{-1}{k - x}",
+              "text": "h(x) = -1/(k - x)"
+            }
+          }
+        ],
+        "row": 6,
+        "shown": true,
+        "sliders": [
+          7
+        ],
+        "status": "ok"
+      },
+      {
+        "error": {
+          "code": "cas.undefined",
+          "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+        },
+        "input": "h(2)",
+        "inputLatex": "h(2)",
+        "mode": "exact",
+        "output": null,
+        "result": [],
+        "row": 7,
+        "shown": false,
+        "status": "error"
+      }
+    ],
+    "rom": [],
+    "svar": [
+      {
+        "row": {
+          "error": null,
+          "input": "a",
+          "inputLatex": "a",
+          "mode": "exact",
+          "output": {
+            "latex": "a",
+            "text": "a"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "a",
+                "text": "a"
+              }
+            }
+          ],
+          "row": 1,
+          "shown": false,
+          "status": "ok",
+          "undefinedNames": [
+            "a"
+          ]
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "a",
+          "error": null,
+          "input": "a := 2",
+          "inputLatex": "a \\coloneqq 2",
+          "mode": "exact",
+          "output": {
+            "latex": "a = 2",
+            "text": "a = 2"
+          },
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "a = 2",
+                "text": "a = 2"
+              }
+            }
+          ],
+          "row": 2,
+          "shown": false,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": {
+            "code": "cas.undefined",
+            "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+          },
+          "input": "1 / ($1 - 2)",
+          "inputLatex": "\\frac{1}{\\$ 1 - 2}",
+          "mode": "exact",
+          "output": null,
+          "result": [],
+          "row": 3,
+          "shown": false,
+          "status": "error"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "a",
+          "error": null,
+          "input": "a := 3",
+          "inputLatex": "a \\coloneqq 3",
+          "mode": "exact",
+          "output": {
+            "latex": "a = 3",
+            "text": "a = 3"
+          },
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "a = 3",
+                "text": "a = 3"
+              }
+            }
+          ],
+          "row": 2,
+          "shown": false,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      [
+        {
+          "error": null,
+          "input": "a",
+          "inputLatex": "a",
+          "mode": "exact",
+          "output": {
+            "latex": "a",
+            "text": "a"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "a",
+                "text": "a"
+              }
+            }
+          ],
+          "row": 1,
+          "shown": false,
+          "status": "ok",
+          "undefinedNames": [
+            "a"
+          ]
+        },
+        {
+          "defines": "a",
+          "error": null,
+          "input": "a := 3",
+          "inputLatex": "a \\coloneqq 3",
+          "mode": "exact",
+          "output": {
+            "latex": "a = 3",
+            "text": "a = 3"
+          },
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "a = 3",
+                "text": "a = 3"
+              }
+            }
+          ],
+          "row": 2,
+          "shown": false,
+          "status": "ok"
+        },
+        {
+          "error": null,
+          "input": "1 / ($1 - 2)",
+          "inputLatex": "\\frac{1}{\\$ 1 - 2}",
+          "mode": "exact",
+          "numberOnly": true,
+          "output": {
+            "latex": "1",
+            "text": "1"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "1",
+                "text": "1"
+              }
+            }
+          ],
+          "row": 3,
+          "shown": false,
+          "status": "ok"
+        }
+      ],
+      {
+        "endret": true,
+        "rader": [
+          {
+            "error": null,
+            "input": "a",
+            "inputLatex": "a",
+            "mode": "exact",
+            "output": {
+              "latex": "a",
+              "text": "a"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "a",
+                  "text": "a"
+                }
+              }
+            ],
+            "row": 1,
+            "shown": false,
+            "status": "ok",
+            "undefinedNames": [
+              "a"
+            ]
+          },
+          {
+            "defines": "a",
+            "error": null,
+            "input": "a := 2",
+            "inputLatex": "a \\coloneqq 2",
+            "mode": "exact",
+            "output": {
+              "latex": "a = 2",
+              "text": "a = 2"
+            },
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "a = 2",
+                  "text": "a = 2"
+                }
+              }
+            ],
+            "row": 2,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": {
+              "code": "cas.undefined",
+              "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+            },
+            "input": "1 / ($1 - 2)",
+            "inputLatex": "\\frac{1}{\\$ 1 - 2}",
+            "mode": "exact",
+            "output": null,
+            "result": [],
+            "row": 3,
+            "shown": false,
+            "status": "error"
+          }
+        ]
+      },
+      {
+        "object": {
+          "color": "--obj-1",
+          "decimalValue": null,
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 7,
+          "kind": "number",
+          "latex": "k = 2",
+          "lineWidth": 2.0,
+          "name": "k",
+          "result": [],
+          "slider": {
+            "max": 5.0,
+            "min": -5.0,
+            "step": 0.1,
+            "value": 2.0
+          },
+          "text": "k = 2",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": null,
+          "fromFigure": {
+            "code": "cas.fromFigure",
+            "message": "Fra figuren: k = 2",
+            "params": {
+              "names": [
+                {
+                  "code": "math.value",
+                  "params": {
+                    "latex": "k = 2",
+                    "text": "k = 2"
+                  }
+                }
+              ]
+            }
+          },
+          "input": "k",
+          "inputLatex": "k",
+          "mode": "exact",
+          "numberOnly": true,
+          "output": {
+            "latex": "2",
+            "text": "2"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "2",
+                "text": "2"
+              }
+            }
+          ],
+          "row": 4,
+          "shown": false,
+          "sliders": [
+            7
+          ],
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": {
+            "code": "cas.undefined",
+            "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+          },
+          "input": "1 / ($4 - 2)",
+          "inputLatex": "\\frac{1}{\\$ 4 - 2}",
+          "mode": "exact",
+          "output": null,
+          "result": [],
+          "row": 5,
+          "shown": false,
+          "status": "error"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "h",
+          "error": null,
+          "fromFigure": {
+            "code": "cas.fromFigure",
+            "message": "Fra figuren: k = 2",
+            "params": {
+              "names": [
+                {
+                  "code": "math.value",
+                  "params": {
+                    "latex": "k = 2",
+                    "text": "k = 2"
+                  }
+                }
+              ]
+            }
+          },
+          "input": "h(x) := 1 / (x - k)",
+          "inputLatex": "h(x) \\coloneqq \\frac{1}{x - k}",
+          "mode": "exact",
+          "object": 10,
+          "output": {
+            "latex": "h(x) = \\frac{-1}{k - x}",
+            "text": "h(x) = -1/(k - x)"
+          },
+          "owns": [
+            10
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "h(x) = \\frac{-1}{k - x}",
+                "text": "h(x) = -1/(k - x)"
+              }
+            }
+          ],
+          "row": 6,
+          "shown": true,
+          "sliders": [
+            7
+          ],
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": {
+            "code": "cas.undefined",
+            "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+          },
+          "input": "h(2)",
+          "inputLatex": "h(2)",
+          "mode": "exact",
+          "output": null,
+          "result": [],
+          "row": 7,
+          "shown": false,
+          "status": "error"
+        },
+        "status": "ok"
+      },
+      {
+        "endret": true,
+        "rader": [
+          {
+            "error": null,
+            "input": "a",
+            "inputLatex": "a",
+            "mode": "exact",
+            "output": {
+              "latex": "a",
+              "text": "a"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "a",
+                  "text": "a"
+                }
+              }
+            ],
+            "row": 1,
+            "shown": false,
+            "status": "ok",
+            "undefinedNames": [
+              "a"
+            ]
+          },
+          {
+            "defines": "a",
+            "error": null,
+            "input": "a := 2",
+            "inputLatex": "a \\coloneqq 2",
+            "mode": "exact",
+            "output": {
+              "latex": "a = 2",
+              "text": "a = 2"
+            },
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "a = 2",
+                  "text": "a = 2"
+                }
+              }
+            ],
+            "row": 2,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": {
+              "code": "cas.undefined",
+              "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+            },
+            "input": "1 / ($1 - 2)",
+            "inputLatex": "\\frac{1}{\\$ 1 - 2}",
+            "mode": "exact",
+            "output": null,
+            "result": [],
+            "row": 3,
+            "shown": false,
+            "status": "error"
+          },
+          {
+            "error": null,
+            "fromFigure": {
+              "code": "cas.fromFigure",
+              "message": "Fra figuren: k = 3",
+              "params": {
+                "names": [
+                  {
+                    "code": "math.value",
+                    "params": {
+                      "latex": "k = 3",
+                      "text": "k = 3"
+                    }
+                  }
+                ]
+              }
+            },
+            "input": "k",
+            "inputLatex": "k",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "3",
+              "text": "3"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "3",
+                  "text": "3"
+                }
+              }
+            ],
+            "row": 4,
+            "shown": false,
+            "sliders": [
+              7
+            ],
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "fromFigure": {
+              "code": "cas.fromFigure",
+              "message": "Fra figuren: k = 3",
+              "params": {
+                "names": [
+                  {
+                    "code": "math.value",
+                    "params": {
+                      "latex": "k = 3",
+                      "text": "k = 3"
+                    }
+                  }
+                ]
+              }
+            },
+            "input": "1 / ($4 - 2)",
+            "inputLatex": "\\frac{1}{\\$ 4 - 2}",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "1",
+              "text": "1"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "1",
+                  "text": "1"
+                }
+              }
+            ],
+            "row": 5,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "defines": "h",
+            "error": null,
+            "fromFigure": {
+              "code": "cas.fromFigure",
+              "message": "Fra figuren: k = 3",
+              "params": {
+                "names": [
+                  {
+                    "code": "math.value",
+                    "params": {
+                      "latex": "k = 3",
+                      "text": "k = 3"
+                    }
+                  }
+                ]
+              }
+            },
+            "input": "h(x) := 1 / (x - k)",
+            "inputLatex": "h(x) \\coloneqq \\frac{1}{x - k}",
+            "mode": "exact",
+            "object": 10,
+            "output": {
+              "latex": "h(x) = \\frac{-1}{k - x}",
+              "text": "h(x) = -1/(k - x)"
+            },
+            "owns": [
+              10
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "h(x) = \\frac{-1}{k - x}",
+                  "text": "h(x) = -1/(k - x)"
+                }
+              }
+            ],
+            "row": 6,
+            "shown": true,
+            "sliders": [
+              7
+            ],
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "fromFigure": {
+              "code": "cas.fromFigure",
+              "message": "Fra figuren: k = 3",
+              "params": {
+                "names": [
+                  {
+                    "code": "math.value",
+                    "params": {
+                      "latex": "k = 3",
+                      "text": "k = 3"
+                    }
+                  }
+                ]
+              }
+            },
+            "input": "h(2)",
+            "inputLatex": "h(2)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "-1",
+              "text": "-1"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "-1",
+                  "text": "-1"
+                }
+              }
+            ],
+            "row": 7,
+            "shown": false,
+            "status": "ok"
+          }
+        ]
+      },
+      {
+        "endret": true,
+        "rader": [
+          {
+            "error": null,
+            "input": "a",
+            "inputLatex": "a",
+            "mode": "exact",
+            "output": {
+              "latex": "a",
+              "text": "a"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "a",
+                  "text": "a"
+                }
+              }
+            ],
+            "row": 1,
+            "shown": false,
+            "status": "ok",
+            "undefinedNames": [
+              "a"
+            ]
+          },
+          {
+            "defines": "a",
+            "error": null,
+            "input": "a := 2",
+            "inputLatex": "a \\coloneqq 2",
+            "mode": "exact",
+            "output": {
+              "latex": "a = 2",
+              "text": "a = 2"
+            },
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "a = 2",
+                  "text": "a = 2"
+                }
+              }
+            ],
+            "row": 2,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": {
+              "code": "cas.undefined",
+              "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+            },
+            "input": "1 / ($1 - 2)",
+            "inputLatex": "\\frac{1}{\\$ 1 - 2}",
+            "mode": "exact",
+            "output": null,
+            "result": [],
+            "row": 3,
+            "shown": false,
+            "status": "error"
+          },
+          {
+            "error": null,
+            "fromFigure": {
+              "code": "cas.fromFigure",
+              "message": "Fra figuren: k = 2",
+              "params": {
+                "names": [
+                  {
+                    "code": "math.value",
+                    "params": {
+                      "latex": "k = 2",
+                      "text": "k = 2"
+                    }
+                  }
+                ]
+              }
+            },
+            "input": "k",
+            "inputLatex": "k",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "2",
+              "text": "2"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "2",
+                  "text": "2"
+                }
+              }
+            ],
+            "row": 4,
+            "shown": false,
+            "sliders": [
+              7
+            ],
+            "status": "ok"
+          },
+          {
+            "error": {
+              "code": "cas.undefined",
+              "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+            },
+            "input": "1 / ($4 - 2)",
+            "inputLatex": "\\frac{1}{\\$ 4 - 2}",
+            "mode": "exact",
+            "output": null,
+            "result": [],
+            "row": 5,
+            "shown": false,
+            "status": "error"
+          },
+          {
+            "defines": "h",
+            "error": null,
+            "fromFigure": {
+              "code": "cas.fromFigure",
+              "message": "Fra figuren: k = 2",
+              "params": {
+                "names": [
+                  {
+                    "code": "math.value",
+                    "params": {
+                      "latex": "k = 2",
+                      "text": "k = 2"
+                    }
+                  }
+                ]
+              }
+            },
+            "input": "h(x) := 1 / (x - k)",
+            "inputLatex": "h(x) \\coloneqq \\frac{1}{x - k}",
+            "mode": "exact",
+            "object": 10,
+            "output": {
+              "latex": "h(x) = \\frac{-1}{k - x}",
+              "text": "h(x) = -1/(k - x)"
+            },
+            "owns": [
+              10
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "h(x) = \\frac{-1}{k - x}",
+                  "text": "h(x) = -1/(k - x)"
+                }
+              }
+            ],
+            "row": 6,
+            "shown": true,
+            "sliders": [
+              7
+            ],
+            "status": "ok"
+          },
+          {
+            "error": {
+              "code": "cas.undefined",
+              "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+            },
+            "input": "h(2)",
+            "inputLatex": "h(2)",
+            "mode": "exact",
+            "output": null,
+            "result": [],
+            "row": 7,
+            "shown": false,
+            "status": "error"
           }
         ]
       }
@@ -7183,6 +8823,264 @@
         "status": "ok"
       },
       true
+    ]
+  },
+  "flyttetilbud": {
+    "plan": [
+      {
+        "error": {
+          "code": "plane.spaceValue",
+          "message": "Dette er et uttrykk i rommet."
+        },
+        "input": "u := (1, 2, 3)",
+        "inputLatex": "u \\coloneqq (1, 2, 3)",
+        "mode": "exact",
+        "output": null,
+        "result": [],
+        "row": 1,
+        "shown": false,
+        "status": "error"
+      },
+      {
+        "error": null,
+        "input": "au",
+        "inputLatex": "a u",
+        "mode": "exact",
+        "output": {
+          "latex": "a u",
+          "text": "a*u"
+        },
+        "result": [
+          {
+            "sign": "equals",
+            "value": {
+              "latex": "a u",
+              "text": "a*u"
+            }
+          }
+        ],
+        "row": 2,
+        "shown": false,
+        "status": "ok"
+      }
+    ],
+    "rom": [],
+    "svar": [
+      {
+        "row": {
+          "error": {
+            "code": "plane.spaceValue",
+            "message": "Dette er et uttrykk i rommet."
+          },
+          "input": "u := (1, 2, 3)",
+          "inputLatex": "u \\coloneqq (1, 2, 3)",
+          "mode": "exact",
+          "offer": {
+            "type": "moveToSpace"
+          },
+          "output": null,
+          "result": [],
+          "row": 1,
+          "shown": false,
+          "status": "error"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": null,
+          "input": "\"au\"",
+          "inputLatex": "\\text{au}",
+          "mode": "exact",
+          "output": {
+            "latex": "\\text{au}",
+            "text": "\"au\""
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "\\text{au}",
+                "text": "\"au\""
+              }
+            }
+          ],
+          "row": 2,
+          "shown": false,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": null,
+          "input": "au",
+          "inputLatex": "a u",
+          "mode": "exact",
+          "output": {
+            "latex": "a u",
+            "text": "a*u"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "a u",
+                "text": "a*u"
+              }
+            }
+          ],
+          "row": 2,
+          "shown": false,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      [
+        {
+          "error": {
+            "code": "plane.spaceValue",
+            "message": "Dette er et uttrykk i rommet."
+          },
+          "input": "u := (1, 2, 3)",
+          "inputLatex": "u \\coloneqq (1, 2, 3)",
+          "mode": "exact",
+          "output": null,
+          "result": [],
+          "row": 1,
+          "shown": false,
+          "status": "error"
+        },
+        {
+          "error": null,
+          "input": "au",
+          "inputLatex": "a u",
+          "mode": "exact",
+          "output": {
+            "latex": "a u",
+            "text": "a*u"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "a u",
+                "text": "a*u"
+              }
+            }
+          ],
+          "row": 2,
+          "shown": false,
+          "status": "ok"
+        }
+      ],
+      {
+        "row": {
+          "error": null,
+          "input": "\"au\"",
+          "inputLatex": "\\text{au}",
+          "mode": "exact",
+          "output": {
+            "latex": "\\text{au}",
+            "text": "\"au\""
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "\\text{au}",
+                "text": "\"au\""
+              }
+            }
+          ],
+          "row": 2,
+          "shown": false,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      [
+        {
+          "error": {
+            "code": "plane.spaceValue",
+            "message": "Dette er et uttrykk i rommet."
+          },
+          "input": "u := (1, 2, 3)",
+          "inputLatex": "u \\coloneqq (1, 2, 3)",
+          "mode": "exact",
+          "offer": {
+            "type": "moveToSpace"
+          },
+          "output": null,
+          "result": [],
+          "row": 1,
+          "shown": false,
+          "status": "error"
+        },
+        {
+          "error": null,
+          "input": "\"au\"",
+          "inputLatex": "\\text{au}",
+          "mode": "exact",
+          "output": {
+            "latex": "\\text{au}",
+            "text": "\"au\""
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "\\text{au}",
+                "text": "\"au\""
+              }
+            }
+          ],
+          "row": 2,
+          "shown": false,
+          "status": "ok"
+        }
+      ],
+      {
+        "endret": true,
+        "rader": [
+          {
+            "error": {
+              "code": "plane.spaceValue",
+              "message": "Dette er et uttrykk i rommet."
+            },
+            "input": "u := (1, 2, 3)",
+            "inputLatex": "u \\coloneqq (1, 2, 3)",
+            "mode": "exact",
+            "output": null,
+            "result": [],
+            "row": 1,
+            "shown": false,
+            "status": "error"
+          },
+          {
+            "error": null,
+            "input": "au",
+            "inputLatex": "a u",
+            "mode": "exact",
+            "output": {
+              "latex": "a u",
+              "text": "a*u"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "a u",
+                  "text": "a*u"
+                }
+              }
+            ],
+            "row": 2,
+            "shown": false,
+            "status": "ok"
+          }
+        ]
+      }
     ]
   },
   "grafikk og rader": {

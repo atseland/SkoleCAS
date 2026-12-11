@@ -410,25 +410,31 @@ fn a_change_redoes_only_the_rows_it_touches() {
     eval(&mut s, 22, "f(x) := a x", CasMode::Exact);
     eval(&mut s, 23, "f(2)", CasMode::Exact);
     eval(&mut s, 24, "$21 * 2", CasMode::Exact);
+    // En rad med feil regnes alltid ut på nytt.
+    s.cas_eval(25, "1 / 0", CasMode::Exact);
     let redone = |s: &Session| s.surface.row_memo.borrow().redone;
     let id = |s: &Session, name: &str| s.construction().find(name).unwrap().0;
-    assert_eq!(outputs(&s)[20..], ["2", "f(x) = a*x", "4", "4"]);
+    assert_eq!(outputs_or_errors(&s)[20..24], ["2", "f(x) = a*x", "4", "4"]);
 
-    // Punktet flyttes: raden som bruker det, og raden som bruker svaret der.
+    // Punktet flyttes: raden som bruker det, raden som bruker svaret der og feilraden.
     assert!(s.move_point(id(&s, "A"), 3.0, 0.0, 0.01, None));
-    assert_eq!(outputs(&s)[20..], ["4", "f(x) = a*x", "4", "8"]);
-    assert_eq!(redone(&s), 2);
+    assert_eq!(outputs_or_errors(&s)[20..24], ["4", "f(x) = a*x", "4", "8"]);
+    assert_eq!(redone(&s), 3);
     // Glideren endres: funksjonen og kallet på den (raden som definerer `f`, leser `a`).
     assert!(s.set_slider(id(&s, "a"), 3.0, None));
-    assert_eq!(outputs(&s)[20..], ["4", "f(x) = a*x", "6", "8"]);
-    assert_eq!(redone(&s), 2);
-    // En rad skrives om: den, og radene under som leser det den gir videre.
+    assert_eq!(outputs_or_errors(&s)[20..24], ["4", "f(x) = a*x", "6", "8"]);
+    assert_eq!(redone(&s), 3);
+    // En rad skrives om: alt regnes ut (Codex F3).
     eval(&mut s, 21, "x(A) + 2", CasMode::Exact);
-    assert_eq!(outputs(&s)[20..], ["5", "f(x) = a*x", "6", "10"]);
-    assert_eq!(redone(&s), 2);
-    // Angre regner de samme radene.
-    assert!(s.undo());
-    assert_eq!(outputs(&s)[20..], ["4", "f(x) = a*x", "6", "8"]);
+    assert_eq!(outputs_or_errors(&s)[20..24], ["5", "f(x) = a*x", "6", "10"]);
+    assert_eq!(redone(&s), 25);
+    // En celle endres: objekter som leser celler, regnes som endret (Codex F2).
+    s.sheet_set("A1", "1").unwrap();
+    ok(&mut s, "g(x) = A1 x");
+    eval(&mut s, 26, "Normal(0, 1, g(1), false)", CasMode::Exact);
+    let before = outputs_or_errors(&s)[25].clone();
+    s.sheet_set("A1", "2").unwrap();
+    assert_ne!(outputs_or_errors(&s)[25], before);
     assert_eq!(redone(&s), 2);
 }
 

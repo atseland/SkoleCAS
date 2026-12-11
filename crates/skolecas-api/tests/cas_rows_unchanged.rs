@@ -35,9 +35,11 @@ enum Step {
     Patch(&'static str, &'static str),
     /// Skriv i en celle i regnearket. Radene etterpå logges.
     Cell(&'static str, &'static str),
+    /// Logg radene slik de er nå.
+    Rows,
 }
 
-use Step::{Cas, Cell, Delete, Input, Move, Pan, Patch, Reload, Show, Slide, Surface, Undo};
+use Step::{Cas, Cell, Delete, Input, Move, Pan, Patch, Reload, Rows, Show, Slide, Surface, Undo};
 
 /// `Cas(0, …)` legger raden til sist.
 const LAST: usize = 0;
@@ -270,6 +272,56 @@ fn scenarios() -> Vec<(&'static str, Vec<Step>)> {
                 Move("P", 1.0, 1.0),
             ],
         ),
+        // Codex F1: en rad med feil leste navn motoren slo opp før den ga opp.
+        (
+            "feil som blir svar",
+            vec![
+                Cas(LAST, "a"),
+                Cas(LAST, "a := 2"),
+                Cas(LAST, "1 / ($1 - 2)"),
+                Cas(2, "a := 3"),
+                Rows,
+                Undo(false),
+                Input("k = 2"),
+                Cas(LAST, "k"),
+                Cas(LAST, "1 / ($4 - 2)"),
+                Cas(LAST, "h(x) := 1 / (x - k)"),
+                Cas(LAST, "h(2)"),
+                Slide("k", 3.0),
+                Slide("k", 2.0),
+            ],
+        ),
+        // Codex F2: objekter som leser celler, med samme definisjon og verdi.
+        (
+            "celler gjennom objekter",
+            vec![
+                Cell("A1", "1"),
+                Input("f(x) = A1 x"),
+                Cas(LAST, "Normal(0, 1, f(1), false)"),
+                Cas(LAST, "f(2)"),
+                Input("P = (1, 2)"),
+                Cell("B1", "=x(P)"),
+                Input("g(x) = B1 x"),
+                Cas(LAST, "Normal(0, 1, g(1), false)"),
+                Cell("A1", "2"),
+                Move("P", 2.0, 2.0),
+                Undo(false),
+                Cell("A1", "3"),
+            ],
+        ),
+        // Codex F3: tilbudet om å flytte til rommet avhenger av radene under.
+        (
+            "flyttetilbud",
+            vec![
+                Cas(LAST, "u := (1, 2, 3)"),
+                Cas(LAST, "\"au\""),
+                Cas(2, "au"),
+                Rows,
+                Cas(2, "\"au\""),
+                Rows,
+                Undo(false),
+            ],
+        ),
         (
             "celler og følger",
             vec![
@@ -351,6 +403,7 @@ fn run(steps: &[Step]) -> serde_json::Value {
                 let changed = serde_json::to_value(changed).expect("JSON");
                 log.push(serde_json::json!({ "svar": changed, "rader": s.cas_rows() }));
             }
+            Rows => log.push(s.cas_rows().into_iter().map(|r| serde_json::json!(r)).collect()),
             Cell(cell, text) => {
                 let changed = s.sheet_set(cell, text).is_ok();
                 log.push(rows_after(&s, changed));

@@ -1047,7 +1047,8 @@ fn run(
                 None => outcome,
             }
         }
-        Err(message) => Outcome::engine(message),
+        // Navnene motoren slo opp før den ga opp, følger med (Codex F1).
+        Err(message) => Outcome { used, ..Outcome::engine(message) },
     }
 }
 
@@ -1643,11 +1644,17 @@ fn cell_like(name: &str) -> bool {
     letters > 0 && name.len() > letters && name.bytes().skip(letters).all(|b| b.is_ascii_digit())
 }
 
+/// Leser objektet et navn som kan være en celle i regnearket og ikke er et objekt?
+fn reads_cells(o: &skolecas_geo::GeoObject) -> bool {
+    let expressions = o.definition.expr().into_iter().chain(o.effective_expr());
+    expressions.flat_map(Expr::free_symbols).any(|n| cell_like(&n))
+}
+
 /// Forrige gjennomgang og det som er endret siden: radene som ikke leser noe av det, spilles av.
 ///
-/// Gjenbruk krever at bare innholdet er endret, ikke formen: de samme objektene (id, navn og
-/// slag) og de samme radene (det eneste som kan være endret, er teksten), med de samme
-/// valgene. Ellers regnes alt ut.
+/// Gjenbruk krever at bare objektene er endret: de samme objektene (id, navn og slag), de samme
+/// radene med samme tekst, det samme søkeutsnittet og de samme valgene. Ellers regnes alt ut.
+/// Velg heller å regne en rad for mye enn å spille av en som er feil.
 pub(crate) struct Reuse<'a> {
     last: &'a Last,
     /// Objektene som er endret siden sist, og alt som bygger på dem.
@@ -1671,9 +1678,15 @@ impl<'a> Reuse<'a> {
                 && now.included == before.included
                 && now.is_marker() == before.is_marker()
         };
+        // En endret rad kan endre hva radene over og under den svarer på mange måter (navnene
+        // under, flyttetilbud, `$n`, deloppgaver); da regnes alt ut (Codex F3, 2026-12-11).
         if rows.len() != last.traces.len()
-            || rows.iter().zip(&last.traces).any(|(now, t)| !same_place(now, &t.saved))
+            || rows
+                .iter()
+                .zip(&last.traces)
+                .any(|(now, t)| !same_place(now, &t.saved) || *now != t.saved)
             || c.len() != last.objects.len()
+            || c.search_view() != last.view
         {
             return None;
         }
@@ -1685,6 +1698,12 @@ impl<'a> Reuse<'a> {
             }
             if now != before {
                 at.push(i);
+                changed.insert(now.id);
+            }
+            // Et objekt som leser celler i regnearket, kan regne annerledes med samme definisjon
+            // og verdi (`f(x) = A1 x`), og cellene er ingen foreldre: det regnes alltid som endret
+            // (Codex F2).
+            if reads_cells(now) {
                 changed.insert(now.id);
             }
         }
@@ -1735,7 +1754,10 @@ impl<'a> Reuse<'a> {
     ) -> bool {
         let trace = &self.last.traces[index];
         let changed = |id: ObjectId| self.changed.contains(&id);
+        // En rad med feil har kanskje ikke fått sett alt den leser (motoren ga opp underveis), så
+        // den regnes alltid ut på nytt (Codex F1).
         trace.saved == *saved
+            && self.last.dtos[index].error.is_none()
             && self.last.dtos[index].owns == owns
             && !saved.graphics.is_some_and(changed)
             && !owns.iter().any(|id| changed(ObjectId(*id)))
@@ -1756,6 +1778,8 @@ pub(crate) struct Last {
     objects: Vec<skolecas_geo::GeoObject>,
     figure_definitions: Definitions,
     owned: std::sync::Arc<Vec<Vec<String>>>,
+    /// Søkeutsnittet ([`Construction::search_view`]); figurrader kan lete i det.
+    view: Option<(f64, f64)>,
     names: Names,
 }
 
@@ -2138,7 +2162,7 @@ impl Memo {
                     }
                 }
                 #[cfg(debug_assertions)]
-                same_as_full(&all, rows, c, cas, form);
+                same_as_full(&all, rows, c, form);
                 let names = previous.names.kept(&all.redone);
                 (all, objects, names)
             }
@@ -2161,6 +2185,7 @@ impl Memo {
             objects,
             figure_definitions: all.figure_definitions,
             owned: all.owned,
+            view: c.search_view(),
             names,
         });
         dtos
@@ -2173,16 +2198,12 @@ impl Memo {
 }
 
 /// Radene som er spilt av, er de samme som en ny utregning av alt gir (bare i debug-bygg, så
-/// testene og e2e prøver gjenbruken).
+/// testene og e2e prøver gjenbruken). Utregningen bruker en egen motor uten hukommelse, så et
+/// husket svar ikke kan skjule en feil.
 #[cfg(debug_assertions)]
-fn same_as_full(
-    reused: &Pass,
-    rows: &[Row],
-    c: &Construction,
-    cas: &SymbolicCas,
-    form: AnswerForm,
-) {
-    let full = pass(rows, c, cas, form, None).expect("uten gjenbruk gir gjennomgangen svar");
+fn same_as_full(reused: &Pass, rows: &[Row], c: &Construction, form: AnswerForm) {
+    let fresh = SymbolicCas::default();
+    let full = pass(rows, c, &fresh, form, None).expect("uten gjenbruk gir gjennomgangen svar");
     for (i, (a, b)) in reused.dtos.iter().zip(&full.dtos).enumerate() {
         assert_eq!(a, b, "rad {} brukt om igjen er ikke den samme som utregnet", i + 1);
     }
