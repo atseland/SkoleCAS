@@ -220,11 +220,14 @@ function keyboardTests() {
 
 // Visning.
 
-/** Kontrasten mellom to farger skrevet som `#rrggbb`. */
+/** Kontrasten mellom to farger slik nettleseren gir dem (`tokens` normaliserer til `rgb(...)`). */
 function contrast(a, b) {
-  const luminance = (hex) => {
-    const [r, g, bl] = [1, 3, 5].map((i) => {
-      const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+  const luminance = (color) => {
+    const numbers = color.match(/-?[\d.]+/g)?.map(Number);
+    assert.ok(numbers && numbers.length >= 3, `ukjent farge: ${color}`);
+    const scale = color.startsWith("color(") ? 1 : 255;
+    const [r, g, bl] = numbers.slice(0, 3).map((v) => {
+      const c = v / scale;
       return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
     });
     return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
@@ -236,7 +239,17 @@ function contrast(a, b) {
 const tokens = (names) =>
   t.page.evaluate((names) => {
     const css = getComputedStyle(document.documentElement);
-    return Object.fromEntries(names.map((n) => [n, css.getPropertyValue(`--${n}`).trim()]));
+    // Stilarket kan skrive fargen kort (`#fff`, minifisert) eller som uttrykk; nettleseren løser den opp.
+    const probe = document.body.appendChild(document.createElement("span"));
+    const resolved = Object.fromEntries(
+      names.map((n) => {
+        probe.style.color = "";
+        probe.style.color = css.getPropertyValue(`--${n}`).trim();
+        return [n, getComputedStyle(probe).color];
+      }),
+    );
+    probe.remove();
+    return resolved;
   }, names);
 
 function visualTests() {

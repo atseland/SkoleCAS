@@ -16,7 +16,7 @@ import type {
 import { drill, setDrill, showPanel } from "./layout";
 import type { Camera, Size } from "./render";
 import { coalescing } from "./queue";
-import { fail, revision } from "./state";
+import { calmRevision, fail, revision } from "./state";
 import { EngineFailure, call } from "./transport";
 import { viewportOf } from "./viewstate";
 export { REGRESSION_MODELS } from "./generated/dto";
@@ -96,7 +96,8 @@ export function isDataset(id: number | undefined) {
     watching = true;
     createRoot(() =>
       createEffect(() => {
-        revision();
+        // Står stille mens noe dras, så drabevegelsen ikke henter datasettene for hvert steg.
+        calmRevision();
         regressionApi
           .datasets()
           .then((found) => setDatasets(new Set(found.map((d) => d.id))))

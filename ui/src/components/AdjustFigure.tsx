@@ -2,7 +2,8 @@
 // deloppgave. Utsnittet lagres per oppgave og bokstav når eleven trykker «Ferdig» (P5); «Tilpass»
 // gir det tilpassede tilbake, og da lagres ingenting.
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
-import { answerApi, FIGURE_H, FIGURE_W, outdated, svgSource } from "../answers";
+import { answerApi, FIGURE_H, FIGURE_W, outdated } from "../answers";
+import { svgUrl } from "../canvas";
 import type { Bounds } from "../generated/dto";
 import { t } from "../i18n";
 import { coalescing } from "../queue";
@@ -145,7 +146,7 @@ export default function AdjustFigure(props: {
         onWheel={wheel}
         onKeyDown={keys}
       >
-        <Show when={svg()}>{(source) => <img src={svgSource(source())} alt="" draggable={false} />}</Show>
+        <Show when={svg()}>{(source) => <img src={svgUrl(source())} alt="" draggable={false} />}</Show>
       </div>
       <div class="actions answer-adjust-actions">
         <span class="answer-adjust-zoom">
