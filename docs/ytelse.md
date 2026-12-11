@@ -257,7 +257,10 @@ Hva som var galt [kode, sporet med utsnittet i `draw_list` i `commands`]:
 - **Ett `a11y_speech`-kall per formel.** Hver formel hadde sin egen tidtaker på 150 ms, og hver
   tidtaker sendte sitt eget kall, så samlingen i `flush` fikk aldri mer enn ett uttrykk. Nå
   samler én felles tidtaker alt som ber om opplesning innen 150 ms (`requestSpeech` i
-  `ui/src/a11y.ts`). Ingen endring i kontrakten.
+  `ui/src/a11y.ts`). Ingen endring i kontrakten. Forskjell: før ble et uttrykk sendt 150 ms
+  etter sin egen siste endring, nå 150 ms etter første forespørsel i vinduet. Uttrykk i
+  bevegelse venter fortsatt til de står stille (`inMotion`), og ingen `Formula` får tekst som
+  endres per tastetrykk [kode, sjekket i kallstedene].
 
 Igjen [målt]: oppstart henter fortsatt to `ui_snapshot` (ett for første skjerm, ett etter at
 dokumentets oppsett er lest); begge er små. Bytte til CAS-fila henter `a11y_view` to ganger

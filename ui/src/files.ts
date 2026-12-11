@@ -72,9 +72,8 @@ export function replacing(action: () => Promise<unknown>) {
     // riktig om eleven avbryter spørsmålet om lagring.
     const engine = await api.documentState();
     const shown = documentState();
-    if (engine.revision !== shown.revision || engine.generation !== shown.generation) {
-      await refresh();
-    }
+    const keys = Object.keys(engine) as (keyof typeof engine)[];
+    if (keys.some((key) => engine[key] !== shown[key])) await refresh();
     return engine.dirty;
   })
     .then(async (dirty) => {

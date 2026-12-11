@@ -84,18 +84,29 @@ describe("ytelse: bevegelser i nettleseren", () => {
     await t.idle();
     once("åpne");
 
+    // Oppgave 1 får et eget utsnitt, så det lagrede utsnittet skiller seg fra kameraet som står.
+    const box = await t.canvas().boundingBox();
+    await t.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await t.page.mouse.wheel(0, -300);
+    await t.idle();
     const tabs = t.page.getByRole("tablist", { name: "Oppgave", exact: true });
     await t.page.getByRole("button", { name: "Ny oppgave", exact: true }).click();
     await t.until(async () => (await tabs.getByRole("tab").count()) === 2, "den nye oppgaven");
     await t.idle();
-    for (const name of ["Oppgave 1", "Oppgave 2"]) {
+    const select = async (name, what = name) => {
       sent.length = 0;
       const tab = tabs.getByRole("tab", { name, exact: true });
       await tab.click();
       await t.until(async () => (await tab.getAttribute("aria-selected")) === "true", name);
       await t.idle();
-      once(name);
-    }
+      once(what);
+    };
+    await select("Oppgave 1");
+    await select("Oppgave 2");
+    // Fra en oppgave uten grafikk: utsnittet venter på at visningen får en størrelse.
+    await t.show("Regneark");
+    await t.idle();
+    await select("Oppgave 1", "Oppgave 1 fra Regneark");
   });
 
   it("henter bare det nødvendige for hvert steg i en drabevegelse", async () => {
