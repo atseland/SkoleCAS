@@ -34,9 +34,10 @@ describe("CAS-raden: form, merking, analyse og taster", () => {
     await t.casMenuItem(row, "Vis generell form");
     await t.until(async () => (await t.objects()).find((o) => o.kind === "conic")?.conic.general, "generell form");
     await t.until(async () => (await t.casLine(row).innerText()).includes("36"), "likningen i raden");
-    assert.equal(await t.casAnswer(row), "4x^2 + 9y^2 - 36 = 0");
+    // Navnet står alltid i raden og likninger bruker kolonformen (V1, 59e9cbc9); raden er skrevet uten navn, så motoren gir det.
+    assert.equal(await t.casAnswer(row), "c: 4x^2 + 9y^2 - 36 = 0");
     await t.casMenuItem(row, "Vis standardform");
-    await t.until(async () => (await t.casAnswer(row)) === "x^2/9 + y^2/4 = 1", "standardform igjen");
+    await t.until(async () => (await t.casAnswer(row)) === "c: x^2/9 + y^2/4 = 1", "standardform igjen");
   });
 
   it("svarer med likningen på en figurrad med kjeglesnitt, i formen som er valgt", async () => {

@@ -112,10 +112,10 @@ describe("den ekte Tauri-appen (WKWebView)", () => {
     const repo = "https://github.com/atseland/SkoleCAS";
     assert.ok(await (await box.$(`a[href="${repo}"]`)).isExisting(), "lenken til repoet");
     // Lenken klikkes ikke (den ville åpnet nettleseren); en annen adresse avvises av skallet.
-    const refused = await b.executeAsync((done) =>
+    const refused = await b.execute(() =>
       window.__TAURI_INTERNALS__
         .invoke("open_notice_link", { url: "https://example.com" })
-        .then(() => done("åpnet"), (e) => done(e?.code ?? String(e))),
+        .then(() => "åpnet", (e) => e?.code ?? String(e)),
     );
     assert.equal(refused, "app.badLink");
     await b.keys("Escape");

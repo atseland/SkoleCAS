@@ -51,7 +51,7 @@ jobs:
 
       # uv kjører `pyodide py-compile` når Pyodide hentes (.pyc gir raskere import); uten uv
       # brukes pakkene ukompilert.
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v10
 
       # Henter Pyodide og bygger grensesnittet som Tauri bygger inn i appen.
       - run: pnpm -C ui install --frozen-lockfile
@@ -79,7 +79,7 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: selvtest-${{ matrix.os }}
@@ -88,7 +88,7 @@ jobs:
 
       # Debug-appen for Windows, til testing for hånd i Windows-VM-en på hermes. Grensesnittet er
       # bygget inn (custom-protocol); WebView2 følger med Windows 11.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always() && matrix.os == 'windows-latest'
         with:
           name: skolecas-app-windows-debug
@@ -103,7 +103,7 @@ jobs:
         run: |
           cargo build -p skolecas-app --features custom-protocol,e2e-webdriver --locked
           cp target/debug/skolecas-app.exe target/debug/skolecas-app-e2e.exe
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always() && matrix.os == 'windows-latest'
         with:
           name: skolecas-app-windows-e2e

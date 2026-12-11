@@ -1,0 +1,528 @@
+src/a11y.ts(112,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/App.tsx(1,24): error TS2305: Module '"solid-js"' has no exported member 'on'.
+src/App.tsx(1,39): error TS2305: Module '"solid-js"' has no exported member 'onMount'.
+src/App.tsx(52,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/App.tsx(56,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/App.tsx(58,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/App.tsx(59,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/App.tsx(143,22): error TS2322: Type '{ children: Element[]; class: string; classList: { examining: boolean; }; }' is not assignable to type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+  Property 'classList' does not exist on type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+src/choices.ts(26,42): error TS2769: No overload matches this call.
+  Overload 1 of 4, '(value: Exclude<T, Function>, options?: SignalOptions<T> | undefined): Signal<T>', gave the following error.
+    Argument of type 'T' is not assignable to parameter of type 'Exclude<T, Function>'.
+  Overload 2 of 4, '(fn: ComputeFunction<unknown, unknown>, options?: HydrationSignalOptions<unknown> | undefined): Signal<unknown>', gave the following error.
+    Argument of type 'T' is not assignable to parameter of type 'ComputeFunction<unknown, unknown>'.
+src/components/A11yNavigator.tsx(77,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/A11yNavigator.tsx(210,7): error TS2322: Type '{ children: Element[]; ref: HTMLDivElement; class: string; classList: { open: boolean; }; onFocusOut: (event: FocusEvent & { currentTarget: HTMLDivElement; target: Element; }) => void; onKeyDown: (event: KeyboardEvent & { ...; }) => void; }' is not assignable to type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+  Property 'classList' does not exist on type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+src/components/A11yNavigator.tsx(225,8): error TS2322: Type '{ children: string; type: "button"; class: string; "aria-expanded": boolean; "aria-controls": string | undefined; onClick: () => boolean; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: string; type: "button"; class: string; "aria-expanded": boolean; "aria-controls": string | undefined; onClick: () => boolean; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-expanded"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+src/components/A11yNavigator.tsx(264,30): error TS2322: Type '{ children: string; type: "button"; "data-a11y-object": number; "aria-pressed": boolean; onClick: () => void; onKeyDown: (event: KeyboardEvent & { currentTarget: HTMLButtonElement; target: Element; }) => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: string; type: "button"; "data-a11y-object": number; "aria-pressed": boolean; onClick: () => void; onKeyDown: (event: KeyboardEvent & { currentTarget: HTMLButtonElement; target: Element; }) => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-pressed"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "mixed"'.
+src/components/AllTools.tsx(3,68): error TS2305: Module '"solid-js"' has no exported member 'onMount'.
+src/components/AllTools.tsx(76,7): error TS2322: Type '{ children: Element[]; ref: HTMLDivElement; class: string; classList: { "fra-hode": boolean | undefined; }; role: "dialog"; "aria-labelledby": string; }' is not assignable to type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+  Property 'classList' does not exist on type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+src/components/AllTools.tsx(135,28): error TS2322: Type '{ children: Element; type: "button"; class: string; "aria-pressed": boolean; "aria-label": string; title: string; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: Element; type: "button"; class: string; "aria-pressed": boolean; "aria-label": string; title: string; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-pressed"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "mixed"'.
+src/components/AnimationExportDialog.tsx(2,35): error TS2305: Module '"solid-js"' has no exported member 'onMount'.
+src/components/AxisNames.tsx(62,29): error TS2322: Type '{ children: Element; class: string; classList: { clickable: boolean; }; }' is not assignable to type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+  Property 'classList' does not exist on type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+src/components/AxisNames.tsx(83,42): error TS2322: Type '{ children: Element; class: string; classList: { editing: boolean; }; "data-axis": "x" | "y"; style: { top: string; right: string; left?: undefined; } | { top: string; left: string; right?: undefined; }; }' is not assignable to type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+  Property 'classList' does not exist on type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+src/components/AxisNames.tsx(100,25): error TS2322: Type '{ type: "text"; maxLength: number; size: number; "aria-label": string; value: string; ref: (el: HTMLInputElement) => void; onInput: (e: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement; }) => string; onKeyDown: (e: KeyboardEvent & { ...; }) => void; onBlur: (e: FocusEvent & { ...; }) => false...' is not assignable to type 'InputHTMLAttributes<HTMLInputElement> & Properties<HTMLInputElement>'.
+  Property 'maxLength' does not exist on type 'InputHTMLAttributes<HTMLInputElement> & Properties<HTMLInputElement>'. Did you mean 'maxlength'?
+src/components/CalculatorPanel.tsx(6,29): error TS2305: Module '"solid-js"' has no exported member 'onMount'.
+src/components/CalculatorPanel.tsx(6,49): error TS2305: Module '"solid-js"' has no exported member 'JSX'.
+src/components/CalculatorPanel.tsx(289,7): error TS2322: Type '{ children: Element[]; type: "button"; class: string; classList: { [x: string]: boolean; }; "data-key": string; style: { "grid-column": "span 2"; } | undefined; tabindex: number; title: string | undefined; onFocus: () => string; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Property 'classList' does not exist on type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+src/components/CalculatorPanel.tsx(328,6): error TS2322: Type '{ children: string; type: "button"; "aria-pressed": boolean; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: string; type: "button"; "aria-pressed": boolean; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-pressed"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "mixed"'.
+src/components/CalculatorPanel.tsx(334,34): error TS2322: Type '{ children: Element[]; class: string; classList: { "med-tall": boolean; }; }' is not assignable to type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+  Property 'classList' does not exist on type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+src/components/CalculatorPanel.tsx(345,10): error TS2322: Type '{ children: Element[]; type: "button"; class: string; role: "switch"; "aria-checked": boolean; "aria-labelledby": string; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: Element[]; type: "button"; class: string; role: "switch"; "aria-checked": boolean; "aria-labelledby": string; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-checked"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "mixed"'.
+src/components/CalculatorPanel.tsx(360,10): error TS2322: Type '{ children: string; type: "button"; class: string; "aria-disabled": boolean; onClick: () => undefined; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: string; type: "button"; class: string; "aria-disabled": boolean; onClick: () => undefined; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-disabled"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+src/components/CalculatorPanel.tsx(431,12): error TS2322: Type '{ id: string; ref: HTMLInputElement; "data-complete": string; role: "combobox"; "aria-autocomplete": "list"; "aria-expanded": "false"; "aria-controls": string; "data-math": true; ... 8 more ...; spellcheck: false; }' is not assignable to type 'InputHTMLAttributes<HTMLInputElement> & Properties<HTMLInputElement>'.
+  Type '{ id: string; ref: HTMLInputElement; "data-complete": string; role: "combobox"; "aria-autocomplete": "list"; "aria-expanded": "false"; "aria-controls": string; "data-math": true; ... 8 more ...; spellcheck: false; }' is not assignable to type 'InputHTMLAttributes<HTMLInputElement>'.
+    Types of property '"aria-invalid"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "grammar" | "spelling"'.
+src/components/CasController.ts(4,50): error TS2305: Module '"solid-js"' has no exported member 'on'.
+src/components/CasController.ts(95,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/CasController.ts(96,18): error TS7006: Parameter 'rows' implicitly has an 'any' type.
+src/components/CasLog.tsx(3,10): error TS2305: Module '"solid-js"' has no exported member 'Index'.
+src/components/CasLog.tsx(14,35): error TS7006: Parameter 'slot' implicitly has an 'any' type.
+src/components/CasLog.tsx(14,41): error TS7006: Parameter 'index' implicitly has an 'any' type.
+src/components/CasNextSteps.tsx(3,10): error TS2305: Module '"solid-js"' has no exported member 'Index'.
+src/components/CasNextSteps.tsx(23,11): error TS7006: Parameter 'mode' implicitly has an 'any' type.
+src/components/CasNextSteps.tsx(29,8): error TS2322: Type '{ children: (string | Element)[]; type: "button"; class: string; "aria-haspopup": "menu"; "aria-expanded": boolean; onClick: (e: MouseEvent & { currentTarget: HTMLButtonElement; target: Element; }) => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: (string | Element)[]; type: "button"; class: string; "aria-haspopup": "menu"; "aria-expanded": boolean; onClick: (e: MouseEvent & { currentTarget: HTMLButtonElement; target: Element; }) => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-expanded"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+src/components/CasRow.tsx(47,7): error TS2322: Type '{ children: Element[]; ref: (el: HTMLLIElement) => void; class: string; classList: { selected: boolean; "er-aktiv": boolean; marked: boolean; }; }' is not assignable to type 'LiHTMLAttributes<HTMLLIElement> & Properties<HTMLLIElement>'.
+  Property 'classList' does not exist on type 'LiHTMLAttributes<HTMLLIElement> & Properties<HTMLLIElement>'.
+src/components/CasRow.tsx(76,13): error TS2322: Type '{ children: Element; type: "button"; class: string; classList: { vist: boolean; }; "aria-pressed": boolean; "aria-label": string; title: string; onPointerDown: (e: PointerEvent & { ...; }) => void; onMouseDown: (e: MouseEvent & { ...; }) => void; onKeyDown: (event: KeyboardEvent & { ...; }) => boolean; onClick: () =...' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Property 'classList' does not exist on type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+src/components/CasRow.tsx(108,12): error TS2322: Type '{ "data-complete": string; role: "combobox"; "aria-autocomplete": "list"; "aria-expanded": "false"; "aria-controls": string; "data-math": true; "data-cas-row": number; type: "text"; class: string; value: string; ... 8 more ...; spellcheck: false; }' is not assignable to type 'InputHTMLAttributes<HTMLInputElement> & Properties<HTMLInputElement>'.
+  Type '{ "data-complete": string; role: "combobox"; "aria-autocomplete": "list"; "aria-expanded": "false"; "aria-controls": string; "data-math": true; "data-cas-row": number; type: "text"; class: string; value: string; ... 8 more ...; spellcheck: false; }' is not assignable to type 'InputHTMLAttributes<HTMLInputElement>'.
+    Types of property '"aria-invalid"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "grammar" | "spelling"'.
+src/components/CasRow.tsx(183,41): error TS2322: Type '{ children: string; class: string; classList: { definisjon: boolean; }; }' is not assignable to type 'HTMLAttributes<HTMLSpanElement> & Properties<HTMLSpanElement>'.
+  Property 'classList' does not exist on type 'HTMLAttributes<HTMLSpanElement> & Properties<HTMLSpanElement>'.
+src/components/CasRow.tsx(197,21): error TS2322: Type '{ children: (string | Element)[]; type: "button"; class: string; classList: { definisjon: boolean; }; "aria-haspopup": "menu"; "aria-expanded": boolean; "aria-label": string; onPointerDown: (e: PointerEvent & { ...; }) => void; onMouseDown: (e: MouseEvent & { ...; }) => void; onClick: (e: MouseEvent & { ...; }) => v...' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Property 'classList' does not exist on type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+src/components/CasRowExtras.tsx(6,22): error TS2724: '"solid-js"' has no exported member named 'createResource'. Did you mean 'createStore'?
+src/components/CasRowExtras.tsx(137,54): error TS7006: Parameter 'key' implicitly has an 'any' type.
+src/components/CasTools.ts(14,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/Clip.tsx(2,35): error TS2305: Module '"solid-js"' has no exported member 'onMount'.
+src/components/Clip.tsx(2,49): error TS2305: Module '"solid-js"' has no exported member 'JSX'.
+src/components/CloseDialog.tsx(1,35): error TS2305: Module '"solid-js"' has no exported member 'onMount'.
+src/components/CommandHelpDialog.tsx(3,59): error TS2305: Module '"solid-js"' has no exported member 'on'.
+src/components/CommandHelpDialog.tsx(34,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/CommandHelpDialog.tsx(35,39): error TS7031: Binding element 'text' implicitly has an 'any' type.
+src/components/CommandHelpDialog.tsx(35,45): error TS7031: Binding element 'kind' implicitly has an 'any' type.
+src/components/CommandHelpDialog.tsx(35,51): error TS7031: Binding element 'lang' implicitly has an 'any' type.
+src/components/CommandHelpDialog.tsx(35,58): error TS7006: Parameter 'previous' implicitly has an 'any' type.
+src/components/CommandHelpDialog.tsx(52,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/CommandHelpDialog.tsx(53,32): error TS7031: Binding element 'name' implicitly has an 'any' type.
+src/components/CommandHelpDialog.tsx(53,38): error TS7031: Binding element 'lang' implicitly has an 'any' type.
+src/components/CommandHelpDialog.tsx(65,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/CommandHelpDialog.tsx(66,39): error TS7031: Binding element 'name' implicitly has an 'any' type.
+src/components/CommandHelpDialog.tsx(66,45): error TS7031: Binding element 'text' implicitly has an 'any' type.
+src/components/CommandHelpDialog.tsx(66,51): error TS7031: Binding element 'lang' implicitly has an 'any' type.
+src/components/CommandHelpDialog.tsx(119,32): error TS2322: Type '{ children: Element[]; class: string; classList: { "uten-kategori": boolean; }; }' is not assignable to type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+  Property 'classList' does not exist on type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+src/components/CommandHelpDialog.tsx(180,18): error TS2322: Type '{ children: string; type: "button"; "aria-current": boolean; onClick: () => string; onFocus: () => string; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: string; type: "button"; "aria-current": boolean; onClick: () => string; onFocus: () => string; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-current"' are incompatible.
+      Type 'boolean' is not assignable to type '"time" | RemoveAttribute | EnumeratedPseudoBoolean | "step" | "date" | "page" | "location"'.
+src/components/CompletionLayer.tsx(5,54): error TS2305: Module '"solid-js"' has no exported member 'onMount'.
+src/components/CompletionLayer.tsx(290,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/CompletionLayer.tsx(302,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/CompletionLayer.tsx(317,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/CompletionLayer.tsx(363,16): error TS2322: Type '{ children: Element[]; id: string; role: "option"; "aria-selected": boolean; onPointerMove: () => number; onClick: () => void; }' is not assignable to type 'LiHTMLAttributes<HTMLLIElement> & Properties<HTMLLIElement>'.
+  Type '{ children: Element[]; id: string; role: "option"; "aria-selected": boolean; onPointerMove: () => number; onClick: () => void; }' is not assignable to type 'LiHTMLAttributes<HTMLLIElement>'.
+    Types of property '"aria-selected"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+src/components/ContextMenu.tsx(1,29): error TS2305: Module '"solid-js"' has no exported member 'on'.
+src/components/ContextMenu.tsx(1,44): error TS2305: Module '"solid-js"' has no exported member 'onMount'.
+src/components/ContextMenu.tsx(82,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/ContextMenu.tsx(103,7): error TS2322: Type '{ children: Element[]; type: "button"; role: "menuitem" | "menuitemradio"; "aria-checked": boolean | undefined; class: string; "data-item": string; classList: { "to-linjer": boolean; }; ... 5 more ...; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Property 'classList' does not exist on type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+src/components/CustomToolDialogs.tsx(2,36): error TS2305: Module '"solid-js"' has no exported member 'onMount'.
+src/components/CustomToolDialogs.tsx(133,75): error TS2322: Type '{ children: (string | Element)[]; "aria-current": "step" | undefined; classList: { ferdig: boolean; }; }' is not assignable to type 'LiHTMLAttributes<HTMLLIElement> & Properties<HTMLLIElement>'.
+  Property 'classList' does not exist on type 'LiHTMLAttributes<HTMLLIElement> & Properties<HTMLLIElement>'.
+src/components/CustomToolDialogs.tsx(225,17): error TS2322: Type '{ type: "text"; required: true; maxLength: number; spellcheck: false; autocomplete: "off"; value: string; onInput: (e: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement; }) => string; }' is not assignable to type 'InputHTMLAttributes<HTMLInputElement> & Properties<HTMLInputElement>'.
+  Property 'maxLength' does not exist on type 'InputHTMLAttributes<HTMLInputElement> & Properties<HTMLInputElement>'. Did you mean 'maxlength'?
+src/components/CustomToolDialogs.tsx(234,34): error TS2322: Type '{ rows: number; maxLength: number; value: string; onInput: (e: InputEvent & { currentTarget: HTMLTextAreaElement; target: HTMLTextAreaElement; }) => string; }' is not assignable to type 'TextareaHTMLAttributes<HTMLTextAreaElement> & Properties<HTMLTextAreaElement>'.
+  Property 'maxLength' does not exist on type 'TextareaHTMLAttributes<HTMLTextAreaElement> & Properties<HTMLTextAreaElement>'. Did you mean 'maxlength'?
+src/components/CustomToolDialogs.tsx(313,10): error TS2322: Type '{ children: string; type: "button"; "aria-label": string; "aria-expanded": boolean; onClick: () => boolean; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: string; type: "button"; "aria-label": string; "aria-expanded": boolean; onClick: () => boolean; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-expanded"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+src/components/CustomToolDialogs.tsx(369,41): error TS2322: Type '{ type: "text"; required: true; maxLength: number; value: string; onInput: (e: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement; }) => string; }' is not assignable to type 'InputHTMLAttributes<HTMLInputElement> & Properties<HTMLInputElement>'.
+  Property 'maxLength' does not exist on type 'InputHTMLAttributes<HTMLInputElement> & Properties<HTMLInputElement>'. Did you mean 'maxlength'?
+src/components/CustomToolDialogs.tsx(373,32): error TS2322: Type '{ rows: number; maxLength: number; value: string; onInput: (e: InputEvent & { currentTarget: HTMLTextAreaElement; target: HTMLTextAreaElement; }) => string; }' is not assignable to type 'TextareaHTMLAttributes<HTMLTextAreaElement> & Properties<HTMLTextAreaElement>'.
+  Property 'maxLength' does not exist on type 'TextareaHTMLAttributes<HTMLTextAreaElement> & Properties<HTMLTextAreaElement>'. Did you mean 'maxlength'?
+src/components/DecimalInput.tsx(24,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/DecimalInput.tsx(26,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/DecimalInput.tsx(51,8): error TS2322: Type '{ ref: HTMLInputElement; type: "text"; inputmode: "decimal"; class: string; autocomplete: "off"; "aria-invalid": boolean; "aria-describedby": string | undefined; onInput: () => undefined; }' is not assignable to type 'InputHTMLAttributes<HTMLInputElement> & Properties<HTMLInputElement>'.
+  Type '{ ref: HTMLInputElement; type: "text"; inputmode: "decimal"; class: string; autocomplete: "off"; "aria-invalid": boolean; "aria-describedby": string | undefined; onInput: () => undefined; }' is not assignable to type 'InputHTMLAttributes<HTMLInputElement>'.
+    Types of property '"aria-invalid"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "grammar" | "spelling"'.
+src/components/Dialog.tsx(1,31): error TS2305: Module '"solid-js"' has no exported member 'JSX'.
+src/components/Dialog.tsx(1,47): error TS2305: Module '"solid-js"' has no exported member 'onMount'.
+src/components/ExamBanner.tsx(2,38): error TS2305: Module '"solid-js"' has no exported member 'on'.
+src/components/ExamBanner.tsx(22,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/ExamBanner.tsx(22,31): error TS7006: Parameter 'count' implicitly has an 'any' type.
+src/components/ExamBanner.tsx(22,38): error TS7006: Parameter 'before' implicitly has an 'any' type.
+src/components/FileMenu.tsx(28,6): error TS2322: Type '{ children: Element; type: "button"; class: string; "aria-label": string; title: string; "aria-haspopup": "menu"; "aria-expanded": boolean; onClick: (e: MouseEvent & { currentTarget: HTMLButtonElement; target: Element; }) => undefined; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: Element; type: "button"; class: string; "aria-label": string; title: string; "aria-haspopup": "menu"; "aria-expanded": boolean; onClick: (e: MouseEvent & { currentTarget: HTMLButtonElement; target: Element; }) => undefined; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-expanded"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+src/components/FileMenu.tsx(110,8): error TS2322: Type '{ children: Element[]; type: "button"; class: string; title: string; "aria-haspopup": "menu"; "aria-expanded": boolean; onClick: (e: MouseEvent & { currentTarget: HTMLButtonElement; target: Element; }) => undefined; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: Element[]; type: "button"; class: string; title: string; "aria-haspopup": "menu"; "aria-expanded": boolean; onClick: (e: MouseEvent & { currentTarget: HTMLButtonElement; target: Element; }) => undefined; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-expanded"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+src/components/GraphicsView.tsx(2,61): error TS2305: Module '"solid-js"' has no exported member 'onMount'.
+src/components/GraphicsView.tsx(50,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/GraphicsView.tsx(58,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/GraphicsView.tsx(75,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/GraphicsView.tsx(178,27): error TS2322: Type '{ children: Element[]; class: string; classList: { "med-kolonne": boolean; }; }' is not assignable to type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+  Property 'classList' does not exist on type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+src/components/Header.tsx(2,29): error TS2305: Module '"solid-js"' has no exported member 'on'.
+src/components/Header.tsx(2,44): error TS2305: Module '"solid-js"' has no exported member 'onMount'.
+src/components/Header.tsx(21,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/Header.tsx(68,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/Header.tsx(87,18): error TS2322: Type '{ children: string; type: "button"; class: string; role: "tab"; "aria-selected": boolean; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: string; type: "button"; class: string; role: "tab"; "aria-selected": boolean; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-selected"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+src/components/KeyboardToggle.tsx(7,6): error TS2322: Type '{ children: Element; type: "button"; class: string; "data-keyboard": true; "aria-pressed": boolean; "aria-label": string; title: string; onPointerDown: (e: PointerEvent & { ...; }) => void; onMouseDown: (e: MouseEvent & { ...; }) => void; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: Element; type: "button"; class: string; "data-keyboard": true; "aria-pressed": boolean; "aria-label": string; title: string; onPointerDown: (e: PointerEvent & { ...; }) => void; onMouseDown: (e: MouseEvent & { ...; }) => void; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-pressed"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "mixed"'.
+src/components/Komponist.tsx(4,15): error TS2305: Module '"solid-js"' has no exported member 'JSX'.
+src/components/Komponist.tsx(47,33): error TS2322: Type '{ children: Element[]; class: string; classList: { "er-feil": boolean | undefined; }; }' is not assignable to type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+  Property 'classList' does not exist on type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+src/components/Komponist.tsx(48,12): error TS2322: Type '{ ref: (el: HTMLInputElement) => void; id: string; "data-complete": "cas"; "data-cas-row": number | undefined; role: "combobox"; "aria-autocomplete": "list"; "aria-expanded": "false"; ... 15 more ...; spellcheck: false; }' is not assignable to type 'InputHTMLAttributes<HTMLInputElement> & Properties<HTMLInputElement>'.
+  Type '{ ref: (el: HTMLInputElement) => void; id: string; "data-complete": "cas"; "data-cas-row": number | undefined; role: "combobox"; "aria-autocomplete": "list"; "aria-expanded": "false"; ... 15 more ...; spellcheck: false; }' is not assignable to type 'InputHTMLAttributes<HTMLInputElement>'.
+    Types of property '"aria-invalid"' are incompatible.
+      Type 'boolean | undefined' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "grammar" | "spelling"'.
+        Type 'true' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "grammar" | "spelling"'.
+src/components/MathKeyboard.tsx(121,7): error TS2322: Type '{ children: Element[]; class: string; classList: { dokket: boolean | undefined; }; "data-keyboard": true; "aria-label": string; onPointerDown: (e: PointerEvent & { currentTarget: HTMLElement; target: Element; }) => void; onMouseDown: (e: MouseEvent & { ...; }) => void; onKeyDown: (event: KeyboardEvent & { ...; }) =>...' is not assignable to type 'HTMLAttributes<HTMLElement> & Properties<HTMLElement>'.
+  Property 'classList' does not exist on type 'HTMLAttributes<HTMLElement> & Properties<HTMLElement>'.
+src/components/MathKeyboard.tsx(138,16): error TS2322: Type '{ children: "123" | "f(x)" | "ABC" | "αβγ"; type: "button"; role: "tab"; "aria-selected": boolean; tabindex: number; onClick: () => "123" | "f(x)" | "ABC" | "αβγ"; onFocus: () => "123" | "f(x)" | "ABC" | "αβγ"; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: "123" | "f(x)" | "ABC" | "αβγ"; type: "button"; role: "tab"; "aria-selected": boolean; tabindex: number; onClick: () => "123" | "f(x)" | "ABC" | "αβγ"; onFocus: () => "123" | "f(x)" | "ABC" | "αβγ"; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-selected"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+src/components/MathKeyboard.tsx(170,21): error TS2322: Type '{ children: Element; type: "button"; class: string; classList: { wide: boolean | undefined; action: boolean; }; title: string | undefined; "aria-pressed": boolean | undefined; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Property 'classList' does not exist on type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+src/components/Panelhode.tsx(2,21): error TS2305: Module '"solid-js"' has no exported member 'JSX'.
+src/components/Panelhode.tsx(14,28): error TS2322: Type '{ children: any[]; class: string; classList: { "med-tilbake": boolean; }; }' is not assignable to type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+  Property 'classList' does not exist on type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+src/components/ProbabilityChart.tsx(3,49): error TS2305: Module '"solid-js"' has no exported member 'onMount'.
+src/components/ProbabilityChart.tsx(272,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/ProbabilityDistribution.tsx(2,71): error TS2305: Module '"solid-js"' has no exported member 'Index'.
+src/components/ProbabilityDistribution.tsx(2,89): error TS2305: Module '"solid-js"' has no exported member 'JSX'.
+src/components/ProbabilityDistribution.tsx(67,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/ProbabilityDistribution.tsx(186,10): error TS2322: Type '{ id: string; class: string; type: "text"; inputmode: "decimal"; autocomplete: "off"; value: string; "aria-invalid": boolean; "aria-describedby": string | undefined; onChange: (e: Event & { ...; }) => void; onKeyDown: (e: KeyboardEvent & { ...; }) => void; }' is not assignable to type 'InputHTMLAttributes<HTMLInputElement> & Properties<HTMLInputElement>'.
+  Type '{ id: string; class: string; type: "text"; inputmode: "decimal"; autocomplete: "off"; value: string; "aria-invalid": boolean; "aria-describedby": string | undefined; onChange: (e: Event & { ...; }) => void; onKeyDown: (e: KeyboardEvent & { ...; }) => void; }' is not assignable to type 'InputHTMLAttributes<HTMLInputElement>'.
+    Types of property '"aria-invalid"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "grammar" | "spelling"'.
+src/components/ProbabilityDistribution.tsx(256,6): error TS2322: Type '{ children: string; type: "button"; class: string; "aria-pressed": boolean; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: string; type: "button"; class: string; "aria-pressed": boolean; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-pressed"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "mixed"'.
+src/components/ProbabilityDistribution.tsx(290,17): error TS7006: Parameter 'p' implicitly has an 'any' type.
+src/components/ProbabilityDistribution.tsx(304,22): error TS2322: Type '{ id: string; class: string; type: "text"; inputmode: "decimal"; autocomplete: "off"; value: string; "aria-invalid": boolean; "aria-describedby": string; onChange: (e: Event & { currentTarget: HTMLInputElement; target: HTMLInputElement; }) => void; }' is not assignable to type 'InputHTMLAttributes<HTMLInputElement> & Properties<HTMLInputElement>'.
+  Type '{ id: string; class: string; type: "text"; inputmode: "decimal"; autocomplete: "off"; value: string; "aria-invalid": boolean; "aria-describedby": string; onChange: (e: Event & { currentTarget: HTMLInputElement; target: HTMLInputElement; }) => void; }' is not assignable to type 'InputHTMLAttributes<HTMLInputElement>'.
+    Types of property '"aria-invalid"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "grammar" | "spelling"'.
+src/components/ProbabilityDistribution.tsx(350,20): error TS2322: Type '{ children: Element[]; type: "button"; style: { flex: "1.3 1 0" | "1 1 0"; }; "aria-pressed": boolean; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: Element[]; type: "button"; style: { flex: "1.3 1 0" | "1 1 0"; }; "aria-pressed": boolean; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-pressed"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "mixed"'.
+src/components/ProbabilityDistribution.tsx(370,18): error TS2322: Type '{ id: string; ref: HTMLInputElement | undefined; class: string; type: "text"; inputmode: "decimal"; autocomplete: "off"; value: string; "aria-invalid": boolean; "aria-describedby": string | undefined; onChange: (e: Event & { ...; }) => undefined; }' is not assignable to type 'InputHTMLAttributes<HTMLInputElement> & Properties<HTMLInputElement>'.
+  Type '{ id: string; ref: HTMLInputElement | undefined; class: string; type: "text"; inputmode: "decimal"; autocomplete: "off"; value: string; "aria-invalid": boolean; "aria-describedby": string | undefined; onChange: (e: Event & { ...; }) => undefined; }' is not assignable to type 'InputHTMLAttributes<HTMLInputElement>'.
+    Types of property '"aria-invalid"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "grammar" | "spelling"'.
+src/components/ProbabilityDistribution.tsx(493,40): error TS2322: Type '{ children: Element[]; class: string; classList: { stale: boolean; }; }' is not assignable to type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+  Property 'classList' does not exist on type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+src/components/ProbabilityDistribution.tsx(501,18): error TS2322: Type '{ children: string; type: "button"; "aria-pressed": boolean; disabled: boolean; title: string | undefined; onClick: () => "table" | "chart"; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: string; type: "button"; "aria-pressed": boolean; disabled: boolean; title: string | undefined; onClick: () => "table" | "chart"; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-pressed"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "mixed"'.
+src/components/ProbabilityPanel.tsx(3,31): error TS2305: Module '"solid-js"' has no exported member 'on'.
+src/components/ProbabilityPanel.tsx(12,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/ProbabilitySwitch.tsx(21,14): error TS2322: Type '{ children: string; type: "button"; "aria-pressed": boolean; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: string; type: "button"; "aria-pressed": boolean; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-pressed"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "mixed"'.
+src/components/ProbabilityTable.tsx(26,19): error TS2322: Type '{ children: Element[]; classList: { selected: boolean; "er-valgt": boolean; }; "data-x": number; }' is not assignable to type 'HTMLAttributes<HTMLTableRowElement> & Properties<HTMLTableRowElement>'.
+  Property 'classList' does not exist on type 'HTMLAttributes<HTMLTableRowElement> & Properties<HTMLTableRowElement>'.
+src/components/ProbabilityTests.tsx(125,50): error TS2322: Type '{ children: Element[]; class: string; classList: { wide: boolean | undefined; }; }' is not assignable to type 'LabelHTMLAttributes<HTMLLabelElement> & Properties<HTMLLabelElement>'.
+  Property 'classList' does not exist on type 'LabelHTMLAttributes<HTMLLabelElement> & Properties<HTMLLabelElement>'.
+src/components/ProbabilityTests.tsx(130,24): error TS2322: Type '{ class: string; type: "text"; inputmode: "decimal"; autocomplete: "off"; name: string; value: string; "aria-invalid": boolean; "aria-describedby": string | undefined; onChange: (e: Event & { ...; }) => void; }' is not assignable to type 'InputHTMLAttributes<HTMLInputElement> & Properties<HTMLInputElement>'.
+  Type '{ class: string; type: "text"; inputmode: "decimal"; autocomplete: "off"; name: string; value: string; "aria-invalid": boolean; "aria-describedby": string | undefined; onChange: (e: Event & { ...; }) => void; }' is not assignable to type 'InputHTMLAttributes<HTMLInputElement>'.
+    Types of property '"aria-invalid"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "grammar" | "spelling"'.
+src/components/ProbabilityTests.tsx(143,22): error TS2322: Type '{ class: string; rows: number; spellcheck: false; name: string; placeholder: string | undefined; value: string; "aria-invalid": boolean; "aria-describedby": string | undefined; onChange: (e: Event & { ...; }) => void; }' is not assignable to type 'TextareaHTMLAttributes<HTMLTextAreaElement> & Properties<HTMLTextAreaElement>'.
+  Type '{ class: string; rows: number; spellcheck: false; name: string; placeholder: string | undefined; value: string; "aria-invalid": boolean; "aria-describedby": string | undefined; onChange: (e: Event & { ...; }) => void; }' is not assignable to type 'TextareaHTMLAttributes<HTMLTextAreaElement>'.
+    Types of property '"aria-invalid"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "grammar" | "spelling"'.
+src/components/ProbabilityTests.tsx(186,12): error TS2322: Type '{ class: string; type: "text"; inputmode: "decimal"; autocomplete: "off"; name: string; value: string; "aria-invalid": boolean; "aria-describedby": string | undefined; onChange: (e: Event & { ...; }) => void; }' is not assignable to type 'InputHTMLAttributes<HTMLInputElement> & Properties<HTMLInputElement>'.
+  Type '{ class: string; type: "text"; inputmode: "decimal"; autocomplete: "off"; name: string; value: string; "aria-invalid": boolean; "aria-describedby": string | undefined; onChange: (e: Event & { ...; }) => void; }' is not assignable to type 'InputHTMLAttributes<HTMLInputElement>'.
+    Types of property '"aria-invalid"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "grammar" | "spelling"'.
+src/components/ProtocolPanel.tsx(3,22): error TS2724: '"solid-js"' has no exported member named 'createResource'. Did you mean 'createStore'?
+src/components/ProtocolPanel.tsx(4,24): error TS2307: Cannot find module 'solid-js/web' or its corresponding type declarations.
+src/components/ProtocolPanel.tsx(46,15): error TS2322: Type '{ children: Element[]; "data-step": number; classList: { current: boolean; later: boolean; }; "aria-current": "step" | undefined; }' is not assignable to type 'HTMLAttributes<HTMLTableRowElement> & Properties<HTMLTableRowElement>'.
+  Property 'classList' does not exist on type 'HTMLAttributes<HTMLTableRowElement> & Properties<HTMLTableRowElement>'.
+src/components/ProtocolPanel.tsx(99,75): error TS7006: Parameter 'e' implicitly has an 'any' type.
+src/components/ProtocolPanel.tsx(138,56): error TS7006: Parameter 's' implicitly has an 'any' type.
+src/components/ProtocolPanel.tsx(138,81): error TS7006: Parameter 's' implicitly has an 'any' type.
+src/components/PythonConsole.tsx(4,50): error TS2305: Module '"solid-js"' has no exported member 'on'.
+src/components/PythonConsole.tsx(58,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/PythonConsole.tsx(64,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/PythonConsole.tsx(216,11): error TS2322: Type '{ children: (string | Element)[]; type: "button"; class: string; classList: { "python-to-answer": boolean; }; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Property 'classList' does not exist on type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+src/components/PythonEditor.tsx(31,35): error TS2305: Module '"solid-js"' has no exported member 'onMount'.
+src/components/PythonEditor.tsx(438,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/PythonEditor.tsx(450,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/PythonEditor.tsx(457,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/PythonFigure.tsx(346,12): error TS2322: Type '{ children: string; type: "button"; class: string; "aria-expanded": boolean; onClick: () => boolean; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: string; type: "button"; class: string; "aria-expanded": boolean; onClick: () => boolean; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-expanded"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+src/components/PythonFigureActions.tsx(3,29): error TS2305: Module '"solid-js"' has no exported member 'JSX'.
+src/components/PythonFileMenu.tsx(4,51): error TS2305: Module '"solid-js"' has no exported member 'onMount'.
+src/components/PythonFileMenu.tsx(52,8): error TS2322: Type '{ children: Element; ref: HTMLButtonElement; type: "button"; class: string; "aria-label": string; title: string; "aria-haspopup": "menu"; "aria-expanded": boolean; "aria-controls": string | undefined; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: Element; ref: HTMLButtonElement; type: "button"; class: string; "aria-label": string; title: string; "aria-haspopup": "menu"; "aria-expanded": boolean; "aria-controls": string | undefined; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-expanded"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+src/components/PythonFileMenu.tsx(104,14): error TS2322: Type '{ children: (string | Element)[]; type: "button"; role: "menuitem"; class: string; "aria-disabled": boolean; onClick: () => false | void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: (string | Element)[]; type: "button"; role: "menuitem"; class: string; "aria-disabled": boolean; onClick: () => false | void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-disabled"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+src/components/PythonFileMenu.tsx(118,14): error TS2322: Type '{ children: (string | Element)[]; type: "button"; role: "menuitem"; class: string; "aria-disabled": boolean; onClick: () => false | void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: (string | Element)[]; type: "button"; role: "menuitem"; class: string; "aria-disabled": boolean; onClick: () => false | void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-disabled"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+src/components/PythonFileTabs.tsx(4,56): error TS2305: Module '"solid-js"' has no exported member 'onMount'.
+src/components/PythonFileTabs.tsx(94,14): error TS2322: Type '{ children: (string | Element)[]; type: "button"; class: string; role: "tab"; id: string; "aria-selected": boolean; "aria-controls": string; tabindex: number; title: string | undefined; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: (string | Element)[]; type: "button"; class: string; role: "tab"; id: string; "aria-selected": boolean; "aria-controls": string; tabindex: number; title: string | undefined; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-selected"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+src/components/PythonFileTabs.tsx(118,8): error TS2322: Type '{ children: Element; ref: HTMLButtonElement; type: "button"; class: string; "aria-label": string; title: string; "aria-haspopup": "dialog"; "aria-expanded": boolean; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: Element; ref: HTMLButtonElement; type: "button"; class: string; "aria-label": string; title: string; "aria-haspopup": "dialog"; "aria-expanded": boolean; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-expanded"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+src/components/PythonFileTabs.tsx(152,12): error TS2322: Type '{ ref: HTMLInputElement | undefined; id: string; class: string; value: string; autocomplete: "off"; spellcheck: false; "aria-invalid": boolean; "aria-describedby": string | undefined; }' is not assignable to type 'InputHTMLAttributes<HTMLInputElement> & Properties<HTMLInputElement>'.
+  Type '{ ref: HTMLInputElement | undefined; id: string; class: string; value: string; autocomplete: "off"; spellcheck: false; "aria-invalid": boolean; "aria-describedby": string | undefined; }' is not assignable to type 'InputHTMLAttributes<HTMLInputElement>'.
+    Types of property '"aria-invalid"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "grammar" | "spelling"'.
+src/components/PythonPanel.tsx(8,63): error TS2305: Module '"solid-js"' has no exported member 'onMount'.
+src/components/PythonPanel.tsx(422,5): error TS2554: Expected 1-2 arguments, but got 3.
+src/components/PythonPanel.tsx(422,16): error TS7006: Parameter 'a' implicitly has an 'any' type.
+src/components/PythonPanel.tsx(422,19): error TS7006: Parameter 'b' implicitly has an 'any' type.
+src/components/PythonRunStrip.tsx(60,9): error TS2322: Type '{ children: Element[]; type: "button"; class: string; classList: { primar: boolean; kant: boolean; "python-stop": boolean; }; "aria-disabled": boolean; "aria-keyshortcuts": string; title: string; onClick: () => false | void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Property 'classList' does not exist on type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+src/components/PythonRunStrip.tsx(98,8): error TS2322: Type '{ children: (string | Element)[]; type: "button"; class: string; "aria-disabled": boolean; title: string; onClick: () => false | void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: (string | Element)[]; type: "button"; class: string; "aria-disabled": boolean; title: string; onClick: () => false | void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-disabled"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+src/components/PythonSendDialog.tsx(137,12): error TS2322: Type '{ children: string; type: "submit"; class: string; "aria-disabled": boolean; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: string; type: "submit"; class: string; "aria-disabled": boolean; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-disabled"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+src/components/PythonTurtle.tsx(4,35): error TS2305: Module '"solid-js"' has no exported member 'onMount'.
+src/components/PythonViewMenu.tsx(4,56): error TS2305: Module '"solid-js"' has no exported member 'onMount'.
+src/components/PythonViewMenu.tsx(16,8): error TS2322: Type '{ type: "checkbox"; id: string; checked: boolean; "aria-disabled": boolean | undefined; "aria-describedby": string | undefined; onClick: (e: MouseEvent & { currentTarget: HTMLInputElement; target: Element; }) => void; }' is not assignable to type 'InputHTMLAttributes<HTMLInputElement> & Properties<HTMLInputElement>'.
+  Type '{ type: "checkbox"; id: string; checked: boolean; "aria-disabled": boolean | undefined; "aria-describedby": string | undefined; onClick: (e: MouseEvent & { currentTarget: HTMLInputElement; target: Element; }) => void; }' is not assignable to type 'InputHTMLAttributes<HTMLInputElement>'.
+    Types of property '"aria-disabled"' are incompatible.
+      Type 'boolean | undefined' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+        Type 'true' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+src/components/PythonViewMenu.tsx(84,8): error TS2322: Type '{ children: Element; ref: HTMLButtonElement; type: "button"; class: string; "aria-label": string; title: string; "aria-haspopup": "dialog"; "aria-expanded": boolean; "aria-controls": string; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: Element; ref: HTMLButtonElement; type: "button"; class: string; "aria-label": string; title: string; "aria-haspopup": "dialog"; "aria-expanded": boolean; "aria-controls": string; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-expanded"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+src/components/RecoveryDialog.tsx(1,24): error TS2305: Module '"solid-js"' has no exported member 'onMount'.
+src/components/RenameDialog.tsx(34,12): error TS2322: Type '{ ref: (input: HTMLInputElement) => void; type: "text"; class: string; required: true; value: string; "aria-invalid": boolean; "aria-describedby": string; autocomplete: "off"; autocapitalize: "off"; spellcheck: false; onInput: (e: InputEvent & { ...; }) => void; }' is not assignable to type 'InputHTMLAttributes<HTMLInputElement> & Properties<HTMLInputElement>'.
+  Type '{ ref: (input: HTMLInputElement) => void; type: "text"; class: string; required: true; value: string; "aria-invalid": boolean; "aria-describedby": string; autocomplete: "off"; autocapitalize: "off"; spellcheck: false; onInput: (e: InputEvent & { ...; }) => void; }' is not assignable to type 'InputHTMLAttributes<HTMLInputElement>'.
+    Types of property '"aria-invalid"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "grammar" | "spelling"'.
+src/components/ResultLines.tsx(3,10): error TS2305: Module '"solid-js"' has no exported member 'Index'.
+src/components/ResultLines.tsx(29,9): error TS7006: Parameter 'line' implicitly has an 'any' type.
+src/components/SettingsPreferences.tsx(4,50): error TS2305: Module '"solid-js"' has no exported member 'JSX'.
+src/components/SettingsPreferences.tsx(5,37): error TS2307: Cannot find module 'solid-js/store' or its corresponding type declarations.
+src/components/SettingsPreferences.tsx(58,8): error TS2322: Type '{ type: "checkbox"; checked: boolean; "aria-disabled": boolean | undefined; onClick: (e: MouseEvent & { currentTarget: HTMLInputElement; target: Element; }) => false | ... 1 more ... | undefined; onChange: (e: Event & { ...; }) => void; }' is not assignable to type 'InputHTMLAttributes<HTMLInputElement> & Properties<HTMLInputElement>'.
+  Type '{ type: "checkbox"; checked: boolean; "aria-disabled": boolean | undefined; onClick: (e: MouseEvent & { currentTarget: HTMLInputElement; target: Element; }) => false | ... 1 more ... | undefined; onChange: (e: Event & { ...; }) => void; }' is not assignable to type 'InputHTMLAttributes<HTMLInputElement>'.
+    Types of property '"aria-disabled"' are incompatible.
+      Type 'boolean | undefined' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+        Type 'true' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+src/components/SettingsPreferences.tsx(295,34): error TS2322: Type '{ type: "text"; maxLength: number; placeholder: string; value: any; onInput: (e: InputEvent & { currentTarget: HTMLInputElement; target: HTMLInputElement; }) => any; }' is not assignable to type 'InputHTMLAttributes<HTMLInputElement> & Properties<HTMLInputElement>'.
+  Property 'maxLength' does not exist on type 'InputHTMLAttributes<HTMLInputElement> & Properties<HTMLInputElement>'. Did you mean 'maxlength'?
+src/components/SettingsPreferences.tsx(423,20): error TS2322: Type '{ children: string; type: "button"; class: string; role: "tab"; id: string; "aria-selected": boolean; "aria-controls": string; tabindex: number; onClick: () => "python" | "graphics" | "general" | "calculation" | "reading"; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: string; type: "button"; class: string; role: "tab"; id: string; "aria-selected": boolean; "aria-controls": string; tabindex: number; onClick: () => "python" | "graphics" | "general" | "calculation" | "reading"; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-selected"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+src/components/SettingsPrint.tsx(2,10): error TS2724: '"solid-js"' has no exported member named 'createResource'. Did you mean 'createStore'?
+src/components/SettingsProperties.tsx(4,10): error TS2724: '"solid-js"' has no exported member named 'createResource'. Did you mean 'createStore'?
+src/components/SettingsProperties.tsx(4,56): error TS2305: Module '"solid-js"' has no exported member 'onMount'.
+src/components/SettingsProperties.tsx(5,37): error TS2307: Cannot find module 'solid-js/store' or its corresponding type declarations.
+src/components/SettingsProperties.tsx(253,40): error TS7006: Parameter '_' implicitly has an 'any' type.
+src/components/SettingsProperties.tsx(253,43): error TS7006: Parameter 'i' implicitly has an 'any' type.
+src/components/SettingsProperties.tsx(266,56): error TS7006: Parameter 'v' implicitly has an 'any' type.
+src/components/SettingsProperties.tsx(266,59): error TS7006: Parameter 'at' implicitly has an 'any' type.
+src/components/SettingsProperties.tsx(382,6): error TS7006: Parameter 'ids' implicitly has an 'any' type.
+src/components/SettingsTabs.tsx(2,50): error TS2305: Module '"solid-js"' has no exported member 'JSX'.
+src/components/SettingsTabs.tsx(19,14): error TS2322: Type '{ children: string; type: "button"; role: "tab"; id: string; "aria-selected": boolean; "aria-controls": string | undefined; onClick: () => string; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: string; type: "button"; role: "tab"; id: string; "aria-selected": boolean; "aria-controls": string | undefined; onClick: () => string; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-selected"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+src/components/sheetClipboard.ts(29,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/sheetEditing.ts(64,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/SheetGrid.tsx(3,10): error TS2305: Module '"solid-js"' has no exported member 'Index'.
+src/components/SheetGrid.tsx(42,15): error TS7006: Parameter 'col' implicitly has an 'any' type.
+src/components/SheetGrid.tsx(46,17): error TS2322: Type '{ children: (string | Element)[]; class: string; role: "columnheader"; classList: { selected: boolean; }; style: { left: `${number}px`; width: `${number}px`; }; onPointerDown: (e: PointerEvent & { ...; }) => void; onContextMenu: (e: PointerEvent & { ...; }) => void; }' is not assignable to type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+  Property 'classList' does not exist on type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+src/components/SheetGrid.tsx(74,15): error TS7006: Parameter 'row' implicitly has an 'any' type.
+src/components/SheetGrid.tsx(79,17): error TS2322: Type '{ children: any; class: string; "aria-hidden": "true"; classList: { selected: boolean; }; style: { top: `${number}px`; }; onPointerDown: (e: PointerEvent & { currentTarget: HTMLDivElement; target: Element; }) => void; onContextMenu: (e: PointerEvent & { ...; }) => void; }' is not assignable to type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+  Property 'classList' does not exist on type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+src/components/SheetGrid.tsx(113,15): error TS7006: Parameter 'row' implicitly has an 'any' type.
+src/components/SheetGrid.tsx(119,21): error TS7006: Parameter 'col' implicitly has an 'any' type.
+src/components/SheetGrid.tsx(134,25): error TS2322: Type '{ children: string | undefined; class: string; role: "gridcell"; "data-cell": string; "aria-colindex": any; "aria-selected": boolean; classList: { [x: string]: boolean | undefined; bold: boolean | undefined; }; title: string | undefined; style: { ...; }; }' is not assignable to type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+  Property 'classList' does not exist on type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+src/components/SheetGrid.tsx(163,13): error TS2322: Type '{ ref: HTMLInputElement; type: "text"; class: string; classList: { editing: boolean; }; style: { left: string; top: string; "min-width": string; height: string; }; size: number; "aria-label": string; ... 8 more ...; onPaste: (e: ClipboardEvent & { ...; }) => void; }' is not assignable to type 'InputHTMLAttributes<HTMLInputElement> & Properties<HTMLInputElement>'.
+  Property 'classList' does not exist on type 'InputHTMLAttributes<HTMLInputElement> & Properties<HTMLInputElement>'.
+src/components/SheetPanel.tsx(10,38): error TS2305: Module '"solid-js"' has no exported member 'on'.
+src/components/SheetPanel.tsx(10,53): error TS2305: Module '"solid-js"' has no exported member 'onMount'.
+src/components/SheetPanel.tsx(194,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/SheetPanel.tsx(207,10): error TS2322: Type '{ children: (string | Element)[]; type: "button"; class: string; "aria-pressed": boolean; onClick: () => undefined; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: (string | Element)[]; type: "button"; class: string; "aria-pressed": boolean; onClick: () => undefined; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-pressed"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "mixed"'.
+src/components/SheetStatsDialog.tsx(3,10): error TS2724: '"solid-js"' has no exported member named 'createResource'. Did you mean 'createStore'?
+src/components/SheetStatsDialog.tsx(205,6): error TS7006: Parameter 'source' implicitly has an 'any' type.
+src/components/SheetStatsDialog.tsx(209,6): error TS7006: Parameter 'source' implicitly has an 'any' type.
+src/components/SheetStatsDialog.tsx(222,25): error TS2345: Argument of type '{}' is not assignable to parameter of type 'OneVariable'.
+  Type '{}' is missing the following properties from type 'OneVariable': rows, five, bins, labels
+src/components/SheetStatsDialog.tsx(229,40): error TS2339: Property 'points' does not exist on type '{}'.
+src/components/SheetStatsDialog.tsx(241,31): error TS2345: Argument of type '{}' is not assignable to parameter of type 'OneVariable'.
+  Type '{}' is missing the following properties from type 'OneVariable': rows, five, bins, labels
+src/components/SheetStatsDialog.tsx(243,54): error TS2339: Property 'formula' does not exist on type '{}'.
+src/components/SheetStatsDialog.tsx(243,79): error TS2339: Property 'r2' does not exist on type '{}'.
+src/components/SheetStatsDialog.tsx(268,14): error TS2322: Type '{ children: string; type: "button"; "aria-pressed": boolean; onClick: () => "one"; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: string; type: "button"; "aria-pressed": boolean; onClick: () => "one"; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-pressed"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "mixed"'.
+src/components/SheetStatsDialog.tsx(271,14): error TS2322: Type '{ children: string; type: "button"; "aria-pressed": boolean; disabled: boolean; "aria-describedby": string | undefined; onClick: () => "two"; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: string; type: "button"; "aria-pressed": boolean; disabled: boolean; "aria-describedby": string | undefined; onClick: () => "two"; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-pressed"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "mixed"'.
+src/components/SheetStatsDialog.tsx(334,36): error TS2345: Argument of type 'boolean' is not assignable to parameter of type 'OneVariable'.
+src/components/SheetStatsDialog.tsx(345,28): error TS2322: Type 'boolean' is not assignable to type 'OneVariable'.
+src/components/SheetStatsDialog.tsx(347,26): error TS2322: Type 'boolean' is not assignable to type 'OneVariable'.
+src/components/SheetStatsDialog.tsx(356,62): error TS2339: Property 'formula' does not exist on type 'false'.
+src/components/SheetStatsDialog.tsx(357,41): error TS2339: Property 'formula' does not exist on type 'false'.
+src/components/SheetStatsDialog.tsx(357,68): error TS2339: Property 'formula' does not exist on type 'false'.
+src/components/SheetStatsDialog.tsx(359,49): error TS2339: Property 'r2' does not exist on type 'false'.
+src/components/SheetStatsDialog.tsx(361,24): error TS2322: Type 'boolean' is not assignable to type 'Regression'.
+src/components/sheetViewport.ts(2,10): error TS2724: '"solid-js"' has no exported member named 'batch'. Did you mean 'Match'?
+src/components/sheetViewport.ts(2,68): error TS2305: Module '"solid-js"' has no exported member 'onMount'.
+src/components/sheetViewport.ts(97,5): error TS2554: Expected 1-2 arguments, but got 3.
+src/components/sheetViewport.ts(108,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/sheetViewport.ts(135,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/sheetViewport.ts(140,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/SliderControl.tsx(83,10): error TS2322: Type '{ children: Element; type: "button"; class: string; "aria-label": string; title: string; "aria-expanded": boolean; onClick: () => boolean; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: Element; type: "button"; class: string; "aria-label": string; title: string; "aria-expanded": boolean; onClick: () => boolean; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-expanded"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+src/components/SpaceView.tsx(4,55): error TS2305: Module '"solid-js"' has no exported member 'on'.
+src/components/SpaceView.tsx(4,70): error TS2305: Module '"solid-js"' has no exported member 'onMount'.
+src/components/SpaceView.tsx(80,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/SpaceView.tsx(109,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/SpaceView.tsx(123,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/SpaceView.tsx(134,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/SpaceView.tsx(262,10): error TS2322: Type '{ children: string; type: "button"; class: string; "aria-haspopup": "dialog"; "aria-expanded": boolean; "aria-pressed": boolean; onClick: () => boolean; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: string; type: "button"; class: string; "aria-haspopup": "dialog"; "aria-expanded": boolean; "aria-pressed": boolean; onClick: () => boolean; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-expanded"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+src/components/SpaceView.tsx(275,16): error TS2322: Type '{ children: string; type: "button"; "aria-pressed": boolean; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: string; type: "button"; "aria-pressed": boolean; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-pressed"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "mixed"'.
+src/components/SpaceView.tsx(353,12): error TS2322: Type '{ children: Element; type: "button"; class: string; "aria-label": string; title: string; "aria-pressed": boolean; onClick: () => boolean; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: Element; type: "button"; class: string; "aria-label": string; title: string; "aria-pressed": boolean; onClick: () => boolean; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-pressed"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "mixed"'.
+src/components/SuggestionChips.tsx(2,54): error TS2305: Module '"solid-js"' has no exported member 'onMount'.
+src/components/SuggestionChips.tsx(48,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/SuggestionChips.tsx(57,12): error TS2322: Type '{ children: string; type: "button"; class: string; "data-suggestion": string; "aria-disabled": boolean; title: string | undefined; onClick: () => false | void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: string; type: "button"; class: string; "data-suggestion": string; "aria-disabled": boolean; title: string | undefined; onClick: () => false | void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-disabled"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+src/components/TablePanel.tsx(3,43): error TS2305: Module '"solid-js"' has no exported member 'Index'.
+src/components/TablePanel.tsx(45,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/TablePanel.tsx(51,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/TablePanel.tsx(151,25): error TS7006: Parameter 'f' implicitly has an 'any' type.
+src/components/TablePanel.tsx(161,23): error TS7006: Parameter 'row' implicitly has an 'any' type.
+src/components/TablePanel.tsx(164,54): error TS7006: Parameter 'value' implicitly has an 'any' type.
+src/components/TablePanel.tsx(203,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/TablePanel.tsx(301,17): error TS7006: Parameter 'point' implicitly has an 'any' type.
+src/components/TablePanel.tsx(301,24): error TS7006: Parameter 'row' implicitly has an 'any' type.
+src/components/TablePanel.tsx(304,23): error TS7006: Parameter 'value' implicitly has an 'any' type.
+src/components/TablePanel.tsx(304,30): error TS7006: Parameter 'column' implicitly has an 'any' type.
+src/components/TablePanel.tsx(353,10): error TS2322: Type '{ children: string; type: "button"; "aria-pressed": boolean; onClick: () => "functions"; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: string; type: "button"; "aria-pressed": boolean; onClick: () => "functions"; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-pressed"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "mixed"'.
+src/components/TablePanel.tsx(360,10): error TS2322: Type '{ children: string; type: "button"; "aria-pressed": boolean; onClick: () => "points"; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: string; type: "button"; "aria-pressed": boolean; onClick: () => "points"; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-pressed"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "mixed"'.
+src/components/Toasts.tsx(2,43): error TS2305: Module '"solid-js"' has no exported member 'on'.
+src/components/Toasts.tsx(18,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/Toasts.tsx(19,25): error TS7031: Binding element 'shown' implicitly has an 'any' type.
+src/components/Toasts.tsx(19,32): error TS7031: Binding element 'held' implicitly has an 'any' type.
+src/components/Toasts.tsx(31,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/Toasts.tsx(51,15): error TS2322: Type '{ children: Element[]; class: string; classList: { "error-toast": boolean; }; onPointerEnter: () => true; onPointerLeave: () => false; onFocusIn: () => true; onFocusOut: () => false; }' is not assignable to type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+  Property 'classList' does not exist on type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+src/components/ToolColumn.tsx(51,8): error TS2322: Type '{ children: Element[]; type: "button"; class: string; "data-key": string; tabindex: number; "aria-pressed": boolean; title: string; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: Element[]; type: "button"; class: string; "data-key": string; tabindex: number; "aria-pressed": boolean; title: string; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-pressed"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "mixed"'.
+src/components/ToolColumn.tsx(90,14): error TS2322: Type '{ children: Element[]; type: "button"; class: string; "data-key": string; tabindex: number; "aria-pressed": boolean; "aria-haspopup": "menu" | undefined; "aria-expanded": boolean | undefined; "aria-keyshortcuts": string; title: string; onClick: (event: MouseEvent & { ...; }) => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: Element[]; type: "button"; class: string; "data-key": string; tabindex: number; "aria-pressed": boolean; "aria-haspopup": "menu" | undefined; "aria-expanded": boolean | undefined; "aria-keyshortcuts": string; title: string; onClick: (event: MouseEvent & { ...; }) => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-expanded"' are incompatible.
+      Type 'boolean | undefined' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+        Type 'true' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+src/components/ToolColumn.tsx(120,8): error TS2322: Type '{ children: (string | Element)[]; type: "button"; class: string; "data-key": string; tabindex: number; "aria-haspopup": "dialog"; "aria-expanded": boolean; "aria-pressed": boolean; onClick: () => boolean; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: (string | Element)[]; type: "button"; class: string; "data-key": string; tabindex: number; "aria-haspopup": "dialog"; "aria-expanded": boolean; "aria-pressed": boolean; onClick: () => boolean; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-expanded"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+src/components/ToolGuide.tsx(33,29): error TS2322: Type '{ children: Element; class: string; classList: { idle: boolean; }; }' is not assignable to type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+  Property 'classList' does not exist on type 'HTMLAttributes<HTMLDivElement> & Properties<HTMLDivElement>'.
+src/components/TraceControls.tsx(2,10): error TS2724: '"solid-js"' has no exported member named 'createResource'. Did you mean 'createStore'?
+src/components/ViewCorner.tsx(3,35): error TS2305: Module '"solid-js"' has no exported member 'JSX'.
+src/components/ViewCorner.tsx(48,10): error TS2322: Type '{ children: Element; type: "button"; class: string; "aria-label": string; title: string; "aria-haspopup": "menu"; "aria-expanded": boolean; onClick: (e: MouseEvent & { currentTarget: HTMLButtonElement; target: Element; }) => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: Element; type: "button"; class: string; "aria-label": string; title: string; "aria-haspopup": "menu"; "aria-expanded": boolean; onClick: (e: MouseEvent & { currentTarget: HTMLButtonElement; target: Element; }) => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-expanded"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+src/components/ViewMenu.tsx(40,14): error TS2322: Type '{ children: string; type: "button"; "aria-pressed": boolean; style: { flex: `${number} 1 0`; }; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: string; type: "button"; "aria-pressed": boolean; style: { flex: `${number} 1 0`; }; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-pressed"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "mixed"'.
+src/components/ViewMenu.tsx(66,6): error TS2322: Type '{ children: Element[]; type: "button"; class: string; role: "switch"; "aria-checked": boolean; "aria-labelledby": string; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: Element[]; type: "button"; class: string; role: "switch"; "aria-checked": boolean; "aria-labelledby": string; onClick: () => void; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-checked"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "mixed"'.
+src/components/ViewMenu.tsx(134,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/ViewMenu.tsx(156,8): error TS2322: Type '{ children: Element[]; ref: HTMLButtonElement; type: "button"; class: string; "aria-haspopup": "dialog"; "aria-expanded": boolean; "aria-pressed": boolean; onClick: () => boolean; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: Element[]; ref: HTMLButtonElement; type: "button"; class: string; "aria-haspopup": "dialog"; "aria-expanded": boolean; "aria-pressed": boolean; onClick: () => boolean; }' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-expanded"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean'.
+src/components/Workspace.tsx(2,56): error TS2305: Module '"solid-js"' has no exported member 'on'.
+src/components/Workspace.tsx(2,71): error TS2305: Module '"solid-js"' has no exported member 'onMount'.
+src/components/Workspace.tsx(124,10): error TS2322: Type '{ children: Element; type: "button"; class: string; "aria-pressed": boolean; "aria-label": string; title: string; onClick: () => { cas?: boolean | undefined; threeD?: boolean | undefined; sheet?: boolean | undefined; python?: boolean | undefined; probability?: boolean | undefined; calculator?: boolean | undefined; }...' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement> & Properties<HTMLButtonElement>'.
+  Type '{ children: Element; type: "button"; class: string; "aria-pressed": boolean; "aria-label": string; title: string; onClick: () => { cas?: boolean | undefined; threeD?: boolean | undefined; sheet?: boolean | undefined; python?: boolean | undefined; probability?: boolean | undefined; calculator?: boolean | undefined; }...' is not assignable to type 'ButtonHTMLAttributes<HTMLButtonElement>'.
+    Types of property '"aria-pressed"' are incompatible.
+      Type 'boolean' is not assignable to type 'RemoveAttribute | EnumeratedPseudoBoolean | "mixed"'.
+src/components/Workspace.tsx(145,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/components/Workspace.tsx(163,13): error TS2322: Type '{ children: Element[]; id: string; class: string; classList: { "panel-fast": boolean; }; style: { "--bredde": string; } | undefined; "aria-label": string; }' is not assignable to type 'HTMLAttributes<HTMLElement> & Properties<HTMLElement>'.
+  Property 'classList' does not exist on type 'HTMLAttributes<HTMLElement> & Properties<HTMLElement>'.
+src/cover.ts(3,21): error TS2305: Module '"solid-js"' has no exported member 'onMount'.
+src/graphics/content.ts(30,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/graphics/content.ts(57,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/index.tsx(2,24): error TS2307: Cannot find module 'solid-js/web' or its corresponding type declarations.
+src/prefs.ts(3,50): error TS2305: Module '"solid-js"' has no exported member 'on'.
+src/prefs.ts(132,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/prefs.ts(175,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/prefs.ts(181,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/prefs.ts(184,9): error TS7031: Binding element 'size' implicitly has an 'any' type.
+src/prefs.ts(184,15): error TS7031: Binding element 'large' implicitly has an 'any' type.
+src/prefs.ts(204,5): error TS2554: Expected 2-3 arguments, but got 1.
+src/prefs.ts(207,11): error TS7031: Binding element 'language' implicitly has an 'any' type.
+src/prefs.ts(207,21): error TS7031: Binding element 'theme' implicitly has an 'any' type.
+src/selection.ts(2,50): error TS2305: Module '"solid-js"' has no exported member 'on'.
+src/selection.ts(10,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/selection.ts(11,18): error TS7006: Parameter 'all' implicitly has an 'any' type.
+src/selection.ts(12,38): error TS7006: Parameter 'o' implicitly has an 'any' type.
+src/space/motion.ts(34,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/state.ts(2,10): error TS2724: '"solid-js"' has no exported member named 'batch'. Did you mean 'Match'?
+src/state.ts(2,57): error TS2305: Module '"solid-js"' has no exported member 'on'.
+src/state.ts(185,3): error TS2554: Expected 2-3 arguments, but got 1.
+src/state.ts(185,30): error TS7006: Parameter 'moves' implicitly has an 'any' type.
