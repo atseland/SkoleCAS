@@ -133,7 +133,11 @@ Motoren: `bench_dokument`, gammel og ny annenhver gang, seks ganger hver, median
 
 Første skjerm er ca. 3 % tregere: hellisten serialiseres to ganger, én gang per element for å
 huske hva som ble sendt og én gang i svaret. Det merkes ikke i «åpne middels fil» eller «bytte
-dokument».
+dokument». Samme vei går angre, gjøre om og bytte oppgave i den store fila; de er ikke målt med
+`ui_snapshot`. Det motoren husker (`Host::sent`), er ca. 3,5 MB JSON i den store fila [anslått,
+ikke målt; «minne etter åpning» i `bench_dokument` måles før første `ui_snapshot`]. Tidsgevinsten
+i motoren er liten og delvis innenfor støyen (enkeltkjøringene overlapper); gevinsten som står
+seg, er bytene og tolkingen i grensesnittet.
 
 ### Det som står igjen [målt]
 
@@ -149,7 +153,7 @@ dokument».
 `SNAPSHOT_DIFF_SEEDS`, kjørt med 1000 frø i `--release`): en klient som fletter som grensesnittet,
 og etter hver henting er lista lik den hele. Stegene: flytte punkt (også i samme bevegelse),
 glider, celle, nytt og redefinert objekt (også 3D), slette, skjule, gi nytt navn, CAS-rad ny,
-slettet og vist, angre og gjøre om, bytte flate, ny og valgt oppgave, nytt og åpnet dokument,
+slettet og vist, angre og gjøre om, bytte flate, ny og valgt oppgave, slettet og gitt tilbake oppgave, nytt og åpnet dokument,
 tapt svar, fremmed kall uten merker, og hentinger som hopper over endringer. Rekkefølgen
 (`order`) kommer aldri i en ekte endring, fordi objektene er sortert på id; den prøves med
 syntetiske lister i `a_new_order_is_sent_and_followed`. Flettingen i TypeScript prøves i

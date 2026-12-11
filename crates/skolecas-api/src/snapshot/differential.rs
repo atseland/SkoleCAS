@@ -222,6 +222,12 @@ fn run(seed: u64, steps: usize, tally: &mut Tally, dir: &std::path::Path) {
                     rpc(&mut host, "task_add", json!({ "name": null }));
                     setup(&mut host);
                     "ny oppgave".to_owned()
+                } else if tasks.tasks.len() > 1 && dice.below(3) == 0 {
+                    // Den gitte tilbake blir valgt, med samme innhold som før slettingen.
+                    let id = tasks.tasks[dice.below(tasks.tasks.len())].id;
+                    rpc(&mut host, "task_delete", json!({ "id": id }));
+                    rpc(&mut host, "task_restore", json!({}));
+                    format!("slett og gi tilbake oppgave {id}")
                 } else {
                     let id = tasks.tasks[dice.below(tasks.tasks.len())].id;
                     rpc(&mut host, "task_select", json!({ "id": id }));
