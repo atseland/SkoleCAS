@@ -17,6 +17,7 @@ use skolecas_geo::{angles, symbolic};
 
 use crate::cas_engine::{self, shown};
 use crate::cas_engine::{Definition, Definitions, SymbolicCas};
+use crate::cas_names::Names;
 use crate::cas_sequences;
 use crate::format;
 use crate::result;
@@ -96,7 +97,7 @@ pub(crate) struct Locals {
     /// Navnene på objektene raden selv og radene under eier; de er ikke definert over raden.
     below: BTreeSet<String>,
     /// Navnene på objektene hver rad eier, i radens rekkefølge.
-    owned: std::rc::Rc<Vec<Vec<String>>>,
+    owned: std::sync::Arc<Vec<Vec<String>>>,
     /// Navnene i konstruksjonen ([`Construction::parse_context`]), bygget én gang i
     /// [`Locals::start`].
     figure: std::sync::Arc<ParseContext>,
@@ -126,7 +127,13 @@ impl Locals {
         let below = owned.iter().flatten().cloned().collect();
         let figure = std::sync::Arc::new(c.parse_context());
         let context = ParseContext::over(std::sync::Arc::clone(&figure));
-        Locals { below, owned: std::rc::Rc::new(owned), figure, context, ..Locals::default() }
+        Locals {
+            below,
+            owned: std::sync::Arc::new(owned),
+            figure,
+            context,
+            ..Locals::default()
+        }
     }
 
     pub(crate) fn contains_key(&self, name: &str) -> bool {
@@ -1190,14 +1197,48 @@ fn compute(
     cas: &SymbolicCas,
     form: AnswerForm,
 ) -> (Vec<CasRowDto>, Vec<Option<Expr>>) {
+    let all = pass(rows, c, cas, form, None).expect("uten gjenbruk gir gjennomgangen alltid svar");
+    (all.dtos, all.results)
+}
+
+/// Det én gjennomgang av radene ga: svarene, det hver rad gir radene under, og det neste
+/// gjennomgang trenger for å bruke radene om igjen ([`Reuse`]).
+struct Pass {
+    dtos: Vec<CasRowDto>,
+    results: Vec<Option<Expr>>,
+    traces: Vec<Trace>,
+    figure_definitions: Definitions,
+    owned: std::sync::Arc<Vec<Vec<String>>>,
+    /// Hvilke rader som ble regnet ut (ikke spilt av).
+    redone: Vec<bool>,
+}
+
+/// Som [`compute`]. Med `reuse` spilles radene som ikke kan være endret, av fra forrige
+/// gjennomgang i stedet for å regnes ut; `None` når det likevel ikke går, og alt må regnes ut.
+fn pass(
+    rows: &[Row],
+    c: &Construction,
+    cas: &SymbolicCas,
+    form: AnswerForm,
+    reuse: Option<&Reuse>,
+) -> Option<Pass> {
     cas.make_room(rows.len());
     let mut results: Vec<Option<Expr>> = Vec::new();
     let mut out = Vec::new();
+    let mut traces: Vec<Trace> = Vec::new();
+    let mut redone: Vec<bool> = Vec::new();
     let groups = Groups::new(c, rows);
     let mut locals = Locals::start_with(rows, c, &groups);
+    // Eier radene andre objekter enn sist, ser radene andre navn over seg.
+    if reuse.is_some_and(|r| r.last.owned != locals.owned) {
+        return None;
+    }
     // Det objektene i figuren er definert med, og det raden ser: definisjonene i rekkefølge. Et
     // objekt en rad eier, ses først av radene etter den (R-b).
     let figure_definitions = cas_engine::definitions(c);
+    // Navnene som kan bety noe annet enn sist: objekter som er endret, og navn radene som regnes
+    // ut på nytt, definerer (lagt til underveis).
+    let mut dirty = reuse.map(|r| r.dirty_names(&figure_definitions)).unwrap_or_default();
     let mut sequential = figure_definitions.clone();
     sequential.retain(|name, _| !locals.is_below(name));
     // Hva hver rad henter fra figuren, så en rad som viser til den med `$n`, kan arve det, og
@@ -1219,8 +1260,50 @@ fn compute(
             marks.push(BTreeSet::new());
             locals.pass(row, None);
             out.push(marker_row(row, saved, letter, first));
+            traces.push(Trace::marker(saved));
+            redone.push(false);
             continue;
         }
+        let owns: Vec<u64> = saved
+            .object(c)
+            .map(|o| owned_with(c, &groups, o.id))
+            .unwrap_or_default()
+            .into_iter()
+            .map(|id| id.0)
+            .collect();
+        if let Some(r) = reuse
+            && r.clean(index, saved, &owns, &redone, &dirty)
+        {
+            // Raden leser ingenting som er endret: svaret og det den gir radene under, er det
+            // samme som sist.
+            let trace = &r.last.traces[index];
+            if let Some((name, ..)) = &trace.passed {
+                local_marks.insert(name.clone(), trace.marks.clone());
+                match &trace.after {
+                    Some(definition) => sequential.insert(name.clone(), definition.clone()),
+                    None => sequential.remove(name),
+                };
+            }
+            locals.pass(row, trace.passed.as_ref().map(|(n, f, s)| (n.as_str(), *f, *s)));
+            for name in locals.owned_by(row) {
+                if !sequential.contains_key(name)
+                    && let Some(d) = figure_definitions.get(name)
+                {
+                    sequential.insert(name.clone(), d.clone());
+                }
+            }
+            results.push(trace.result.clone());
+            marks.push(trace.marks.clone());
+            listed_points.extend(trace.listed.iter().copied());
+            out.push(r.last.dtos[index].clone());
+            traces.push(trace.clone());
+            redone.push(false);
+            continue;
+        }
+        // Det raden leser: navnene i teksten, i uttrykket, de motoren slo opp, og objektene
+        // svaret bygger på.
+        let mut reads = words(&saved.input);
+        let mut after = None;
         let mut defined = None;
         let mut equation = false;
         let mut interpretation = None;
@@ -1235,6 +1318,7 @@ fn compute(
         let definitions = &sequential;
         let (latex, set, outcome) = match parse_row_read(saved, row, c, &locals) {
             Ok((expr, refs, choice)) => {
+                reads.extend(names_in(&expr));
                 interpretation = choice;
                 let references_rows = !refs.is_empty();
                 statement = statement_of(saved, &expr, &locals);
@@ -1329,6 +1413,7 @@ fn compute(
                     _ => None,
                 };
                 can_check = refused.is_some();
+                reads.extend(outcome.used.iter().cloned());
                 let outcome = match refused {
                     Some(message) => Outcome::failed(message),
                     None => outcome,
@@ -1362,6 +1447,7 @@ fn compute(
                             Some(row) => define_sequence(row, outcome, &mut sequential),
                             None => define(name, outcome, &mut sequential),
                         };
+                        after = sequential.get(name).cloned();
                         defined = outcome.error.is_none().then(|| name.clone());
                         outcome
                     }
@@ -1412,7 +1498,7 @@ fn compute(
                     && r.free_symbols().is_empty()
                     && skolecas_expr::eval_f64(r, &skolecas_expr::EmptyEnv).is_ok()
             });
-        results.push(outcome.result);
+        let result = outcome.result;
         let conic = match outcome.error {
             None => conic_answer(saved, c, is_figure),
             Some(_) => None,
@@ -1436,7 +1522,33 @@ fn compute(
         }
         let from_figure = figure_message(c, cas, &figure);
         let offer = offer_of(outcome.error.as_ref(), movable);
+        let mut listed = Vec::new();
+        let new_points = new_points(c, saved, &shown_by_rows, &mut listed_points, &mut listed);
+        reads.extend(figure.iter().cloned());
+        let trace = Trace {
+            saved: saved.clone(),
+            result: result.clone(),
+            marks: figure.clone(),
+            passed: passed.clone(),
+            after,
+            listed,
+            reads,
+            refs: placeholders(&saved.input).1,
+        };
+        if let Some(r) = reuse {
+            // Raden er regnet ut på nytt. Gir den radene under noe annet enn navnene, numrene og
+            // punktene den ga sist, kan de ikke brukes om igjen.
+            if !r.last.traces[index].same_for_others(&trace) {
+                return None;
+            }
+            if let Some((name, ..)) = &passed {
+                dirty.insert(name.clone());
+            }
+        }
+        results.push(result);
         marks.push(figure);
+        traces.push(trace);
+        redone.push(true);
         let defined_in =
             redefined.as_ref().map(|(_, at)| *at).or(statement.as_ref().map(|s| s.row));
         out.push(CasRowDto {
@@ -1458,16 +1570,10 @@ fn compute(
             interpretation,
             note: outcome.note.map(Into::into),
             from_figure,
-            new_points: new_points(c, saved, &shown_by_rows, &mut listed_points),
+            new_points,
             figure: is_figure,
             object: saved.object(c).map(|o| o.id.0),
-            owns: saved
-                .object(c)
-                .map(|o| owned_with(c, &groups, o.id))
-                .unwrap_or_default()
-                .into_iter()
-                .map(|id| id.0)
-                .collect(),
+            owns,
             sliders,
             undefined_names,
             defined_in,
@@ -1476,7 +1582,196 @@ fn compute(
             subtask: None,
         });
     }
-    (out, results)
+    Some(Pass {
+        dtos: out,
+        results,
+        figure_definitions,
+        owned: locals.owned,
+        redone,
+        traces,
+    })
+}
+
+/// Det en rad leste og ga radene under sist den ble regnet ut, så den kan spilles av i stedet
+/// for å regnes ut igjen ([`Reuse`]).
+#[derive(Clone)]
+struct Trace {
+    saved: Row,
+    /// Det `$n` til raden gir.
+    result: Option<Expr>,
+    /// Objektene i figuren svaret bygger på (`from_figure`), som radene som bruker den, arver.
+    marks: BTreeSet<String>,
+    /// Navnet raden definerer for radene under, om det er en funksjon og om det er en følge.
+    passed: Option<(String, bool, bool)>,
+    /// Definisjonen av `passed` radene under ser etter raden; `None` når navnet er tatt bort.
+    after: Option<Definition>,
+    /// Punktene raden er den første som nevner som nye (`new_points`).
+    listed: Vec<ObjectId>,
+    /// Navnene raden leser: i teksten, i uttrykket, dem motoren slo opp og objektene svaret
+    /// bygger på.
+    reads: BTreeSet<String>,
+    /// Radene den viser til med `$n`.
+    refs: Vec<usize>,
+}
+
+impl Trace {
+    fn marker(saved: &Row) -> Trace {
+        Trace {
+            saved: saved.clone(),
+            result: None,
+            marks: BTreeSet::new(),
+            passed: None,
+            after: None,
+            listed: Vec::new(),
+            reads: BTreeSet::new(),
+            refs: Vec::new(),
+        }
+    }
+
+    /// Gir raden `now` radene under det samme å lese som denne gjorde? Det er navnet den
+    /// definerer og punktene den nevner, og når teksten er endret, navnene og radnumrene i den:
+    /// andre rader leser teksten selv (`others_build_on`, `graphics_source`). Hva navnet
+    /// betyr, sjekkes for hver rad under (`dirty`).
+    fn same_for_others(&self, now: &Trace) -> bool {
+        self.passed == now.passed
+            && self.listed == now.listed
+            && (self.saved.input == now.saved.input
+                || (words(&self.saved.input) == words(&now.saved.input)
+                    && self.refs == now.refs))
+    }
+}
+
+/// Ordene i teksten som kan være navn: alt mellom tegn som ikke er bokstaver, sifre eller `_`,
+/// uten rene tall.
+fn words(text: &str) -> BTreeSet<String> {
+    text.split(|ch: char| !(ch.is_alphanumeric() || ch == '_'))
+        .filter(|w| !w.is_empty() && !w.bytes().all(|b| b.is_ascii_digit()))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Kan navnet være en celle i regnearket (`A1`, `BC12`)? Celler er ikke objekter, så en endring
+/// i dem synes ikke i objektene en rad leser.
+fn cell_like(name: &str) -> bool {
+    let letters = name.bytes().take_while(u8::is_ascii_uppercase).count();
+    letters > 0
+        && name.len() > letters
+        && name.bytes().skip(letters).all(|b| b.is_ascii_digit())
+}
+
+/// Forrige gjennomgang og det som er endret siden: radene som ikke leser noe av det, spilles av.
+///
+/// Gjenbruk krever at bare innholdet er endret, ikke formen: de samme objektene (id, navn og
+/// slag) og de samme radene (det eneste som kan være endret, er teksten), med de samme
+/// valgene. Ellers regnes alt ut.
+pub(crate) struct Reuse<'a> {
+    last: &'a Last,
+    /// Objektene som er endret siden sist, og alt som bygger på dem.
+    changed: HashSet<ObjectId>,
+    /// Navnene deres.
+    changed_names: BTreeSet<String>,
+    /// Plassene i `last.objects` som er endret (uten det som bygger på dem).
+    at: Vec<usize>,
+}
+
+impl<'a> Reuse<'a> {
+    fn new(last: &'a Last, stamp: Stamp, rows: &[Row], c: &Construction) -> Option<Reuse<'a>> {
+        if (Stamp { revision: last.stamp.revision, ..stamp }) != last.stamp {
+            return None;
+        }
+        let same_place = |now: &Row, before: &Row| {
+            now.graphics == before.graphics
+                && now.mode == before.mode
+                && now.interpretation == before.interpretation
+                && now.flipped == before.flipped
+                && now.included == before.included
+                && now.is_marker() == before.is_marker()
+        };
+        if rows.len() != last.traces.len()
+            || rows.iter().zip(&last.traces).any(|(now, t)| !same_place(now, &t.saved))
+            || c.len() != last.objects.len()
+        {
+            return None;
+        }
+        let mut at = Vec::new();
+        let mut changed = HashSet::new();
+        for (i, (now, before)) in c.objects().zip(&last.objects).enumerate() {
+            if now.id != before.id || now.name != before.name || now.kind != before.kind {
+                return None;
+            }
+            if now != before {
+                at.push(i);
+                changed.insert(now.id);
+            }
+        }
+        if !changed.is_empty() {
+            let mut children: HashMap<ObjectId, Vec<ObjectId>> = HashMap::new();
+            for o in c.objects() {
+                for parent in o.parents() {
+                    children.entry(*parent).or_default().push(o.id);
+                }
+            }
+            let mut queue: Vec<ObjectId> = changed.iter().copied().collect();
+            while let Some(id) = queue.pop() {
+                for child in children.get(&id).into_iter().flatten() {
+                    if changed.insert(*child) {
+                        queue.push(*child);
+                    }
+                }
+            }
+        }
+        let changed_names =
+            c.objects().filter(|o| changed.contains(&o.id)).map(|o| o.name.clone()).collect();
+        Some(Reuse { last, changed, changed_names, at })
+    }
+
+    /// Navnene som kan bety noe annet enn sist: de endrede objektene og definisjonene i figuren
+    /// som er andre enn sist.
+    fn dirty_names(&self, figure_definitions: &Definitions) -> BTreeSet<String> {
+        let mut names = self.changed_names.clone();
+        let before = &self.last.figure_definitions;
+        for (name, definition) in figure_definitions {
+            if before.get(name) != Some(definition) {
+                names.insert(name.clone());
+            }
+        }
+        names.extend(before.keys().filter(|n| !figure_definitions.contains_key(*n)).cloned());
+        names
+    }
+
+    /// Kan rad `index` (fra 0) spilles av? Den er den samme, eier de samme objektene, og leser
+    /// ingen navn som kan være endret, ingen celler og ingen rad som er regnet ut på nytt.
+    fn clean(
+        &self,
+        index: usize,
+        saved: &Row,
+        owns: &[u64],
+        redone: &[bool],
+        dirty: &BTreeSet<String>,
+    ) -> bool {
+        let trace = &self.last.traces[index];
+        let changed = |id: ObjectId| self.changed.contains(&id);
+        trace.saved == *saved
+            && self.last.dtos[index].owns == owns
+            && !saved.graphics.is_some_and(changed)
+            && !owns.iter().any(|id| changed(ObjectId(*id)))
+            && !trace.refs.iter().any(|n| {
+                n.checked_sub(1).and_then(|k| redone.get(k)).copied().unwrap_or(false)
+            })
+            && !trace.reads.iter().any(|n| dirty.contains(n) || cell_like(n))
+    }
+}
+
+/// Radene slik de sist ble regnet ut, med det som trengs for å bruke dem om igjen.
+pub(crate) struct Last {
+    stamp: Stamp,
+    dtos: Vec<CasRowDto>,
+    traces: Vec<Trace>,
+    /// Objektene i konstruksjonen, i rekkefølgen [`Construction::objects`] gir dem.
+    objects: Vec<skolecas_geo::GeoObject>,
+    figure_definitions: Definitions,
+    owned: std::sync::Arc<Vec<Vec<String>>>,
+    names: Names,
 }
 
 /// Raden for deloppgavemerket `letter` på rad `row`; `first` er raden bokstaven først står i
@@ -1801,7 +2096,10 @@ pub(crate) fn evaluate(
 pub(crate) struct Stamp {
     /// Hvilket dokument; nummeret på innholdet begynner på nytt i et nytt.
     pub generation: u64,
+    /// Nummeret på innholdet i konstruksjonen ([`Construction::revision`]).
     pub revision: u64,
+    /// Nummeret på det som er felles for flatene (oppgavene og valgene i dokumentet).
+    pub frame: u64,
     /// Vinkelenheten i konstruksjonen. Den kan byttes uten at innholdet får nytt nummer.
     pub degrees: bool,
     /// Valgene svarene skrives etter.
@@ -1812,35 +2110,93 @@ pub(crate) struct Stamp {
 }
 
 /// Radene slik de sist ble regnet ut. Svaret på en endring, øyeblikksbildet etter den og
-/// sikkerhetskopien spør alle om de samme radene.
+/// sikkerhetskopien spør alle om de samme radene. Etter en endring regnes bare radene som kan
+/// være berørt, ut på nytt ([`Reuse`]).
 #[derive(Default)]
 pub(crate) struct Memo {
-    rows: Option<(Stamp, Vec<CasRowDto>)>,
-    /// Ganger radene er regnet ut.
+    last: Option<Last>,
+    /// Ganger radene er gjennomgått.
     #[cfg(test)]
     pub computed: usize,
+    /// Radene som ble regnet ut i siste gjennomgang.
+    #[cfg(test)]
+    pub redone: usize,
 }
 
 impl Memo {
-    /// Radene for innholdet `stamp`, regnet ut med `compute` når de ikke huskes.
+    /// Radene `rows` for innholdet `stamp`, regnet ut når de ikke huskes.
     pub(crate) fn get(
         &mut self,
         stamp: Stamp,
-        compute: impl FnOnce() -> Vec<CasRowDto>,
+        rows: &[Row],
+        c: &Construction,
+        cas: &SymbolicCas,
+        form: AnswerForm,
     ) -> Vec<CasRowDto> {
-        if let Some((known, rows)) = &self.rows
-            && *known == stamp
+        if let Some(last) = &self.last
+            && last.stamp == stamp
         {
-            return rows.clone();
+            return last.dtos.clone();
         }
-        let rows = compute();
+        let previous = self.last.take();
+        let reuse = previous.as_ref().and_then(|last| Reuse::new(last, stamp, rows, c));
+        let reused = reuse.as_ref().and_then(|r| pass(rows, c, cas, form, Some(r)));
+        let at = reuse.map(|r| r.at);
+        let (all, objects, names) = match (reused, previous, at) {
+            (Some(all), Some(previous), Some(at)) => {
+                // Bare objektene som er endret, kopieres på nytt.
+                let mut objects = previous.objects;
+                let mut at = at.into_iter().peekable();
+                for (i, o) in c.objects().enumerate() {
+                    if at.next_if_eq(&i).is_some() {
+                        objects[i] = o.clone();
+                    }
+                }
+                #[cfg(debug_assertions)]
+                same_as_full(&all, rows, c, cas, form);
+                let names = previous.names.kept(&all.redone);
+                (all, objects, names)
+            }
+            _ => {
+                let all =
+                    pass(rows, c, cas, form, None).expect("uten gjenbruk gir gjennomgangen svar");
+                (all, c.objects().cloned().collect(), Names::default())
+            }
+        };
         #[cfg(test)]
         {
             self.computed += 1;
+            self.redone = all.redone.iter().filter(|r| **r).count();
         }
-        self.rows = Some((stamp, rows.clone()));
-        rows
+        let dtos = all.dtos.clone();
+        self.last = Some(Last {
+            stamp,
+            dtos: all.dtos,
+            traces: all.traces,
+            objects,
+            figure_definitions: all.figure_definitions,
+            owned: all.owned,
+            names,
+        });
+        dtos
     }
+
+    /// Det navnene i radene regnes av, for radene [`Memo::get`] sist ga.
+    pub(crate) fn names(&mut self) -> &mut Names {
+        &mut self.last.as_mut().expect("radene er regnet ut").names
+    }
+}
+
+/// Radene som er spilt av, er de samme som en ny utregning av alt gir (bare i debug-bygg, så
+/// testene og e2e prøver gjenbruken).
+#[cfg(debug_assertions)]
+fn same_as_full(reused: &Pass, rows: &[Row], c: &Construction, cas: &SymbolicCas, form: AnswerForm) {
+    let full = pass(rows, c, cas, form, None).expect("uten gjenbruk gir gjennomgangen svar");
+    for (i, (a, b)) in reused.dtos.iter().zip(&full.dtos).enumerate() {
+        assert_eq!(a, b, "rad {} brukt om igjen er ikke den samme som utregnet", i + 1);
+    }
+    assert_eq!(reused.dtos.len(), full.dtos.len());
+    assert_eq!(reused.results, full.results, "svarene radene gir videre (`$n`)");
 }
 
 /// Bytt `#n` med svaret på rad `n` slik det er nå. I motsetning til `$n` følger det ikke med.
@@ -3296,12 +3652,16 @@ fn new_points(
     saved: &Row,
     shown_by_rows: &BTreeSet<&str>,
     listed: &mut BTreeSet<ObjectId>,
+    added: &mut Vec<ObjectId>,
 ) -> Option<ErrorDto> {
     let id = saved.object(c)?.id;
     let entries: Vec<Message> = free_points_of(c, id)
         .into_iter()
         .filter(|p| c.get(*p).is_some_and(|o| !shown_by_rows.contains(o.name.as_str())))
-        .filter(|p| listed.insert(*p))
+        .filter(|p| listed.insert(*p) && {
+            added.push(*p);
+            true
+        })
         .filter_map(|p| definition_text(c, p).ok())
         .map(|(text, latex)| msg!("math.value", text = text).with("latex", latex))
         .collect();

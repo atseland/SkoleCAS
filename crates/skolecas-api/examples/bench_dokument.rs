@@ -253,6 +253,20 @@ fn bytes(path: &str, depth: usize) {
     }
     let mut h = host();
     h.open(path).expect("åpning");
+    if std::env::var("PROFIL").is_ok() {
+        let point = id_of(&h, "P_0");
+        let t = Instant::now();
+        for i in 0..200 {
+            let args = json!({ "id": point, "x": 0.5 + 0.1 * f64::from(i % 50), "y": 0.5, "unitsPerPx": 0.02, "gesture": 1 });
+            call(&mut h, "move_point", args);
+            let (took, ..) = call(&mut h, "cas_rows", json!({}));
+            if i < 8 || i % 50 == 0 {
+                println!("{i}: cas_rows {:.1} ms", took.as_secs_f64() * 1e3);
+            }
+        }
+        println!("profil {:.1} ms per runde", t.elapsed().as_secs_f64() * 1e3 / 200.0);
+        return;
+    }
     let mut before = Value::Null;
     for (command, args) in [("ui_snapshot", json!({})), ("draw_list", draw())] {
         let (_, total, reply) = call(&mut h, command, args);
@@ -402,6 +416,13 @@ fn main() {
         mib(PEAK.load(Ordering::Relaxed))
     );
     timed("lagre", || h.save_to(dir.join("ut.skcas")).expect("lagring"));
+    timed("skrive én CAS-rad (z = 5)", || {
+        let rows = h.session.cas_rows().len();
+        call(&mut h, "cas_eval", json!({ "row": rows + 1, "text": "z = 5", "mode": "exact" }));
+    });
+    timed("lagre etter innskrivingen", || h.save_to(dir.join("ut2.skcas")).expect("lagring"));
+    timed("skrive i inntastingsfeltet (w = 7)", || input(&mut h, "w = 7"));
+    timed("lagre etter innskrivingen", || h.save_to(dir.join("ut3.skcas")).expect("lagring"));
 
     println!("\n# Angreloggen: 200 steg (annenhver punktflytting og celleendring)");
     let opened = live();

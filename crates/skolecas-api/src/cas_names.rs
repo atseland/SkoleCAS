@@ -27,18 +27,45 @@ use crate::{
     CasMode, CasRowDto, ResultLine, ResultSign, ValueDto, cas_points, labels, object, result,
 };
 
+/// Det [`name_rows`] regner ut av radene og konstruksjonen alene, ikke av verdiene, så det kan
+/// huskes til de endres (`cas_rows::Memo`). Verdiene, og dermed hvilke objekter som vises, kan
+/// endres med visningen uten at innholdet får nytt nummer; de regnes hver gang.
+#[derive(Debug, Default, Clone)]
+pub(crate) struct Names {
+    /// Følgeobjektene hver rad selv lager ([`Claims::own_companions`]), for alle radene.
+    companions: Option<Vec<Vec<ObjectId>>>,
+    /// Følger objektet raden viser, teksten ([`follows_text`])? `None`: ikke regnet ut.
+    follows: Vec<Option<bool>>,
+}
+
+impl Names {
+    /// Det samme, bortsett fra for radene som er regnet ut på nytt (`redone`): de spørres igjen.
+    /// En rad som ikke er regnet ut på nytt, leser ingenting som er endret, og har samme kilde i
+    /// grafikken og samme objekt ([`cas_rows::Reuse`]).
+    pub(crate) fn kept(self, redone: &[bool]) -> Names {
+        let follows = match self.follows.len() == redone.len() {
+            true => self.follows.into_iter().zip(redone).map(|(f, r)| f.filter(|_| !r)).collect(),
+            false => Vec::new(),
+        };
+        Names { companions: None, follows }
+    }
+}
+
 /// Skriv navnene til objektene hver rad viser, inn i svarene. `dtos` er radene slik utregningen
-/// husket dem, én per rad i `rows`.
+/// husket dem, én per rad i `rows`; `names` er det som er husket fra før for de samme radene.
 pub(crate) fn name_rows(
     dtos: &mut [CasRowDto],
     rows: &[Row],
     c: &Construction,
     cas: &SymbolicCas,
     form: AnswerForm,
+    names: &mut Names,
 ) {
     // Alt under regnes én gang for alle radene, ikke én gang per rad.
-    let groups = Groups::new(c, rows);
-    let claims = Claims::new(c, rows, &groups);
+    let companions = names.companions.get_or_insert_with(|| {
+        let claims = Claims::new(c, rows, &Groups::new(c, rows));
+        (0..rows.len()).map(|index| claims.own_companions(index)).collect()
+    });
     // Objektene hver rad viser, først for alle radene: grafikkilden regnes bare fram til den siste
     // raden som viser noe. Radene under kan bygge store uttrykk på hverandre (Codex F1).
     let shown: Vec<Option<(&GeoObject, Vec<&GeoObject>)>> = dtos
@@ -49,18 +76,44 @@ pub(crate) fn name_rows(
                 return None;
             }
             let main = rows.get(index).and_then(|r| r.object(c))?;
-            let shown = shown_by(c, &claims, index, main);
+            let shown = shown_by(c, &companions[index], main);
             (!shown.is_empty()).then_some((main, shown))
         })
         .collect();
-    let last = shown.iter().rposition(Option::is_some).map_or(0, |i| i + 1);
-    let mut sources = None;
+    names.follows.resize(rows.len(), None);
+    let wanted = |(index, shown): (usize, &Option<_>)| shown.is_some().then_some(index);
+    // Kildene regnes bare fram til den siste raden som viser noe og ikke er husket.
+    let unknown = shown
+        .iter()
+        .enumerate()
+        .filter_map(wanted)
+        .filter(|i| names.follows[*i].is_none())
+        .max();
+    if let Some(index) = unknown {
+        let groups = Groups::new(c, rows);
+        let sources =
+            cas_rows::graphics_sources(rows, index + 1, c, Locals::start_with(rows, c, &groups));
+        for (i, source) in sources.iter().enumerate() {
+            let known = &mut names.follows[i];
+            if known.is_none() {
+                *known = Some(follows_text(c, rows, i + 1, source));
+            }
+        }
+    }
+    #[cfg(debug_assertions)]
+    if let Some(last) = shown.iter().enumerate().filter_map(wanted).max() {
+        // Det huskede er det samme som en ny utregning gir.
+        let sources = cas_rows::graphics_sources(rows, last + 1, c, Locals::start(rows, c));
+        for (i, source) in sources.iter().enumerate() {
+            if shown[i].is_some() {
+                let now = follows_text(c, rows, i + 1, source);
+                assert_eq!(names.follows[i], Some(now), "rad {} følger teksten", i + 1);
+            }
+        }
+    }
     for ((index, dto), shown) in dtos.iter_mut().enumerate().zip(shown) {
         let Some((main, shown)) = shown else { continue };
-        let sources = sources.get_or_insert_with(|| {
-            cas_rows::graphics_sources(rows, last, c, Locals::start_with(rows, c, &groups))
-        });
-        if !follows_text(c, rows, index + 1, &sources[index]) {
+        if names.follows[index] != Some(true) {
             continue;
         }
         let named: Vec<&GeoObject> = shown
@@ -81,12 +134,11 @@ pub(crate) fn name_rows(
 /// Tom når objektet står igjen etter en omskriving grafikken avviste.
 fn shown_by<'c>(
     c: &'c Construction,
-    claims: &Claims,
-    index: usize,
+    companions: &[ObjectId],
     main: &'c GeoObject,
 ) -> Vec<&'c GeoObject> {
     std::iter::once(main.id)
-        .chain(claims.own_companions(index))
+        .chain(companions.iter().copied())
         .filter_map(|id| c.get(id))
         .filter(|o| o.style.visible && o.value.is_defined() && cas_rows::drawable(o))
         // Mangekanten har ingen verdi å vise, og sidene står i grafikken uten navn: raden sier

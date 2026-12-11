@@ -19,23 +19,22 @@ impl Session {
         let construction = &surface.construction;
         let stamp = cas_rows::Stamp {
             generation: surface.generation,
-            revision: construction.revision() + (self.frame_revision << 40),
+            revision: construction.revision(),
+            frame: self.frame_revision,
             degrees: construction.degrees(),
             rounding: settings.rounding,
             answer_form: settings.answer_form,
             angle_unit: settings.angle_unit,
             language: self.language,
         };
-        let mut answers = surface.row_memo.borrow_mut().get(stamp, || {
-            let _format = self.format_scope();
-            let rows = document::rows(construction);
-            cas_rows::evaluate(&rows, construction, &self.cas, settings.answer_form)
-        });
-        // Navnene grafikken viser, legges på etter det husket: punktene en CAS-kommando tegner
-        // følger visningen, og den endrer ikke nøkkelen over (`cas_names`).
         let _format = self.format_scope();
         let rows = document::rows(construction);
-        cas_names::name_rows(&mut answers, &rows, construction, &self.cas, settings.answer_form);
+        let form = settings.answer_form;
+        let mut memo = surface.row_memo.borrow_mut();
+        let mut answers = memo.get(stamp, &rows, construction, &self.cas, form);
+        // Navnene grafikken viser, legges på etter det husket: punktene en CAS-kommando tegner
+        // følger visningen, og den endrer ikke nøkkelen over (`cas_names`).
+        cas_names::name_rows(&mut answers, &rows, construction, &self.cas, form, memo.names());
         answers
     }
 
