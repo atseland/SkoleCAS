@@ -4,6 +4,7 @@ import { errorText, t, type Key } from "../i18n";
 import { change, dragSender, fail, newGesture, pause, play, playing, release } from "../state";
 import Icon from "./Icon";
 import { createWording } from "../wording";
+import { ariaBool } from "../aria";
 
 const FIELDS: { key: "min" | "max" | "step"; patch: keyof ObjectPatch; label: Key }[] = [
   { key: "min", patch: "sliderMin", label: "slider.min" },
@@ -85,7 +86,7 @@ export default function SliderControl(props: { object: ObjectDto }) {
           class="ikonknapp"
           aria-label={t("slider.range")}
           title={t("slider.range")}
-          aria-expanded={editing()}
+          aria-expanded={ariaBool(editing())}
           onClick={() => setEditing(!editing())}
         >
           <Icon name="sliders" />

@@ -1,7 +1,7 @@
 // Regresjon i CAS-panelet (docs/regresjon.md): en x/y-tabell som skriver raden `data := {…}`,
 // modellene med forklaringsgrad, og «Bruk modellen», som skriver `g(x) := RegLin(data)`. Visningen
 // eier ingen data; alt står i CAS-radene og hentes fra motoren.
-import { createEffect, createSignal, For, Index, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
 import { documentEpoch, leavingDocument, onPendingEdits } from "../documentScope";
 import { fitPoints } from "../dataView";
 import { errorText, t, type Key } from "../i18n";
@@ -26,6 +26,7 @@ import { change, fail, revision } from "../state";
 import { inform } from "../toast";
 import { EngineFailure } from "../transport";
 import { createWording } from "../wording";
+import { ariaBool } from "../aria";
 import "../styles/table.css";
 import "../styles/regression.css";
 
@@ -461,10 +462,10 @@ export default function RegressionPanel() {
               if (!body.contains(e.relatedTarget as Node | null)) setSelectedPoint(undefined);
             }}
           >
-            <Index each={rows()}>
+            <For keyed={false} each={rows()}>
               {(point, row) => (
-                <tr classList={{ selected: selectedPoint() !== undefined && selectedPoint() === pointIndex(row) }}>
-                  <Index each={point()}>
+                <tr class={{ selected: selectedPoint() !== undefined && selectedPoint() === pointIndex(row) }}>
+                  <For keyed={false} each={point()}>
                     {(value, column) => (
                       <td>
                         <input
@@ -472,7 +473,7 @@ export default function RegressionPanel() {
                           inputmode="decimal"
                           aria-label={t(column === 0 ? "table.x" : "table.y", { row: row + 1 })}
                           value={value()}
-                          readOnly={locked()}
+                          readonly={locked()}
                           onFocus={() => setSelectedPoint(pointIndex(row))}
                           onInput={(e) => setField(row, column as 0 | 1, e.currentTarget.value)}
                           onChange={() => void commit().catch(reported)}
@@ -481,7 +482,7 @@ export default function RegressionPanel() {
                         />
                       </td>
                     )}
-                  </Index>
+                  </For>
                   <td>
                     <Show when={!blank(point())}>
                       <button
@@ -498,7 +499,7 @@ export default function RegressionPanel() {
                   </td>
                 </tr>
               )}
-            </Index>
+            </For>
           </tbody>
         </table>
       </div>
@@ -512,8 +513,7 @@ export default function RegressionPanel() {
               const mark = NO_CONSTANT[kind];
               return (
                 <div
-                  class="regression-model"
-                  classList={{ unavailable: !!fit()?.error, chosen: chosen() === kind }}
+                  class={["regression-model", { unavailable: !!fit()?.error, chosen: chosen() === kind }]}
                   data-model={kind}
                   onPointerEnter={() => usable(kind) && setPointed(kind)}
                   onPointerLeave={() => setPointed(undefined)}
@@ -532,7 +532,7 @@ export default function RegressionPanel() {
                     <Show when={mark}>{(key) => <span class="model-mark">{t(key())}</span>}</Show>
                     {/* Bare for svaret på dataene og valgene slik de er nå; mens et nytt ventes, står plassen tom. */}
                     <Show when={fit()?.fitted}>
-                      <span class="model-r2" classList={{ stale: !now() }}>
+                      <span class={["model-r2", { stale: !now() }]}>
                         {fit()!.rSquared != null ? `R² = ${r2Text(fit()!.rSquared!)}` : t("regression.r2Undefined")}
                       </span>
                     </Show>
@@ -553,7 +553,7 @@ export default function RegressionPanel() {
                       <button
                         type="button"
                         class="tekstknapp kant mat"
-                        aria-pressed={!options().natural}
+                        aria-pressed={ariaBool(!options().natural)}
                         onClick={() => setOption({ natural: false })}
                       >
                         {EXPONENTIAL.base}
@@ -561,7 +561,7 @@ export default function RegressionPanel() {
                       <button
                         type="button"
                         class="tekstknapp kant mat"
-                        aria-pressed={options().natural}
+                        aria-pressed={ariaBool(options().natural)}
                         onClick={() => setOption({ natural: true })}
                       >
                         {EXPONENTIAL.natural}
@@ -575,7 +575,7 @@ export default function RegressionPanel() {
                       aria-label={t("regression.model.custom")}
                       placeholder={t("regression.customExample")}
                       value={options().custom}
-                      readOnly={locked()}
+                      readonly={locked()}
                       onChange={(e) => setOption({ custom: e.currentTarget.value })}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") setOption({ custom: e.currentTarget.value });

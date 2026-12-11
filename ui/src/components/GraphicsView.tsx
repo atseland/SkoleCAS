@@ -1,5 +1,5 @@
 import { toolHint } from "../customTools";
-import { createEffect, createMemo, createSignal, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup, onSettled, Show } from "solid-js";
 import { patterned, type A11yObject } from "../a11y";
 import { api, type Vec2, type ViewId } from "../api";
 import { fitCanvas } from "../canvas";
@@ -164,7 +164,7 @@ export default function GraphicsView(props: { view: ViewId }) {
 
   const selectedText = () => objects().find((o) => o.id === selected())?.text;
 
-  onMount(() => {
+  onSettled(() => {
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
       setSize({ width, height });
@@ -179,7 +179,7 @@ export default function GraphicsView(props: { view: ViewId }) {
   });
 
   return (
-    <div class="graphics" classList={{ "med-kolonne": columned() }}>
+    <div class={["graphics", { "med-kolonne": columned() }]}>
       {/* Nøklet på delappen: et bytte av delapp lager kolonnen på nytt. */}
       <Show when={columned() ? app() : undefined} keyed>
         {(_current) => <ToolColumn />}

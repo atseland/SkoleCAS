@@ -18,6 +18,7 @@ import { patternOf } from "../a11y";
 import PatternBadge from "./PatternBadge";
 import { clearMarks, marked, toggleMark } from "../selection";
 import { type CasCtx } from "./CasController";
+import { ariaBool } from "../aria";
 
 export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; index: number }) {
   const ctx = props.ctx;
@@ -45,13 +46,12 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
   return (
     <li
       ref={(el) => el.addEventListener("click", markClick, true)}
-      class="cas-row casrad"
-      classList={{
+      class={["cas-row casrad", {
         selected: current() === row,
         "er-aktiv": current() === row,
         marked: !!object() && marked().has(object()!.id),
         "cas-merke": !!subtask(),
-      }}
+      }]}
     >
       <div class="cas-left">
         <button
@@ -76,9 +76,8 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
         >
           <button
             type="button"
-            class="ikonknapp cas-eye"
-            classList={{ vist: slot().shown }}
-            aria-pressed={slot().shown}
+            class={["ikonknapp cas-eye", { vist: slot().shown }]}
+            aria-pressed={ariaBool(slot().shown)}
             aria-label={`${t("cas.show")} ${t("cas.row", { row })}`}
             title={t("cas.show")}
             onPointerDown={(e) => e.preventDefault()}
@@ -125,11 +124,11 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
             onKeyDown={(event) => keys(event, row)}
             aria-label={t("cas.input", { row })}
             aria-description={subtask() ? t("cas.subtask", { letter: subtask()! }) : undefined}
-            aria-invalid={failure() !== undefined}
+            aria-invalid={ariaBool(failure() !== undefined)}
             aria-describedby={failure() ? `cas-error-${row}` : undefined}
             autocomplete="off"
             autocapitalize="off"
-            spellcheck={false}
+            spellcheck="false"
           />
         </form>
         <Show when={failure()}>
@@ -189,7 +188,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
               when={slot().interpretation}
               fallback={
                 <Show when={slot().defines || slot().equation}>
-                  <span class="cas-tag" classList={{ definisjon: !!slot().defines }}>
+                  <span class={["cas-tag", { definisjon: !!slot().defines }]}>
                     {slot().defines ? t("cas.tag.definition") : t("cas.tag.equation")}
                   </span>
                 </Show>
@@ -202,10 +201,9 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
                 >
                   <button
                     type="button"
-                    class="cas-tag cas-tag-valg"
-                    classList={{ definisjon: found().reading === "definition" }}
+                    class={["cas-tag cas-tag-valg", { definisjon: found().reading === "definition" }]}
                     aria-haspopup="menu"
-                    aria-expanded={reading()?.row === row}
+                    aria-expanded={ariaBool(reading()?.row === row)}
                     aria-label={t("cas.tag.change", {
                       tag: t(
                         found().reading === "definition"

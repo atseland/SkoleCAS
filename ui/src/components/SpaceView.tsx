@@ -1,7 +1,7 @@
 // 3D-visningen: scenen, tegningen og verktøyene. Innholdet regnes ut av motoren og tegnes av
 // `space/renderer.ts`; pekerne, tastene, kamerabevegelsene og merkene over lerretet har hver sin
 // modul i `space/`.
-import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, For, on, onCleanup, onSettled, Show, untrack } from "solid-js";
 import { patternOf, type A11yObject } from "../a11y";
 import type { Vec2, Viewport } from "../api";
 import { allToolsOpen, setAllToolsOpen } from "../geometryTools";
@@ -30,6 +30,7 @@ import { cssColors, pixelRatio } from "../canvas";
 import { listenZoom } from "../canvasGestures";
 import ViewCorner from "./ViewCorner";
 import { createWording } from "../wording";
+import { ariaBool } from "../aria";
 
 /** Hvor lenge det må være stille før scenen lages i full oppløsning. */
 const SETTLE_MS = 220;
@@ -232,7 +233,7 @@ export default function SpaceView() {
   const meshes = () => content()?.scene.items.filter((i) => i.type === "mesh").length ?? 0;
   const tools = (): string[] => (app() === "threeD" ? PRESETS.threeD.tools.flatMap((g) => g.tools) : []);
 
-  onMount(() => {
+  onSettled(() => {
     try {
       view = new SpaceRenderer(canvas);
       setReady(true);
@@ -263,8 +264,8 @@ export default function SpaceView() {
           type="button"
           class="tekstknapp kant"
           aria-haspopup="dialog"
-          aria-expanded={allToolsOpen()}
-          aria-pressed={allToolsOpen()}
+          aria-expanded={ariaBool(allToolsOpen())}
+          aria-pressed={ariaBool(allToolsOpen())}
           onClick={() => setAllToolsOpen(!allToolsOpen())}
         >
           {t("panel.tools")}
@@ -272,7 +273,7 @@ export default function SpaceView() {
         <div class="segment" role="group" aria-label={t("space.views")}>
           <For each={VIEWS}>
             {(id) => (
-              <button type="button" aria-pressed={isView(id)} onClick={() => show(id)}>
+              <button type="button" aria-pressed={ariaBool(isView(id))} onClick={() => show(id)}>
                 {t(`space.view.${id}`)}
               </button>
             )}
@@ -355,7 +356,7 @@ export default function SpaceView() {
             class="ikonknapp"
             aria-label={t("space.spin")}
             title={t("space.spin")}
-            aria-pressed={spinning()}
+            aria-pressed={ariaBool(spinning())}
             onClick={() => setSpinning((s) => !s)}
           >
             <Icon name={spinning() ? "pause" : "play"} />

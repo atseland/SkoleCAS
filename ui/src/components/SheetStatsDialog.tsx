@@ -16,6 +16,7 @@ import {
 import { change, fail, revision } from "../state";
 import Dialog from "./Dialog";
 import Formula from "./Formula";
+import { ariaBool } from "../aria";
 
 const WIDTH = 352;
 
@@ -265,12 +266,12 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
         </button>
         <div class="stats-top">
           <div class="segment" role="group" aria-label={t("sheet.stats.kind")}>
-            <button type="button" aria-pressed={mode() === "one"} onClick={() => setMode("one")}>
+            <button type="button" aria-pressed={ariaBool(mode() === "one")} onClick={() => setMode("one")}>
               {t("sheet.stats.one")}
             </button>
             <button
               type="button"
-              aria-pressed={mode() === "two"}
+              aria-pressed={ariaBool(mode() === "two")}
               disabled={!paired}
               aria-describedby={paired ? undefined : "stats-needs-two"}
               onClick={() => setMode("two")}

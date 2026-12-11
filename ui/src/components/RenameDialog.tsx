@@ -5,6 +5,7 @@ import { api } from "../api";
 import { change, objects } from "../state";
 import Dialog from "./Dialog";
 import Formula from "./Formula";
+import { ariaBool } from "../aria";
 
 export default function RenameDialog(props: { id: number; onClose: () => void }) {
   const object = objects().find((o) => o.id === props.id);
@@ -37,11 +38,11 @@ export default function RenameDialog(props: { id: number; onClose: () => void })
             class="field"
             required
             value={name()}
-            aria-invalid={problem() !== undefined}
+            aria-invalid={ariaBool(problem() !== undefined)}
             aria-describedby={problem() ? "rename-help rename-error" : "rename-help"}
             autocomplete="off"
             autocapitalize="off"
-            spellcheck={false}
+            spellcheck="false"
             onInput={(e) => {
               setName(e.currentTarget.value);
               setProblem(undefined);

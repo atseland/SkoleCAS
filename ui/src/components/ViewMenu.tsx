@@ -6,6 +6,7 @@ import { t, type Key } from "../i18n";
 import { appSettings, fontSize, saveAppSettings, setFontSize } from "../prefs";
 import { fail } from "../state";
 import { chooseTheme, theme, THEMES, type Theme } from "../theme";
+import { ariaBool } from "../aria";
 
 /** Tekststørrelsen i piksler for Normal, Stor og Størst: 100, 129 og 157 % av grunnstørrelsen (14).
  * Kontrakten tar hele piksler, og alle tre står i listen i Innstillinger. */
@@ -39,7 +40,7 @@ export function Segment<V extends string | number>(props: {
           {([value, text], index) => (
             <button
               type="button"
-              aria-pressed={props.value === value}
+              aria-pressed={ariaBool(props.value === value)}
               style={{ flex: `${props.weights?.[index()] ?? 1} 1 0` }}
               onClick={() => props.onChange(value)}
             >
@@ -67,7 +68,7 @@ export function Switch(props: {
       type="button"
       class="bryter"
       role="switch"
-      aria-checked={props.checked}
+      aria-checked={ariaBool(props.checked)}
       aria-labelledby={`${id}-l`}
       onClick={() => props.onChange(!props.checked)}
     >
@@ -158,8 +159,8 @@ export default function ViewMenu() {
         type="button"
         class="tekstknapp"
         aria-haspopup="dialog"
-        aria-expanded={open()}
-        aria-pressed={open()}
+        aria-expanded={ariaBool(open())}
+        aria-pressed={ariaBool(open())}
         onClick={() => setOpen(!open())}
       >
         <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">

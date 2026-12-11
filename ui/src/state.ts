@@ -1,5 +1,5 @@
 // Delt tilstand. Innholdet eies av Rust; her ligger en kopi og valgene for visningen.
-import { batch, createEffect, createRoot, createSignal, on, untrack } from "solid-js";
+import { createEffect, createRoot, createSignal, untrack } from "solid-js";
 import { reducedMotion } from "./a11y";
 import { api, type CasRow, type DocumentState, type ObjectDto, type Slider, type SweepPhase } from "./api";
 import { enterDocument, enterSurface, onNewDocument, onSurfaceChange } from "./documentScope";
@@ -90,24 +90,23 @@ const reload = coalescing(async () => {
   more = false;
   try {
     const next = await api.snapshot({ ...known });
-    batch(() => {
-      // Før innholdet vises, så ingenting fra forrige dokument treffer det.
-      enterDocument(next.document.documentGeneration);
-      // Likedan for flaten: det som viser til den forrige flatens objekter og rader, nullstilles.
-      enterSurface(next.document.surface);
-      setObjects(next.objects);
-      if (next.casRows) setCasRows(next.casRows);
-      if (next.tools) setShelves(next.tools);
-      known.casRows = next.casStamp;
-      known.tools = next.toolsStamp;
-      setDocumentState(next.document);
-      setTaskList(next.tasks);
-      setSubtasks(next.subtasks);
-      // Den nye verdien brukes direkte: i Solid 2 gir `revision()` her fortsatt den gamle.
-      const nextRevision = untrack(revision) + 1;
-      setRevision(nextRevision);
-      if (!onlyMoved || !inMotion()) setCalm(nextRevision);
-    });
+    // Skrivingene samles til én oppdatering av Solid selv (Solid 2 har ikke `batch`).
+    // Før innholdet vises, så ingenting fra forrige dokument treffer det.
+    enterDocument(next.document.documentGeneration);
+    // Likedan for flaten: det som viser til den forrige flatens objekter og rader, nullstilles.
+    enterSurface(next.document.surface);
+    setObjects(next.objects);
+    if (next.casRows) setCasRows(next.casRows);
+    if (next.tools) setShelves(next.tools);
+    known.casRows = next.casStamp;
+    known.tools = next.toolsStamp;
+    setDocumentState(next.document);
+    setTaskList(next.tasks);
+    setSubtasks(next.subtasks);
+    // Den nye verdien brukes direkte: i Solid 2 gir `revision()` her fortsatt den gamle.
+    const nextRevision = untrack(revision) + 1;
+    setRevision(nextRevision);
+    if (!onlyMoved || !inMotion()) setCalm(nextRevision);
   } catch (reason) {
     fail(reason);
   }
@@ -207,11 +206,10 @@ const releasing = new Map<number, () => Promise<void>>();
 const settling = new Set<Promise<void>>();
 const [playing, setPlaying] = createSignal<ReadonlySet<number>>(new Set<number>());
 export { playing };
-const publish = () =>
-  batch(() => {
-    setPlaying(new Set(running.keys()));
-    setAnimating(running.size > 0);
-  });
+const publish = () => {
+  setPlaying(new Set(running.keys()));
+  setAnimating(running.size > 0);
+};
 
 /**
  * Som [`revision`], men står stille mens hentingene bare skyldes at noe dras eller animeres. Alt
@@ -219,7 +217,13 @@ const publish = () =>
  */
 export { calm as calmRevision };
 createRoot(() =>
-  createEffect(on(inMotion, (moves) => !moves && setCalm(revision()), { defer: true })),
+  createEffect(
+    inMotion,
+    (moves) => {
+      if (!moves) setCalm(revision());
+    },
+    { defer: true },
+  ),
 );
 
 /** Hvor ofte en animasjon henter tunge verdier som ellers ville ventet til den stoppes. */

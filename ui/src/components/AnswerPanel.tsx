@@ -2,7 +2,7 @@
 // docs/design/system/components/Besvarelse): den valgte oppgaven med én seksjon per deloppgave, ●/○ per rad,
 // figuren med «Juster», svarfeltet og «Svar uten deloppgave». Motoren regner ut alt
 // (`answer_view`); panelet viser det og sender elevens valg.
-import { createEffect, createSignal, For, Index, on, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
 import {
   answerApi,
   confirmationCount,
@@ -28,6 +28,7 @@ import AdjustFigure from "./AdjustFigure";
 import { deliveryMode } from "../delivery";
 import Formula from "./Formula";
 import ResultLines from "./ResultLines";
+import { ariaBool } from "../aria";
 import "../styles/answers.css";
 
 const label = (letter: string | null) => (letter ? `${letter})` : "");
@@ -70,7 +71,7 @@ export default function AnswerPanel() {
       <header class="answer-head">
         <h2>{t("answers.title")}</h2>
         <Show when={view() && view()!.sections.some((s) => s.letter)}>
-          <span class="answer-status" classList={{ ok: (view()?.missing.length ?? 0) === 0 }}>
+          <span class={["answer-status", { ok: (view()?.missing.length ?? 0) === 0 }]}>
             {status()}
           </span>
         </Show>
@@ -81,9 +82,9 @@ export default function AnswerPanel() {
         </Show>
         {/* Etter plass, ikke etter objekt: hver henting gir nye objekter, og svarfeltet eleven
             skriver i (og figuren) skal stå, ikke bygges på nytt. */}
-        <Index each={view()?.sections ?? []}>
+        <For keyed={false} each={view()?.sections ?? []}>
           {(section) => <Section section={section()} />}
-        </Index>
+        </For>
         <For each={view()?.orphans ?? []}>
           {(orphan) => (
             <div class="answer-orphan" role="note">
@@ -129,7 +130,7 @@ function Section(props: { section: AnswerSection }) {
         <div class="answer-rows">
           {/* Etter plass (flate og radnummer; radene har ingen annen fast id): ●/○ som trykkes,
               står, så fokus blir på knappen. */}
-          <Index each={props.section.rows}>{(row) => <Row row={row()} />}</Index>
+          <For keyed={false} each={props.section.rows}>{(row) => <Row row={row()} />}</For>
         </div>
         <Show when={props.section.figure}>
           <FigureBox letter={letter()} />
@@ -148,7 +149,7 @@ function Row(props: { row: AnswerRow }) {
   const latex = () => row().inputDisplay ?? row().inputLatex;
   const failed = () => row().status === "error";
   return (
-    <div class="answer-row" classList={{ off: !props.row.included }}>
+    <div class={["answer-row", { off: !props.row.included }]}>
       <span class="answer-nr">
         ({row().row})
         <Show when={props.row.surface === "space"}>
@@ -171,7 +172,7 @@ function Row(props: { row: AnswerRow }) {
       <button
         type="button"
         class="answer-toggle"
-        aria-pressed={props.row.included}
+        aria-pressed={ariaBool(props.row.included)}
         aria-label={t(props.row.included ? "answers.exclude" : "answers.include", { row: row().row })}
         title={t(props.row.included ? "answers.exclude" : "answers.include", { row: row().row })}
         onClick={() => void include(props.row.surface, row().row, row().input, !props.row.included)}
@@ -191,10 +192,10 @@ function AnswerField(props: { letter: string; saved: string }) {
         class="answer-field"
         rows={2}
         value={value()}
-        readOnly={leavingDocument()}
+        readonly={leavingDocument()}
         placeholder={t("answers.placeholder")}
         aria-label={t("answers.field", { letter: props.letter })}
-        aria-invalid={failure() !== undefined}
+        aria-invalid={ariaBool(failure() !== undefined)}
         onInput={(event) => writeAnswer(props.letter, event.currentTarget.value)}
       />
       <Show when={failure()}>

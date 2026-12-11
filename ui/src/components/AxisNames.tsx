@@ -59,7 +59,7 @@ export default function AxisNames(props: {
   const focusButton = (axis: Axis) => buttons[axis]?.focus();
 
   return (
-    <div class="axis-names" classList={{ clickable: tool() === "move" }}>
+    <div class={["axis-names", { clickable: tool() === "move" }]}>
       <For each={["x", "y"] as const}>
         {(axis) => {
           const item = () => names().find((i) => i.axis === axis);
@@ -80,7 +80,7 @@ export default function AxisNames(props: {
                 };
                 const label = () => t(axis === "x" ? "prefs.xLabel" : "prefs.yLabel");
                 return (
-                  <div class="axis-name" classList={{ editing: editing() === axis }} data-axis={axis} style={style()}>
+                  <div class={["axis-name", { editing: editing() === axis }]} data-axis={axis} style={style()}>
                     <Show
                       when={editing() === axis}
                       fallback={
@@ -97,7 +97,7 @@ export default function AxisNames(props: {
                     >
                       <input
                         type="text"
-                        maxLength={MAX_LENGTH}
+                        maxlength={MAX_LENGTH}
                         size={Math.max(3, draft().length + 1)}
                         aria-label={label()}
                         value={draft()}

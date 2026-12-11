@@ -1,12 +1,13 @@
 // «Alle verktøy»: søk, grupper og en knapp per rad for å feste verktøyet i kolonnen (CAS).
 // Samme vindu åpnes fra «Verktøy» i 3D-kortet, der det ikke finnes noen kolonne å feste i.
-import { createMemo, createSignal, createUniqueId, For, onCleanup, onMount, Show } from "solid-js";
+import { createMemo, createSignal, createUniqueId, For, onCleanup, onSettled, Show } from "solid-js";
 import { setDialog } from "../commands";
 import { CUSTOM_TOOLS_ENABLED } from "../flags";
 import { loadTools, PREFIX, toolTitle, usableTools } from "../customTools";
 import { groupsOf, hasColumn, iconFor, isPinned, recent, selectTool, setAllToolsOpen, togglePin } from "../geometryTools";
 import { t } from "../i18n";
 import { ToolIcon } from "./Icon";
+import { ariaBool } from "../aria";
 
 interface Group {
   title: string;
@@ -23,7 +24,7 @@ export default function AllTools(props: { /** Under hodet til 3D-kortet i stedet
   const pinnable = () => hasColumn();
 
   void loadTools();
-  onMount(() => search.focus());
+  onSettled(() => search.focus());
   onCleanup(() => {
     setAllToolsOpen(false);
     // Fokus tilbake dit det var (en knapp i kolonnen eller i korthodet).
@@ -72,8 +73,7 @@ export default function AllTools(props: { /** Under hodet til 3D-kortet i stedet
   return (
     <div
       ref={dialog}
-      class="dialog alle-verktoy"
-      classList={{ "fra-hode": props.fromHeader }}
+      class={["dialog alle-verktoy", { "fra-hode": props.fromHeader }]}
       role="dialog"
       aria-labelledby={titleId}
     >
@@ -104,7 +104,7 @@ export default function AllTools(props: { /** Under hodet til 3D-kortet i stedet
             placeholder={t("tools.findPlaceholder")}
             value={query()}
             autocomplete="off"
-            spellcheck={false}
+            spellcheck="false"
             onInput={(e) => setQuery(e.currentTarget.value)}
             onKeyDown={arrows}
           />
@@ -135,7 +135,7 @@ export default function AllTools(props: { /** Under hodet til 3D-kortet i stedet
                           <button
                             type="button"
                             class="ikonknapp"
-                            aria-pressed={isPinned(id)}
+                            aria-pressed={ariaBool(isPinned(id))}
                             aria-label={t(isPinned(id) ? "tools.unpin" : "tools.pin", { name: toolTitle(id) })}
                             title={t(isPinned(id) ? "tools.pinned" : "tools.pinHere")}
                             onClick={() => togglePin(id)}

@@ -28,7 +28,7 @@ import {
   type ViewUpdate,
 } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
-import { createEffect, createSignal, onCleanup, onMount, untrack } from "solid-js";
+import { createEffect, createSignal, onCleanup, onSettled, untrack } from "solid-js";
 import { openPythonHelp } from "../help";
 import { t } from "../i18n";
 import { completion, type CompletionSettings } from "./pythonCompletion";
@@ -392,7 +392,7 @@ export default function PythonEditor(props: {
     }
   }
 
-  onMount(() => {
+  onSettled(() => {
     const doc = props.document;
     view = new EditorView({ parent: host, state: createState(doc.text, doc.key, doc.python, doc.label) });
     props.ref({

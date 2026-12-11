@@ -2,7 +2,7 @@
 // slik de leveres, og til venstre toppteksten, valget om CAS-loggen som vedlegg og hva som mangler
 // svar. `DeliveryPrint` er kopien som skrives ut ved eksport, med de samme sidene.
 import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
-import { Portal } from "solid-js/web";
+import { Portal } from "@solidjs/web";
 import {
   attachLog,
   deliveryApi,
@@ -59,10 +59,10 @@ export default function DeliveryPreview() {
               {t(key)}
               <input
                 type="text"
-                maxLength={MAX_HEADER}
+                maxlength={MAX_HEADER}
                 value={header()[field]}
                 disabled={!view()}
-                readOnly={leavingDocument()}
+                readonly={leavingDocument()}
                 onInput={(event) => view() && writeHeader(view()!.header, field, event.currentTarget.value)}
               />
             </label>

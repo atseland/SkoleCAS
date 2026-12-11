@@ -9,7 +9,8 @@
 // avsnitt) eller flyttes til neste side, og en overskrift følger blokken etter. En rad som er
 // bredere enn plassen, krympes (aldri klippes), og det samme gjør en blokk som alene er høyere
 // enn en side.
-import { createEffect, createRoot, on, onCleanup, Show, type JSX } from "solid-js";
+import { createEffect, createRoot, on, onCleanup, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import type { DeliveryHeader, DeliveryRow, DeliveryTask, DeliveryView } from "../generated/dto";
 import { errorText, t } from "../i18n";
 import { rowLines } from "../lists";

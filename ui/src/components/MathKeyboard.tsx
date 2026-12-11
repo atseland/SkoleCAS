@@ -4,6 +4,7 @@ import { arrowNav } from "../focus";
 import { t, type Key } from "../i18n";
 import { backspace, closeKeyboard, insert, moveCaret, submit } from "../keyboard";
 import Icon from "./Icon";
+import { ariaBool } from "../aria";
 
 interface KeyDef {
   label: string;
@@ -117,8 +118,7 @@ export default function MathKeyboard(props: { docked?: boolean }) {
 
   return (
     <section
-      class="keyboard"
-      classList={{ dokket: props.docked }}
+      class={["keyboard", { dokket: props.docked }]}
       data-keyboard
       aria-label={t("keyboard.label")}
       // Beholder fokus og markør i feltet.
@@ -138,7 +138,7 @@ export default function MathKeyboard(props: { docked?: boolean }) {
               <button
                 type="button"
                 role="tab"
-                aria-selected={tab() === name}
+                aria-selected={ariaBool(tab() === name)}
                 tabindex={tab() === name ? 0 : -1}
                 onClick={() => setTab(name)}
                 onFocus={() => setTab(name)}
@@ -166,10 +166,9 @@ export default function MathKeyboard(props: { docked?: boolean }) {
                 {(key) => (
                   <button
                     type="button"
-                    class="key"
-                    classList={{ wide: key.wide, action: key.run !== undefined }}
+                    class={["key", { wide: key.wide, action: key.run !== undefined }]}
                     title={key.name && t(key.name)}
-                    aria-pressed={key.name === "key.shift" ? upper() : undefined}
+                    aria-pressed={ariaBool(key.name === "key.shift" ? upper() : undefined)}
                     onClick={() => press(key)}
                   >
                     <KeyFace label={key.label} name={key.name} />

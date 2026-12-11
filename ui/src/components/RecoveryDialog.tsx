@@ -1,4 +1,4 @@
-import { createSignal, onMount, Show } from "solid-js";
+import { createSignal, onSettled, Show } from "solid-js";
 import { api } from "../api";
 import { showAppNotices } from "../appdata";
 import { t } from "../i18n";
@@ -10,7 +10,7 @@ import Dialog from "./Dialog";
 export default function RecoveryDialog() {
   const [name, setName] = createSignal<string>();
 
-  onMount(() => {
+  onSettled(() => {
     api
       .recoverable()
       .then((found) => setName(found ?? undefined))

@@ -1,7 +1,7 @@
 // Oppgavefanene: en egen rad under toppfeltet. Velg en oppgave, legg til med «+», gi nytt navn med
 // dobbeltklikk (eller F2), og slett med × (eller Delete). En oppgave med innhold slettes først
 // etter et spørsmål, og slettingen kan angres fra beskjeden etterpå.
-import { createSignal, Index, onCleanup, Show } from "solid-js";
+import { createSignal, For, onCleanup, Show } from "solid-js";
 import { onNewDocument } from "../documentScope";
 import type { Task } from "../generated/dto";
 import { t } from "../i18n";
@@ -10,6 +10,7 @@ import { taskList } from "../state";
 import { addTask, deleteTask, renameTask, selectTask, settledTask, switchingTask } from "../tasks";
 import { leftWithWindow } from "../windowFocus";
 import Dialog from "./Dialog";
+import { ariaBool } from "../aria";
 import "../styles/tasks.css";
 import "../styles/answers.css";
 import "../styles/delivery.css";
@@ -71,11 +72,11 @@ export default function TaskTabs() {
   return (
     <nav class="task-row" ref={row} aria-label={t("tasks.nav")}>
       <div class="task-tabs" role="tablist" aria-label={t("tasks.list")}>
-        <Index each={taskList().tasks}>
+        <For keyed={false} each={taskList().tasks}>
           {(task) => {
             const active = () => task().id === taskList().active;
             return (
-              <div class="task-tab" classList={{ active: active() }}>
+              <div class={["task-tab", { active: active() }]}>
                 <Show
                   when={editing() === task().id}
                   fallback={
@@ -84,7 +85,7 @@ export default function TaskTabs() {
                       class="fane"
                       role="tab"
                       data-task={task().id}
-                      aria-selected={active()}
+                      aria-selected={ariaBool(active())}
                       tabindex={active() ? 0 : -1}
                       title={t("tasks.renameHint")}
                       aria-description={missing(task())}
@@ -104,7 +105,7 @@ export default function TaskTabs() {
                     class="task-name"
                     aria-label={t("tasks.name")}
                     value={task().name}
-                    maxLength={100}
+                    maxlength={100}
                     ref={(field) => queueMicrotask(() => (field.focus(), field.select()))}
                     onKeyDown={(event) => {
                       if (event.key === "Enter") finish(task(), event.currentTarget, true);
@@ -123,8 +124,7 @@ export default function TaskTabs() {
                 <Show when={several()}>
                   <button
                     type="button"
-                    class="task-close"
-                    classList={{ shown: active() && editing() !== task().id && !switchingTask() }}
+                    class={["task-close", { shown: active() && editing() !== task().id && !switchingTask() }]}
                     tabindex={-1}
                     aria-label={t("tasks.delete", { name: task().name })}
                     title={t("tasks.delete", { name: task().name })}
@@ -138,7 +138,7 @@ export default function TaskTabs() {
               </div>
             );
           }}
-        </Index>
+        </For>
       </div>
       <button
         type="button"
@@ -158,7 +158,7 @@ export default function TaskTabs() {
           {(["work", "pdf"] as DeliveryMode[]).map((mode) => (
             <button
               type="button"
-              aria-pressed={deliveryMode() === mode}
+              aria-pressed={ariaBool(deliveryMode() === mode)}
               onClick={() => setDeliveryMode(mode)}
             >
               {t(mode === "work" ? "delivery.work" : "delivery.preview")}

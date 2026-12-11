@@ -5,7 +5,7 @@
 // Tastatur: Ctrl/⌘+Enter og Shift+Enter kjører, Ctrl/⌘+. stopper, F6 og Shift+F6 bytter mellom
 // editor, kjørestripe og resultat, Alt+F8 går til feillinjen, F8 til neste merknad fra sanntidssjekken.
 import "../styles/python.css";
-import { createMemo, createSignal, createUniqueId, onCleanup, onMount, Show } from "solid-js";
+import { createMemo, createSignal, createUniqueId, onCleanup, onSettled, Show } from "solid-js";
 import { t } from "../i18n";
 import { PythonRunner, type FigureData, type WrittenFile } from "../python/runner";
 import { onPendingEdits } from "../documentScope";
@@ -142,7 +142,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     packages: setPackages,
   });
 
-  onMount(() => {
+  onSettled(() => {
     // Det eleven skriver her, sendes litt senere; lukking skal vente på det.
     checkBeforeClosing();
     runner.start().catch(() => setPhase("failed"));

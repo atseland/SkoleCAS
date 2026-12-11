@@ -1,10 +1,11 @@
 // Inntastingen nederst i CAS: etikett (med en valgfri knapp til høyre), feltet i mono med ikonknappene Matematisk
 // tastatur og Kommandohjelp, og den runde ↑-knappen inne i feltet. Meldinger om inntastingen
 // (feil) legges som barn og står over etiketten. Forslag mens du skriver vises av CompletionLayer.
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { openHelp } from "../help";
 import { t } from "../i18n";
 import KeyboardToggle from "./KeyboardToggle";
+import { ariaBool } from "../aria";
 
 export default function Komponist(props: {
   /** Synlig etikett over feltet: «Ny inntasting», «Rad 5». */
@@ -49,7 +50,7 @@ export default function Komponist(props: {
           props.onSubmit();
         }}
       >
-        <div class="inntasting" classList={{ "er-feil": props.invalid }}>
+        <div class={["inntasting", { "er-feil": props.invalid }]}>
           <input
             ref={(el) => {
               field = el;
@@ -71,12 +72,12 @@ export default function Komponist(props: {
             onKeyDown={(e) => props.onKeyDown?.(e)}
             placeholder={props.placeholder}
             aria-label={props.name}
-            aria-invalid={props.invalid}
+            aria-invalid={ariaBool(props.invalid)}
             aria-describedby={props.describedBy}
             aria-description={props.description}
             autocomplete="off"
             autocapitalize="off"
-            spellcheck={false}
+            spellcheck="false"
           />
           <KeyboardToggle />
           <button

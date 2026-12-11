@@ -1,4 +1,4 @@
-import { createEffect, on, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, on, onCleanup, onSettled, Show } from "solid-js";
 import A11yAnnouncer from "./components/A11yAnnouncer";
 import "./styles/a11y.css";
 import { showAppNotices } from "./appdata";
@@ -38,6 +38,7 @@ import { documentState, redo, refresh, undo } from "./state";
 import { applyTheme } from "./theme";
 import { cancel } from "./tools";
 import { inApp, onHost } from "./transport";
+import { ariaBool } from "./aria";
 // Sist, så reglene går foran de tidligere.
 import "./styles/layout-ux.css";
 import "./styles/utforsk.css";
@@ -132,7 +133,7 @@ export default function App() {
     event.preventDefault();
   }
 
-  onMount(() => {
+  onSettled(() => {
     applyTheme();
     const unwatch = watchFocus();
     window.addEventListener("keydown", shortcuts);
@@ -149,16 +150,15 @@ export default function App() {
   });
 
   return (
-    <div class="app" classList={{ examining: examActive() }}>
+    <div class={["app", { examining: examActive() }]}>
       <ExamBanner />
       <Header />
       <TaskTabs />
       {/* Mens en annen oppgave hentes, viser arbeidsflaten ennå den forrige: den tar ikke imot noe. */}
       <div
-        class="body"
-        classList={{ previewing: deliveryMode() === "pdf" }}
+        class={["body", { previewing: deliveryMode() === "pdf" }]}
         inert={switchingTask()}
-        aria-busy={switchingTask()}
+        aria-busy={ariaBool(switchingTask())}
       >
         {/* Ligger over arbeidsflaten, så ingenting flytter seg. */}
         <Toasts />

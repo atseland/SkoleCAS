@@ -1,6 +1,6 @@
 // Verditabellen: funksjonsverdier side om side, og en tabell der punkter skrives inn for hånd.
 // Verdiene regnes ut i Rust og følger gliderne.
-import { createEffect, createSignal, For, Index, Show } from "solid-js";
+import { createEffect, createSignal, For, Show } from "solid-js";
 import { errorText, t, type Key } from "../i18n";
 import { setDrill } from "../layout";
 import { change, fail, revision } from "../state";
@@ -23,6 +23,7 @@ import {
 } from "../tableApi";
 import { newest, serial } from "../queue";
 import { createWording } from "../wording";
+import { ariaBool } from "../aria";
 
 const FIELDS: { key: "start" | "end" | "step"; label: Key }[] = [
   { key: "start", label: "table.start" },
@@ -147,24 +148,24 @@ function Values(props: { only?: number }) {
                 <thead>
                   <tr>
                     <th scope="col">x</th>
-                    <Index each={data().columns}>
+                    <For keyed={false} each={data().columns}>
                       {(f) => (
                         <th scope="col" class="mat" style={{ color: `var(${f().color})` }}>
                           {`${f().name}(${f().variable})`}
                         </th>
                       )}
-                    </Index>
+                    </For>
                   </tr>
                 </thead>
                 <tbody>
-                  <Index each={data().rows}>
+                  <For keyed={false} each={data().rows}>
                     {(row) => (
                       <tr>
                         <th scope="row">{row().x}</th>
-                        <Index each={row().values}>{(value) => <td>{value()}</td>}</Index>
+                        <For keyed={false} each={row().values}>{(value) => <td>{value()}</td>}</For>
                       </tr>
                     )}
-                  </Index>
+                  </For>
                 </tbody>
               </table>
               <Show when={data().truncated}>
@@ -297,10 +298,10 @@ function Points() {
             </tr>
           </thead>
           <tbody ref={body}>
-            <Index each={rows()}>
+            <For keyed={false} each={rows()}>
               {(point, row) => (
                 <tr>
-                  <Index each={point()}>
+                  <For keyed={false} each={point()}>
                     {(value, column) => (
                       <td>
                         <input
@@ -314,7 +315,7 @@ function Points() {
                         />
                       </td>
                     )}
-                  </Index>
+                  </For>
                   <td>
                     <Show when={!blank(point())}>
                       <button
@@ -329,7 +330,7 @@ function Points() {
                   </td>
                 </tr>
               )}
-            </Index>
+            </For>
           </tbody>
         </table>
       </div>
@@ -352,14 +353,14 @@ export default function TablePanel() {
       <div class="table-modes" role="group" aria-label={t("table.kind")}>
         <button
           type="button"
-          aria-pressed={tableMode() === "functions"}
+          aria-pressed={ariaBool(tableMode() === "functions")}
           onClick={() => setTableMode("functions")}
         >
           {t("table.values")}
         </button>
         <button
           type="button"
-          aria-pressed={tableMode() === "points"}
+          aria-pressed={ariaBool(tableMode() === "points")}
           onClick={() => setTableMode("points")}
         >
           {t("table.points")}

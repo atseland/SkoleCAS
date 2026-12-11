@@ -2,7 +2,7 @@
 // panelene bare trenger merket. Forslagene kommer fra motoren; her vises de og velges de.
 //
 // Tastene lyttes på selve feltet, så de tas før panelets egne (Enter, piltaster og Escape).
-import { createEffect, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createSignal, For, onCleanup, onSettled, Show } from "solid-js";
 import { fieldInput, fieldOf, openHelp, recent, remember, touched, write, writing } from "../help";
 import { helpApi, type Completion, type SignatureHint, type Suggestion } from "../helpApi";
 import { language, t } from "../i18n";
@@ -10,6 +10,7 @@ import { fail } from "../state";
 import "../styles/help.css";
 import { track } from "../transport";
 import { newest } from "../queue";
+import { ariaBool } from "../aria";
 
 /** Så lenge det skrives uten opphold hentes ingenting; Enter rett etter siste tegn sender inn. */
 const PAUSE_MS = 90;
@@ -261,7 +262,7 @@ function Signature(props: { hint: SignatureHint }) {
 export default function CompletionLayer() {
   let list!: HTMLUListElement;
 
-  onMount(() => {
+  onSettled(() => {
     const focused = (event: FocusEvent) => attach(event.target);
     const helpKey = (event: KeyboardEvent) => {
       if (event.key !== "F1" || event.defaultPrevented) return;
@@ -363,7 +364,7 @@ export default function CompletionLayer() {
               <li
                 id={`completion-${index()}`}
                 role="option"
-                aria-selected={active() === index()}
+                aria-selected={ariaBool(active() === index())}
                 onPointerMove={() => setActive(index())}
                 onClick={() => accept(popup()!, suggestion)}
               >

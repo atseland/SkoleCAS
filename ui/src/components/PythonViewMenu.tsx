@@ -1,10 +1,11 @@
 // Python-valg: det som bare gjelder Python (plassering, kodehjelp, hva skjermleseren leser). Tekststørrelse,
 // fargetema, storskjerm og figurer ligger i Visning-menyen i toppfeltet. Et ikke-modalt panel under knappen;
 // Escape eller klikk utenfor lukker det, og fokus går tilbake til knappen.
-import { createSignal, createUniqueId, For, onCleanup, onMount, Show } from "solid-js";
+import { createSignal, createUniqueId, For, onCleanup, onSettled, Show } from "solid-js";
 import { t } from "../i18n";
 import type { Verbosity } from "../python/announcer";
 import { type Layout, settings } from "./pythonSettings";
+import { ariaBool } from "../aria";
 
 const LAYOUTS: Layout[] = ["auto", "side", "stacked"];
 const VERBOSITIES: Verbosity[] = ["all", "summary", "status"];
@@ -17,7 +18,7 @@ function Check(props: { label: string; help?: string; checked: boolean; disabled
         type="checkbox"
         id={id}
         checked={props.checked}
-        aria-disabled={props.disabled}
+        aria-disabled={ariaBool(props.disabled)}
         aria-describedby={props.help ? `${id}-help` : undefined}
         onClick={(e) => {
           if (props.disabled) {
@@ -76,7 +77,7 @@ export default function PythonViewMenu() {
     const target = event.target as Node;
     if (open() && !panel?.contains(target) && !button.contains(target)) close(false);
   };
-  onMount(() => document.addEventListener("pointerdown", outside));
+  onSettled(() => document.addEventListener("pointerdown", outside));
   onCleanup(() => document.removeEventListener("pointerdown", outside));
 
   return (
@@ -88,7 +89,7 @@ export default function PythonViewMenu() {
         aria-label={t("python.view")}
         title={t("python.view")}
         aria-haspopup="dialog"
-        aria-expanded={open()}
+        aria-expanded={ariaBool(open())}
         aria-controls={panelId}
         onClick={() => {
           const opening = !open();

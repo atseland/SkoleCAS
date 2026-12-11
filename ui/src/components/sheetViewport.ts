@@ -1,5 +1,5 @@
 // Utsnittet av regnearket: mål, rulling og cellene som hentes fra Rust.
-import { batch, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { batch, createEffect, createMemo, createSignal, onCleanup, onSettled } from "solid-js";
 import { newest } from "../queue";
 import {
   bounds,
@@ -194,7 +194,7 @@ export function sheetViewport(dom: SheetDom) {
     setScroll({ ...scrollMemory });
   }
 
-  onMount(() => {
+  onSettled(() => {
     const { body } = dom;
     body.scrollLeft = scrollMemory.left;
     body.scrollTop = scrollMemory.top;

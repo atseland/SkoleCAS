@@ -1,5 +1,5 @@
 // Dialogene «Lag nytt verktøy» og «Administrer verktøy».
-import { createSignal, For, Match, onMount, Show, Switch } from "solid-js";
+import { createSignal, For, Match, onSettled, Show, Switch } from "solid-js";
 import { dialog, setDialog } from "../commands";
 import { changeTools, ICONS, kindKey, loadTools, PREFIX, shelves } from "../customTools";
 import { customToolsApi, type Candidate, type CustomTool, type Scope } from "../customToolsApi";
@@ -10,6 +10,7 @@ import { latest, objects } from "../state";
 import Dialog from "./Dialog";
 import Icon, { iconOr } from "./Icon";
 import { Check } from "./SettingsPreferences";
+import { ariaBool } from "../aria";
 
 const kindName = (kind: string) => t(`tools.kind.${kindKey(kind)}` as Key);
 const reason = (e: unknown) => (typeof e === "string" ? e : String(e));
@@ -69,7 +70,7 @@ function CreateDialog(props: { onClose: () => void }) {
     void propose(next);
   }
 
-  onMount(() => {
+  onSettled(() => {
     const chosen = dependent()
       .filter((o) => marked().has(o.id))
       .map((o) => o.id);
@@ -130,7 +131,7 @@ function CreateDialog(props: { onClose: () => void }) {
         <ol class="tool-steps" aria-label={t("tools.steps")}>
           <For each={STEPS}>
             {(label, at) => (
-              <li aria-current={step() === at() + 1 ? "step" : undefined} classList={{ ferdig: step() > at() + 1 }}>
+              <li aria-current={step() === at() + 1 ? "step" : undefined} class={{ ferdig: step() > at() + 1 }}>
                 <span class="tool-step-merke">
                   {step() > at() + 1 ? (
                     <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
@@ -222,8 +223,8 @@ function CreateDialog(props: { onClose: () => void }) {
               <input
                 type="text"
                 required
-                maxLength={40}
-                spellcheck={false}
+                maxlength={40}
+                spellcheck="false"
                 autocomplete="off"
                 value={name()}
                 onInput={(e) => setName(e.currentTarget.value)}
@@ -231,7 +232,7 @@ function CreateDialog(props: { onClose: () => void }) {
             </label>
             <label class="field-row">
               <span>{t("tools.help")}</span>
-              <textarea rows={2} maxLength={500} value={help()} onInput={(e) => setHelp(e.currentTarget.value)} />
+              <textarea rows={2} maxlength={500} value={help()} onInput={(e) => setHelp(e.currentTarget.value)} />
             </label>
             <IconChoice value={icon()} onChange={setIcon} />
             <Show when={!shelves().libraryHidden}>
@@ -313,7 +314,7 @@ function ToolRow(props: {
         <button
           type="button"
           aria-label={label("tools.edit.named")}
-          aria-expanded={editing()}
+          aria-expanded={ariaBool(editing())}
           onClick={() => setEditing(!editing())}
         >
           {t("tools.edit")}
@@ -366,11 +367,11 @@ function ToolRow(props: {
         <form class="wide-form" onSubmit={(e) => void save(e)}>
           <label class="field-row">
             <span>{t("tools.name")}</span>
-            <input type="text" required maxLength={40} value={name()} onInput={(e) => setName(e.currentTarget.value)} />
+            <input type="text" required maxlength={40} value={name()} onInput={(e) => setName(e.currentTarget.value)} />
           </label>
           <label class="field-row">
             <span>{t("tools.help")}</span>
-            <textarea rows={2} maxLength={500} value={help()} onInput={(e) => setHelp(e.currentTarget.value)} />
+            <textarea rows={2} maxlength={500} value={help()} onInput={(e) => setHelp(e.currentTarget.value)} />
           </label>
           <IconChoice value={icon()} onChange={setIcon} />
           <div class="actions">
@@ -387,7 +388,7 @@ function ToolRow(props: {
 function ManageDialog(props: { onClose: () => void }) {
   const [problem, setProblem] = createSignal<string>();
   const [status, setStatus] = createSignal<string>();
-  onMount(() => void loadTools());
+  onSettled(() => void loadTools());
 
   async function run(action: () => Promise<void>): Promise<boolean> {
     setProblem(undefined);

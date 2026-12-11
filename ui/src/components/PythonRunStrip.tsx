@@ -5,6 +5,7 @@
 import { Show } from "solid-js";
 import { t } from "../i18n";
 import { shortcut } from "../shortcuts";
+import { ariaBool } from "../aria";
 
 export type Phase = "preparing" | "ready" | "running" | "waiting" | "done" | "error" | "stopped" | "failed";
 
@@ -56,9 +57,8 @@ export default function PythonRunStrip(props: {
       <h2 class="skjult">{t("python.output")}</h2>
       <button
         type="button"
-        class="tekstknapp python-run"
-        classList={{ primar: !props.canStop, kant: props.canStop, "python-stop": props.canStop }}
-        aria-disabled={!props.canStop && !props.canRun}
+        class={["tekstknapp python-run", { primar: !props.canStop, kant: props.canStop, "python-stop": props.canStop }]}
+        aria-disabled={ariaBool(!props.canStop && !props.canRun)}
         aria-keyshortcuts={props.canStop ? shortcut("stop").keys : shortcut("run").keys}
         title={
           props.canStop
@@ -98,7 +98,7 @@ export default function PythonRunStrip(props: {
       <button
         type="button"
         class="tekstknapp python-clear"
-        aria-disabled={!props.canClear}
+        aria-disabled={ariaBool(!props.canClear)}
         title={t("python.clearTitle")}
         onClick={() => props.canClear && props.onClear()}
       >

@@ -1,6 +1,7 @@
 // Ikonknappen «Matematisk tastatur» ved et inntastingsfelt. Tastene tar ikke fokus fra feltet.
 import { t } from "../i18n";
 import { keyboardOpen, toggleKeyboard } from "../keyboard";
+import { ariaBool } from "../aria";
 
 export default function KeyboardToggle() {
   return (
@@ -8,7 +9,7 @@ export default function KeyboardToggle() {
       type="button"
       class="ikonknapp keyboard-toggle"
       data-keyboard
-      aria-pressed={keyboardOpen()}
+      aria-pressed={ariaBool(keyboardOpen())}
       aria-label={t("keyboard.toggle")}
       title={t("keyboard.toggle")}
       onPointerDown={(e) => e.preventDefault()}

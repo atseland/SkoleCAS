@@ -20,6 +20,7 @@ import {
 } from "../geometryTools";
 import ContextMenu from "./ContextMenu";
 import { iconPath, ToolIcon } from "./Icon";
+import { ariaBool } from "../aria";
 
 export default function ToolColumn() {
   const cores = CORE;
@@ -53,7 +54,7 @@ export default function ToolColumn() {
         class="stripeknapp"
         data-key={key}
         tabindex={stop(key)}
-        aria-pressed={tool() === id}
+        aria-pressed={ariaBool(tool() === id)}
         title={toolTitle(id)}
         onClick={() => selectTool(id)}
       >
@@ -92,9 +93,9 @@ export default function ToolColumn() {
               class="stripeknapp"
               data-key={key}
               tabindex={stop(key)}
-              aria-pressed={(core.tools as string[]).includes(tool())}
+              aria-pressed={ariaBool((core.tools as string[]).includes(tool()))}
               aria-haspopup={variants ? "menu" : undefined}
-              aria-expanded={variants ? menu()?.core === core : undefined}
+              aria-expanded={ariaBool(variants ? menu()?.core === core : undefined)}
               aria-keyshortcuts={String(index() + 1)}
               title={title()}
               onClick={(event) => press(index(), event)}
@@ -123,8 +124,8 @@ export default function ToolColumn() {
         data-key="all"
         tabindex={stop("all")}
         aria-haspopup="dialog"
-        aria-expanded={allToolsOpen()}
-        aria-pressed={allToolsOpen()}
+        aria-expanded={ariaBool(allToolsOpen())}
+        aria-pressed={ariaBool(allToolsOpen())}
         onClick={() => setAllToolsOpen(!allToolsOpen())}
       >
         <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">

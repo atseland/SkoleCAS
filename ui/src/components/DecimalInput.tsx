@@ -6,6 +6,7 @@ import { errorText } from "../i18n";
 import { fail } from "../state";
 import { newest } from "../queue";
 import { createWording, type Wording } from "../wording";
+import { ariaBool } from "../aria";
 
 export default function DecimalInput(props: { value: number; onValue: (value: number) => void }) {
   let input!: HTMLInputElement;
@@ -54,7 +55,7 @@ export default function DecimalInput(props: { value: number; onValue: (value: nu
         inputmode="decimal"
         class="field"
         autocomplete="off"
-        aria-invalid={problem() !== undefined}
+        aria-invalid={ariaBool(problem() !== undefined)}
         aria-describedby={problem() === undefined ? undefined : id}
         onInput={() => void check()}
       />

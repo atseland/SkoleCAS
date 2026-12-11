@@ -1,4 +1,4 @@
-import { createSignal, onCleanup, onMount, Show } from "solid-js";
+import { createSignal, onCleanup, onSettled, Show } from "solid-js";
 import { api } from "../api";
 import { settleEdits } from "../documentScope";
 import { save, setWaiting, waiting } from "../files";
@@ -12,7 +12,7 @@ export default function CloseDialog() {
   const [closing, setClosing] = createSignal(false);
   const [problem, setProblem] = createSignal<string>();
 
-  onMount(() => {
+  onSettled(() => {
     onCleanup(
       onHost<{ verify?: boolean } | null>("close-requested", (request) => void ask(request?.verify === true)),
     );

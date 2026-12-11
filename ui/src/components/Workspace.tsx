@@ -1,5 +1,5 @@
 // Kortene for det aktive arbeidsområdet: fast bredde for panelene, og grafikken tar resten.
-import { createEffect, createSignal, For, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch } from "solid-js";
+import { createEffect, createSignal, For, lazy, Match, on, onCleanup, onSettled, Show, Loading, Switch } from "solid-js";
 import { t } from "../i18n";
 import { ANALYSIS_ICONS } from "../objectActions";
 import { keyboardOpen } from "../keyboard";
@@ -32,6 +32,7 @@ import ProtocolPanel from "./ProtocolPanel";
 import SheetPanel from "./SheetPanel";
 import RegressionPanel from "./RegressionPanel";
 import TablePanel from "./TablePanel";
+import { ariaBool } from "../aria";
 
 // three.js lastes først når 3D-panelet vises.
 const SpaceView = lazy(() => import("./SpaceView"));
@@ -73,14 +74,14 @@ function Content(props: { panel: PanelId }) {
       </Match>
       {/* Suspense bare rundt de lazy kortene: de vises når koden er lastet, uten noe imens. */}
       <Match when={props.panel === "python"}>
-        <Suspense>
+        <Loading>
           <PythonPanel />
-        </Suspense>
+        </Loading>
       </Match>
       <Match when={props.panel === "graphics3d"}>
-        <Suspense>
+        <Loading>
           <SpaceView />
-        </Suspense>
+        </Loading>
       </Match>
     </Switch>
   );
@@ -148,7 +149,7 @@ function Header(props: { panel: PanelId }) {
         <button
           type="button"
           class="ikonknapp"
-          aria-pressed={graphicsShown()}
+          aria-pressed={ariaBool(graphicsShown())}
           aria-label={t("panel.showGraphics")}
           title={graphicsShown() ? t("panel.hideGraphics") : t("panel.showGraphics")}
           onClick={toggleGraphics}
@@ -172,7 +173,7 @@ export default function Workspace() {
   const grid = (panel: PanelId) => panel === "graphics" || panel === "graphics3d";
   let main!: HTMLElement;
   const [room, setRoom] = createSignal(0);
-  onMount(() => {
+  onSettled(() => {
     const watch = new ResizeObserver(() => setRoom(main.clientWidth - 24 - 12));
     watch.observe(main);
     onCleanup(() => watch.disconnect());
@@ -183,8 +184,7 @@ export default function Workspace() {
         {(panel) => (
           <section
             id={`panel-${panel}`}
-            class={`panel panel-${panel}`}
-            classList={{ "panel-fast": fixed(panel) !== undefined }}
+            class={[`panel panel-${panel}`, { "panel-fast": fixed(panel) !== undefined }]}
             style={fixed(panel) ? { "--bredde": `${fixed(panel)}px` } : undefined}
             aria-label={t(`panel.${panel}`)}
           >

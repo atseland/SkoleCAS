@@ -4,6 +4,7 @@ import { For } from "solid-js";
 import { arrowNav } from "../focus";
 import { t } from "../i18n";
 import { section, setSection } from "../probability";
+import { ariaBool } from "../aria";
 
 const SECTIONS = ["distributions", "tests"] as const;
 
@@ -20,7 +21,7 @@ export default function ProbabilitySwitch() {
           {(id) => (
             <button
               type="button"
-              aria-pressed={section() === id}
+              aria-pressed={ariaBool(section() === id)}
               onClick={() => {
                 setSection(id);
                 // Delen byttes ut, og med den knappen som hadde fokus.

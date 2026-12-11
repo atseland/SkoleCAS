@@ -1,5 +1,5 @@
 // Toppfeltet: logo, filknapp med dokumentnavn, arbeidsområdene som faner, og angre, gjør om og Visning.
-import { createEffect, For, on, onCleanup, onMount } from "solid-js";
+import { createEffect, For, on, onCleanup, onSettled } from "solid-js";
 import { answersOpen, setAnswersOpen } from "../choices";
 import { appSettings, fontSize } from "../prefs";
 import { arrowNav } from "../focus";
@@ -11,6 +11,7 @@ import { SkipLink } from "./A11yAnnouncer";
 import FileMenu, { MenuButton } from "./FileMenu";
 import { Logo } from "./Icon";
 import ViewMenu from "./ViewMenu";
+import { ariaBool } from "../aria";
 
 export default function Header() {
   /** Skjulte arbeidsområder vises ikke, men det som er framme, forsvinner aldri under brukeren. */
@@ -52,7 +53,7 @@ export default function Header() {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(fit);
   };
-  onMount(() => {
+  onSettled(() => {
     const watch = new ResizeObserver(() => {
       // Bare breddeendringer; høyden endres av at toppfeltet selv bytter form.
       if (bar.clientWidth === lastWidth) return;
@@ -89,7 +90,7 @@ export default function Header() {
                   type="button"
                   class="fane hovedfane"
                   role="tab"
-                  aria-selected={app() === id}
+                  aria-selected={ariaBool(app() === id)}
                   onClick={() => setApp(id)}
                 >
                   {t(`app.${id}`)}
@@ -131,7 +132,7 @@ export default function Header() {
           <button
             type="button"
             class="answer-toggle-panel"
-            aria-pressed={answersOpen()}
+            aria-pressed={ariaBool(answersOpen())}
             title={t("answers.toggleHint")}
             onClick={() => setAnswersOpen(!answersOpen())}
           >

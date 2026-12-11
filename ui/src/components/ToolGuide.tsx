@@ -30,7 +30,7 @@ export default function ToolGuide(props: { hint: string | undefined }) {
   };
 
   return (
-    <div class="tool-guide" classList={{ idle: !active() }}>
+    <div class={["tool-guide", { idle: !active() }]}>
       <div class="hjelpepille">
         <Show when={active()}>
           <span class="tool-guide-ikon">

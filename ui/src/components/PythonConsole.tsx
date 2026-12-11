@@ -176,7 +176,7 @@ export default function PythonConsole(props: {
                 aria-describedby="python-answer-help"
                 placeholder={t("python.answerPlaceholder")}
                 autocomplete="off"
-                spellcheck={false}
+                spellcheck="false"
               />
               <button
                 type="submit"
@@ -198,8 +198,7 @@ export default function PythonConsole(props: {
       <Show when={!following() && (missed() || props.waitingFor !== null)}>
         <button
           type="button"
-          class="tekstknapp kant python-to-end"
-          classList={{ "python-to-answer": props.waitingFor !== null }}
+          class={["tekstknapp kant python-to-end", { "python-to-answer": props.waitingFor !== null }]}
           onClick={toEnd}
         >
           {props.waitingFor !== null ? t("python.toAnswer") : t("python.toEnd")}

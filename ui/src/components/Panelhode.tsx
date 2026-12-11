@@ -1,5 +1,6 @@
 // Panelhodet: tittel til venstre, valgfri tilbakepil, og få, rolige handlinger til høyre.
-import { Show, type JSX } from "solid-js";
+import { Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { t } from "../i18n";
 
 export default function Panelhode(props: {
@@ -11,7 +12,7 @@ export default function Panelhode(props: {
   children?: JSX.Element;
 }) {
   return (
-    <div class="panelhode" classList={{ "med-tilbake": props.back !== undefined }}>
+    <div class={["panelhode", { "med-tilbake": props.back !== undefined }]}>
       <Show when={props.back}>
         {(back) => (
           <button

@@ -1,7 +1,7 @@
 // Konstruksjonsforklaringen: stegene i avhengighetsrekkefølge, avspilling i grafikkfeltet,
 // stoppunkter, eksport og utskrift. Stegene og tekstene lages i Rust.
 import { createMemo, createResource, createSignal, For, onCleanup, Show } from "solid-js";
-import { Portal } from "solid-js/web";
+import { Portal } from "@solidjs/web";
 import { a11yApi, announce } from "../a11y";
 import { protocolApi, type ProtocolStep } from "../dynamicsApi";
 import { language, t } from "../i18n";
@@ -43,7 +43,7 @@ function Table(props: {
           {(step) => (
             <tr
               data-step={step.nr}
-              classList={{ current: step.nr === props.current, later: step.nr > props.current }}
+              class={{ current: step.nr === props.current, later: step.nr > props.current }}
               aria-current={step.nr === props.current ? "step" : undefined}
             >
               <td class="tall">

@@ -1,6 +1,7 @@
 // Knappene under en figur eller tegning: Kopier, Lagre … og Send til CAS og grafikk. Tekstknapper uten kant,
 // slik figurkortet i designet har dem. «Vis ferdig» (turtle) står foran når tegningen animeres.
-import { createSignal, type JSX } from "solid-js";
+import { createSignal } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { t } from "../i18n";
 
 /** Bildet til en figur eller tegning, til Kopier og Lagre. */

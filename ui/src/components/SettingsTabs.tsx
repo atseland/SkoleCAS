@@ -1,6 +1,8 @@
 // Faner i en dialog, med piltaster mellom dem.
-import { createSignal, createUniqueId, For, type JSX, Show } from "solid-js";
+import { createSignal, createUniqueId, For, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { arrowNav } from "../focus";
+import { ariaBool } from "../aria";
 
 export interface Tab {
   id: string;
@@ -20,7 +22,7 @@ export default function SettingsTabs(props: { label: string; tabs: Tab[]; class?
               type="button"
               role="tab"
               id={`${prefix}-tab-${tab.id}`}
-              aria-selected={current() === tab.id}
+              aria-selected={ariaBool(current() === tab.id)}
               aria-controls={current() === tab.id ? `${prefix}-panel-${tab.id}` : undefined}
               onClick={() => setCurrent(tab.id)}
             >

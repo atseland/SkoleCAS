@@ -1,4 +1,5 @@
-import { createUniqueId, type JSX, onCleanup, onMount, Show } from "solid-js";
+import { createUniqueId, onCleanup, onSettled, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { t } from "../i18n";
 import { mainInput } from "./A11yAnnouncer";
 
@@ -22,7 +23,7 @@ export default function Dialog(props: {
   const before = document.activeElement;
   let leaving = false;
   const titleId = createUniqueId();
-  onMount(() => dialog.showModal());
+  onSettled(() => dialog.showModal());
   onCleanup(() => {
     leaving = true;
     dialog.close();

@@ -1,5 +1,5 @@
 // Dialogen for eksport av en animasjon som GIF eller PNG-filer.
-import { createSignal, onCleanup, onMount, Show } from "solid-js";
+import { createSignal, onCleanup, onSettled, Show } from "solid-js";
 import type { ViewId } from "../api";
 import { animationApi, type Animatable, type AnimationRequest } from "../animationApi";
 import { dialog, setDialog } from "../commands";
@@ -87,7 +87,7 @@ function ExportDialog(props: { onClose: () => void }) {
     setTo(shown(o, o.to));
   }
 
-  onMount(async () => {
+  onSettled(async () => {
     pauseAll();
     try {
       const list = await animationApi.objects(imageRequest("graphics", 1, false).viewport);

@@ -23,7 +23,7 @@ export default function ProbabilityTable(props: { chart: Chart | undefined }) {
         <tbody>
           <For each={props.chart?.bars}>
             {(bar) => (
-              <tr classList={{ selected: bar.selected, "er-valgt": bar.selected }} data-x={bar.x}>
+              <tr class={{ selected: bar.selected, "er-valgt": bar.selected }} data-x={bar.x}>
                 <th scope="row">
                   {bar.x}
                   <Show when={bar.selected}>

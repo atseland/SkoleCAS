@@ -1,6 +1,6 @@
 // Rutenettet: overskriftene, cellene i utsnittet, merkingen og inntastingsfeltet over den aktive
 // cellen.
-import { Index, Show } from "solid-js";
+import { For, Show } from "solid-js";
 import { t } from "../i18n";
 import { leftWithWindow } from "../windowFocus";
 import { cellName, COLS, columnName, edit, ROWS, selection, sheetApi } from "../sheet";
@@ -8,6 +8,7 @@ import type { sheetClipboard } from "./sheetClipboard";
 import type { SheetEditing } from "./sheetEditing";
 import type { SheetPointer } from "./sheetPointer";
 import { ROW_H, type SheetDom, type SheetViewport } from "./sheetViewport";
+import { ariaBool } from "../aria";
 
 export default function SheetGrid(props: {
   dom: SheetDom;
@@ -38,12 +39,11 @@ export default function SheetGrid(props: {
       <div class="sheet-corner" />
       <div class="sheet-columns">
         <div role="row" style={{ transform: `translateX(${-view.scroll().left}px)` }}>
-          <Index each={view.colList()}>
+          <For keyed={false} each={view.colList()}>
             {(col) => (
               <div
-                class="sheet-head"
                 role="columnheader"
-                classList={{ selected: col() >= view.area().left && col() <= view.area().right }}
+                class={["sheet-head", { selected: col() >= view.area().left && col() <= view.area().right }]}
                 style={{ left: `${view.offsets()[col()]}px`, width: `${view.widthOf(col())}px` }}
                 onPointerDown={(e) => {
                   e.preventDefault();
@@ -65,18 +65,17 @@ export default function SheetGrid(props: {
                 />
               </div>
             )}
-          </Index>
+          </For>
         </div>
       </div>
       <div class="sheet-rows">
         <div style={{ transform: `translateY(${-view.scroll().top}px)` }}>
-          <Index each={view.rowList()}>
+          <For keyed={false} each={view.rowList()}>
             {(row) => (
               <div
-                class="sheet-head"
                 // Radnummeret leses fra radens egen overskrift.
                 aria-hidden="true"
-                classList={{ selected: row() >= view.area().top && row() <= view.area().bottom }}
+                class={["sheet-head", { selected: row() >= view.area().top && row() <= view.area().bottom }]}
                 style={{ top: `${row() * ROW_H}px` }}
                 onPointerDown={(e) => {
                   e.preventDefault();
@@ -91,7 +90,7 @@ export default function SheetGrid(props: {
                 {row() + 1}
               </div>
             )}
-          </Index>
+          </For>
         </div>
       </div>
       <div ref={dom.body} class="sheet-body" onScroll={view.scrolled}>
@@ -109,33 +108,33 @@ export default function SheetGrid(props: {
             props.onMenu({ x: e.clientX, y: e.clientY });
           }}
         >
-          <Index each={view.rowList()}>
+          <For keyed={false} each={view.rowList()}>
             {(row) => (
               <div class="sheet-row" role="row" aria-rowindex={row() + 1} style={{ top: `${row() * ROW_H}px` }}>
                 <span class="visually-hidden" role="rowheader">
                   {row() + 1}
                 </span>
-                <Index each={view.colList()}>
+                <For keyed={false} each={view.colList()}>
                   {(col) => {
                     const content = () => view.cellAt({ col: col(), row: row() });
                     const name = () => cellName({ col: col(), row: row() });
                     return (
                       <div
-                        class="sheet-cell"
+                        class={[
+                          "sheet-cell",
+                          content()?.kind ?? "empty",
+                          `align-${content()?.align ?? "auto"}`,
+                          { bold: content()?.bold },
+                        ]}
                         role="gridcell"
                         data-cell={name()}
                         aria-colindex={col() + 1}
-                        aria-selected={
+                        aria-selected={ariaBool(
                           row() >= view.area().top &&
                           row() <= view.area().bottom &&
                           col() >= view.area().left &&
                           col() <= view.area().right
-                        }
-                        classList={{
-                          [content()?.kind ?? "empty"]: true,
-                          bold: content()?.bold,
-                          [`align-${content()?.align ?? "auto"}`]: true,
-                        }}
+                        )}
                         title={content()?.kind === "error" ? content()?.input : undefined}
                         style={{ left: `${view.offsets()[col()]}px`, width: `${view.widthOf(col())}px` }}
                       >
@@ -143,10 +142,10 @@ export default function SheetGrid(props: {
                       </div>
                     );
                   }}
-                </Index>
+                </For>
               </div>
             )}
-          </Index>
+          </For>
           <div class="sheet-selection" style={view.box(selection())}>
             <span class="sheet-fill" aria-hidden="true" onPointerDown={pointer.startFill} />
           </div>
@@ -159,13 +158,12 @@ export default function SheetGrid(props: {
           <input
             ref={dom.sink}
             type="text"
-            class="sheet-editor"
-            classList={{ editing: visibleEditor() }}
+            class={["sheet-editor", { editing: visibleEditor() }]}
             style={editorBox()}
             size={Math.max(1, cell.editing()?.text.length ?? 1)}
             aria-label={t("sheet.cell", { cell: cellName(selection().active) })}
             aria-description={view.cellAt(selection().active)?.text}
-            spellcheck={false}
+            spellcheck="false"
             autocomplete="off"
             onKeyDown={props.onKeyDown}
             onInput={(e) => {

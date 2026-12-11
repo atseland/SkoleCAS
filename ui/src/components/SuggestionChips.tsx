@@ -1,8 +1,9 @@
 // Forslagene under et objekt, på én linje: de som ikke får plass, ligger under «Mer …».
-import { createEffect, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createSignal, For, onCleanup, onSettled, Show } from "solid-js";
 import type { Suggestion } from "../api";
 import { t, type Key } from "../i18n";
 import ContextMenu from "./ContextMenu";
+import { ariaBool } from "../aria";
 
 export default function SuggestionChips(props: {
   suggestions: Suggestion[];
@@ -39,7 +40,7 @@ export default function SuggestionChips(props: {
     setFitting(count);
   }
 
-  onMount(() => {
+  onSettled(() => {
     const observer = new ResizeObserver(measure);
     observer.observe(line);
     onCleanup(() => observer.disconnect());
@@ -58,7 +59,7 @@ export default function SuggestionChips(props: {
             type="button"
             class="chip"
             data-suggestion={suggestion.key}
-            aria-disabled={!suggestion.available}
+            aria-disabled={ariaBool(!suggestion.available)}
             title={suggestion.available ? undefined : t("suggest.later")}
             onClick={() => pick(suggestion)}
           >

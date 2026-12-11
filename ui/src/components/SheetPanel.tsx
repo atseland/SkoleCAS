@@ -7,7 +7,7 @@
 // (`sheetEditing`), tastene (`sheetKeyboard`), pekeren (`sheetPointer`) og rutenettet (`SheetGrid`)
 // har hver sin modul.
 import type { EngineError } from "../api";
-import { createEffect, createSignal, on, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createSignal, on, onCleanup, onSettled, Show } from "solid-js";
 import { documentEpoch } from "../documentScope";
 import { flowApi } from "../flow";
 import { errorText, t } from "../i18n";
@@ -38,6 +38,7 @@ import { sheetEditing } from "./sheetEditing";
 import { sheetKeyboard } from "./sheetKeyboard";
 import { sheetPointer } from "./sheetPointer";
 import { moved, ROW_H, sheetViewport, type SheetDom } from "./sheetViewport";
+import { ariaBool } from "../aria";
 
 const ICON = {
   import: "M12 4v11M7 10l5 5 5-5M5 20h14",
@@ -183,7 +184,7 @@ export default function SheetPanel() {
     cell.focus();
   }
 
-  onMount(() =>
+  onSettled(() =>
     onCleanup(() => {
       cell.commit();
       setStatsRequest(undefined);
@@ -207,7 +208,7 @@ export default function SheetPanel() {
         <button
           type="button"
           class="tekstknapp kant"
-          aria-pressed={statsRequest() !== undefined}
+          aria-pressed={ariaBool(statsRequest() !== undefined)}
           onClick={() => void statistics()}
         >
           <Glyph d={ICON.stats} />
@@ -223,7 +224,7 @@ export default function SheetPanel() {
           onInput={(e) => setAddress(e.currentTarget.value)}
           onKeyDown={goTo}
           onBlur={(event) => !leftWithWindow(event) && setAddress(undefined)}
-          spellcheck={false}
+          spellcheck="false"
           autocomplete="off"
         />
         <input
@@ -249,7 +250,7 @@ export default function SheetPanel() {
             if (current) editorKeys(event, current);
           }}
           onBlur={(event) => !leftWithWindow(event) && event.relatedTarget !== dom.sink && cell.commit()}
-          spellcheck={false}
+          spellcheck="false"
           autocomplete="off"
         />
       </div>

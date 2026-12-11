@@ -1,12 +1,14 @@
 // Knappene nederst til høyre i grafikkfeltene: innstillinger for grafikken, akser og rutenett, så
 // startvisning og zoom (og rotasjon i 3D) etter en strek.
-import { createSignal, Show, type JSX } from "solid-js";
+import { createSignal, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { setDialog } from "../commands";
 import { t } from "../i18n";
 import { applySettings, docSettings } from "../prefs";
 import { fail } from "../state";
 import ContextMenu from "./ContextMenu";
 import Icon from "./Icon";
+import { ariaBool } from "../aria";
 
 export default function ViewCorner(props: {
   /** Hvilken flat visning knappene styrer akser og rutenett for; 3D har ikke den knappen. */
@@ -51,7 +53,7 @@ export default function ViewCorner(props: {
           aria-label={t("graphics.axesGrid")}
           title={t("graphics.axesGrid")}
           aria-haspopup="menu"
-          aria-expanded={axesMenu() !== undefined}
+          aria-expanded={ariaBool(axesMenu() !== undefined)}
           onClick={(e) => {
             e.currentTarget.focus();
             const box = e.currentTarget.getBoundingClientRect();

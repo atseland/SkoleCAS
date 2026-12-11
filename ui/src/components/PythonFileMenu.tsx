@@ -1,9 +1,10 @@
 // ⋯-menyen i editorhodet, «Program: åpne, eksporter og del»: åpne et program fra maskinen (det
 // erstatter programmet i oppgaven), lagre det som .py og kopiere resultatet som bilde. Filvelgerne
 // åpnes av Rust (python_open_file, python_export_file); Arkiv-menyen kjenner ikke Python-programmet.
-import { createSignal, createUniqueId, onCleanup, onMount, Show } from "solid-js";
+import { createSignal, createUniqueId, onCleanup, onSettled, Show } from "solid-js";
 import { arrowNav } from "../focus";
 import { t } from "../i18n";
+import { ariaBool } from "../aria";
 
 const Icon = (props: { d: string }) => (
   <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
@@ -34,7 +35,7 @@ export default function PythonFileMenu(props: {
     const target = event.target as Node;
     if (open() && !panel?.contains(target) && !button.contains(target)) close(false);
   };
-  onMount(() => document.addEventListener("pointerdown", outside));
+  onSettled(() => document.addEventListener("pointerdown", outside));
   onCleanup(() => document.removeEventListener("pointerdown", outside));
 
   const pick = (action: () => void) => () => {
@@ -51,7 +52,7 @@ export default function PythonFileMenu(props: {
         aria-label={t("python.program.label")}
         title={t("python.program.label")}
         aria-haspopup="menu"
-        aria-expanded={open()}
+        aria-expanded={ariaBool(open())}
         aria-controls={open() ? panelId : undefined}
         onClick={() => {
           const opening = !open();
@@ -84,7 +85,7 @@ export default function PythonFileMenu(props: {
               type="button"
               role="menuitem"
               class="menyvalg"
-              aria-disabled={!props.canOpen}
+              aria-disabled={ariaBool(!props.canOpen)}
               onClick={() => props.canOpen && pick(props.onOpen)()}
             >
               <Icon d="M3 7h6l2 2h10v10H3z" />
@@ -98,7 +99,7 @@ export default function PythonFileMenu(props: {
               type="button"
               role="menuitem"
               class="menyvalg"
-              aria-disabled={!props.canCopy}
+              aria-disabled={ariaBool(!props.canCopy)}
               onClick={() => props.canCopy && pick(props.onCopy)()}
             >
               <Icon d="M8 8h12v12H8zM16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />

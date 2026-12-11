@@ -1,6 +1,6 @@
 // Grafen over en fordeling: stolper eller tetthetskurve med skravert intervall. Tallene kommer
 // ferdig regnet ut fra Rust; her tegnes de bare.
-import { createEffect, createSignal, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createSignal, onCleanup, onSettled, Show } from "solid-js";
 import { t } from "../i18n";
 import type { Bar, Chart, Sample, Tick } from "../probability";
 import { colors } from "../theme";
@@ -261,7 +261,7 @@ export default function ProbabilityChart(props: Props) {
   /** x-verdien pekeren står over. */
   const [hover, setHover] = createSignal<number>();
 
-  onMount(() => {
+  onSettled(() => {
     const observer = new ResizeObserver(() =>
       setSize({ width: host.clientWidth, height: host.clientHeight }),
     );

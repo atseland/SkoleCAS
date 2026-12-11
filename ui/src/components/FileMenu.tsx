@@ -10,6 +10,7 @@ import { t, type Key } from "../i18n";
 import { shortcut, type ShortcutId } from "../shortcuts";
 import { documentState } from "../state";
 import ContextMenu, { type MenuItem, type MenuSection } from "./ContextMenu";
+import { ariaBool } from "../aria";
 
 /** Én meny for to knapper: filnavnet og menyknappen helt til høyre (brukerens valg 2026-12-08). */
 const [menu, setMenu] = createSignal<{ x: number; y: number; recent: RecentFile[] }>();
@@ -31,7 +32,7 @@ export function MenuButton() {
       aria-label={t("filemenu.button")}
       title={t("filemenu.button")}
       aria-haspopup="menu"
-      aria-expanded={menu() !== undefined}
+      aria-expanded={ariaBool(menu() !== undefined)}
       onClick={(e) => void show(e.currentTarget, true)}
     >
       <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
@@ -112,7 +113,7 @@ export default function FileMenu() {
         class="filknapp"
         title={`${name()}. ${status()}`}
         aria-haspopup="menu"
-        aria-expanded={menu() !== undefined}
+        aria-expanded={ariaBool(menu() !== undefined)}
         onClick={(e) => void show(e.currentTarget)}
       >
         <span class="filtekst">

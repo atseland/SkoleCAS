@@ -3,7 +3,8 @@
 // Kalkulatoren er frakoblet: den regner bare med det som står i regnestykket (tall, konstanter,
 // innebygde funksjoner og tidligere svar) og ser ikke objektene i figuren. Bare vinkelenheten
 // følger dokumentet. Historikken regnes ikke ut på nytt når figuren endres.
-import { createEffect, createSignal, For, on, onMount, Show, type JSX } from "solid-js";
+import { createEffect, createSignal, For, on, onSettled, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { api, type CalcAnswer, type CalcEntry } from "../api";
 import { announce, speak } from "../a11y";
 import { numberKeys, setNumberKeys } from "../choices";
@@ -17,6 +18,7 @@ import KeyboardToggle from "./KeyboardToggle";
 import InputError, { type SourcedFailure } from "./InputError";
 import ResultLines, { SIGNS } from "./ResultLines";
 import Note from "./Note";
+import { ariaBool } from "../aria";
 
 // Motorens historikk slik den vises. Kopien og valget overlever bytte av delapp.
 const [history, setHistory] = createSignal<CalcEntry[]>([]);
@@ -90,7 +92,7 @@ export default function CalculatorPanel() {
   /** Hvor langt tilbake i historikken piltastene har bladd. */
   let back = 0;
   let busy = false;
-  onMount(fetchHistory);
+  onSettled(fetchHistory);
   /** Et nytt svar rulles fram når det er tegnet; i Solid 2 er listen ikke tegnet rett etter `setHistory`. */
   let follow = false;
   createEffect(
@@ -298,8 +300,7 @@ export default function CalculatorPanel() {
   const key = (id: string, tast: Tast) => (
     <button
       type="button"
-      class="kalk-tast"
-      classList={{ [tast.look ?? ""]: tast.look !== undefined }}
+      class={["kalk-tast", { [tast.look ?? ""]: tast.look !== undefined }]}
       data-key={id}
       style={tast.look === "tall" && tast.face === "0" ? { "grid-column": "span 2" } : undefined}
       tabindex={tabStop() === id ? 0 : -1}
@@ -338,13 +339,13 @@ export default function CalculatorPanel() {
   }
 
   const choice = (label: Key, pressed: boolean, choose: () => void) => (
-    <button type="button" aria-pressed={pressed} onClick={choose}>
+    <button type="button" aria-pressed={ariaBool(pressed)} onClick={choose}>
       {t(label)}
     </button>
   );
 
   return (
-    <div class="panel-body kalk" classList={{ "med-tall": numberKeys() }}>
+    <div class={["panel-body kalk", { "med-tall": numberKeys() }]}>
       <div class="kalk-topp">
         <div class="segment" role="group" aria-label={t("calc.angle")}>
           {choice("calc.radians", !inDegrees(), () => void setDegrees(false).catch(fail))}
@@ -359,7 +360,7 @@ export default function CalculatorPanel() {
           type="button"
           class="bryter"
           role="switch"
-          aria-checked={numberKeys()}
+          aria-checked={ariaBool(numberKeys())}
           aria-labelledby="kalk-talltaster"
           onClick={() => setNumberKeys(!numberKeys())}
         >
@@ -373,7 +374,7 @@ export default function CalculatorPanel() {
         <button
           type="button"
           class="tekstknapp"
-          aria-disabled={history().length === 0}
+          aria-disabled={ariaBool(history().length === 0)}
           onClick={() => void clearHistory()}
         >
           {t("calc.clear")}
@@ -454,11 +455,11 @@ export default function CalculatorPanel() {
             value={input()}
             onInput={(e) => typed(e.currentTarget.value)}
             onKeyDown={keys}
-            aria-invalid={error() !== undefined}
+            aria-invalid={ariaBool(error() !== undefined)}
             aria-describedby={error() ? "calc-error" : undefined}
             autocomplete="off"
             autocapitalize="off"
-            spellcheck={false}
+            spellcheck="false"
           />
           <KeyboardToggle />
           <button type="submit" class="sendknapp" aria-label={t("calc.runKey")} title={t("calc.runKey")}>

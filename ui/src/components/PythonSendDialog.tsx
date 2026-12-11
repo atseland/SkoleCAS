@@ -10,6 +10,7 @@ import { objects, refresh } from "../state";
 import { inform } from "../toast";
 import { call } from "../transport";
 import Dialog from "./Dialog";
+import { ariaBool } from "../aria";
 
 /** Lengste navn motoren lager av en `label=` (se docs/python.md). */
 const MAX_NAME = 30;
@@ -134,7 +135,7 @@ export default function PythonSendDialog(props: { n: number; data: FigureData; o
           <button type="button" onClick={props.onClose}>
             {t("common.cancel")}
           </button>
-          <button type="submit" class="primary" aria-disabled={busy() || count() === 0}>
+          <button type="submit" class="primary" aria-disabled={ariaBool(busy() || count() === 0)}>
             {t("python.send.submit")}
           </button>
         </div>

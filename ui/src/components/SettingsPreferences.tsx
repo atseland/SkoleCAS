@@ -1,8 +1,9 @@
 // Innstillingsdialogen: navigasjon til venstre (Generelt, Regning, Grafikk, Python, Lesing og syn),
 // innhold til høyre. Språk og fargetema virker straks, som i toppfeltet, og «Avbryt» setter dem tilbake.
 // Resten gjelder først når brukeren trykker «Bruk».
-import { createSignal, createUniqueId, For, type JSX, Show } from "solid-js";
-import { createStore, unwrap } from "solid-js/store";
+import { createSignal, createUniqueId, For, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { createStore, unwrap } from "solid-js";
 import { patterns, setPatterns } from "../a11y";
 import type { ViewId } from "../api";
 import { APPS, type AppId } from "../layout";
@@ -16,6 +17,7 @@ import { chooseTheme, theme, THEMES, type Theme } from "../theme";
 import DecimalInput from "./DecimalInput";
 import Dialog from "./Dialog";
 import { nearestTextStep, Segment, Switch, TEXT_STEPS } from "./ViewMenu";
+import { ariaBool } from "../aria";
 
 const FONT_SIZES = [12, 13, 14, 16, 18, 20, 22, 24, 28];
 
@@ -58,7 +60,7 @@ export function Check(props: { label: string; checked: boolean; disabled?: boole
       <input
         type="checkbox"
         checked={props.checked}
-        aria-disabled={props.disabled}
+        aria-disabled={ariaBool(props.disabled)}
         onClick={(e) => props.disabled && e.preventDefault()}
         onChange={(e) => props.onChange(e.currentTarget.checked)}
       />
@@ -292,7 +294,7 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
           {(key) => (
             <label class="field-row">
               <span>{t(`prefs.${key}`)}</span>
-              <input type="text" maxLength={40} placeholder={key === "xLabel" ? "x" : "y"} value={graphics()[key]} onInput={(e) => set(key, e.currentTarget.value)} />
+              <input type="text" maxlength={40} placeholder={key === "xLabel" ? "x" : "y"} value={graphics()[key]} onInput={(e) => set(key, e.currentTarget.value)} />
             </label>
           )}
         </For>
@@ -425,7 +427,7 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
                     class="menyvalg"
                     role="tab"
                     id={`${prefix}-tab-${id}`}
-                    aria-selected={tab() === id}
+                    aria-selected={ariaBool(tab() === id)}
                     aria-controls={`${prefix}-panel`}
                     tabindex={tab() === id ? 0 : -1}
                     onClick={() => setTab(id)}

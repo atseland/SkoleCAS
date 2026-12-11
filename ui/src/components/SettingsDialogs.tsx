@@ -1,5 +1,5 @@
 // Dialogene for innstillinger, egenskaper, eksport, utskrift, eksamensmodus og «Om SkoleCAS».
-import { lazy, Match, Show, Suspense, Switch } from "solid-js";
+import { lazy, Match, Show, Loading, Switch } from "solid-js";
 import { dialog, setDialog } from "../commands";
 import { closeProperties, propertiesFor, renaming, setRenaming } from "../selection";
 import RenameDialog from "./RenameDialog";
@@ -34,9 +34,9 @@ export default function SettingsDialogs() {
           <ExamEndDialog onClose={close} />
         </Match>
         <Match when={dialog() === "about"}>
-          <Suspense>
+          <Loading>
             <AboutDialog onClose={close} />
-          </Suspense>
+          </Loading>
         </Match>
       </Switch>
       <Show when={propertiesFor()} keyed>

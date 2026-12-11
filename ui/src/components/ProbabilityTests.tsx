@@ -15,6 +15,7 @@ import {
 } from "../probability";
 import { fail } from "../state";
 import ProbabilitySwitch from "./ProbabilitySwitch";
+import { ariaBool } from "../aria";
 
 interface Field {
   key: string;
@@ -122,7 +123,7 @@ export default function ProbabilityTests() {
             {(item) => {
               const text = createMemo(() => test().fields[item.key] ?? "");
               return (
-                <label class="probability-field" classList={{ wide: item.area }}>
+                <label class={["probability-field", { wide: item.area }]}>
                   <span class="etikett">{t(item.label)}</span>
                   <Show
                     when={item.area}
@@ -134,7 +135,7 @@ export default function ProbabilityTests() {
                         autocomplete="off"
                         name={item.key}
                         value={text()}
-                        aria-invalid={invalid(item.key)}
+                        aria-invalid={ariaBool(invalid(item.key))}
                         aria-describedby={describedBy(item.key)}
                         onChange={(e) => setField(item.key, e.currentTarget.value)}
                       />
@@ -143,11 +144,11 @@ export default function ProbabilityTests() {
                     <textarea
                       class="felt probability-area"
                       rows={item.key === "table" ? 4 : 2}
-                      spellcheck={false}
+                      spellcheck="false"
                       name={item.key}
                       placeholder={item.placeholder}
                       value={text()}
-                      aria-invalid={invalid(item.key)}
+                      aria-invalid={ariaBool(invalid(item.key))}
                       aria-describedby={describedBy(item.key)}
                       onChange={(e) => setField(item.key, e.currentTarget.value)}
                     />
@@ -190,7 +191,7 @@ export default function ProbabilityTests() {
             autocomplete="off"
             name="alpha"
             value={test().alpha}
-            aria-invalid={invalid("alpha")}
+            aria-invalid={ariaBool(invalid("alpha"))}
             aria-describedby={describedBy("alpha")}
             onChange={(e) => save({ alpha: e.currentTarget.value })}
           />

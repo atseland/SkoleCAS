@@ -1,5 +1,5 @@
 import { reportStartup } from "./crash";
-import { render } from "solid-js/web";
+import { render } from "@solidjs/web";
 import "./design/fonts";
 import "./design/tokens.css";
 import "./design/components.css";

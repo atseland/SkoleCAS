@@ -1,6 +1,6 @@
 // Linjene under et svar. Motoren bestemmer hvilke linjer som vises og med hvilket tegn; her settes
 // de bare opp.
-import { Index, Show } from "solid-js";
+import { For, Show } from "solid-js";
 import type { ResultLine, ResultSign } from "../api";
 import { t, type Key } from "../i18n";
 import Formula from "./Formula";
@@ -25,7 +25,7 @@ export function ResultFormula(props: { line: ResultLine; space?: string }) {
 
 export default function ResultLines(props: { lines: ResultLine[]; space?: string }) {
   return (
-    <Index each={props.lines}>
+    <For keyed={false} each={props.lines}>
       {(line) => (
         <div class="result-line" data-sign={line().sign}>
           <ResultFormula line={line()} space={props.space} />
@@ -42,6 +42,6 @@ export default function ResultLines(props: { lines: ResultLine[]; space?: string
           </Show>
         </div>
       )}
-    </Index>
+    </For>
   );
 }

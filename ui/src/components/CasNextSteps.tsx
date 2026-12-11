@@ -1,11 +1,12 @@
 // «Neste steg»-knappene. Under en rad fører de svaret videre; under inntastingen virker de på det
 // som er skrevet. «Flere» åpner radens meny (`CasCtx.moreItems`), som CasPanel tegner.
-import { Index, Show } from "solid-js";
+import { For, Show } from "solid-js";
 import { type CasMode } from "../api";
 import { t } from "../i18n";
 import { isDataset, openRegression } from "../regression";
 import { documentState } from "../state";
 import { PRIMARY, type CasCtx } from "./CasController";
+import { ariaBool } from "../aria";
 
 export default function CasNextSteps(props: {
   ctx: CasCtx;
@@ -28,13 +29,13 @@ export default function CasNextSteps(props: {
       onMouseDown={(e) => e.preventDefault()}
     >
       {/* En figurrad regnes ikke videre på: bare «Flere», med objektvalgene. */}
-      <Index each={props.figure ? [] : PRIMARY}>
+      <For keyed={false} each={props.figure ? [] : PRIMARY}>
         {(mode) => (
           <button type="button" class="tekstknapp kant" onClick={() => go(mode())}>
             {label(mode())}
           </button>
         )}
-      </Index>
+      </For>
       <Show when={props.saved && documentState().surface === "plane" && isDataset(props.object)}>
         <button type="button" class="tekstknapp kant" onClick={() => openRegression(props.object!)}>
           {t("cas.next.regression")}
@@ -44,7 +45,7 @@ export default function CasNextSteps(props: {
         type="button"
         class="tekstknapp"
         aria-haspopup="menu"
-        aria-expanded={ctx.more()?.row === props.row}
+        aria-expanded={ariaBool(ctx.more()?.row === props.row)}
         onClick={(e) => {
           const box = e.currentTarget.getBoundingClientRect();
           ctx.setMore({ x: box.left, y: box.bottom + 4, row: props.row, opener: e.currentTarget });

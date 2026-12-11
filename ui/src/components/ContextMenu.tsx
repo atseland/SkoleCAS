@@ -1,5 +1,6 @@
-import { createEffect, For, on, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, For, on, onCleanup, onSettled, Show } from "solid-js";
 import { arrowNav } from "../focus";
+import { ariaBool } from "../aria";
 
 export interface MenuItem {
   label: string;
@@ -67,7 +68,7 @@ export default function ContextMenu(props: {
     event.preventDefault();
     close();
   };
-  onMount(() => {
+  onSettled(() => {
     place();
     buttons()[0]?.focus();
     document.addEventListener("pointerdown", outside, true);
@@ -97,11 +98,10 @@ export default function ContextMenu(props: {
     <button
       type="button"
       role={item.checked === undefined ? "menuitem" : "menuitemradio"}
-      aria-checked={item.checked}
-      class="menyvalg"
+      aria-checked={ariaBool(item.checked)}
       data-item={item.label}
-      classList={{ "to-linjer": item.detail !== undefined && item.checked !== undefined }}
-      aria-disabled={item.disabled || undefined}
+      class={["menyvalg", { "to-linjer": item.detail !== undefined && item.checked !== undefined }]}
+      aria-disabled={ariaBool(item.disabled || undefined)}
       aria-label={item.short ? item.label : undefined}
       aria-description={item.detail}
       aria-keyshortcuts={item.shortcut?.keys}

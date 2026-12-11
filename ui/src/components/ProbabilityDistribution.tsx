@@ -1,5 +1,6 @@
 // Fordeling, parametre og intervall til venstre; graf eller tabell til høyre.
-import { createEffect, createMemo, createSignal, createUniqueId, For, Index, Show, type JSX } from "solid-js";
+import { createEffect, createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { documentEpoch } from "../documentScope";
 import { newest, serial } from "../queue";
 import { arrowNav } from "../focus";
@@ -27,6 +28,7 @@ import { fail, revision } from "../state";
 import ProbabilityChart from "./ProbabilityChart";
 import ProbabilitySwitch from "./ProbabilitySwitch";
 import ProbabilityTable from "./ProbabilityTable";
+import { ariaBool } from "../aria";
 
 const MODE_LABEL: Record<Mode, string> = {
   left: "P(X ≤ b)",
@@ -190,7 +192,7 @@ export default function ProbabilityDistribution() {
           inputmode="decimal"
           autocomplete="off"
           value={text()}
-          aria-invalid={invalid(key)}
+          aria-invalid={ariaBool(invalid(key))}
           aria-describedby={describedBy(key)}
           onChange={(e) => change({ ...s(), [key]: e.currentTarget.value })}
           onKeyDown={(e) => {
@@ -253,7 +255,7 @@ export default function ProbabilityDistribution() {
   };
 
   const toggle = (label: Key, pressed: boolean, choose: () => void) => (
-    <button type="button" class="tekstknapp kant" aria-pressed={pressed} onClick={choose}>
+    <button type="button" class="tekstknapp kant" aria-pressed={ariaBool(pressed)} onClick={choose}>
       {t(label)}
     </button>
   );
@@ -286,7 +288,7 @@ export default function ProbabilityDistribution() {
                 <path d="m6 9 6 6 6-6" />
               </svg>
             </span>
-            <Index each={params()}>
+            <For keyed={false} each={params()}>
               {(p) => {
                 const text = createMemo(() => parameterText(p()));
                 const described = () =>
@@ -308,7 +310,7 @@ export default function ProbabilityDistribution() {
                       inputmode="decimal"
                       autocomplete="off"
                       value={text()}
-                      aria-invalid={invalid(p().key)}
+                      aria-invalid={ariaBool(invalid(p().key))}
                       aria-describedby={described()}
                       onChange={(e) => change(setParameter(s(), p().key, e.currentTarget.value))}
                     />
@@ -335,7 +337,7 @@ export default function ProbabilityDistribution() {
                   </div>
                 );
               }}
-            </Index>
+            </For>
           </div>
 
           <div class="ss-seksjon ss-intervall">
@@ -350,7 +352,7 @@ export default function ProbabilityDistribution() {
                   <button
                     type="button"
                     style={{ flex: mode === "between" ? "1.3 1 0" : "1 1 0" }}
-                    aria-pressed={s().mode === mode}
+                    aria-pressed={ariaBool(s().mode === mode)}
                     onClick={() => change({ ...s(), mode })}
                   >
                     <span class="mat" aria-hidden="true">
@@ -375,7 +377,7 @@ export default function ProbabilityDistribution() {
                   inputmode="decimal"
                   autocomplete="off"
                   value={probabilityText()}
-                  aria-invalid={solveError() !== undefined}
+                  aria-invalid={ariaBool(solveError() !== undefined)}
                   aria-describedby={solveError() === undefined ? undefined : ids.solve}
                   onChange={(e) => void solve(e.currentTarget.value)}
                 />
@@ -490,7 +492,7 @@ export default function ProbabilityDistribution() {
         </div>
       </div>
 
-      <div class="probability-display" classList={{ stale: stale() }}>
+      <div class={["probability-display", { stale: stale() }]}>
         <div class="panelhode probability-hode">
           <h2>
             <span class="mat">{title()}</span>
@@ -500,7 +502,7 @@ export default function ProbabilityDistribution() {
               {(id) => (
                 <button
                   type="button"
-                  aria-pressed={shownView() === id}
+                  aria-pressed={ariaBool(shownView() === id)}
                   disabled={id === "table" && !discrete()}
                   title={id === "table" && !discrete() ? t("probability.noTable") : undefined}
                   onClick={() => setView(id)}

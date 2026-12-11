@@ -48,8 +48,7 @@ export default function Toasts() {
         <Show when={toast()}>
           {(shown) => (
             <div
-              class="toast"
-              classList={{ "error-toast": shown().kind === "error" }}
+              class={["toast", { "error-toast": shown().kind === "error" }]}
               onPointerEnter={() => setHeld(true)}
               onPointerLeave={() => setHeld(false)}
               onFocusIn={() => setHeld(true)}

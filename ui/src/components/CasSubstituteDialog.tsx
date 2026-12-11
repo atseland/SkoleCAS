@@ -28,7 +28,7 @@ export default function CasSubstituteDialog(props: {
             value={variable()}
             onInput={(e) => setVariable(e.currentTarget.value)}
             autocomplete="off"
-            spellcheck={false}
+            spellcheck="false"
           />
         </label>
         <label>
@@ -41,7 +41,7 @@ export default function CasSubstituteDialog(props: {
             value={value()}
             onInput={(e) => setValue(e.currentTarget.value)}
             autocomplete="off"
-            spellcheck={false}
+            spellcheck="false"
           />
         </label>
         <div class="actions">

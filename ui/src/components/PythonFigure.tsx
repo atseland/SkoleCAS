@@ -8,6 +8,7 @@ import type { Chunk } from "../python/consoleModel";
 import { readableFigure, type Fill, type Marker, type PieceText, type ReadableFigure, type ReadableSeries } from "../python/readableFigure";
 import { FigureActions, type ImageSource } from "./PythonFigureActions";
 import { settings } from "./pythonSettings";
+import { ariaBool } from "../aria";
 
 /** Eksemplet under «Slik gjør du det selv i koden»: kode, ikke tekst som oversettes. */
 const HOW_CODE = 'plt.plot(x, y, linewidth=4, marker="o", linestyle="--")';
@@ -343,7 +344,7 @@ function Custom() {
           <b>{t("python.custom.title")}</b> {t("python.custom.text")}
         </p>
         <div class="knapperad python-custom-links">
-          <button type="button" class="lenkeknapp" aria-expanded={how()} onClick={() => setHow(!how())}>
+          <button type="button" class="lenkeknapp" aria-expanded={ariaBool(how())} onClick={() => setHow(!how())}>
             {t("python.custom.how")}
           </button>
           <button type="button" class="lenkeknapp" onClick={() => settings.setFigures("asPython")}>

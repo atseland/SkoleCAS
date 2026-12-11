@@ -9,6 +9,7 @@ import { change, fail } from "../state";
 import Dialog from "./Dialog";
 import { newest } from "../queue";
 import type { Field } from "../helpApi";
+import { ariaBool } from "../aria";
 
 /** Feltene en skrivemåte virker i. Utforsk (`algebra`) er borte; det den tok, tar CAS. */
 const fieldNames = (fields: Field[]) =>
@@ -116,7 +117,7 @@ function Contents(props: { request: HelpRequest }) {
 
   return (
     <div class="help">
-      <div class="help-search" classList={{ "uten-kategori": !!python }}>
+      <div class={["help-search", { "uten-kategori": !!python }]}>
         <div class="felt-gruppe">
           <label class="etikett" for={searchId}>
             {t("help.search")}
@@ -139,7 +140,7 @@ function Contents(props: { request: HelpRequest }) {
                 list.querySelector<HTMLElement>("button")?.focus();
               }}
               autocomplete="off"
-              spellcheck={false}
+              spellcheck="false"
             />
           </span>
         </div>
@@ -179,7 +180,7 @@ function Contents(props: { request: HelpRequest }) {
                 <Show when={heading(index())}>{(title) => <h3>{title()}</h3>}</Show>
                 <button
                   type="button"
-                  aria-current={selected() === item.id}
+                  aria-current={ariaBool(selected() === item.id)}
                   onClick={() => setSelected(item.id)}
                   onFocus={() => setSelected(item.id)}
                 >

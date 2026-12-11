@@ -11,6 +11,7 @@ import { calmRevision, change, fail, newGesture, pause } from "../state";
 import { picked } from "../tools";
 import { track } from "../transport";
 import { newest, serial } from "../queue";
+import { ariaBool } from "../aria";
 
 /** Oppsummeringen hentes først når det har vært stille så lenge, så dra og animasjon ikke belastes. */
 const SETTLE_MS = 600;
@@ -207,8 +208,7 @@ export default function A11yNavigator(props: NavigatorProps) {
   return (
     <div
       ref={root}
-      class="a11y-navigator"
-      classList={{ open: open() }}
+      class={["a11y-navigator", { open: open() }]}
       onFocusOut={(event) => {
         const next = event.relatedTarget;
         // Et klikk utenfor eller Tab videre lukker listen; en dialog fra verktøyet eller egenskapene gjør det ikke.
@@ -226,7 +226,7 @@ export default function A11yNavigator(props: NavigatorProps) {
       <button
         type="button"
         class="a11y-navigator-toggle"
-        aria-expanded={open()}
+        aria-expanded={ariaBool(open())}
         aria-controls={open() ? id : undefined}
         onClick={() => setOpen(!open())}
       >
@@ -265,9 +265,9 @@ export default function A11yNavigator(props: NavigatorProps) {
                             <button
                               type="button"
                               data-a11y-object={object}
-                              aria-pressed={
+                              aria-pressed={ariaBool(
                                 tool() === "move" ? props.selected() === object : picked().includes(object)
-                              }
+                              )}
                               onClick={() => choose(o())}
                               onKeyDown={(event) => keys(event, object)}
                             >

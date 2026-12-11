@@ -1,8 +1,8 @@
 // Egenskapene til ett eller flere objekter, i dialogen «Egenskaper» («Ferdig», Escape lukker).
 // Endringene gjelder med en gang. Bare feltene brukeren endrer, sendes, så forskjeller mellom
 // objektene ellers beholdes.
-import { createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import { createStore, unwrap } from "solid-js/store";
+import { createResource, createSignal, For, onCleanup, onSettled, Show } from "solid-js";
+import { createStore, unwrap } from "solid-js";
 import { api, type ObjectPatch } from "../api";
 import { errorText, t, type Key } from "../i18n";
 import { prefsApi, type ObjectProps } from "../prefsApi";
@@ -95,7 +95,7 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
   // Tastaturet følger med inn i visningen, så Escape virker, og tilbake til raden når den lukkes.
   let form!: HTMLFormElement;
   const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  onMount(() => {
+  onSettled(() => {
     form.querySelector<HTMLElement>("button, input, select, textarea")?.focus({ preventScroll: true });
   });
   const beforeObject = before?.getAttribute("data-a11y-object");
@@ -126,7 +126,7 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
         placeholder={placeholder}
         autocomplete="off"
         autocapitalize="off"
-        spellcheck={false}
+        spellcheck="false"
         onInput={(e) => set(key, e.currentTarget.value, false)}
         onChange={() => void commit()}
       />
@@ -261,7 +261,7 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
               class="field"
               value={values.colorRule[i]}
               autocomplete="off"
-              spellcheck={false}
+              spellcheck="false"
               onInput={(e) =>
                 set("colorRule", values.colorRule.map((v, at) => (at === i ? e.currentTarget.value : v)), false)
               }
