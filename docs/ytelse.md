@@ -41,7 +41,8 @@ cargo run --release -p skolecas-api --example bench_dokument -- --skriv <mappe>
 ```
 
 `--skala` måler åpning, `cas_rows`, `ui_snapshot`, `objects` og `draw_list` for filer med så mange
-objektgrupper som oppgitt (fire objekter per gruppe). `--skriv` lager testfilene til målingen av
+objektgrupper som oppgitt (fem objekter per gruppe, så `50` gir 250 objekter; utskriften viser
+antall objekter). `--skriv` lager testfilene til målingen av
 grensesnittet: `middels.skcas` (100 objekter og 10 000 celler) og `ark.skcas` (glider `a` og
 10 000 celler, der B1:B1000 bygger på `a`).
 
@@ -56,10 +57,18 @@ pnpm -C ui e2e:ytelse --scenario drag --scenario celle --profil --ut <mappe>
 `ui/e2e/ytelse-ui.mjs` går gjennom køen (`testkjor.sh --uten-gjenbruk`), bygger `e2e_server` og
 `bench_dokument` med `--release`, lager testfilene og kjører scenariene i den hodeløse
 nettleseren. Den måler tre lag for hvert steg: tid i motoren (`Server-Timing` fra testserveren),
-transport og tolking av JSON (med antall bytes), og hovedtråden fram til neste tegnede bilde.
-«Synlig» er tiden fram til bildet er tegnet etter siste kall som påvirker skjermen; «ferdig» tar
-med de utsatte kallene for skjermleseren (`a11y_*`, ca. 600 ms senere). Første steg i hver
-bevegelse er oppvarming og telles ikke. `--profil` lagrer CPU-profiler (`.cpuprofile`).
+transport og tolking av JSON (med antall bytes), og hovedtråden. «Hovedtråd» er resten av
+tiden utenfor kallene (fra inndata til første kall, mellom kallene og fra siste svar til tegnet
+bilde); det er ikke CPU-tid, og ventetid på tidtakere telles med. CPU-tiden står for seg
+(`Performance.getMetrics` fra CDP). «Synlig» er tiden fram til bildet er tegnet etter siste kall
+som påvirker skjermen; «ferdig» tar med de utsatte kallene for skjermleseren (`a11y_*`, ca. 600
+ms senere). Lagringen av utsnittet (`set_view_state`, 200 ms etter siste endring,
+`ui/src/prefs.ts`) telles ikke i «synlig». Første steg i hver bevegelse er oppvarming og telles
+ikke. `--profil` lagrer CPU-profiler (`.cpuprofile`).
+
+Begge utgavene av grensesnittet kjører mot samme testserver, bygget fra arbeidskopien. Målingen
+sammenligner derfor bare grensesnittet; motoren sammenlignes med `bench_interaktiv` og
+`bench_dokument`.
 
 En gammel utgave av grensesnittet bygges uten ny worktree:
 
@@ -77,42 +86,53 @@ første gang for å lage CAS-filen med 300 rader.
 
 Målt etter stack-oppdateringen: «gammel» er `ed7e5753` (Solid 1.9, Vite 7, TypeScript 5, Rust
 før oppdateringen), «ny» er `main` (`683d7e6f`). Gammel og ny ble kjørt annenhver gang på samme
-maskin, uten andre tunge jobber (lastsnitt 1,1–2,6). Testserveren var bygget med `--release`.
+maskin, uten andre tunge jobber (lastsnitt 1,1–2,6). I grensesnittet kjørte begge mot samme
+testserver (`main`, `--release`); motoren gammel mot ny er målt med benkene.
 
-**Konklusjon: ingen regresjon i veggklokketid, verken i motoren eller i grensesnittet.** Det som
-er tregt, var like tregt i `ed7e5753`.
+**Konklusjon:** motoren er like rask i begge. I grensesnittet er én ting tregere: **oppstart til
+første skjerm tar 74 ms mot 60 ms (+15 ms, +25 %)**, stabilt over 40 målinger. Ellers er
+veggklokketiden lik. Å skrive én celle bruker ca. 15 % mer CPU i JavaScript (ca. 2,7 ms per
+steg, Solid 2), men det synes ikke i veggklokketiden. Det som er tregt ellers, var like tregt i
+`ed7e5753`.
 
 ### Grensesnittet (ms, 5 runder × 12 steg, `e2e:ytelse`)
 
-Synlig er median / p95 / maks. Motor, transport og hovedtråd er median per steg. Skript er CPU-tid
-i JavaScript per steg fra CDP (`ScriptDuration`), gammel / ny.
+Synlig er median / p95 / maks. Motor, transport og hovedtråd er median per steg (hovedtråd er
+tiden utenfor kallene, se «Slik måler du»). Skript er CPU-tid i JavaScript per steg fra CDP
+(`ScriptDuration`), gammel / ny. Oppstart, åpne og bytte er målt på nytt etter at
+`set_view_state` ble tatt ut av «synlig»; oppstart og dra punkt er målt med 20 runder.
 
 | Måling | Synlig gammel | Synlig ny | Motor | Transport | Hovedtråd | Skript g / n | kB | Kall | Ferdig |
 |---|---|---|---|---|---|---|---|---|---|
-| oppstart til første skjerm | 260 / 276 / 276 | 261 / 276 / 276 | 0,5 | 24 | 236 | | 21–25 | 13–14 | 676 |
-| åpne middels fil | 381 / 382 / 382 | 381 / 383 / 383 | 310 | 28 | 43 | 3,6 / 33 | 170–188 | 12–13 | 980 |
-| åpne regneark | 213 / 215 / 215 | 215 / 217 / 217 | 174 | 8 | 25 | 2,1 / 9,0 | 67 | 11 | 814 |
-| dra punkt (100 objekter): steg | 182 / 184 / 184 | 182 / 184 / 185 | 143 | 3,3 | 33 | 0,3 / 3,4 | 91 | 3 | 182 |
-| dra punkt: slipp | 166 | 166 | 137 | 18 | 11 | 1,7 / 3,5 | 55 | 3 | 766 |
+| **oppstart til første skjerm** (n = 40) | **59,5 / 63,3 / 65,0** | **74,3 / 76,2 / 78,3** | 0,4 | 22 | 37 / 51 | | 21–25 | 12–13 | 676 |
+| åpne middels fil | 379 / 383 / 383 | 382 / 383 / 383 | 307 | 25 / 30 | 43 | 3,9 / 31 | 170–188 | 12–13 | 982 |
+| åpne regneark | 214 / 215 / 215 | 215 / 215 / 215 | 176 | 8 | 30 | 2,0 / 8,7 | 67 | 11 | 814 |
+| dra punkt: trykk (n = 20) | 7,5 / 13,8 / 16,1 | 6,4 / 15,3 / 16,2 | | | 7 | 0,8 / 0,8 | | 0 | 7 |
+| dra punkt (100 objekter): steg | 182 / 184 / 185 | 182 / 184 / 185 | 145 | 3,3 | 33 | 0,3 / 4,0 | 91 | 3 | 182 |
+| dra punkt: slipp | 166 / 167 / 168 | 166 / 167 / 168 | 138 | 18 | 10 | 1,7 / 3,6 | 55 | 3 | 766 |
 | glidertrekk (1000 celler endres): steg | 32,0 / 47,1 / 49,2 | 31,4 / 47,7 / 48,1 | 9 | 4,3 | 19 | 0,5 / 1,7 | 5,6 | 3 | 32 |
 | skrive én celle | 33,1 / 35,4 / 48,0 | 32,9 / 34,8 / 49,6 | 3 | 20 | 10 | 3,9 / 7,5 | 72 | 8 | 631 |
 | rulle i regnearket | 16,0 / 101 / 104 | 15,7 / 76 / 87 | | | 16 | 0,6 / 0,5 | | 0 | 16 |
 | CAS 300 rader: ny rad | 2393 / 2508 / 2541 | 2409 / 2655 / 2813 | 2340 | 24 | 31 | 2,2 / 22 | 3866 | 4 | 2970 |
 | CAS 300 rader: merke rad | 29,0 / 31,8 / 32,7 | 28,7 / 31,3 / 32,6 | | | 29 | 8,3 / 8,8 | | 0 | 29 |
-| bytte oppgave: til middels | 414 / 415 / 415 | 414 / 416 / 416 | 276 | 27 | 109 | 2,2 / 18 | 183 | 11 | 940 |
-| bytte oppgave: til tom | 248 / 264 / 264 | 248 / 264 / 267 | 0,7 | 25 | 222 | 2,1 / 8,2 | 20 | 11 | 649 |
-| bytte dokument: middels til CAS-fil | 1381 / 1401 / 1401 | 1376 / 1449 / 1449 | 1240 | 51 / 126 | 80 / 3 | 3,5 / 74 | 7356 | 10 | 3020 |
-| bytte dokument: CAS-fil til middels | 1498 / 1516 / 1516 | 1497 / 1582 / 1582 | 1338 | 28 | 125 | 2,5 / 38 | 3800 | 13–14 | 2020 |
+| bytte oppgave: til middels | 334 / 348 / 348 | 333 / 350 / 350 | 276 | 10 / 14 | 48 | 2,1 / 18 | 183 | 9 | 935 |
+| bytte oppgave: til tom | 48,5 / 51,0 / 65,4 | 48,9 / 65,8 / 67,0 | 0,6 | 9 | 39 | 2,2 / 8,3 | 20 | 9 | 649 |
+| bytte dokument: middels til CAS-fil | 1375 / 1435 / 1435 | 1364 / 1377 / 1377 | 1240 | 27 / 35 | 97 / 92 | 3,5 / 73 | 7356 | 9 | 3020 |
+| bytte dokument: CAS-fil til middels | 1419 / 1482 / 1482 | 1415 / 1416 / 1416 | 1334 | 27 | 58 / 50 | 2,5 / 37 | 3800 | 12–13 | 2020 |
 
-Skript-tiden fra CDP er 2–20 ganger høyere i ny utgave, men CPU-profilene (`--profil`) viser
-nesten samme samlede tid i JavaScript: åpne 72 / 71 ms, CAS ny rad 370 / 343, bytte dokument
+Oppstart: hovedtråden (tiden utenfor kallene) er 37 ms gammel og 51 ms ny; kallene koster det
+samme. Hovedbunten er 1052 kB mot 981 kB, og ny utgave har i tillegg en egen
+`rolldown-runtime`-bit (Vite 8). Hva de 15 ms går til, er ikke profilert; skriptet profilerer
+ikke oppstarten.
+
+Skript-tiden fra CDP er 2–20 ganger høyere i ny utgave, men CPU-profilene (`--profil`, én runde)
+viser nesten samme samlede tid i JavaScript: åpne 72 / 71 ms, CAS ny rad 370 / 343, bytte dokument
 653 / 648, dra 53 / 48, bytte oppgave 187 / 202, skrive celle 104 / 120 (Solid 2 bruker ca. 2,7 ms
-mer per celle). Forskjellen er trolig hvor tiden telles: i ny utgave gjøres mer av arbeidet mens
-et kall venter, så transport stiger og hovedtråd faller (bytte dokument: 126 / 3 mot 51 / 80).
-Mekanismen er ikke bekreftet.
+mer per celle, `core.js:950` og `:122` mot `solid.js:632` og `:808`). Hvorfor CDP teller så
+forskjellig, er ikke avklart.
 
-Med «dra punkt: trykk» på 5,9 ms gammel og 8,8 ms ny (5 målinger) er forskjellen for liten til å
-skille fra støy.
+«CAS 300 rader: ny rad» har høyere p95 og maks i ny utgave (2655 / 2813 mot 2508 / 2541), men
+medianen og motortiden er nesten lik; det er ikke målt nok til å skille fra støy.
 
 ### Motoren (`bench_interaktiv` og `bench_dokument`, gammel og ny annenhver gang)
 
@@ -141,9 +161,11 @@ alle størrelsene. Kostnaden vokser omtrent med kuben av antall objekter.
 
 ### Flaskehalser (alle fantes i `ed7e5753`, ingen er regresjoner fra stack-oppdateringen)
 
+Tall er gammel / ny der begge er målt.
+
 1. **`cas_rows` vokser med kuben av antall objekter** og regnes ved hver endring og ved hver
-   henting av øyeblikksbildet. Dra punkt i 100 objekter: 143 av 182 ms er i motoren; 1000 objekter:
-   117 s. [målt] Årsak [kode]: `name_rows` regnes utenfor minnet i `rows_of`
+   henting av øyeblikksbildet. Dra punkt i 100 objekter: 182 / 182 ms per steg, 145 ms av det i
+   motoren; 1000 objekter: 117 s (bare `main`). [målt] Årsak [kode]: `name_rows` regnes utenfor minnet i `rows_of`
    (`crates/skolecas-api/src/session/rows.rs:38`); for hver rad kaller den `follows_text`
    (`cas_rows.rs:2033`) → `graphics_source` (`:1929`) → `Locals::start` (`:104`), som kaller
    `companions` (`:2103`) for hver rad. `companions` går gjennom alle objekter, søker gjennom alle
@@ -152,24 +174,39 @@ alle størrelsene. Kostnaden vokser omtrent med kuben av antall objekter.
    (`snapshot.rs:51`). Kom inn med `d446e169` (9. desember) og `70944754` (10. desember).
    Forslag: lag `Locals` én gang per kall, slå opp radenes grafikk i et `HashSet`, tolk hver rad
    én gang, husk `name_rows` sammen med resten av radene, og sjekk stempelet før radene regnes.
-2. **Ny CAS-rad i et dokument med 300 rader tar 2,4 s** (`cas_eval` ca. 1,1 s og `ui_snapshot` ca.
-   1,0 s), og hver endring sender 3,6 MB tegneliste. [målt] Årsak [kode]: `cas_eval` tolker alle
+2. **Ny CAS-rad i et dokument med 300 rader tar 2,4 s** (2393 / 2409 ms; `cas_eval` ca. 1,1 s og
+   `ui_snapshot` ca. 1,0 s), og hver endring sender 3,6 MB tegneliste. [målt] Årsak [kode]: `cas_eval` tolker alle
    radene på nytt (`locals_before`, `cas_rows.rs:657`), og samme kjede som i punkt 1. Forslag:
    som punkt 1, og finn ut hvorfor tegnelisten er 3,6 MB (ikke undersøkt).
-3. **En fil med 5000 objekter tar 6,3 s å åpne og kommer ikke til første skjerm.** [målt] Årsak
+3. **En fil med 5000 objekter tar 6,3 s å åpne og kommer ikke til første skjerm** (åpning 6,1–6,6
+   s i begge utgavene). [målt] Årsak
    [kode]: `companions` og `definition_expr` under lasting (kvadratisk), og deretter punkt 1. Å
    lagre etter en endring i en slik fil hang i over 10 min i `bench_dokument --skriv` (ikke
    undersøkt nærmere). Forslag: som punkt 1.
 4. **Doble kall ved åpning og bytte.** [målt] Åpne og bytte oppgave henter `ui_snapshot` to ganger
-   (73 og 37 kB, ca. 130 ms hver, fordi den andre også regner radene); bytte dokument med en
-   CAS-fil henter `ui_snapshot` to ganger à ca. 1 s og `draw_list` fire ganger à 3,5 MB; å åpne
-   den middels fila gir ca. 100 kall til `a11y_speech`. Forslag: én henting per bytte, og
-   `a11y_speech` samlet i ett kall. Hvilken kode som sender de doble kallene, er ikke sporet.
-5. **Hovedtråden ved bytte og CAS-liste.** [målt] Bytte dokument bruker 90–190 ms i
-   layout; mye av det er `Clip.tsx:10`, som leser `scrollWidth` (tvungen layout) for hver rad
-   [kode]. Tilsvarende i gammel utgave. Fan-ut i regnearket (hver celle leser `view.cellAt` og
-   `view.area()`, `SheetGrid.tsx:135-150`, `HUGE_FAN_OUT` i `SheetPanel`) koster høyst 1–3 ms per
-   steg [målt]. Forslag: mål `Clip` med `ResizeObserver` i stedet for å lese `scrollWidth`.
+   (75 og 38 kB, ca. 130 ms hver, fordi den andre også regner radene, se punkt 1); bytte oppgave
+   til middels tar 334 / 333 ms, 276 ms av det i motoren. Bytte dokument med en CAS-fil henter
+   `ui_snapshot` to ganger à ca. 1 s og `draw_list` fire ganger à 3,5 MB (1375 / 1364 ms). Å åpne
+   den middels fila gir ca. 100 kall til `a11y_speech`. Årsak [kode]: to veier ber hver om en ny
+   henting: `switching` i `ui/src/tasks.ts:75` (`refresh()` etter `loadView`) og flatebyttet i
+   `ui/src/layout.ts:188` (`change(set_surface)`, som også kaller `refresh`). `refresh`
+   (`ui/src/state.ts:127`) slår sammen kall som kommer mens en henting pågår, men til én ny
+   henting, ikke ingen. Hver henting ber om to `draw_list`, derav fire (hvorfor to, er ikke sporet). Kilden
+   til de mange `a11y_speech`-kallene er ikke sporet. Forslag: én henting per bytte (vent på
+   flatebyttet før `refresh`, eller hopp over hentingen når ingenting er endret siden forrige), og
+   `a11y_speech` samlet i ett kall.
+5. **Tvungen layout i CAS-lista ved bytte.** [målt] Bytte dokument til CAS-fila bruker ca. 24 ms i
+   layout per bytte (CDP). I CPU-profilen (én runde, fire bytter) står lesingen av `scrollWidth`
+   for 189 ms i gammel utgave og `Clip.tsx:10` for 90 ms i ny (og `getPropertyValue` 90 ms, kalleren
+   ikke sporet), altså ca. 20–50 ms per bytte. Årsak [kode]: `ui/src/components/Clip.tsx:10` leser
+   `scrollWidth` for hver rad. Forslag: mål `Clip` med `ResizeObserver`. Fan-ut i regnearket (hver
+   celle leser `view.cellAt` og `view.area()`, `SheetGrid.tsx:135-150`, `HUGE_FAN_OUT` i
+   `SheetPanel`) koster høyst 1–3 ms per steg [målt]: skrive én celle 33,1 / 32,9 ms, rulle
+   16,0 / 15,7 ms i median.
+
+**Regresjon fra stack-oppdateringen:** oppstart til første skjerm, 59,5 / 74,3 ms [målt]. Årsak
+ikke funnet; kandidater er større bunt (+71 kB) og oppstarten i Solid 2 [ikke verifisert].
+Forslag: profiler `reload` med CDP i begge utgavene.
 
 `objects` sendes nå i `ui_snapshot` ved hver endring, ca. 0,73 kB per objekt; for 5000 objekter
 gir det rundt 3,6 MB (regnet ut, ikke målt, siden filen ikke kommer til første skjerm). Kostnaden
@@ -321,6 +358,8 @@ den symbolske motoren husker svar til en definisjon den slo opp, endrer seg. Med
   objekter blir det rundt 3,6 MB per endring; det krever at grensesnittet bare henter endrede
   objekter.
 - `bench_interaktiv` e og siste del av g stopper på `Ekstremalpunkt(f, 1, -20, 20)` (`cas.usage`).
+- Oppstart til første skjerm er ca. 15 ms tregere etter stack-oppdateringen (60 mot 74 ms i
+  Chromium); årsaken er ikke funnet.
 - Tegnelisten sendes fortsatt som JSON. Den kostet lite nok i målingene til at et eget format ikke
   er innført.
 - Angreloggen deler uendrede objekter, men endres tusenvis av objekter i hvert steg, tar hvert
