@@ -15,8 +15,14 @@
 // --ut       mappen resultatene skrives til (standard en ny mappe i tmp)
 //
 // Motoren er testserveren bygget i release, så treg Rust ikke dominerer. Den sender motortiden i
-// `Server-Timing` (crates/skolecas-api/examples/e2e_server.rs). Testfilene (5000 objekter og
-// 10 000 celler) skrives av `bench_dokument -- --skriv`. Lagene per steg:
+// `Server-Timing` (crates/skolecas-api/examples/e2e_server.rs). Testfilene skrives av
+// `bench_dokument -- --skriv` (middels.skcas: 100 objekter og 10 000 celler; ark.skcas: 10 000
+// celler og en glider); fila med 5000 objekter lar seg ikke åpne (docs/ytelse.md). CAS-fila med
+// 300 rader lages gjennom motoren første gang.
+//
+// Hvert steg måles fra inndataen. «Synlig» er første tegnede bilde etter kallene før opplesningen
+// (a11y_view/a11y_speech hentes etter en rolig periode), «ferdig» etter alle kallene. Lagene
+// gjelder «synlig»:
 //   motor      tiden i motoren, med svaret som tekst (summen over kallene i steget)
 //   transport  HTTP og lesing av svaret, uten motor og tolking
 //   tolking    JSON.parse av svarene
@@ -146,12 +152,19 @@ const INSTRUMENT = `(() => {
     }, true);
   }
   Y.arm = () => { Y.calls = []; Y.longtasks = []; Y.t0 = null; Y.armed = true; };
+  // Opplesningen (a11y_view, a11y_speech) hentes etter en rolig periode (calmRevision), ikke for
+  // bildet. «Synlig» stopper ved første slike kall; «ferdig» tar med alt.
+  const calm = (c) => c.command.startsWith("a11y_");
   Y.collect = () => {
     Y.armed = false;
-    const calls = Y.calls.filter((c) => c.parsed !== undefined);
-    const t0 = Y.t0 ?? (calls[0] ? calls[0].start : performance.now());
-    const last = calls.reduce((m, c) => Math.max(m, c.parsed), t0);
-    const frame = Y.frames.find((f) => f > last);
+    const all = Y.calls.filter((c) => c.parsed !== undefined);
+    const cut = all.findIndex(calm);
+    const calls = cut < 0 ? all : all.slice(0, cut);
+    const t0 = Y.t0 ?? (all[0] ? all[0].start : performance.now());
+    const end = (list) => list.reduce((m, c) => Math.max(m, c.parsed), t0);
+    const after = (time) => Y.frames.find((f) => f > time);
+    const frame = after(end(calls));
+    const done = after(end(all));
     const sum = (f) => calls.reduce((s, c) => s + f(c), 0);
     const net = sum((c) => c.parsed - c.start);
     const motor = sum((c) => c.motor || 0);
@@ -159,16 +172,16 @@ const INSTRUMENT = `(() => {
     const total = frame === undefined ? NaN : frame - t0;
     return {
       total,
+      done: done === undefined ? NaN : done - t0,
       motor,
       transport: net - motor - parse,
       parse,
       main: total - net,
-      afterLast: frame === undefined ? NaN : frame - last,
       bytes: sum((c) => c.bytes),
       calls: calls.length,
-      commands: calls.map((c) => c.command + ":" + c.bytes + ":" + (c.motor || 0).toFixed(2)),
+      commands: all.map((c) => c.command + ":" + c.bytes + ":" + (c.motor || 0).toFixed(2)),
       longtask: Y.longtasks.filter((l) => l.start >= t0).reduce((s, l) => s + l.duration, 0),
-      unfinished: Y.calls.length - calls.length,
+      unfinished: Y.calls.length - all.length,
     };
   };
 })();`;
@@ -254,13 +267,17 @@ const SCENARIOS = {
   },
 
   async apne(t) {
-    return [["åpne stor fil", await openFile(t, "stor.skcas", true)]];
+    return [
+      ["åpne middels fil (100 objekter, 10 000 celler)", await openFile(t, "middels.skcas", true)],
+      ["åpne regneark (10 000 celler)", await openFile(t, "ark.skcas", true)],
+    ];
   },
 
   async drag(t) {
-    await openFile(t, "stor.skcas");
+    await openFile(t, "middels.skcas");
     const results = [];
-    const [x, y] = await t.screen(0, 0);
+    // P_12 står i (-0.25, -0.25) i middels.skcas (bench_dokument.rs, `document_with`).
+    const [x, y] = await t.screen(-0.25, -0.25);
     await t.page.mouse.move(x, y);
     results.push(["dra punkt: trykk", await measure(t, () => t.page.mouse.down())]);
     for (const i of range(steps)) {
@@ -272,7 +289,7 @@ const SCENARIOS = {
   },
 
   async glider(t) {
-    await openFile(t, "stor-glider.skcas");
+    await openFile(t, "ark.skcas");
     const results = [];
     const [left, y] = await t.screen(-2, 1);
     // Sporet er 140 piksler fra -5 til 5; knotten står på 1.
@@ -288,7 +305,7 @@ const SCENARIOS = {
   },
 
   async celle(t) {
-    await openFile(t, "stor.skcas");
+    await openFile(t, "ark.skcas");
     await t.show("Regneark");
     await t.page.locator('[data-cell="A1"]').waitFor();
     const results = [];
@@ -303,7 +320,7 @@ const SCENARIOS = {
   },
 
   async rulle(t) {
-    await openFile(t, "stor.skcas");
+    await openFile(t, "ark.skcas");
     await t.show("Regneark");
     const box = await t.page.locator('[data-cell="C5"]').boundingBox();
     await t.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -343,13 +360,13 @@ const SCENARIOS = {
   },
 
   async oppgave(t) {
-    await openFile(t, "stor.skcas");
+    await openFile(t, "middels.skcas");
     const list = t.page.getByRole("tablist", { name: "Oppgave", exact: true });
     await t.press(t.page.getByRole("button", { name: "Ny oppgave", exact: true }));
     const results = [];
     for (const i of range(Math.ceil(steps / 2))) {
       for (const [name, label] of [
-        ["Oppgave 1", "bytte oppgave: til stor"],
+        ["Oppgave 1", "bytte oppgave: til middels"],
         ["Oppgave 2", "bytte oppgave: til tom"],
       ]) {
         const tab = list.getByRole("tab", { name, exact: true });
@@ -365,11 +382,17 @@ const SCENARIOS = {
   },
 
   async dokument(t) {
-    await openFile(t, "stor.skcas");
+    await openFile(t, "middels.skcas");
     const results = [];
     for (const i of range(3)) {
-      results.push(["bytte dokument: stor til CAS-fil", await openFile(t, "cas300.skcas", true)]);
-      results.push(["bytte dokument: CAS-fil til stor", await openFile(t, "stor.skcas", true)]);
+      results.push([
+        "bytte dokument: middels til CAS-fil",
+        await openFile(t, "cas300.skcas", true),
+      ]);
+      results.push([
+        "bytte dokument: CAS-fil til middels",
+        await openFile(t, "middels.skcas", true),
+      ]);
     }
     return results;
   },
@@ -436,7 +459,7 @@ function summarize(samples) {
   const lines = [];
   const names = [...new Set(samples.filter((s) => s.name).map((s) => s.name))];
   lines.push(
-    "måling | utgave | n | totalt median/p95/maks | motor | transport | tolking | hovedtråd | cpu skript/stil/layout | kB | kall",
+    "måling | utgave | n | synlig median/p95/maks | motor | transport | tolking | hovedtråd | cpu skript/stil/layout | lange oppg. | kB | kall | ferdig",
   );
   const stats = [];
   for (const name of names) {
@@ -461,6 +484,8 @@ function summarize(samples) {
         transport: med("transport"),
         parse: med("parse"),
         main: med("main"),
+        done: med("done"),
+        longtask: med("longtask"),
         script: med("script"),
         style: med("style"),
         layout: med("layout"),
@@ -479,8 +504,10 @@ function summarize(samples) {
           f(row.parse),
           f(row.main),
           [row.script, row.style, row.layout].map(f).join(" / "),
+          f(row.longtask),
           f(row.kb),
           row.calls,
+          f(row.done),
         ].join(" | "),
       );
     }

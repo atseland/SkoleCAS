@@ -64,6 +64,12 @@ fn timed<T>(label: &str, f: impl FnOnce() -> T) -> T {
 
 /// Et dokument med 5000 objekter og 10 000 celler, bygget fra postene i filformatet.
 fn large_document() -> Document {
+    document_with(1000, false)
+}
+
+/// Som [`large_document`] med `groups` grupper à fem objekter. Med `points_only` er linjestykket,
+/// sirkelen og midtpunktet frie punkter i stedet (ingen objekter som bygger på andre).
+fn document_with(groups: u32, points_only: bool) -> Document {
     // Én prøve av hvert slag gir posten slik appen selv skriver den.
     let mut h = host();
     for text in [
@@ -81,7 +87,7 @@ fn large_document() -> Document {
         sample.tasks[0].plane.objects.iter().find(|o| o.name == name).expect("prøve").clone()
     };
     let [a, s, m, n, c] = ["A", "s", "M", "n", "c"].map(template);
-    let mut objects: Vec<ObjectRecord> = Vec::with_capacity(5_000);
+    let mut objects: Vec<ObjectRecord> = Vec::with_capacity(5 * groups as usize);
     let mut push =
         |mut record: ObjectRecord, name: String, definition: String, args: Vec<String>| {
             let order = objects.len() as u64 + 1;
@@ -94,8 +100,24 @@ fn large_document() -> Document {
             }
             objects.push(record);
         };
-    for g in 0..1000 {
-        let (x, y) = (f64::from(g % 40) * 0.5 - 10.0, f64::from(g / 40) * 0.5 - 6.0);
+    for g in 0..groups {
+        // 1000 grupper fyller 40 × 25 som før; færre ligger i et kvadrat rundt origo.
+        let (x, y) = if groups >= 1000 {
+            (f64::from(g % 40) * 0.5 - 10.0, f64::from(g / 40) * 0.5 - 6.0)
+        } else {
+            let side = f64::from(groups).sqrt().ceil() as u32;
+            let half = f64::from(side) * 0.25;
+            (f64::from(g % side) * 0.5 - half, f64::from(g / side) * 0.5 - half)
+        };
+        if points_only {
+            for (name, dx) in [("P", 0.0), ("Q", 0.3), ("R", 0.1), ("S", 0.2)] {
+                let (name, x) = (format!("{name}_{g}"), x + dx);
+                let definition = format!("{name} = ({x}, {y})");
+                push(a.clone(), name, definition, vec![x.to_string(), y.to_string()]);
+            }
+            push(n.clone(), format!("n_{g}"), format!("n_{g} = {g} + 0.5"), Vec::new());
+            continue;
+        }
         let (p, q) = (format!("P_{g}"), format!("Q_{g}"));
         for (name, x, y) in [(&p, x, y), (&q, x + 0.3, y + 0.2)] {
             push(
@@ -139,35 +161,81 @@ fn first_screen(h: &mut Host) {
 }
 
 /// Skriv filene ytelsesmålingen i grensesnittet åpner (`ui/e2e/ytelse-ui.mjs`) til `dir`:
-/// `stor.skcas` er dokumentet over, `stor-glider.skcas` det samme med glideren `a` i
-/// grafikkfeltet og `=A·a` i B1:B1000, så et glidertrekk endrer 9000 celler.
+/// - `middels.skcas`: 100 objekter (20 grupper) rundt origo og de 10 000 cellene;
+/// - `ark.skcas`: de 10 000 cellene, glideren `a` i grafikkfeltet og `=A·a` i B1:B1000, så et
+///   glidertrekk endrer 9000 celler, og ingen andre objekter.
 ///
-/// Glideren settes inn som post, ikke gjennom en åpnet stor fil: å lagre den store fila etter
-/// en innskriving tok over 10 minutter (`cas_rows::companions`, målt 2026-12-11, docs/ytelse.md).
+/// Dokumentet med 5000 objekter kan ikke brukes: `cas_rows` (og `ui_snapshot`, som grensesnittet
+/// henter etter hver endring) vokser kubisk med antall objekter (se `--skala`, målt 2026-12-11).
+/// Glideren settes inn som post: å lagre den store fila etter en innskriving tok over 10 minutter.
 fn write_fixtures(dir: &std::path::Path) {
     std::fs::create_dir_all(dir).expect("mappe");
-    let mut document = large_document();
-    skolecas_doc::save(&document, &dir.join("stor.skcas")).expect("lagring");
+    skolecas_doc::save(&document_with(20, false), &dir.join("middels.skcas")).expect("lagring");
+    let mut document = document_with(0, false);
     let mut h = host();
     let a = input(&mut h, "a = 1");
     let patch = json!({ "sliderStep": 0.0001, "sliderShown": true, "sliderAt": [-2.0, 1.0] });
     call(&mut h, "update_object", json!({ "ids": [a], "patch": patch }));
     let sample = h.session.to_document().expect("dokument");
-    let mut slider =
+    let slider =
         sample.tasks[0].plane.objects.iter().find(|o| o.name == "a").expect("glider").clone();
-    let objects = &mut document.tasks[0].plane.objects;
-    if let Some(tool) = slider.tool_definition.as_mut() {
-        tool["order"] = json!(objects.len() as u64 + 1);
-    }
-    objects.push(slider);
+    document.tasks[0].plane.objects = vec![slider];
     for r in 1..=1000 {
         document.tasks[0].spreadsheet.insert(format!("B{r}"), format!("=A{r}*a"));
     }
-    skolecas_doc::save(&document, &dir.join("stor-glider.skcas")).expect("lagring");
+    skolecas_doc::save(&document, &dir.join("ark.skcas")).expect("lagring");
+}
+
+/// Hvordan åpning og første skjerm vokser med antall objekter: `-- --skala [grupper ...]`
+/// (fem objekter per gruppe). «punkter» er de samme mengdene med bare frie punkter og tall;
+/// `--skala punkter …` eller `--skala blandet …` måler bare den ene.
+fn scale(groups: &[u32], kinds: &[bool]) {
+    let dir = std::env::temp_dir().join(format!("skolecas-skala-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("mappe");
+    println!(
+        "{:<22} {:>10} {:>10} {:>10} {:>10} {:>10} {:>9}",
+        "objekter", "åpne", "cas_rows", "ui_snapsh", "objects", "draw_list", "kB snap"
+    );
+    for &points_only in kinds {
+        for &g in groups {
+            let path = dir.join(format!("{g}-{points_only}.skcas"));
+            skolecas_doc::save(&document_with(g, points_only), &path).expect("lagring");
+            let mut h = host();
+            let start = Instant::now();
+            h.open(path).expect("åpning");
+            let open = start.elapsed().as_secs_f64() * 1e3;
+            let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
+            let (rows, _, _) = call(&mut h, "cas_rows", json!({}));
+            let (snap, bytes, _) = call(&mut h, "ui_snapshot", json!({}));
+            let (objects, _, _) = call(&mut h, "objects", json!({}));
+            let (drawn, _, _) = call(&mut h, "draw_list", draw());
+            let kind = if points_only { "punkter" } else { "blandet" };
+            println!(
+                "{:<22} {open:>10.1} {:>10.1} {:>10.1} {:>10.1} {:>10.1} {:>9}",
+                format!("{} {kind}", g * 5),
+                ms(rows),
+                ms(snap),
+                ms(objects),
+                ms(drawn),
+                bytes / 1024
+            );
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    if let Some(at) = args.iter().position(|a| a == "--skala") {
+        let groups: Vec<u32> = args[at + 1..].iter().filter_map(|a| a.parse().ok()).collect();
+        let kinds: &[bool] = match args.get(at + 1).map(String::as_str) {
+            Some("punkter") => &[true],
+            Some("blandet") => &[false],
+            _ => &[false, true],
+        };
+        scale(if groups.is_empty() { &[50, 100, 200, 400] } else { &groups }, kinds);
+        return;
+    }
     if let Some(at) = args.iter().position(|a| a == "--skriv") {
         let dir = args.get(at + 1).expect("--skriv <mappe>");
         write_fixtures(std::path::Path::new(dir));
