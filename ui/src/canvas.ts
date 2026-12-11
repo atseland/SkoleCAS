@@ -26,7 +26,7 @@ export const fontOf = (element: Element) => getComputedStyle(element).fontFamily
  * en programfeil. */
 export function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Lerretet har ingen 2D-kontekst");
+  if (!ctx) throw new Error('getContext("2d") returned null');
   return ctx;
 }
 
