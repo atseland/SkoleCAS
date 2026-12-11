@@ -102,12 +102,12 @@ function work(rows: HTMLElement[], figure: string | null, name = ""): HTMLElemen
 }
 
 /** Avsnittene i et svar; en tom linje gir et tomt avsnitt. */
-const paragraphs = (text: string, extra = ""): Block[] =>
+const paragraphs = (text: string): Block[] =>
   text
     .replace(/\s+$/, "")
     .split("\n")
     .map((line) => ({
-      node: el(<p class={`d-answer ${extra}`}>{line || " "}</p>),
+      node: el(<p class="d-answer">{line || " "}</p>),
       split: "words" as const,
     }));
 

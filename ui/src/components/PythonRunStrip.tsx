@@ -97,7 +97,7 @@ export default function PythonRunStrip(props: {
         </Show>
       </button>
       <span
-        class={`statuschip python-phase python-phase-${props.phase} ${CHIP[props.phase]}`}
+        class={["statuschip python-phase", `python-phase-${props.phase}`, CHIP[props.phase]]}
         data-phase={props.phase}
       >
         <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">

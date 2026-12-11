@@ -110,7 +110,7 @@ export default function PythonConsole(props: {
           {(chunk) => (
             <Switch>
               <Match when={(chunk.kind === "stdout" || chunk.kind === "stderr") && chunk}>
-                {(c) => <div class={`python-el python-${c().kind}`}>{c().text}</div>}
+                {(c) => <div class={["python-el", `python-${c().kind}`]}>{c().text}</div>}
               </Match>
               <Match when={chunk.kind === "answer" && chunk}>
                 {(c) => <div class="python-el python-answer">{c().text}</div>}
@@ -161,7 +161,7 @@ export default function PythonConsole(props: {
               </Match>
               <Match when={chunk.kind === "end" && chunk}>
                 {(c) => (
-                  <p class={`python-end python-end-${c().status} visually-hidden`}>
+                  <p class={["python-end", `python-end-${c().status}`, "visually-hidden"]}>
                     {c().status === "done"
                       ? t("python.end.done", { seconds: seconds(c().seconds) })
                       : c().line
