@@ -125,6 +125,29 @@ export function releaseDrawing(token: number) {
   setDrawingHeld(false);
 }
 
+/** Samme innhold (verdier fra JSON: tall, tekst, lister og objekter). */
+function equal(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const x = a as Record<string, unknown>;
+  const y = b as Record<string, unknown>;
+  const keys = Object.keys(x);
+  if (keys.length !== Object.keys(y).length) return false;
+  return keys.every((key) => key in y && equal(x[key], y[key]));
+}
+
+/**
+ * `next`, men med det fra `previous` som har samme innhold: hele verdien, eller elementene på samme
+ * plass i en liste. Signalet varsler da ikke om det som er uendret, så under draing regnes bare de
+ * radene og objektene som er endret, ut på nytt (docs/ytelse.md, «Dra-steget i hovedtråden»).
+ */
+function kept<T>(previous: T, next: T): T {
+  if (equal(previous, next)) return previous;
+  if (!Array.isArray(previous) || !Array.isArray(next)) return next;
+  return next.map((item, i) => (equal(previous[i], item) ? previous[i] : item)) as T;
+}
+
 /** Er det bedt om en henting som skyldes mer enn at noe flytter på seg? */
 let more = false;
 /** Se [`calmRevision`]. */
@@ -144,14 +167,14 @@ const reload = coalescing(async () => {
     enterDocument(next.document.documentGeneration);
     // Likedan for flaten: det som viser til den forrige flatens objekter og rader, nullstilles.
     enterSurface(next.document.surface);
-    setObjects(next.objects);
-    if (next.casRows) setCasRows(next.casRows);
+    setObjects(kept(untrack(objects), next.objects));
+    if (next.casRows) setCasRows(kept(untrack(casRows), next.casRows));
     if (next.tools) setShelves(next.tools);
     known.casRows = next.casStamp;
     known.tools = next.toolsStamp;
     setDocumentState(next.document);
-    setTaskList(next.tasks);
-    setSubtasks(next.subtasks);
+    setTaskList(kept(untrack(taskList), next.tasks));
+    setSubtasks(kept(untrack(subtasks), next.subtasks));
     // Den nye verdien brukes direkte: i Solid 2 gir `revision()` her fortsatt den gamle.
     const nextRevision = untrack(revision) + 1;
     setRevision(nextRevision);
