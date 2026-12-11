@@ -335,7 +335,6 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       if (!loaded()) return undefined as unknown as EditorDocument;
       return { key: "", text: mainCode, python: true, label: `${t("python.editor")}, ${fileName()}` };
     },
-    undefined as unknown as EditorDocument,
     { equals: (a, b) => a?.key === b?.key && a?.label === b?.label },
   );
 

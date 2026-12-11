@@ -2,7 +2,7 @@
 // Endringene gjelder med en gang. Bare feltene brukeren endrer, sendes, så forskjeller mellom
 // objektene ellers beholdes.
 import { createResource, createSignal, For, onCleanup, onSettled, Show } from "solid-js";
-import { createStore, unwrap } from "solid-js";
+import { createStore, snapshot } from "solid-js";
 import { api, type ObjectPatch } from "../api";
 import { errorText, t, type Key } from "../i18n";
 import { prefsApi, type ObjectProps } from "../prefsApi";
@@ -46,7 +46,7 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
     return onSurface(home, () => saves(async () => {
       const patch: Record<string, unknown> = {};
       const sent = [...changed];
-      for (const key of sent) patch[key] = unwrap(values)[key];
+      for (const key of sent) patch[key] = snapshot(values)[key];
       changed.clear();
       const ids = props.found.map((p) => p.id);
       if (patch.sliderShown) {
@@ -81,7 +81,9 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
 
   function set<K extends keyof ObjectProps>(key: K, value: ObjectProps[K], now = true) {
     changed.add(key);
-    setValues(key, value as never);
+    setValues((draft) => {
+      draft[key] = value;
+    });
     if (now) void commit();
   }
 

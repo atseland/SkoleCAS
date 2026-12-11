@@ -23,7 +23,8 @@ function remembered<T>(key: string, fallback: T, format: Format<T>): [Accessor<T
   } catch {
     // Standardvalget gjelder.
   }
-  const [value, setValue] = createSignal(initial);
+  // Valgene er aldri funksjoner; en funksjon ville gitt et avledet signal i Solid 2.
+  const [value, setValue] = createSignal<T>(initial as Exclude<T, Function>);
   const choose = (next: T) => {
     setValue(() => next);
     try {

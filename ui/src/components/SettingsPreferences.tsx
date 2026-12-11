@@ -3,7 +3,7 @@
 // Resten gjelder først når brukeren trykker «Bruk».
 import { createSignal, createUniqueId, For, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { createStore, unwrap } from "solid-js";
+import { createStore, snapshot } from "solid-js";
 import { patterns, setPatterns } from "../a11y";
 import type { ViewId } from "../api";
 import { APPS, type AppId } from "../layout";
@@ -111,7 +111,7 @@ const stable = (value: unknown): string =>
   );
 
 export default function SettingsPreferences(props: { onClose: () => void }) {
-  const [draft, setDraft] = createStore<DocSettings>(structuredClone(unwrap(docSettings())));
+  const [draft, setDraft] = createStore<DocSettings>(structuredClone(snapshot(docSettings())));
   const opened = { language: language(), theme: theme() };
   function cancel() {
     if (language() !== opened.language) setLanguage(opened.language);
@@ -145,10 +145,12 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
 
   const graphics = () => draft[view()];
   const set = <K extends keyof GraphicsSettings>(key: K, value: GraphicsSettings[K]) =>
-    setDraft(view(), key as "ratio", value as number);
+    setDraft((d) => {
+      d[view()][key] = value;
+    });
 
   const result = (): DocSettings => {
-    const next = structuredClone(unwrap(draft));
+    const next = structuredClone(snapshot(draft));
     if (rounding() === "standard") next.rounding = { mode: "significantFigures", digits: 10 };
     return next;
   };
@@ -158,7 +160,7 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
     try {
       const next = result();
       // Et dokument som ikke er rørt, skal ikke merkes som endret av at innstillingene åpnes og brukes.
-      const docChanged = stable(next) !== stable(unwrap(docSettings()));
+      const docChanged = stable(next) !== stable(docSettings());
       const size = chosenFont();
       if (size !== fontSize()) setFontSize(size);
       const current = appSettings();
@@ -218,8 +220,8 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
         options={["standard", "decimals", "significantFigures"].map((v) => [v, t(`prefs.rounding.${v}` as Key)])}
         onChange={(v) => {
           setRounding(v);
-          if (v === "decimals") setDraft("rounding", { mode: v, digits: 2 });
-          if (v === "significantFigures") setDraft("rounding", { mode: v, digits: 3 });
+          if (v === "decimals") setDraft((d) => void (d.rounding = { mode: v, digits: 2 }));
+          if (v === "significantFigures") setDraft((d) => void (d.rounding = { mode: v, digits: 3 }));
         }}
       />
       <Show when={rounding() !== "standard"}>
@@ -234,7 +236,7 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
             value={draft.rounding.digits}
             onInput={(e) => {
               const value = e.currentTarget.valueAsNumber;
-              if (Number.isInteger(value)) setDraft("rounding", "digits", value);
+              if (Number.isInteger(value)) setDraft((d) => void (d.rounding.digits = value));
             }}
           />
         </label>
@@ -243,20 +245,20 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
         label={t("prefs.answerForm")}
         value={draft.answerForm}
         options={(["exact", "decimal"] as const).map((v) => [v, t(`prefs.answerForm.${v}`)])}
-        onChange={(v) => setDraft("answerForm", v)}
+        onChange={(v) => setDraft((d) => void (d.answerForm = v))}
       />
       <Choice
         label={t("prefs.angle")}
         value={draft.angleUnit}
         options={(["standard", "degrees", "radians"] as const).map((v) => [v, t(`prefs.angle.${v}`)])}
-        onChange={(v) => setDraft("angleUnit", v)}
+        onChange={(v) => setDraft((d) => void (d.angleUnit = v))}
       />
       <p class="hjelp">{t("prefs.angle.note")}</p>
       <Choice
         label={t("prefs.labeling")}
         value={draft.labeling}
         options={(["automatic", "pointsOnly", "off"] as const).map((v) => [v, t(`prefs.labeling.${v}`)])}
-        onChange={(v) => setDraft("labeling", v)}
+        onChange={(v) => setDraft((d) => void (d.labeling = v))}
       />
     </>
   );
@@ -337,24 +339,24 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
           label={t("python.view.wrap")}
           checked={largeScreen() || !!python.wrap}
           disabled={largeScreen()}
-          onChange={(wrap) => setPython("wrap", wrap)}
+          onChange={(wrap) => setPython((p) => void (p.wrap = wrap))}
         />
         <Check
           label={t("python.view.liveCheck")}
           checked={!!python.liveCheck}
-          onChange={(on) => setPython("liveCheck", on)}
+          onChange={(on) => setPython((p) => void (p.liveCheck = on))}
         />
         <p class="hjelp">{t("python.view.liveCheckHelp")}</p>
         <Check
           label={t("python.view.completion")}
           checked={!!python.completion}
-          onChange={(on) => setPython("completion", on)}
+          onChange={(on) => setPython((p) => void (p.completion = on))}
         />
         <Check
           label={t("python.view.keywords")}
           checked={!!python.completion && !!python.completionKeywords}
           disabled={!python.completion}
-          onChange={(on) => setPython("completionKeywords", on)}
+          onChange={(on) => setPython((p) => void (p.completionKeywords = on))}
         />
       </div>
       <Radios<PythonSettings["layout"]>
@@ -362,14 +364,14 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
         values={["auto", "side", "stacked"]}
         value={python.layout ?? "auto"}
         label={(v) => t(`python.view.layout.${v}`)}
-        onChange={(v) => setPython("layout", v)}
+        onChange={(v) => setPython((p) => void (p.layout = v))}
       />
       <Radios<PythonSettings["verbosity"]>
         legend={t("python.view.verbosity")}
         values={["all", "summary", "status"]}
         value={python.verbosity ?? "summary"}
         label={(v) => t(`python.view.verbosity.${v}`)}
-        onChange={(v) => setPython("verbosity", v)}
+        onChange={(v) => setPython((p) => void (p.verbosity = v))}
       />
     </>
   );

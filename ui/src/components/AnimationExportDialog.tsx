@@ -87,15 +87,17 @@ function ExportDialog(props: { onClose: () => void }) {
     setTo(shown(o, o.to));
   }
 
-  onSettled(async () => {
+  onSettled(() => {
     pauseAll();
-    try {
-      const list = await animationApi.objects(imageRequest("graphics", 1, false).viewport);
-      setFound(list);
-      if (list.length > 0) pick(list[0].id, list);
-    } catch (reason) {
-      fail(reason);
-    }
+    void (async () => {
+      try {
+        const list = await animationApi.objects(imageRequest("graphics", 1, false).viewport);
+        setFound(list);
+        if (list.length > 0) pick(list[0].id, list);
+      } catch (reason) {
+        fail(reason);
+      }
+    })();
   });
 
   function cancel() {
