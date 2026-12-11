@@ -245,7 +245,7 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
     const box = await animation(8);
     const [first] = await t.rpc("anim_objects", { viewport: VIEWPORT });
     assert.ok(first.from !== 0 || first.to !== 1, "området skiller seg fra feltenes startverdier 0 og 1");
-    const value = async (name) => Number(await box.getByRole("spinbutton", { name, exact: true }).inputValue());
+    const value = async (name) => Number(await box.getByRole("textbox", { name, exact: true }).inputValue());
     await t.until(async () => (await value("Fra")) === first.from && (await value("Til")) === first.to, "området");
   });
 
