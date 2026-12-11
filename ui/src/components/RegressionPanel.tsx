@@ -1,7 +1,7 @@
 // Regresjon i CAS-panelet (docs/regresjon.md): en x/y-tabell som skriver raden `data := {…}`,
 // modellene med forklaringsgrad, og «Bruk modellen», som skriver `g(x) := RegLin(data)`. Visningen
 // eier ingen data; alt står i CAS-radene og hentes fra motoren.
-import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, flush, For, onCleanup, Show } from "solid-js";
 import { documentEpoch, leavingDocument, onPendingEdits } from "../documentScope";
 import { fitPoints } from "../dataView";
 import { errorText, t, type Key } from "../i18n";
@@ -408,7 +408,12 @@ export default function RegressionPanel() {
   }
 
   const options = () => modelOptions();
-  const setOption = (patch: Partial<ReturnType<typeof modelOptions>>) => setModelOptions({ ...options(), ...patch });
+  // Andre valg gjør svaret ugyldig i samme øyeblikk; `flush()` slår av «Bruk modellen» før
+  // hendelsen er ferdig (Solid 2 oppdaterer ellers siden først ved neste flush).
+  const setOption = (patch: Partial<ReturnType<typeof modelOptions>>) => {
+    setModelOptions({ ...options(), ...patch });
+    flush();
+  };
 
   return (
     <div class="panel-body table-panel regression-panel">

@@ -224,10 +224,10 @@ export default function ProtocolPanel() {
     event.preventDefault();
     stop();
     const next = target();
+    // Hentes før svaret: Solid 2 tar bort `currentTarget` når hendelsen er ferdig sendt.
+    const table = event.currentTarget as HTMLElement | null;
     void go(next).then(() =>
-      (event.currentTarget as HTMLElement | null)
-        ?.querySelector<HTMLElement>(`[data-step="${Math.max(1, next)}"] button`)
-        ?.focus(),
+      table?.querySelector<HTMLElement>(`[data-step="${Math.max(1, next)}"] button`)?.focus(),
     );
   }
 
