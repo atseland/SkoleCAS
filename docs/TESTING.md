@@ -131,7 +131,19 @@ I dag velger agenten e2e-filer etter skjønn. Ingen verktøy finner dem automati
 - Rust: `cargo nextest run -p <crate>` og `cargo test --doc -p <crate>` for den berørte craten, med testnavn som filter mens feilen rettes. Hele workspacet hører til G3.
 
 ### Når full e2e er på sin plass
-Brukeren bestemmer. Orkestratoren melder ved hver push av `main` hvor mange commits som har kommet siden forrige fulle kjøring, så valget tas med tall (forslag). Naturlige tidspunkter er før en release og etter en stor sammenslåing.
+Brukeren ber om det, eller orkestratoren kjører den ved milepæler: før en stor gren (som et rammeverksbytte) flettes, og etter siste merge i en bølge som rører mye av grensesnittet (brukerens valg 2026-12-11, se `CLAUDE.md`). Agentene i worktrees kjører den aldri.
+
+### Kjøre motoren og grensesnittet for hånd
+For feilsøking og måling utenom testene.
+- Testserveren: `cargo build -p skolecas-api --example e2e_server`, så `target/debug/examples/e2e_server --dist ui/dist --work <tom mappe>`. Den skriver `listening http://127.0.0.1:<port>` på stdout og velger selv en ledig port.
+- **Serveren avslutter når standard inn lukkes.** Startet i bakgrunnen med `&` dør den med en gang. Hold stdin åpen med `tail -f /dev/null | <server> … &`, og drep både serveren og `tail` på PID etterpå. `< /dev/zero` får serveren til å gå på full CPU.
+- Kommandoene er JSON over HTTP, de samme som `t.rpc` i `ui/e2e/harness.mjs` sender.
+- `ui/e2e/harness.mjs` bruker `E2E_SERVER_BIN` (en ferdig bygd server, for eksempel en release-bygd til måling) og `E2E_DIST` (et annet bygg enn `ui/dist`).
+
+### Dev-bygg og prod-bygg
+E2e kjører prod-bygget. Der er Solid sine utviklersjekker fjernet, så feil som Solid 2 kaster bare i dev (skriving til et signal under opprydding, skriving i beregningsdelen av en effekt, `onCleanup` på feil sted) blir usynlige for testene. Tre av feilene i Solid 2-byttet ble bare funnet slik (`docs/review/2026-12-11/solid2-grunnlag/fase2.md`).
+- Dev-bygg: `NODE_ENV=development pnpm -C ui exec vite build --mode development --minify false --outDir <mappe>`, så e2e-filene mot det med `E2E_DIST=<mappe>`. Harness regner `pageerror` og `console.error` som feil, så Solid sine dev-feil feiler testen; `console.warn` (for eksempel `STRICT_READ_UNTRACKED`, som er brukt med vilje flere steder) gjør det ikke.
+- Kjør dette når en endring rører reaktiviteten (effekter, opprydding, `flush()`, stores).
 
 ## 4. Regler for nye tester
 
