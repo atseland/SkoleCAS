@@ -16,9 +16,6 @@ import { call, EngineFailure } from "./transport";
 export const FIGURE_W = 132;
 export const FIGURE_H = 104;
 
-/** Bildet fra motoren som kilde til `<img>`. */
-export const svgSource = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-
 /**
  * Lesingen ble sendt fra oppgaven som var valgt før et bytte, og motoren avviste den
  * (`rpc::check_task`). Panelet bygges på nytt for den nye oppgaven og henter igjen, så det er ingen

@@ -14,13 +14,13 @@ import {
   FIGURE_W,
   include,
   outdated,
-  svgSource,
   viewArrived,
   writeAnswer,
 } from "../answers";
 import type { AnswerRow, AnswerSection, AnswerView, Bounds } from "../generated/dto";
 import { t } from "../i18n";
 import { rowLines } from "../lists";
+import { svgUrl } from "../canvas";
 import { leavingDocument } from "../documentScope";
 import { calmRevision, fail, refresh } from "../state";
 import { inform } from "../toast";
@@ -221,7 +221,7 @@ function FigureBox(props: { letter: string | null }) {
   const name = () => (props.letter ? t("answers.figure", { letter: props.letter }) : t("answers.figureFirst"));
   return (
     <div class="answer-figure">
-      <Show when={svg()}>{(source) => <img src={svgSource(source())} alt={name()} width={FIGURE_W} height={FIGURE_H} />}</Show>
+      <Show when={svg()}>{(source) => <img src={svgUrl(source())} alt={name()} width={FIGURE_W} height={FIGURE_H} />}</Show>
       <button type="button" title={t("answers.adjustHint")} onClick={() => setAdjusting(true)}>
         {t("answers.adjust")}
       </button>
