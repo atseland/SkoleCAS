@@ -429,7 +429,7 @@ mod tests {
             let alone = Scope::new(sheet, &EmptyEnv).value(f.expr.as_ref().unwrap());
             match (&stored.value, &alone) {
                 (Value::Number(a), Value::Number(b)) => {
-                    assert_eq!(a.to_bits(), b.to_bits(), "{at}: {a} mot {b}")
+                    assert_eq!(a.to_bits(), b.to_bits(), "{at}: {a} mot {b}");
                 }
                 (a, b) => assert_eq!(a, b, "{at}"),
             }

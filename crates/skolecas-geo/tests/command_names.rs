@@ -18,7 +18,9 @@ fn typed(lines: &[&str]) -> Construction {
 
 fn number(c: &Construction, name: &str) -> f64 {
     let id = c.find(name).unwrap_or_else(|| panic!("{name} mangler"));
-    c.value(id).and_then(|v| v.as_number()).unwrap_or_else(|| panic!("{name} er ikke et tall"))
+    c.value(id)
+        .and_then(skolecas_geo::GeoValue::as_number)
+        .unwrap_or_else(|| panic!("{name} er ikke et tall"))
 }
 
 fn reloaded(c: &Construction) -> Construction {

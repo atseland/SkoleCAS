@@ -50,7 +50,8 @@ pub(crate) fn claims(state: &State, name: &str, args: &[Expr]) -> bool {
 /// Sannhetsordet argumentet på plass `position` er, når det er plassen til `kumulativ`.
 pub(crate) fn flag_argument<'a>(name: &str, position: usize, arg: &'a Expr) -> Option<&'a str> {
     let Expr::Symbol(word) = arg else { return None };
-    let place = distribution_command(name).and_then(|c| c.cumulative_position());
+    let place =
+        distribution_command(name).and_then(skolecas_num::DistributionCommand::cumulative_position);
     (place == Some(position) && flag_value(word).is_some()).then_some(word)
 }
 
@@ -68,7 +69,7 @@ mod tests {
         let expr = c.parse(text).expect(text);
         let ids = c.input(expr).expect(text);
         assert_eq!(ids.len(), 1, "{text} skal ikke lage glidere");
-        c.value(ids[0]).and_then(|v| v.as_number()).expect(text)
+        c.value(ids[0]).and_then(crate::GeoValue::as_number).expect(text)
     }
 
     #[test]

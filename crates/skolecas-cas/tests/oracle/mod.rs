@@ -1,7 +1,7 @@
 //! Uavhengig fasit: alle svar fra motoren kontrolleres numerisk med `eval_f64`.
 //! Ingenting her bruker motorens egen forenkling, innsetting eller numerikk.
 
-#![allow(dead_code)]
+#![allow(dead_code, reason = "delt mellom flere testfiler, og hver bruker bare en del av fasiten")]
 
 pub mod ode;
 
@@ -573,7 +573,7 @@ pub fn inequality(input: &Expr, var: &str, sols: &[Solution]) -> Check {
         if borderline(input, &v) || degenerate(input, &v) || rounded_equal(input, &v, var) {
             continue;
         }
-        return Err(format!("i {var} = {x}: ulikheten er {t}, svaret sier {m} ({:?})", pieces));
+        return Err(format!("i {var} = {x}: ulikheten er {t}, svaret sier {m} ({pieces:?})"));
     }
     // Isolerte likheter og endepunkter.
     let mut special: Vec<f64> = (-50..=50).map(f64::from).collect();

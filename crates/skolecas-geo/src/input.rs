@@ -189,7 +189,7 @@ impl Construction {
 
     /// En kommando som ikke ga noe svar, avvises når den skrives inn.
     fn require_result(&self, id: ObjectId) -> Result<(), GeoError> {
-        match self.get(id).and_then(|o| o.symbolic_result()) {
+        match self.get(id).and_then(crate::GeoObject::symbolic_result) {
             Some(Err(message)) => Err(GeoError::Symbolic(message.clone())),
             // `Verdi(sted, x)` som ikke har noen verdi, sier hvorfor.
             _ => match self.get(id).and_then(|o| o.definition.expr()) {

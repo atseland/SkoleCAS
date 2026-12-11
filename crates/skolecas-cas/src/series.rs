@@ -603,7 +603,7 @@ fn exact(
     };
     let value = simplify(&combined)?;
     // Brøker med enorme nevnere sier mindre enn et desimaltall.
-    if !symbolic && value.as_num().is_some_and(|r| r.is_signed_huge()) {
+    if !symbolic && value.as_num().is_some_and(Huge::is_signed_huge) {
         return Ok(None);
     }
     Ok(Some(convert::to_expr(&value)?))

@@ -136,7 +136,7 @@ fn the_view_is_not_an_edit() {
     let revision = c.revision();
     c.set_search_view(Some((-9.0, 9.0)));
     assert_eq!(c.revision(), revision, "utsnittet gjør ikke dokumentet ulagret");
-    assert!(c.value(zero).is_some_and(|v| v.is_defined()));
+    assert!(c.value(zero).is_some_and(skolecas_geo::GeoValue::is_defined));
     // Angre går tilbake til forrige innhold, men utsnittet gjelder fortsatt.
     add(&mut c, "h(x) = x");
     c.set_search_view(Some((100.0, 110.0)));

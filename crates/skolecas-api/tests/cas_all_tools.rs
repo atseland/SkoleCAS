@@ -229,7 +229,7 @@ fn check(c: &Case) -> Vec<String> {
         match s.cas_eval(n, &input, CasMode::Exact) {
             CasResult::Error { error, .. } => wrong.push(format!("ny utregning: {}", error.code)),
             CasResult::Ok { .. } if objects(&s) != after => {
-                wrong.push("ny utregning endret objektene".into())
+                wrong.push("ny utregning endret objektene".into());
             }
             CasResult::Ok { .. } => {}
         }

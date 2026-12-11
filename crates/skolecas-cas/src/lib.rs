@@ -131,7 +131,7 @@ fn map_parts(expr: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result<Expr> {
             for (i, a) in args.iter().enumerate() {
                 match a {
                     Expr::Call { name, .. } if i > 0 && name == angle::DEGREES => {
-                        out.push(a.clone())
+                        out.push(a.clone());
                     }
                     Expr::Call { name, args } if i > 0 && name == angle::INTEGER => {
                         let inner = all(args)?;

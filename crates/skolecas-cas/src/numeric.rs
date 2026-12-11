@@ -144,7 +144,8 @@ impl Polynomial {
 
     /// Fra koeffisientene, fra grad 0.
     fn from_coefficients(exact: &[BigRational]) -> Option<Polynomial> {
-        let float = exact.iter().map(|c| c.to_f64()).collect::<Option<Vec<_>>>()?;
+        let float =
+            exact.iter().map(num_traits::ToPrimitive::to_f64).collect::<Option<Vec<_>>>()?;
         let denominator = exact.iter().fold(BigInt::one(), |acc, c| acc.lcm(c.denom()));
         let integer = exact.iter().map(|c| c.numer() * (&denominator / c.denom())).collect();
         Some(Polynomial { integer, denominator, float, last: Cell::new(None) })

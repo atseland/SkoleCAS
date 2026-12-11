@@ -270,7 +270,7 @@ impl Session<Builtin> {
             .filter(|p| p.kind == ObjectKind::Point)
             .map(|p| match p.choice {
                 Choice::Existing(id) => {
-                    c.value(id).and_then(|v| v.as_point()).unwrap_or(p.position)
+                    c.value(id).and_then(crate::GeoValue::as_point).unwrap_or(p.position)
                 }
                 Choice::New(_) => p.position,
             })

@@ -74,7 +74,10 @@ impl Evaluator<'_> {
     /// Biten av en delt forskrift som gjelder for argumentet: den første der betingelsen holder.
     /// Ligger argumentet utenfor alle bitene, er det `fn.outsideDomain`. Kan det ikke avgjøres
     /// (argumentet har en ukjent), støttes det ikke ennå.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "forskriften, argumentet og tilstanden til gjennomgangen går inn hver for seg"
+    )]
     fn chosen_piece<'p>(
         &mut self,
         name: &str,

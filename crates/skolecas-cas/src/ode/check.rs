@@ -58,7 +58,8 @@ fn satisfies(equation: &Node, branch: &Branch, x: &str, order: u32) -> Result<bo
                 continue;
             }
             let residual: f64 = parts.iter().sum();
-            let scale: f64 = 1.0 + parts.iter().chain(&values).map(|v| v.abs()).fold(0.0, f64::max);
+            let scale: f64 =
+                1.0 + parts.iter().chain(&values).map(num_traits::Signed::abs).fold(0.0, f64::max);
             if residual.abs() > 1e-6 * scale {
                 return Ok(false);
             }

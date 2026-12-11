@@ -163,7 +163,7 @@ pub(super) fn pow_fraction(base: Node, x: BigRational) -> Node {
                     }
                     _ if is_nonneg(&factor) => outside.push(pow(factor, num(x.clone()))),
                     Node::Pow(_, c) if is_even_integer(c) => {
-                        outside.push(pow(factor, num(x.clone())))
+                        outside.push(pow(factor, num(x.clone())));
                     }
                     _ => inside.push(factor),
                 }

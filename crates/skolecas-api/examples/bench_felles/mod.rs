@@ -2,7 +2,10 @@
 //! som appen (kommandotolk, serialisering til JSON), så filene virker uendret før og etter
 //! optimaliseringer.
 
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "delt mellom flere eksempler, og hvert bruker bare en del av hjelperne"
+)]
 
 use std::time::{Duration, Instant};
 

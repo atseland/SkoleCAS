@@ -32,7 +32,10 @@ fn id(c: &Construction, name: &str) -> ObjectId {
 }
 
 fn point(c: &Construction, name: &str) -> (f64, f64) {
-    let p = c.value(id(c, name)).and_then(|v| v.as_point()).unwrap_or_else(|| panic!("{name}"));
+    let p = c
+        .value(id(c, name))
+        .and_then(skolecas_geo::GeoValue::as_point)
+        .unwrap_or_else(|| panic!("{name}"));
     (p.x, p.y)
 }
 

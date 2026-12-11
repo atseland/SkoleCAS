@@ -369,14 +369,14 @@ impl Session {
             CasResult::Error { error, .. } => return Err(error.into()),
             // Skulle raden likevel stå med feil, rulles 3D tilbake før 2D er rørt.
             CasResult::Ok { row: made } if made.error.is_some() => {
-                self.on_surface(SurfaceKind::Space, |s| s.undo());
+                self.on_surface(SurfaceKind::Space, Session::undo);
                 return Err(made.error.map_or_else(|| msg!("cas.cannotMove"), Into::into));
             }
             CasResult::Ok { .. } => {}
         }
         // Raden står i 3D; nå fjernes den fra 2D, med alt den hadde laget der.
         if self.on_plane(|s| s.cas_delete_reporting(row)).is_none() {
-            self.on_surface(SurfaceKind::Space, |s| s.undo());
+            self.on_surface(SurfaceKind::Space, Session::undo);
             return Err(msg!("cas.cannotMove"));
         }
         self.set_surface(SurfaceKind::Space);
