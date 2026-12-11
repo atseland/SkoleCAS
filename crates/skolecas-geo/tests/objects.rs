@@ -253,7 +253,7 @@ fn graphs_intersect_lines_and_circles() {
     let ring = on(&mut c, circle, 1);
     assert_point(&c, left, -2.0, 4.0);
     assert!(undefined(&c, only));
-    let y = (-1.0 + 17f64.sqrt()) / 2.0;
+    let y = f64::midpoint(-1.0, 17f64.sqrt());
     assert_point(&c, ring, y.sqrt(), y);
     c.drag_point(b, 4.0, 4.0).unwrap();
     assert_point(&c, only, 2.0, 4.0);

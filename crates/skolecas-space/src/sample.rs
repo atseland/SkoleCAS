@@ -22,7 +22,7 @@ pub(crate) fn is_jump(mut f: impl FnMut(f64) -> Point3, a: Point3, b: Point3) ->
     let small = 0.501 * a.distance(b);
     let (mut t0, mut p0, mut t1, mut p1) = (0.0, a, 1.0, b);
     for _ in 0..JUMP_STEPS {
-        let t = 0.5 * (t0 + t1);
+        let t = f64::midpoint(t0, t1);
         let p = f(t);
         if !p.is_finite() {
             return true;
@@ -84,7 +84,7 @@ struct Curve<'a, F> {
 
 impl<F: FnMut(f64) -> Point3> Curve<'_, F> {
     fn span(&mut self, a: (f64, Point3), b: (f64, Point3), depth: u32) {
-        let t = 0.5 * (a.0 + b.0);
+        let t = f64::midpoint(a.0, b.0);
         let mid = (t, (self.eval)(t));
         self.budget = self.budget.saturating_sub(1);
         let finite = [a.1, mid.1, b.1].map(Vec3::is_finite);

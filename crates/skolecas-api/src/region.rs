@@ -38,10 +38,10 @@ pub(crate) fn rings(expr: &Expr, env: &dyn Env, vp: &Viewport) -> Vec<Vec<Point>
     // Randpunktet mellom et punkt innenfor og et utenfor.
     let crossing = |mut a: Point, mut b: Point| {
         for _ in 0..BISECTIONS {
-            let m = [0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])];
+            let m = [f64::midpoint(a[0], b[0]), f64::midpoint(a[1], b[1])];
             if inside(m) { a = m } else { b = m }
         }
-        [0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])]
+        [f64::midpoint(a[0], b[0]), f64::midpoint(a[1], b[1])]
     };
 
     let row = |j: usize| -> Vec<bool> { (0..=nx).map(|i| inside([x(i), y(j)])).collect() };

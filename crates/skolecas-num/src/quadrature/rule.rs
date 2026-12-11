@@ -19,7 +19,7 @@ pub(super) struct Samples {
 
 impl Rule {
     pub(super) fn sample(&self, f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Samples {
-        let center = 0.5 * (a + b);
+        let center = f64::midpoint(a, b);
         let half = 0.5 * (b - a);
         let middle = f(center);
         let count = self.nodes.len() - 1;

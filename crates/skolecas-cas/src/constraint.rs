@@ -122,7 +122,7 @@ pub(crate) fn broken_between(conditions: &[Constraint], var: &str, low: f64, hig
         cuts.extend(numeric::roots_in(&|t| fun.at(t), low, high));
         cuts.sort_by(f64::total_cmp);
         cuts.windows(2).filter(|w| w[1] - w[0] > 1e-9 * w[1].abs().max(1.0)).any(|w| {
-            let v = fun.at(0.5 * (w[0] + w[1]));
+            let v = fun.at(f64::midpoint(w[0], w[1]));
             v.is_nan() || v < -1e-9
         })
     })

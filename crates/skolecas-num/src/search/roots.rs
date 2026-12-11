@@ -25,7 +25,7 @@ fn bisect(f: &dyn Fn(f64) -> f64, a: f64, b: f64, charge: Charge) -> Option<f64>
     if undefined {
         return None;
     }
-    let m = 0.5 * (a + b);
+    let m = f64::midpoint(a, b);
     let fm = f(m).abs();
     (fm <= 1e-6 || fm < 1e-3 * reference).then_some(m)
 }
@@ -36,7 +36,7 @@ fn edge(f: &dyn Fn(f64) -> f64, a: f64, b: f64, holds: impl Fn(f64) -> bool) -> 
         let v = f(m);
         Half::first_if(v.is_finite() && holds(v))
     });
-    0.5 * (a + b)
+    f64::midpoint(a, b)
 }
 
 /// Let etter fortegnsskifter i punkter som nærmer seg `edge` logaritmisk fra `from`.
@@ -71,7 +71,7 @@ fn refine_tangent(f: &dyn Fn(f64) -> f64, m: f64) -> f64 {
         return m;
     }
     (a, b) = bisection(a, b, 40, |c| Half::first_if((slope(c) > 0.0) == rising));
-    let c = 0.5 * (a + b);
+    let c = f64::midpoint(a, b);
     if f(c).abs() < 1e-10 { c } else { m }
 }
 

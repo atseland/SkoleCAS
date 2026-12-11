@@ -27,7 +27,7 @@ pub(super) fn bisection(
     mut choose: impl FnMut(f64) -> Half,
 ) -> (f64, f64) {
     for _ in 0..steps {
-        let m = 0.5 * (a + b);
+        let m = f64::midpoint(a, b);
         if m == a || m == b {
             break;
         }
@@ -77,5 +77,5 @@ pub(super) fn golden_min_abs(f: &dyn Fn(f64) -> f64, mut a: f64, mut b: f64) -> 
             a = c;
         }
     }
-    0.5 * (a + b)
+    f64::midpoint(a, b)
 }

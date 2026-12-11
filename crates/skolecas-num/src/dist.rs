@@ -432,7 +432,7 @@ impl Continuous for Uniform {
     }
 
     fn mean(&self) -> f64 {
-        0.5 * (self.a + self.b)
+        f64::midpoint(self.a, self.b)
     }
 
     fn variance(&self) -> f64 {
@@ -503,8 +503,10 @@ impl StudentT {
 impl Continuous for StudentT {
     fn pdf(&self, x: f64) -> f64 {
         let v = self.df;
-        (ln_gamma(0.5 * (v + 1.0)) - ln_gamma(0.5 * v) - 0.5 * (v + 1.0) * (x * x / v).ln_1p())
-            .exp()
+        (ln_gamma(f64::midpoint(v, 1.0))
+            - ln_gamma(0.5 * v)
+            - f64::midpoint(v, 1.0) * (x * x / v).ln_1p())
+        .exp()
             / (v * PI).sqrt()
     }
 

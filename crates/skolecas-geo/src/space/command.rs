@@ -461,7 +461,7 @@ pub(super) fn evaluate(state: &State, cmd: Cmd, args: &[Expr]) -> Option<SpaceVa
         Cmd::Midpoint if tys.len() == 1 => {
             let s = a.straight(0)?;
             (s.min.is_finite() && s.max.is_finite()).then_some(())?;
-            SpaceValue::Point(s.line.at((s.min + s.max) / 2.0))
+            SpaceValue::Point(s.line.at(f64::midpoint(s.min, s.max)))
         }
         Cmd::Midpoint => SpaceValue::Point(a.point(0)?.midpoint(a.point(1)?)),
         Cmd::Polygon => SpaceValue::Polygon(Polygon3::new(a.points(tys.len())?).ok()?.vertices),

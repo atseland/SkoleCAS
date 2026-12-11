@@ -64,7 +64,7 @@ pub(crate) fn isolate_roots(c: &[f64], touch: f64) -> Vec<f64> {
             continue;
         }
         for _ in 0..200 {
-            let mid = 0.5 * (lo + hi);
+            let mid = f64::midpoint(lo, hi);
             if mid <= lo || mid >= hi {
                 break;
             }
@@ -75,7 +75,7 @@ pub(crate) fn isolate_roots(c: &[f64], touch: f64) -> Vec<f64> {
                 hi = mid;
             }
         }
-        roots.push(0.5 * (lo + hi));
+        roots.push(f64::midpoint(lo, hi));
     }
     roots.dedup_by(|a, b| (*a - *b).abs() <= 1e-9 * (1.0 + b.abs()));
     roots

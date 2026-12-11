@@ -246,7 +246,7 @@ impl<F: FnMut(f64, f64) -> Point3> Builder<'_, F> {
         let (mut lo, mut hi) = (0.0, 1.0);
         let mut best = self.points[good];
         for _ in 0..BOUNDARY_STEPS {
-            let t = 0.5 * (lo + hi);
+            let t = f64::midpoint(lo, hi);
             let p = (self.eval)(ug + (ub - ug) * t, vg + (vb - vg) * t);
             if p.is_finite() {
                 lo = t;
@@ -352,8 +352,8 @@ impl<F: FnMut(f64, f64) -> Point3> Builder<'_, F> {
         let (hu, hv) = ((umax - umin) * 1e-6, (vmax - vmin) * 1e-6);
         // I en singularitet (en pol) flyttes punktet litt innover.
         for nudge in [0.0, 1e-4, 1e-2] {
-            let u = u + (0.5 * (umin + umax) - u) * nudge;
-            let v = v + (0.5 * (vmin + vmax) - v) * nudge;
+            let u = u + (f64::midpoint(umin, umax) - u) * nudge;
+            let v = v + (f64::midpoint(vmin, vmax) - v) * nudge;
             let here = (self.eval)(u, v);
             let mut partial = |du: f64, dv: f64| {
                 let a = (self.eval)(u - du, v - dv);

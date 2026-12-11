@@ -203,14 +203,14 @@ pub(crate) fn with_function(
                 crossed = true;
                 let (mut lo, mut hi) = (at(i), at(i + 1));
                 for _ in 0..60 {
-                    let mid = 0.5 * (lo + hi);
+                    let mid = f64::midpoint(lo, hi);
                     let hm = h(side.at(mid));
                     if hm.is_nan() {
                         break;
                     }
                     if hm * along[i] > 0.0 { lo = mid } else { hi = mid }
                 }
-                let p = side.at(0.5 * (lo + hi));
+                let p = side.at(f64::midpoint(lo, hi));
                 if on_graph(p) {
                     found.push(p);
                 }
@@ -311,7 +311,7 @@ pub(crate) fn value_at(lines: &[Vec<Point2>], x: f64) -> Result<f64, ValueError>
     let n = points.len();
     let (mut low, mut high) = (0, n - 1);
     while high - low > 1 {
-        let mid = (low + high) / 2;
+        let mid = usize::midpoint(low, high);
         if at(mid).x <= x { low = mid } else { high = mid }
     }
     let (a, b) = (at(low), at(high));
@@ -445,6 +445,6 @@ mod tests {
         let crossing = vec![vec![p(0.0, 1.0), p(3.0, 4.0)]];
         let hit = with_function(&crossing, &square, from, to);
         assert_eq!(hit.len(), 1);
-        assert!((hit[0].x - (1.0 + 5.0_f64.sqrt()) / 2.0).abs() < 1e-9, "{hit:?}");
+        assert!((hit[0].x - f64::midpoint(1.0, 5.0_f64.sqrt())).abs() < 1e-9, "{hit:?}");
     }
 }

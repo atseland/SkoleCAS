@@ -459,7 +459,7 @@ pub fn gamma(x: f64) -> f64 {
     let t = x + 7.5;
     let s = G.iter().enumerate().skip(1).fold(G[0], |acc, (i, g)| acc + g / (x + i as f64));
     // Potensen deles i to; hel flyter den over lenge før svaret gjør det.
-    let half = t.powf(0.5 * (x + 0.5));
+    let half = t.powf(f64::midpoint(x, 0.5));
     (2.0 * std::f64::consts::PI).sqrt() * half * (half * (-t).exp()) * s
 }
 

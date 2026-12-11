@@ -97,7 +97,7 @@ impl GraphPoints {
     /// Eksakt: ingenting letes numerisk, og svaret er ikke merket tilnærmet. Svaret har høyst
     /// [`MAX_FAMILY_POINTS`] punkter fra familiene, de nærmest midten av utsnittet.
     pub fn in_view(&self, view: (f64, f64)) -> GraphPoints {
-        let mid = 0.5 * (view.0 + view.1);
+        let mid = f64::midpoint(view.0, view.1);
         let mut complete = self.complete;
         let mut found: Vec<GraphPoint> = Vec::new();
         for family in &self.families {

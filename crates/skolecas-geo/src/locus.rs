@@ -397,7 +397,7 @@ impl Plan {
             for (pair, wanted) in samples.windows(2).zip(&open) {
                 let ((u, a), (v, b)) = (pair[0], pair[1]);
                 if *wanted && count < quality.max && started.elapsed() <= time_limit(quality) {
-                    let middle = (u + v) / 2.0;
+                    let middle = f64::midpoint(u, v);
                     let m = at(middle);
                     count += 1;
                     let split = match (a, m, b) {

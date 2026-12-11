@@ -109,7 +109,7 @@ pub(super) fn split(
     let mut parts = Vec::new();
     for pair in cuts.windows(2) {
         let (from, to) = (&pair[0], &pair[1]);
-        let middle = (from.0 + to.0) / 2.0;
+        let middle = f64::midpoint(from.0, to.0);
         let mut signs = Vec::new();
         for g in &args {
             let value = Fun::new(g, x).ok()?.at(middle);
@@ -171,7 +171,7 @@ pub(super) fn indefinite(f: &Node, x: &str) -> Option<Result<Node>> {
     }
     known.sort_by(|p, q| p.0.total_cmp(&q.0));
     let mut samples = vec![known.first().map_or(0.0, |k| k.0 - 1.0)];
-    samples.extend(known.windows(2).map(|w| (w[0].0 + w[1].0) / 2.0));
+    samples.extend(known.windows(2).map(|w| f64::midpoint(w[0].0, w[1].0)));
     if let Some(last) = known.last() {
         samples.push(last.0 + 1.0);
     }

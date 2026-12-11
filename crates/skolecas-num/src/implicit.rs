@@ -90,7 +90,8 @@ pub fn implicit_curve(
                 2 => &[(cut[0], cut[1])],
                 4 => {
                     // Sadel: verdien midt i ruta avgjør hvilke hjørner som henger sammen.
-                    let centre = f(0.5 * (xs[i] + xs[i + 1]), 0.5 * (ys[j] + ys[j + 1]));
+                    let centre =
+                        f(f64::midpoint(xs[i], xs[i + 1]), f64::midpoint(ys[j], ys[j + 1]));
                     if (centre >= 0.0) == high[0] { &[(0, 1), (2, 3)] } else { &[(3, 0), (1, 2)] }
                 }
                 _ => &[],
@@ -122,7 +123,7 @@ fn edge_zero(
     let limit = 1e-3 * va.abs().max(vb.abs());
     let (mut fa, mut fb) = (va, vb);
     for _ in 0..BISECTIONS {
-        let m = (0.5 * (a.0 + b.0), 0.5 * (a.1 + b.1));
+        let m = (f64::midpoint(a.0, b.0), f64::midpoint(a.1, b.1));
         let v = f(m.0, m.1);
         if !v.is_finite() {
             return None;

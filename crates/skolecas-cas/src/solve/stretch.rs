@@ -107,7 +107,7 @@ fn resolve(g: &Node, var: &str, at: &[f64]) -> Option<Node> {
 /// Grensen mellom `inside`, der `holds` gjelder, og `outside`, der den ikke gjør det.
 fn boundary(holds: &dyn Fn(f64) -> bool, mut inside: f64, mut outside: f64) -> f64 {
     for _ in 0..100 {
-        let m = 0.5 * (inside + outside);
+        let m = f64::midpoint(inside, outside);
         if m == inside || m == outside {
             break;
         }

@@ -53,7 +53,7 @@ fn fitted(vp: &Viewport, width: u32, height: u32) -> Viewport {
     let (ux, uy) = ((vp.xmax - vp.xmin) / vp.width_px, (vp.ymax - vp.ymin) / vp.height_px);
     // Piksler i bildet per piksel i visningen, så hele visningen får plass.
     let zoom = (w / vp.width_px).min(h / vp.height_px);
-    let (cx, cy) = ((vp.xmin + vp.xmax) / 2.0, (vp.ymin + vp.ymax) / 2.0);
+    let (cx, cy) = (f64::midpoint(vp.xmin, vp.xmax), f64::midpoint(vp.ymin, vp.ymax));
     let (half_x, half_y) = (ux / zoom * w / 2.0, uy / zoom * h / 2.0);
     Viewport {
         xmin: cx - half_x,
