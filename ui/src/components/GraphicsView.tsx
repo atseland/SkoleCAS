@@ -127,7 +127,7 @@ export default function GraphicsView(props: { view: ViewId }) {
     const vp = visible();
     if (!vp) return false;
     pickObject(object, vp);
-    return true;
+    return undefined;
   }
 
   async function moveBy(object: A11yObject, [dx, dy]: [number, number, number], unit: number) {

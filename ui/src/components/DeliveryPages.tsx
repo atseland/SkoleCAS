@@ -91,7 +91,7 @@ function work(rows: HTMLElement[], figure: string | null | "space", name = ""): 
               class="d-figure"
               role="img"
               aria-label={name}
-              // oxlint-disable-next-line solid/no-innerhtml -- SVG-en er appens egen tegning av figuren, ikke brukertekst.
+              // oxlint-disable-next-line solid/no-innerhtml -- SVG-en lages av motoren (skolecas-api/src/svg.rs), som escaper all tekst.
               innerHTML={svg()}
             />
           )
