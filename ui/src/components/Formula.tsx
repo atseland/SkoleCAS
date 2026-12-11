@@ -68,7 +68,8 @@ export default function Formula(props: {
   createEffect(
     () => ({ markup: html(), hidden: !!label() }),
     ({ hidden }) => {
-      const math = box.firstElementChild;
+      // KaTeX pakker <math> i <span class="katex">; en feilmelding fra KaTeX har ingen <math>.
+      const math = box.querySelector("math");
       if (hidden) math?.setAttribute("aria-hidden", "true");
       else math?.removeAttribute("aria-hidden");
     },
