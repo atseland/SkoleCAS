@@ -20,7 +20,9 @@ use skolecas_geo::{Construction, GeoObject, ObjectId, ObjectKind};
 
 use crate::cas_engine::SymbolicCas;
 use crate::cas_points::Found;
-use crate::cas_rows::{self, Row, companions, follows_text};
+use std::collections::HashMap;
+
+use crate::cas_rows::{self, Groups, Locals, Row, follows_text};
 use crate::{
     CasMode, CasRowDto, ResultLine, ResultSign, ValueDto, cas_points, labels, object, result,
 };
@@ -34,6 +36,10 @@ pub(crate) fn name_rows(
     cas: &SymbolicCas,
     form: AnswerForm,
 ) {
+    // Alt under regnes én gang for alle radene, ikke én gang per rad.
+    let groups = Groups::new(c, rows);
+    let claims = Claims::new(c, rows, &groups);
+    let mut sources = None;
     for (index, dto) in dtos.iter_mut().enumerate() {
         if dto.error.is_some() {
             continue;
@@ -42,7 +48,7 @@ pub(crate) fn name_rows(
         // Objektene raden viser. De som raden ikke har navnet på fra før (`P := …` har det), får
         // det satt på; alle kan få eksakte koordinater.
         let shown: Vec<&GeoObject> = std::iter::once(main.id)
-            .chain(own_companions(c, rows, index))
+            .chain(claims.own_companions(index))
             .filter_map(|id| c.get(id))
             .filter(|o| o.style.visible && o.value.is_defined() && cas_rows::drawable(o))
             // Mangekanten har ingen verdi å vise, og sidene står i grafikken uten navn: raden sier
@@ -54,7 +60,13 @@ pub(crate) fn name_rows(
             })
             .collect();
         // Står objektet igjen etter en omskriving grafikken avviste, sier ikke raden noe om det.
-        if shown.is_empty() || !follows_text(c, rows, index + 1) {
+        if shown.is_empty() {
+            continue;
+        }
+        let sources = sources.get_or_insert_with(|| {
+            cas_rows::graphics_sources(rows, rows.len(), c, Locals::start_with(rows, c, &groups))
+        });
+        if !follows_text(c, rows, index + 1, &sources[index]) {
             continue;
         }
         let named: Vec<&GeoObject> = shown
@@ -214,32 +226,53 @@ fn is_stale_point(c: &Construction, o: &GeoObject, text: &str) -> bool {
     })
 }
 
-/// Objektene raden selv lager i tillegg til hovedobjektet. Lager to rader samme kall
-/// (`Nullpunkt(f)` to ganger), regner `companions` begge settene med til begge radene; punktet
-/// hører til raden med det siste hovedobjektet foran seg.
-fn own_companions(c: &Construction, rows: &[Row], index: usize) -> Vec<ObjectId> {
-    let Some(main) = rows[index].graphics.filter(|id| c.get(*id).is_some()) else {
-        return Vec::new();
-    };
-    let mine = companions(c, rows, main);
-    if mine.is_empty() {
-        return mine;
+/// Hvilke rader hvert objekt er følgeobjekt for ([`cas_rows::companions`]), regnet én gang.
+struct Claims {
+    /// Hovedobjektet og følgeobjektene til hver rad (`graphics`, også et merkes), etter radindeks.
+    rows: Vec<Option<(ObjectId, Vec<ObjectId>)>>,
+    /// Radene (indeks og hovedobjekt) som regner objektet som sitt følgeobjekt.
+    by_object: HashMap<ObjectId, Vec<(usize, ObjectId)>>,
+}
+
+impl Claims {
+    fn new(c: &Construction, rows: &[Row], groups: &Groups) -> Claims {
+        let rows: Vec<Option<(ObjectId, Vec<ObjectId>)>> = rows
+            .iter()
+            .map(|r| r.graphics.filter(|id| c.get(*id).is_some()).map(|id| (id, groups.of(id))))
+            .collect();
+        let mut by_object: HashMap<ObjectId, Vec<(usize, ObjectId)>> = HashMap::new();
+        for (index, (main, theirs)) in
+            rows.iter().enumerate().filter_map(|(i, r)| Some((i, r.as_ref()?)))
+        {
+            for o in theirs {
+                by_object.entry(*o).or_default().push((index, *main));
+            }
+        }
+        Claims { rows, by_object }
     }
-    let others: Vec<(ObjectId, Vec<ObjectId>)> = rows
-        .iter()
-        .enumerate()
-        .filter(|(i, _)| *i != index)
-        .filter_map(|(_, r)| r.graphics.filter(|id| c.get(*id).is_some()))
-        .map(|other| (other, companions(c, rows, other)))
-        .collect();
-    mine.into_iter()
-        .filter(|o| {
-            let claimed_by: Vec<ObjectId> =
-                others.iter().filter(|(_, theirs)| theirs.contains(o)).map(|(m, _)| *m).collect();
-            claimed_by.is_empty()
-                || (main < *o && claimed_by.iter().all(|m| !(main < *m && *m < *o)))
-        })
-        .collect()
+
+    /// Objektene raden selv lager i tillegg til hovedobjektet. Lager to rader samme kall
+    /// (`Nullpunkt(f)` to ganger), regner `companions` begge settene med til begge radene; punktet
+    /// hører til raden med det siste hovedobjektet foran seg.
+    fn own_companions(&self, index: usize) -> Vec<ObjectId> {
+        let Some((main, mine)) = &self.rows[index] else { return Vec::new() };
+        let main = *main;
+        mine.iter()
+            .copied()
+            .filter(|o| {
+                let claimed_by: Vec<ObjectId> = self
+                    .by_object
+                    .get(o)
+                    .map_or(&[][..], Vec::as_slice)
+                    .iter()
+                    .filter(|(i, _)| *i != index)
+                    .map(|(_, m)| *m)
+                    .collect();
+                claimed_by.is_empty()
+                    || (main < *o && claimed_by.iter().all(|m| !(main < *m && *m < *o)))
+            })
+            .collect()
+    }
 }
 
 /// Har svaret `text` formen til verdien av `o`? `x = 0` er ikke verdien til et punkt, og en

@@ -4,7 +4,7 @@
 use skolecas_expr::Message;
 use skolecas_expr::msg;
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use skolecas_doc::{AngleUnit, AnswerForm, Interpretation, Language, Rounding};
 use skolecas_expr::TopEquality;
@@ -102,12 +102,17 @@ pub(crate) struct Locals {
 impl Locals {
     /// Det en første rad ser: ingenting er definert, og alle objekter radene eier, er under.
     pub(crate) fn start(rows: &[Row], c: &Construction) -> Locals {
+        Locals::start_with(rows, c, &Groups::new(c, rows))
+    }
+
+    /// Som [`Locals::start`], med oppslaget for radene bygget fra før.
+    pub(crate) fn start_with(rows: &[Row], c: &Construction, groups: &Groups) -> Locals {
         let owned: Vec<Vec<String>> = rows
             .iter()
             .map(|r| {
                 let Some(id) = r.object(c).map(|o| o.id) else { return Vec::new() };
                 std::iter::once(id)
-                    .chain(companions(c, rows, id))
+                    .chain(groups.of(id))
                     .filter_map(|id| Some(c.get(id)?.name.clone()))
                     .collect()
             })
@@ -1931,21 +1936,34 @@ pub(crate) fn graphics_source(
     row: usize,
     c: &Construction,
 ) -> Result<Expr, GeoError> {
-    let mut locals = Locals::start(rows, c);
+    if row == 0 || row > rows.len() {
+        return Err(GeoError::Symbolic(msg!("row.missing")));
+    }
+    let mut sources = graphics_sources(rows, row, c, Locals::start(rows, c));
+    sources.pop().unwrap_or_else(|| Err(GeoError::Symbolic(msg!("row.missing"))))
+}
+
+/// [`graphics_source`] for rad 1 til `last` (fra 1), i én gjennomgang: det en rad gir radene
+/// under, er det samme hvilken rad som spørres. `locals` er [`Locals::start`] for radene.
+pub(crate) fn graphics_sources(
+    rows: &[Row],
+    last: usize,
+    c: &Construction,
+    mut locals: Locals,
+) -> Vec<Result<Expr, GeoError>> {
     let mut sources: Vec<Source> = Vec::new();
     let mut built: Vec<Option<Expr>> = Vec::new();
-    let mut answer = Err(GeoError::Symbolic(msg!("row.missing")));
-    for (index, saved) in rows.iter().take(row).enumerate() {
-        let current = index + 1 == row;
-        // Objektene raden selv og radene under eier, er ikke definert over raden (M1).
-        let blocked = if current { locals.below.clone() } else { BTreeSet::new() };
+    let mut answers = Vec::with_capacity(last.min(rows.len()));
+    for (index, saved) in rows.iter().take(last).enumerate() {
+        // Objektene raden selv og radene under eier, er ikke definert over raden (M1): det som er
+        // under nå, og det raden eier som er under før den er gjennomgått.
+        let own_below: Vec<String> =
+            locals.owned_by(index + 1).iter().filter(|n| locals.is_below(n)).cloned().collect();
         let parsed = parse_row(saved, index + 1, c, &locals);
         let (expr, _) = match parsed {
             Ok(found) => found,
             Err(e) => {
-                if current {
-                    answer = Err(GeoError::Symbolic(e.error));
-                }
+                answers.push(Err(GeoError::Symbolic(e.error)));
                 advance(&mut locals, saved, index + 1, None);
                 built.push(None);
                 continue;
@@ -1955,17 +1973,17 @@ pub(crate) fn graphics_source(
         // noe: som i svaret ([`compute`]) har den ingen kilde.
         let statement = statement_of(saved, &expr, &locals);
         if let Some(message) = name_taken(saved, &expr, &statement) {
-            if current {
-                answer = Err(GeoError::Symbolic(message));
-            }
+            answers.push(Err(GeoError::Symbolic(message)));
             advance(&mut locals, saved, index + 1, Some(&expr));
             built.push(None);
             continue;
         }
         if let Some((name, at)) = advance(&mut locals, saved, index + 1, Some(&expr)) {
-            if current {
-                answer = Err(GeoError::Symbolic(msg!("cas.alreadyDefined", name = name, row = at)));
-            }
+            answers.push(Err(GeoError::Symbolic(msg!(
+                "cas.alreadyDefined",
+                name = name,
+                row = at
+            ))));
             built.push(None);
             continue;
         }
@@ -1989,27 +2007,25 @@ pub(crate) fn graphics_source(
             }
             other => cas_engine::with_command(saved.mode, &inline(&other, &sources)),
         });
-        if current {
-            answer = full.clone().ok_or_else(|| GeoError::Symbolic(msg!("row.noAnswer")));
-            // Grafen binder ikke navn til objekter under raden; svaret har dem som frie symboler.
-            if let Ok(shown) = &answer {
-                let own = defines(&saved.input, saved.mode, &expr).map(|(n, _)| n.to_owned());
-                let params: BTreeSet<String> = match shown {
-                    Expr::Assign { params: Some(p), .. } => p.iter().cloned().collect(),
-                    _ => BTreeSet::new(),
-                };
-                let below: Vec<String> = shown
-                    .free_symbols()
-                    .into_iter()
-                    .filter(|n| {
-                        blocked.contains(n) && !params.contains(n) && Some(n) != own.as_ref()
-                    })
-                    .collect();
-                if !below.is_empty() {
-                    answer = Err(GeoError::UndefinedNames(below));
-                }
+        let mut answer = full.clone().ok_or_else(|| GeoError::Symbolic(msg!("row.noAnswer")));
+        // Grafen binder ikke navn til objekter under raden; svaret har dem som frie symboler.
+        if let Ok(shown) = &answer {
+            let own = defines(&saved.input, saved.mode, &expr).map(|(n, _)| n.to_owned());
+            let params: BTreeSet<String> = match shown {
+                Expr::Assign { params: Some(p), .. } => p.iter().cloned().collect(),
+                _ => BTreeSet::new(),
+            };
+            let blocked = |n: &String| locals.is_below(n) || own_below.contains(n);
+            let below: Vec<String> = shown
+                .free_symbols()
+                .into_iter()
+                .filter(|n| blocked(n) && !params.contains(n) && Some(n) != own.as_ref())
+                .collect();
+            if !below.is_empty() {
+                answer = Err(GeoError::UndefinedNames(below));
             }
         }
+        answers.push(answer);
         if let Some(name) = definition {
             // Viser raden objektet, følger det som bygger på navnet, objektet og ikke teksten.
             let live = saved.shows(c, &name);
@@ -2025,16 +2041,22 @@ pub(crate) fn graphics_source(
         }
         built.push(full);
     }
-    answer
+    answers
 }
 
 /// Er objektet rad `row` (fra 1) viser, det raden sier nå? Skrives en vist rad om til noe
 /// grafikken avviser (`g(x) := a x^2` uten glider a), står det gamle objektet igjen ([`sync`]).
-pub(crate) fn follows_text(c: &Construction, rows: &[Row], row: usize) -> bool {
+/// `source` er [`graphics_source`] for raden.
+pub(crate) fn follows_text(
+    c: &Construction,
+    rows: &[Row],
+    row: usize,
+    source: &Result<Expr, GeoError>,
+) -> bool {
     let Some(object) = rows.get(row.wrapping_sub(1)).and_then(|r| r.object(c)) else {
         return false;
     };
-    let (Ok(own), Ok(now)) = (graphics_source(rows, row, c), c.definition_expr(object.id)) else {
+    let (Ok(own), Ok(now)) = (source, c.definition_expr(object.id)) else {
         return false;
     };
     // Navnet og `navn =` regnes ikke med; en delt forskrift står som en definisjon uten navn.
@@ -2051,7 +2073,7 @@ pub(crate) fn follows_text(c: &Construction, rows: &[Row], row: usize) -> bool {
         }
         other => other.clone(),
     };
-    same_expr(&bare(&own), &bare(&now)) || same_expr(&unnamed(&own), &unnamed(&now))
+    same_expr(&bare(own), &bare(&now)) || same_expr(&unnamed(own), &unnamed(&now))
 }
 
 /// Er `a` og `b` det samme uttrykket slik grafikken lagrer det? Tall som er skrevet ulikt
@@ -2100,51 +2122,158 @@ pub(crate) fn same_command(a: &str, b: &str) -> bool {
 /// mangekant, hjørnene til en regulær mangekant eller et bilde (`Hjørne(t', 1)`) og de andre
 /// løsningene av samme kall (`Skjæring(c, f, 2)` ved siden av `Skjæring(c, f, 1)`) når raden er
 /// skrevet uten indeksen (`Skjæring(c, f)`). De hører til raden og går med den.
+///
+/// Ett kall bygger oppslaget i [`Groups`]; den som spør for mange rader, bygger det selv én gang.
 pub(crate) fn companions(c: &Construction, rows: &[Row], main: ObjectId) -> Vec<ObjectId> {
-    let value = |id: ObjectId| {
-        let name = c.get(id)?.name.clone();
-        let expr = c.definition_expr(id).ok()?;
-        Some(value_of(&expr, &name).unwrap_or(&expr).clone())
-    };
+    // De fleste objekter (punkter, tall, funksjoner) har ingen; da trengs ikke oppslaget.
     let Some(object) = c.get(main) else { return Vec::new() };
-    if matches!(object.definition, Built::Polygon { .. }) {
-        return c
-            .objects()
-            .filter(|o| side_of(c, o.id) == Some(main))
-            .filter(|o| !rows.iter().any(|r| r.graphics == Some(o.id)))
-            .map(|o| o.id)
-            .collect();
+    if !matches!(object.definition, Built::Polygon { .. })
+        && !matches!(call_value(c, main), Some(Expr::Call { .. }))
+    {
+        return Vec::new();
     }
-    let Some(Expr::Call { name: command, args }) = value(main) else { return Vec::new() };
-    let symbol = Expr::symbol(object.name.clone());
-    // Raden lager de andre løsningene bare når teksten er skrevet uten indeksen (`Skjæring(c, f)`);
-    // `Skjæring(c, f, 1)` lager én.
-    let written = rows.iter().find(|r| r.graphics == Some(main)).and_then(|r| {
-        let expr = skolecas_expr::parse(&r.input).ok()?;
-        match expr.assigned_value().unwrap_or(&expr) {
-            Expr::Call { args, .. } => Some(args.len()),
-            _ => None,
-        }
-    });
-    let all_solutions = written.is_none_or(|n| n < args.len());
-    // Samme kall med en annen indeks til slutt.
-    let same_call = |other: &[Expr]| {
-        all_solutions
-            && matches!((args.split_last(), other.split_last()),
-            (Some((Expr::Number(_), rest)), Some((Expr::Number(_), others))) if rest == others)
-    };
-    c.objects()
-        .filter(|o| o.id != main && !rows.iter().any(|r| r.graphics == Some(o.id)))
-        .filter(|o| match value(o.id) {
-            Some(Expr::Call { name, args: other }) => {
-                let corner = o.parents() == [main]
-                    && matches!(other.as_slice(), [first, Expr::Number(_)] if *first == symbol);
-                corner || (name == command && same_call(&other))
+    Groups::new(c, rows).of(main)
+}
+
+/// Verdien objektet er definert med, uten navnet: `Skjæring(c, f, 1)` for `A = Skjæring(c, f, 1)`.
+fn call_value(c: &Construction, id: ObjectId) -> Option<Expr> {
+    let name = &c.get(id)?.name;
+    let expr = c.definition_expr(id).ok()?;
+    Some(value_of(&expr, name).unwrap_or(&expr).clone())
+}
+
+/// Oppslaget [`companions`] svarer fra, for én konstruksjon og ett sett rader: verdien til hvert
+/// objekt tolkes én gang, og kandidatene til hvert hovedobjekt slås opp i stedet for å letes
+/// fram blant alle objektene. Det blir gammelt når konstruksjonen eller radene endres; den som
+/// legger til rader underveis, sier fra med [`Groups::add_row`].
+pub(crate) struct Groups<'c> {
+    c: &'c Construction,
+    /// Objektene radene viser (`graphics`, også det et deloppgavemerke holder).
+    in_rows: HashSet<ObjectId>,
+    /// Inndataen til første rad som viser objektet.
+    first_input: HashMap<ObjectId, String>,
+    /// Objektene som er definert med et kall: navnet og argumentene.
+    calls: HashMap<ObjectId, (String, Vec<Expr>)>,
+    /// Objektene med kall, etter navnet på kommandoen, i rekkefølgen objektene har.
+    by_command: HashMap<String, Vec<ObjectId>>,
+    /// Objektene med kall og bare ett foreldreobjekt, etter forelderen.
+    by_parent: HashMap<ObjectId, Vec<ObjectId>>,
+    /// Sidene til hver mangekant: linjestykkene den er den siste mangekanten før, med
+    /// endepunktene som nabohjørner. En side to mangekanter deler, lages bare med den første.
+    sides: HashMap<ObjectId, Vec<ObjectId>>,
+}
+
+impl<'c> Groups<'c> {
+    pub(crate) fn new(c: &'c Construction, rows: &[Row]) -> Groups<'c> {
+        let mut groups = Groups {
+            c,
+            in_rows: HashSet::new(),
+            first_input: HashMap::new(),
+            calls: HashMap::new(),
+            by_command: HashMap::new(),
+            by_parent: HashMap::new(),
+            sides: HashMap::new(),
+        };
+        for r in rows {
+            if let Some(id) = r.graphics {
+                groups.add_row(id, &r.input);
             }
-            _ => false,
-        })
-        .map(|o| o.id)
-        .collect()
+        }
+        // Mangekantene etter id, med hjørnene.
+        let polygons: Vec<(ObjectId, &[ObjectId])> = c
+            .objects()
+            .filter_map(|o| match &o.definition {
+                Built::Polygon { points } => Some((o.id, points.as_slice())),
+                _ => None,
+            })
+            .collect();
+        for o in c.objects() {
+            if let Built::Segment { a, b } = &o.definition {
+                let neighbours = |points: &[ObjectId]| {
+                    (0..points.len()).any(|i| {
+                        let (p, q) = (points[i], points[(i + 1) % points.len()]);
+                        (p, q) == (*a, *b) || (p, q) == (*b, *a)
+                    })
+                };
+                // Som [`side_of`], blant mangekantene alene.
+                let side_of = polygons
+                    .iter()
+                    .take_while(|(id, _)| *id < o.id)
+                    .filter(|(_, points)| neighbours(points))
+                    .map(|(id, _)| *id)
+                    .last();
+                if let Some(polygon) = side_of {
+                    groups.sides.entry(polygon).or_default().push(o.id);
+                }
+            }
+            if let Some(Expr::Call { name, args }) = call_value(c, o.id) {
+                groups.by_command.entry(name.clone()).or_default().push(o.id);
+                if let [parent] = o.parents() {
+                    groups.by_parent.entry(*parent).or_default().push(o.id);
+                }
+                groups.calls.insert(o.id, (name, args));
+            }
+        }
+        groups
+    }
+
+    /// En rad med inndata `input` viser nå `id`.
+    pub(crate) fn add_row(&mut self, id: ObjectId, input: &str) {
+        self.in_rows.insert(id);
+        self.first_input.entry(id).or_insert_with(|| input.to_owned());
+    }
+
+    /// Se [`companions`].
+    pub(crate) fn of(&self, main: ObjectId) -> Vec<ObjectId> {
+        let Some(object) = self.c.get(main) else { return Vec::new() };
+        let free = |id: &ObjectId| !self.in_rows.contains(id);
+        if matches!(object.definition, Built::Polygon { .. }) {
+            let sides = self.sides.get(&main).map_or(&[][..], Vec::as_slice);
+            return sides.iter().copied().filter(free).collect();
+        }
+        let Some((command, args)) = self.calls.get(&main) else { return Vec::new() };
+        let symbol = Expr::symbol(object.name.clone());
+        // Raden lager de andre løsningene bare når teksten er skrevet uten indeksen
+        // (`Skjæring(c, f)`); `Skjæring(c, f, 1)` lager én.
+        let written = self.first_input.get(&main).and_then(|input| {
+            let expr = skolecas_expr::parse(input).ok()?;
+            match expr.assigned_value().unwrap_or(&expr) {
+                Expr::Call { args, .. } => Some(args.len()),
+                _ => None,
+            }
+        });
+        let all_solutions = written.is_none_or(|n| n < args.len());
+        // Samme kall med en annen indeks til slutt.
+        let same_call = |other: &[Expr]| {
+            all_solutions
+                && matches!((args.split_last(), other.split_last()),
+                (Some((Expr::Number(_), rest)), Some((Expr::Number(_), others))) if rest == others)
+        };
+        let corner = |other: &[Expr]| matches!(other, [first, Expr::Number(_)] if *first == symbol);
+        let candidates = |list: Option<&Vec<ObjectId>>| -> Vec<ObjectId> {
+            list.map_or(&[][..], Vec::as_slice)
+                .iter()
+                .copied()
+                .filter(|id| *id != main && free(id))
+                .collect()
+        };
+        // Bare objekter med ett foreldreobjekt kan være hjørner (`parents == [main]`).
+        let mut found: Vec<ObjectId> = candidates(self.by_parent.get(&main))
+            .into_iter()
+            .filter(|id| self.calls.get(id).is_some_and(|(_, other)| corner(other)))
+            .collect();
+        if all_solutions && matches!(args.last(), Some(Expr::Number(_))) {
+            found.extend(
+                candidates(self.by_command.get(command))
+                    .into_iter()
+                    .filter(|id| self.calls.get(id).is_some_and(|(_, other)| same_call(other))),
+            );
+        }
+        // I rekkefølgen objektene har (etter id), hvert én gang.
+        found.sort_unstable();
+        found.dedup();
+        found
+    }
 }
 
 /// Mangekanten linjestykket `id` er laget som side i: den siste før linjestykket som har
