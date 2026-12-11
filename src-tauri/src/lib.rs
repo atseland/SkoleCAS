@@ -464,7 +464,9 @@ fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
     let csp = config.app.security.csp.as_ref().map(ToString::to_string);
     let mut builder = tauri::WebviewWindowBuilder::from_config(app.handle(), window)?;
     if selftest::background() {
-        builder = builder.focused(false);
+        // Over andre vinduer uten fokus: et vindu bak et annet program regnes av WebKit som skjult
+        // (`document.visibilityState`), og da tegner ikke WebGL.
+        builder = builder.focused(false).always_on_top(true);
     }
     // e2e: webviewens egen lagring (localStorage m.m.) ligger ellers under binærnavnet i
     // ~/Library/WebKit og deles med dev-kjøringer. Inkognito gir en tom, flyktig lagring.
