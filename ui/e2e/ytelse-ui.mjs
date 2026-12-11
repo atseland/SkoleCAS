@@ -339,8 +339,9 @@ const SCENARIOS = {
   async stor(t) {
     await openFile(t, "stor.skcas");
     const results = [];
-    // P_0 står i (-10, -6) i stor.skcas (bench_dokument.rs, `document_with` med 1000 grupper).
-    const [x, y] = await t.screen(-10, -6);
+    // P_418 står i (-1, -1) i stor.skcas (bench_dokument.rs, `document_with` med 1000 grupper:
+    // gruppe g i (0,5 · (g mod 40) − 10, 0,5 · ⌊g / 40⌋ − 6)).
+    const [x, y] = await t.screen(-1, -1);
     await t.page.mouse.move(x, y);
     results.push(["stor fil (5000 objekter): trykk", await measure(t, () => t.page.mouse.down())]);
     for (const i of range(steps)) {
