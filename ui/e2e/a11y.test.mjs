@@ -220,6 +220,14 @@ function keyboardTests() {
       .first()
       .waitFor();
     assert.ok((await t.page.locator(".cas-row math").count()) > 0, "MathML finnes");
+    // Med etiketten skjules MathML-en, så formelen ikke leses to ganger.
+    await t.until(
+      async () =>
+        (await t.page
+          .locator('.cas-row .math[role="math"] > math:not([aria-hidden="true"])')
+          .count()) === 0,
+      "MathML under en etikett er aria-hidden",
+    );
     // CAS leser opp raden med svaret («Rad 1: …»), ikke «Lagt til» som Utforsk.
     await announced(/Rad 1: f av x er lik/);
     const description = t.page.locator("#graphics-description");
