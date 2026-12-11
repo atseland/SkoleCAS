@@ -25,6 +25,7 @@ describe("Vindusbytte midt i inntastingen", () => {
       // Et felt med endret tekst sender `change` før `blur`; nettleseren husker så den nye verdien.
       if (field instanceof HTMLInputElement && field.type === "text") {
         field.dispatchEvent(new Event("change", { bubbles: true }));
+        // oxlint-disable-next-line no-self-assign -- med vilje, se under
         field.value = field.value; // nullstiller «verdien før første redigering», som den ekte `change` gjør
       }
       field.dispatchEvent(new FocusEvent("blur"));

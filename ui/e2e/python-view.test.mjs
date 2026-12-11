@@ -37,7 +37,7 @@ async function choose(label) {
 /** Bildet på utklippstavla, som { width, height }, eller null. */
 async function clipboardImage() {
   return app.page.evaluate(async () => {
-    const [item] = await navigator.clipboard.read();
+    const item = (await navigator.clipboard.read()).at(0);
     if (!item?.types.includes("image/png")) return null;
     const bitmap = await createImageBitmap(await item.getType("image/png"));
     return { width: bitmap.width, height: bitmap.height };

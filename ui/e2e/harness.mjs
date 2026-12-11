@@ -787,6 +787,7 @@ export async function start({ args = [] } = {}) {
   /**
    * Tom motor, tom arbeidsmappe og en ny side. Appen starter i CAS, og der står den til testen
    * velger noe annet; `start` velger en annen delapp med en gang.
+   * @param {{ start?: string | null }} [options]
    */
   async function reset({ start = null } = {}) {
     // Det forrige siden holder på med, skal ikke treffe den nye motoren. En side som aldri blir

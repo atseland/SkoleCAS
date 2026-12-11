@@ -266,7 +266,7 @@ describe("CAS-flaten: funn fra reviewen", () => {
     await t.idle();
     const release = await holdSuggestions();
     const menu = await openMenu(row);
-    const focused = () => t.page.evaluate(() => document.activeElement?.textContent?.trim());
+    const focused = () => t.page.evaluate(() => document.activeElement?.textContent.trim());
     // Forslagene settes inn foran disse valgene når de kommer.
     await menu.getByRole("menuitem", { name: "Integral …" }).focus();
     release();

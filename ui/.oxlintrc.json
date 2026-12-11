@@ -8,7 +8,24 @@
   "settings": {
     "solid": { "version": 2 }
   },
-  "ignorePatterns": ["src/generated/**", "e2e/**", "e2e-app/**", "scripts/**"],
+  "ignorePatterns": ["src/generated/**"],
+  "overrides": [
+    {
+      // Orkestratorens forslag (2026-12-11): `test()` og `describe()` fra node:test gir et løfte som
+      // testløperen selv venter på; andre løfter i testene og skriptene må fortsatt tas vare på.
+      "files": ["e2e/**", "e2e-app/**", "scripts/**"],
+      "rules": {
+        "typescript/no-floating-promises": [
+          "error",
+          {
+            "allowForKnownSafeCalls": [
+              { "from": "package", "package": "node:test", "name": ["test", "describe", "it"] }
+            ]
+          }
+        ]
+      }
+    }
+  ],
   "rules": {
     "no-unused-vars": ["error", { "argsIgnorePattern": "^_", "ignoreRestSiblings": true }],
 

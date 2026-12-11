@@ -1,8 +1,6 @@
 // Kjeglesnitt og 3D-forbedringene: likninger og kommandoer, tegningen, skjæringer, verktøy,
 // likningsformene, lagret kamera, nøstede romkommandoer og bilde av 3D-visningen.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { coordinates, GL, start, VIEWPORT } from "./harness.mjs";
 

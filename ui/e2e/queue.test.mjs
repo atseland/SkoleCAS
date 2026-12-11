@@ -42,8 +42,8 @@ describe("coalescing", () => {
       seen.push(value);
     });
     const done = send(1);
-    send(2);
-    send(3);
+    void send(2);
+    void send(3);
     slow.open();
     await done;
     assert.deepEqual(seen, [1, 3]);
@@ -56,7 +56,7 @@ describe("coalescing", () => {
       seen.push(value);
     });
     const done = send("a");
-    send("b");
+    void send("b");
     send.drop();
     await done;
     await assert.rejects(send("feil"), /feil/);

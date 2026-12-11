@@ -100,11 +100,13 @@ describe("Layout og navigasjon", () => {
       await t.reload();
     };
     // Normal, Storskjerm (zoom 1,29: layoutbredde 1120 og 996) og Storskjerm + Stor tekst (zoom 1,57: 917 og 815).
-    for (const [largeScreen, fontSize, widths] of [
+    /** @type {[boolean, number, number[]][]} */
+    const views = [
       [false, 14, [1440, 1280]],
       [true, 14, [1440, 1280]],
       [true, 18, [1440, 1280]],
-    ]) {
+    ];
+    for (const [largeScreen, fontSize, widths] of views) {
       await view(largeScreen, fontSize);
       for (const width of widths) {
         await size(width, 800);

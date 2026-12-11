@@ -28,7 +28,7 @@ const focused = () =>
   t.page.evaluate(() => {
     const e = document.activeElement;
     return (
-      e?.getAttribute("aria-valuetext") ?? e?.getAttribute("aria-label") ?? e?.textContent?.trim()
+      e?.getAttribute("aria-valuetext") ?? e?.getAttribute("aria-label") ?? e?.textContent.trim()
     );
   });
 const focusIs = (pattern, what) => t.until(async () => pattern.test((await focused()) ?? ""), what);

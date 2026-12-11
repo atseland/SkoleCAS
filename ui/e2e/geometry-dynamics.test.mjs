@@ -1,8 +1,6 @@
 // Dynamisk geometri: geometriske steder, spor, konstruksjonsforklaringen, dynamisk farge, de nye
 // verktøyene og forklaringen av konstruksjonen. Alt går til en hodeløs side mot den ekte motoren.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { CLICK_ERROR, injectAxe, start } from "./harness.mjs";
 

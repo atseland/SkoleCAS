@@ -74,7 +74,7 @@ describe("aksenavn i grafikken i den ekte appen (WKWebView)", () => {
     const field = await xField();
     await field.waitForDisplayed();
     assert.equal(await focused(), "INPUT:Navn på x-aksen", "fokus står i feltet");
-    await b.keys(["Backspace", ..."tid (s)"]);
+    await b.keys(["Backspace", ..."tid (s)".split("")]);
     await shotOfGraphics("aksenavn-2-redigerer");
 
     await b.keys("Enter");

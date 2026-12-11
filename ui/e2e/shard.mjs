@@ -77,7 +77,7 @@ console.log(`bit ${index}/${count}, ca. ${mine.seconds} s: ${mine.files.join(", 
 if (list) process.exit(0);
 globalSetup();
 const tests = run({
-  files: mine.files.sort().map((name) => join(here, name)),
+  files: mine.files.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).map((name) => join(here, name)),
   concurrency: CONCURRENCY,
   timeout: 1_800_000,
 });

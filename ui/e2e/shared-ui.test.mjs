@@ -2,7 +2,7 @@
 // leser kildene (ingen nettleser). Et nytt unntak føres i listene under, med begrunnelse.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -55,7 +55,11 @@ function rules(path) {
 
 describe("Felles byggeklosser (FE-14)", () => {
   const only = (pattern, ...allowed) =>
-    assert.deepEqual(holding(pattern), allowed.sort(), String(pattern));
+    assert.deepEqual(
+      holding(pattern),
+      allowed.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
+      String(pattern),
+    );
 
   it("spør nettleseren om skrift, oppløsning og bilder av lerreter ett sted", () => {
     only(/devicePixelRatio/, "src/canvas.ts");
@@ -96,10 +100,12 @@ describe("Felles byggeklosser (FE-14)", () => {
       [...text.matchAll(/tools: \[([^\]]*)\]/g)].flatMap((m) =>
         [...m[1].matchAll(/"(\w+)"/g)].map((n) => n[1]),
       );
-    for (const [ids, hint] of [
+    /** @type {[string[], string][]} */
+    const groups = [
       [tools(flat).concat("move"), "hint."],
       [tools(space), "space.hint."],
-    ]) {
+    ];
+    for (const [ids, hint] of groups) {
       assert.ok(ids.length > 5);
       for (const id of ids) {
         assert.match(icons, new RegExp(`^  ${id}: `, "m"), `ikon for ${id}`);

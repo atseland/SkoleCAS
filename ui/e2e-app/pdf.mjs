@@ -6,14 +6,12 @@ import { getDocument, OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 export const A4 = { width: 595.28, height: 841.89 };
 
 /** Operasjoner som tegner et bilde (rasterbilde eller innebygd bilde). */
-const IMAGE_OPS = new Set(
-  [
-    OPS.paintImageXObject,
-    OPS.paintInlineImageXObject,
-    OPS.paintImageMaskXObject,
-    OPS.paintImageXObjectRepeat,
-  ].filter((op) => op !== undefined),
-);
+const IMAGE_OPS = new Set([
+  OPS.paintImageXObject,
+  OPS.paintInlineImageXObject,
+  OPS.paintImageMaskXObject,
+  OPS.paintImageXObjectRepeat,
+]);
 
 /**
  * `{ pages: [{ width, height, text, items, images }] }` for PDF-filen på `file`. `items` er

@@ -154,7 +154,7 @@ describe("oppgavefaner i den ekte appen", () => {
     );
     await until("knappen viser b)", () =>
       b.execute(() =>
-        document.querySelector(".cas-new-subtask")?.textContent?.startsWith("Ny deloppgave b)"),
+        document.querySelector(".cas-new-subtask")?.textContent.startsWith("Ny deloppgave b)"),
       ),
     );
     assert.equal(await (await field(3)).getValue(), "", "ingen ∂ i feltet nederst");

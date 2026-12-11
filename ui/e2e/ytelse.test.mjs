@@ -75,9 +75,9 @@ describe("ytelse: bevegelser i nettleseren", () => {
     // Ett kall hver: før gikk flatebyttet og den som lastet, hver sin henting, og grafikken ba om
     // en tegneliste for det gamle innholdet mens utsnittet ble satt. Alle formlene leses i ett kall.
     const once = (what) => {
-      assert.equal(count("ui_snapshot"), 1, `${what}: ${sent}`);
-      assert.equal(count("draw_list"), 1, `${what}: ${sent}`);
-      assert.ok(count("a11y_speech") <= 1, `${what}: ${sent}`);
+      assert.equal(count("ui_snapshot"), 1, `${what}: ${sent.join(",")}`);
+      assert.equal(count("draw_list"), 1, `${what}: ${sent.join(",")}`);
+      assert.ok(count("a11y_speech") <= 1, `${what}: ${sent.join(",")}`);
     };
     await t.page.keyboard.press("Control+o");
     await t.until(() => t.named("A"), "at dokumentet er åpnet");
@@ -129,7 +129,7 @@ describe("ytelse: bevegelser i nettleseren", () => {
       await t.idle();
     }
     assert.deepEqual(
-      [...sent].sort(),
+      [...sent].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
       ["draw_list", "move_point", "ui_snapshot"].flatMap((c) => Array(steps).fill(c)),
     );
     sent.length = 0;
@@ -137,7 +137,7 @@ describe("ytelse: bevegelser i nettleseren", () => {
     await t.idle();
     // CAS henter forslag bare når «Flere» er åpen for en funksjon, så de er ikke med her.
     for (const command of ["a11y_view", "a11y_speech"]) {
-      assert.ok(sent.includes(command), `${command} etter slippet: ${sent}`);
+      assert.ok(sent.includes(command), `${command} etter slippet: ${sent.join(",")}`);
     }
   });
 
@@ -163,7 +163,7 @@ describe("ytelse: bevegelser i nettleseren", () => {
       await t.idle();
     }
     assert.deepEqual(
-      [...sent].sort(),
+      [...sent].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
       ["drag_slider", "draw_list", "ui_snapshot"].flatMap((c) => Array(values.length).fill(c)),
     );
     await t.page.mouse.up();
@@ -184,7 +184,7 @@ describe("ytelse: bevegelser i nettleseren", () => {
     // Knappen velger raden sin, og det spørres om forslag til den én gang.
     sent.length = 0;
     for (let frame = 0; frame < 5; frame++) await next("sweep_slider");
-    assert.ok(!sent.includes("suggestions"), `bevegelsen henter ikke forslag: ${sent}`);
+    assert.ok(!sent.includes("suggestions"), `bevegelsen henter ikke forslag: ${sent.join(",")}`);
     // En endring ved siden av animasjonen skal vises mens den går.
     // CAS henter forslag bare med «Flere» åpen, så det ventes på den nye raden i stedet.
     const field = t.field();

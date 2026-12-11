@@ -8,7 +8,7 @@ import { start } from "./harness.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dir = resolve(process.argv[2] ?? resolve(here, ".skjermbilder/dialoger"));
-const only = process.argv[3]?.split(",");
+const only = process.argv.at(3)?.split(",");
 mkdirSync(dir, { recursive: true });
 
 const t = await start();

@@ -475,10 +475,12 @@ describe("Dokumenttilstand, angring og flyt", () => {
   // Skriving og piltaster mens svaret ventes.
 
   // I CAS flyttes det som ble skrevet imens, til feltet nederst, som da er neste rad.
-  for (const [app, command, field] of [
+  /** @type {[string, string, () => import("playwright-core").Locator][]} */
+  const apps = [
     ["2D", "cas_eval", input],
     ["Kalkulator", "calc_run", calcField],
-  ]) {
+  ];
+  for (const [app, command, field] of apps) {
     it(`beholder det som skrives mens svaret ventes (${app})`, async () => {
       await t.app(app);
       await field().fill("1 + 1");

@@ -70,7 +70,7 @@ function withDependencies(names) {
     entry.depends.forEach(visit);
   };
   names.forEach(visit);
-  return [...found].sort();
+  return [...found].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");

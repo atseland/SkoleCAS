@@ -431,7 +431,7 @@ const SCENARIOS = {
     const list = t.page.getByRole("tablist", { name: "Oppgave", exact: true });
     await t.press(t.page.getByRole("button", { name: "Ny oppgave", exact: true }));
     const results = [];
-    for (const i of range(Math.ceil(steps / 2))) {
+    for (let i = 0; i < Math.ceil(steps / 2); i++) {
       for (const [name, label] of [
         ["Oppgave 1", "bytte oppgave: til middels"],
         ["Oppgave 2", "bytte oppgave: til tom"],
@@ -451,7 +451,7 @@ const SCENARIOS = {
   async dokument(t) {
     await openFile(t, "middels.skcas");
     const results = [];
-    for (const i of range(3)) {
+    for (let i = 0; i < 3; i++) {
       results.push([
         "bytte dokument: middels til CAS-fil",
         await openFile(t, "cas300.skcas", true),
