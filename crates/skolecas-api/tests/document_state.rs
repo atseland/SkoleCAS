@@ -356,22 +356,43 @@ fn the_snapshot_leaves_out_lists_the_caller_already_has() {
     let mut host = Host::new(None);
     input(&mut host, "a = 2");
     let first = run(&mut host, "ui_snapshot", json!({}));
-    assert_eq!(first["objects"], run(&mut host, "objects", json!({})));
+    assert_eq!(first["objects"]["kind"], "all");
+    assert_eq!(first["objects"]["items"], run(&mut host, "objects", json!({})));
     assert_eq!(first["document"], run(&mut host, "document_state", json!({})));
-    assert_eq!(first["casRows"], run(&mut host, "cas_rows", json!({})));
+    assert_eq!(first["casRows"]["items"], run(&mut host, "cas_rows", json!({})));
     assert_eq!(first["tools"], run(&mut host, "customtool_list", json!({})));
-    let known = json!({ "casRows": first["casStamp"], "tools": first["toolsStamp"] });
+    let stamps = |reply: &Value| {
+        json!({ "objects": reply["objectsStamp"], "casRows": reply["casStamp"],
+                "subtasks": reply["subtasksStamp"], "tools": reply["toolsStamp"] })
+    };
+    let known = stamps(&first);
     let again = run(&mut host, "ui_snapshot", json!({ "known": known }));
-    assert_eq!((&again["casRows"], &again["tools"]), (&Value::Null, &Value::Null));
-    assert_eq!(again["casStamp"], first["casStamp"]);
+    let nothing = json!({ "kind": "changes", "changed": [], "removed": [], "order": null });
+    assert_eq!(again["objects"], nothing);
+    assert_eq!(again["casRows"], json!({ "kind": "changes", "len": 0, "changed": [] }));
+    assert_eq!((&again["subtasks"], &again["tools"]), (&Value::Null, &Value::Null));
+    assert_eq!(stamps(&again), known);
     // En CAS-rad som følger glideren, sendes igjen når svaret endrer seg.
     host.session.cas_eval(1, "a + 1", CasMode::Exact);
     let rows = run(&mut host, "ui_snapshot", json!({ "known": known }));
-    assert_eq!(rows["casRows"][0]["output"]["text"], "3");
+    assert_eq!(rows["casRows"]["changed"][0]["index"], 0);
+    assert_eq!(rows["casRows"]["changed"][0]["row"]["output"]["text"], "3");
     assert_eq!(rows["tools"], Value::Null);
-    let known = json!({ "casRows": rows["casStamp"], "tools": rows["toolsStamp"] });
+    let known = stamps(&rows);
     let a = run(&mut host, "objects", json!({}))[0]["id"].as_u64().unwrap();
     run(&mut host, "set_slider", json!({ "id": a, "value": 5.0, "gesture": 1 }));
     let moved = run(&mut host, "ui_snapshot", json!({ "known": known }));
-    assert_eq!(moved["casRows"][0]["output"]["text"], "6");
+    assert_eq!(moved["casRows"]["changed"][0]["row"]["output"]["text"], "6");
+    assert_eq!(moved["objects"]["changed"][0]["id"], a);
+    // Et merke motoren ikke ga sist (et svar som gikk tapt), gir hele listene.
+    let stale = run(&mut host, "ui_snapshot", json!({ "known": known }));
+    assert_eq!(
+        (&stale["objects"]["kind"], &stale["casRows"]["kind"]),
+        (&json!("all"), &json!("all"))
+    );
+    // Etter angre sendes hele listene, også med riktig merke.
+    let known = stamps(&stale);
+    run(&mut host, "undo", json!({}));
+    let undone = run(&mut host, "ui_snapshot", json!({ "known": known }));
+    assert_eq!(undone["objects"]["kind"], "all");
 }

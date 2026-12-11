@@ -93,6 +93,72 @@ kall om gangen, ikke kanalen i Tauri. Tallene sammenligner utgaver; de er ikke t
 Én runde (alle scenariene, gammel og ny) tar ca. 4 min; fem runder ca. 19 min, pluss ca. 2,5 min
 første gang for å lage CAS-filen med 300 rader.
 
+## Objekter og rader som endringer (11. desember 2026)
+
+K1 og K2 fra «Forslag som krever endring i kontrakten» er bygget: `ui_snapshot` sender `objects`
+og `casRows` som endringer mot det grensesnittet har, og `subtasks` bare når de er endret. Reglene
+står i `docs/ARCHITECTURE.md` («Én henting per endring») og i modulteksten i
+`crates/skolecas-api/src/snapshot.rs`. Motoren regner fortsatt ut hele listene og sammenligner
+dem med det den sendte sist; den sparer bytes og arbeidet i grensesnittet, ikke utregningen.
+
+### Før / etter [målt]
+
+Grensesnittet: `e2e:ytelse --runder 3` med scenariene `stor`, `drag`, `glider`, `cas`,
+`dokument` og `apne`. Før er `b0179247` og `e6f1268e` (motor og grensesnitt før endringen), etter
+er grenen `t3/incremental-ui-snapshots`. Synlig tid median / p95 i ms, kB per runde. Last
+2–6 (andre agenter bygget samtidig).
+
+| måling | før | etter |
+|---|---|---|
+| stor fil (5000 objekter): flytte punkt | 254 / 490, 4369 kB | 227 / 462, 670 kB |
+| stor fil: slipp | 117 / 118, 2530 kB | 101 / 102, 668 kB |
+| dra punkt (100 objekter): steg | 16,8 / 17,6, 91,1 kB | 17,0 / 18,3, 20,2 kB |
+| glidertrekk: steg | 15,9 / 17,8, 5,6 kB | 16,3 / 18,3, 5,7 kB |
+| CAS 300 rader: ny rad | 63,5 / 73,3, 295 kB | 60,8 / 63,4, 140 kB |
+| bytte dokument: middels til CAS-fil | 166 / 168, 267 kB | 168 / 175, 267 kB |
+| bytte dokument: CAS-fil til middels | 117 / 118, 92,2 kB | 114 / 116, 92,3 kB |
+| åpne middels fil | 131 / 132, 92,2 kB | 130 / 132, 92,3 kB |
+
+Drasteget og glidertrekket er bundet av bildetakten (se «Dra-steget i hovedtråden»); der sparer
+endringen bare bytes. «glidertrekk: trykk» så tregere ut med 3 runder (23,0 → 31,9 ms); med 8
+runder på begge er det 25,6 / 33,8 før og 29,5 / 33,9 etter. Begge hopper mellom ett og to bilder,
+så forskjellen er bildetakt. Bytte og åpne sender hele lister og er uendret.
+
+Motoren: `bench_dokument`, gammel og ny annenhver gang, seks ganger hver, median av medianene.
+
+| måling (stor fil) | før | etter |
+|---|---|---|
+| `ui_snapshot` etter flytting av ett punkt (merkene fra forrige svar) | 89,6 ms, 3701 kB | 84,5 ms, 2 kB |
+| første skjerm | 174,8 ms | 180,5 ms |
+
+Første skjerm er ca. 3 % tregere: hellisten serialiseres to ganger, én gang per element for å
+huske hva som ble sendt og én gang i svaret. Det merkes ikke i «åpne middels fil» eller «bytte
+dokument». Samme vei går angre, gjøre om og bytte oppgave i den store fila; de er ikke målt med
+`ui_snapshot`. Det motoren husker (`Host::sent`), er ca. 3,5 MB JSON i den store fila [anslått,
+ikke målt; «minne etter åpning» i `bench_dokument` måles før første `ui_snapshot`]. Tidsgevinsten
+i motoren er liten og delvis innenfor støyen (enkeltkjøringene overlapper); gevinsten som står
+seg, er bytene og tolkingen i grensesnittet.
+
+### Det som står igjen [målt]
+
+- **Stor fil, flytte punkt, 227 ms:** motor 76 ms og transport 129 ms (median). Transporten var
+  126 ms før, med 4369 kB; den følger altså ikke bytene [målt; årsaken er ikke undersøkt]. Det
+  som står igjen av bytes, er `draw_list` (ca. 670 kB, K3 tar 240 kB av dem). `ui_snapshot`
+  bygger fortsatt alle 5000 objektene og radene for å sammenligne; å spare det krever at motoren
+  vet hva som er endret.
+
+### Differensialtesten
+
+`snapshot::differential::merged_changes_match_the_full_lists` (30 frø × 30 steg; flere med
+`SNAPSHOT_DIFF_SEEDS`, kjørt med 1000 frø i `--release`): en klient som fletter som grensesnittet,
+og etter hver henting er lista lik den hele. Stegene: flytte punkt (også i samme bevegelse),
+glider, celle, nytt og redefinert objekt (også 3D), slette, skjule, gi nytt navn, CAS-rad ny,
+slettet og vist, angre og gjøre om, bytte flate, ny og valgt oppgave, slettet og gitt tilbake oppgave, nytt og åpnet dokument,
+tapt svar, fremmed kall uten merker, og hentinger som hopper over endringer. Rekkefølgen
+(`order`) kommer aldri i en ekte endring, fordi objektene er sortert på id; den prøves med
+syntetiske lister i `a_new_order_is_sent_and_followed`. Flettingen i TypeScript prøves i
+`ui/e2e/list-changes.test.mjs`.
+
 ## Datamengden mellom motor og grensesnitt (11. desember 2026)
 
 Grenen `t3/reduce-ui-payload`. Utsnittet er 1200 × 800 px over [-12, 12] × [-8, 8], som i
@@ -189,9 +255,10 @@ motorsteg 8,6 / 8,6 ms, hel UI-runde 154,7–154,9 / 155,3–155,4 ms, 686 kB te
    hovedtråden (11. desember 2026)».
 3. **Stil på hvert tegneelement:** 240 kB av 670 kB i den store fila (K3).
 
-### Forslag som krever endring i kontrakten (ikke bygget)
+### Forslag som krever endring i kontrakten
 
-Forslag fra agenten, ikke vedtatt. En annen agent eier kontrakten nå.
+Forslag fra agenten. K1 og K2 er bygget (brukerens ja 2026-12-11), se «Objekter og rader som
+endringer (11. desember 2026)». K3 er ikke bygget.
 
 - **K1. `objects` og `casRows` som endringer.** `Known` får et merke for objektlisten (som for
   `casRows` og `tools` i dag), og svaret har bare objektene og radene som er nye eller endret

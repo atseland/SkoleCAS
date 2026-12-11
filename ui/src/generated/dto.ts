@@ -588,7 +588,9 @@ export interface Substitution {
 
 /** Merkene på listene spørreren har fra før; tom tekst betyr ingen. */
 export interface Known {
+  objects?: string;
   casRows?: string;
+  subtasks?: string;
   tools?: string;
 }
 
@@ -734,16 +736,36 @@ export interface DeliveryView {
   tasks: DeliveryTask[];
 }
 
+/** Objektene: hele lista, eller det som er endret siden merket spørreren oppga. */
+export type ObjectList =
+  | { kind: "all"; items: ObjectDto[] }
+  | { kind: "changes"; changed: ObjectDto[]; removed: number[]; order: number[] | null };
+
+/** En rad og plassen den står på i lista, fra 0. */
+export interface CasRowAt {
+  index: number;
+  row: CasRow;
+}
+
+/** CAS-radene: hele lista, eller det som er endret siden merket spørreren oppga. */
+export type CasRowList =
+  | { kind: "all"; items: CasRow[] }
+  | { kind: "changes"; len: number; changed: CasRowAt[] };
+
 export interface Snapshot {
-  objects: ObjectDto[];
+  objects: ObjectList;
+  objectsStamp: string;
   document: DocumentState;
   /** Oppgavene i dokumentet, til fanene. */
   tasks: TaskList;
-  /** CAS-radene, eller ingenting når spørreren har dem. */
-  casRows: CasRow[] | null;
+  casRows: CasRowList;
   casStamp: string;
-  /** Deloppgavene i den valgte oppgaven og neste ledige merke (P3). */
-  subtasks: Subtasks;
+  /**
+   * Deloppgavene i den valgte oppgaven og neste ledige merke (P3), eller ingenting når
+   * spørreren har dem.
+   */
+  subtasks: Subtasks | null;
+  subtasksStamp: string;
   /** Verktøyene brukeren har laget, eller ingenting når spørreren har dem. */
   tools: Shelves | null;
   toolsStamp: string;

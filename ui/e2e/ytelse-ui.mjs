@@ -20,7 +20,7 @@
 // Motoren er testserveren bygget i release, så treg Rust ikke dominerer. Den sender motortiden i
 // `Server-Timing` (crates/skolecas-api/examples/e2e_server.rs). Testfilene skrives av
 // `bench_dokument -- --skriv` (middels.skcas: 100 objekter og 10 000 celler; ark.skcas: 10 000
-// celler og en glider); fila med 5000 objekter lar seg ikke åpne (docs/ytelse.md). CAS-fila med
+// celler og en glider; stor.skcas: 5000 objekter og 10 000 celler). CAS-fila med
 // 300 rader lages gjennom motoren første gang.
 //
 // Hvert steg måles fra inndataen. «Synlig» er første tegnede bilde etter kallene før opplesningen
@@ -333,6 +333,25 @@ const SCENARIOS = {
       results.push(["dra punkt: steg", await measure(t, () => t.page.mouse.move(...at))]);
     }
     results.push(["dra punkt: slipp", await measure(t, () => t.page.mouse.up())]);
+    return results;
+  },
+
+  async stor(t) {
+    await openFile(t, "stor.skcas");
+    const results = [];
+    // P_418 står i (-1, -1) i stor.skcas (bench_dokument.rs, `document_with` med 1000 grupper:
+    // gruppe g i (0,5 · (g mod 40) − 10, 0,5 · ⌊g / 40⌋ − 6)).
+    const [x, y] = await t.screen(-1, -1);
+    await t.page.mouse.move(x, y);
+    results.push(["stor fil (5000 objekter): trykk", await measure(t, () => t.page.mouse.down())]);
+    for (const i of range(steps)) {
+      const at = [x + (i + 1) * 6, y - (i + 1) * 3];
+      results.push([
+        "stor fil (5000 objekter): flytte punkt",
+        await measure(t, () => t.page.mouse.move(...at)),
+      ]);
+    }
+    results.push(["stor fil (5000 objekter): slipp", await measure(t, () => t.page.mouse.up())]);
     return results;
   },
 

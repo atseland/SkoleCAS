@@ -62,6 +62,8 @@ pub(crate) struct Surface {
     /// Skiller innholdet fra det forrige, se [`crate::ViewState::generation`]. Hver flate har sin
     /// egen, så grensesnittet ser at innholdet er et annet når fanen byttes.
     pub(crate) generation: u64,
+    /// Antall angre og gjøre om på flaten. `ui_snapshot` sender hele lister etter et slikt steg.
+    pub(crate) history_moves: u64,
 }
 
 impl Surface {
@@ -82,6 +84,7 @@ impl Surface {
             traces: Default::default(),
             protocol_step: None,
             generation: settings::next_generation(),
+            history_moves: 0,
         }
     }
 }

@@ -163,7 +163,8 @@ fn first_screen(h: &mut Host) {
 /// Skriv filene ytelsesmålingen i grensesnittet åpner (`ui/e2e/ytelse-ui.mjs`) til `dir`:
 /// - `middels.skcas`: 100 objekter (20 grupper) rundt origo og de 10 000 cellene;
 /// - `ark.skcas`: de 10 000 cellene, glideren `a` i grafikkfeltet og `=A·a` i B1:B1000, så et
-///   glidertrekk endrer 9000 celler, og ingen andre objekter.
+///   glidertrekk endrer 9000 celler, og ingen andre objekter;
+/// - `stor.skcas`: den store fila ([`large_document`]: 5000 objekter og 10 000 celler).
 ///
 /// Filene er de samme som før rettingen av `cas_rows` (11. desember 2026), så målingene i
 /// grensesnittet kan sammenlignes før og etter. Glideren settes inn som post, slik den ble da å
@@ -184,6 +185,7 @@ fn write_fixtures(dir: &std::path::Path) {
         document.tasks[0].spreadsheet.insert(format!("B{r}"), format!("=A{r}*a"));
     }
     skolecas_doc::save(&document, dir.join("ark.skcas")).expect("lagring");
+    skolecas_doc::save(&large_document(), dir.join("stor.skcas")).expect("lagring");
 }
 
 /// Hvordan åpning og første skjerm vokser med antall objekter: `-- --skala [grupper ...]`
@@ -326,6 +328,43 @@ fn bytes(path: &str, depth: usize) {
     }
 }
 
+/// Flytte ett punkt som grensesnittet gjør det: endringen, `ui_snapshot` med merkene fra forrige
+/// svar, og tegnelisten. Merkene som ikke finnes i en eldre utgave, ignoreres der, så målingen
+/// kan kjøres før og etter en endring i kontrakten.
+fn snapshot_rounds(h: &mut Host, point: u64) {
+    let stamps = |reply: &Value| {
+        let stamp = |key: &str| reply.get(key).cloned().unwrap_or_else(|| json!(""));
+        json!({ "known": {
+            "objects": stamp("objectsStamp"),
+            "casRows": stamp("casStamp"),
+            "subtasks": stamp("subtasksStamp"),
+            "tools": stamp("toolsStamp"),
+        } })
+    };
+    let (_, _, first) = call(h, "ui_snapshot", json!({}));
+    let mut known = stamps(&first);
+    let (mut snapshot, mut round) =
+        (bench_felles::Samples::default(), bench_felles::Samples::default());
+    let mut sizes = Vec::new();
+    for i in 0..40u32 {
+        let args = json!({ "id": point, "x": -7.0 + f64::from(i) * 0.01, "y": 2.5,
+                           "unitsPerPx": 0.01, "gesture": 2000 });
+        let (changed, ..) = call(h, "move_point", args);
+        let (took, bytes, reply) = call(h, "ui_snapshot", known);
+        known = stamps(&reply);
+        let (drawn, ..) = call(h, "draw_list", draw());
+        snapshot.add(took);
+        round.add(changed + took + drawn);
+        sizes.push(bytes);
+    }
+    sizes.sort_unstable();
+    println!("\n## flytte ett punkt med ui_snapshot (merkene fra forrige svar)");
+    println!("{:<28} {:>9} {:>9} {:>9}", "ms", "median", "p95", "maks");
+    println!("{:<28} {}", "ui_snapshot", snapshot.report());
+    println!("{:<28} {}", "hel UI-runde (ui_snapshot)", round.report());
+    println!("ui_snapshot: median {} kB", sizes[sizes.len() / 2] / 1024);
+}
+
 /// Punktene i kurvene: hvor mange det er, hvor mange som ligger i utsnittet (`draw`), og
 /// avstanden mellom nabopunkter der.
 fn polylines(reply: &Value) {
@@ -440,6 +479,7 @@ fn main() {
         step(&mut h, &mut drag, ("move_point", args), ("draw_list", draw()));
     }
     drag.print("draing av ett punkt i den store filen");
+    snapshot_rounds(&mut h, point);
 
     println!();
     timed("angre 200 steg", || {

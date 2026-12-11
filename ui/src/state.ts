@@ -25,7 +25,8 @@ import { warnUser } from "./toast";
 import { coalescing } from "./queue";
 import { inMotion, setAnimating, setDragging } from "./calm";
 import type { Shelves } from "./customToolsApi";
-import type { Subtasks, TaskList } from "./generated/dto";
+import type { Snapshot, Subtasks, TaskList } from "./generated/dto";
+import { applyObjects, applyRows, OutOfStep } from "./listChanges";
 
 // Bare denne modulen skriver innholdet; resten leser.
 const [objects, setObjects] = createSignal<ObjectDto[]>([]);
@@ -90,8 +91,17 @@ const [shelves, setShelves] = createSignal<Shelves>({
   libraryHidden: false,
 });
 export { shelves };
-/** Merkene på listene som allerede vises; motoren sender dem bare når de er andre. */
-const known = { casRows: "", tools: "" };
+/**
+ * Merkene på listene som allerede vises. Motoren sender bare endringene i objektene og radene
+ * siden merket, og deloppgavene og verktøyene bare når de er andre; tom tekst gir hele lista.
+ */
+const known = { objects: "", casRows: "", subtasks: "", tools: "" };
+/**
+ * Objektene og radene som vises, slik de ble satt. Endringene flettes inn i disse, ikke i
+ * signalene: i Solid 2 kan et signal vise den gamle verdien rett etter at det er satt.
+ */
+let shownObjects: ObjectDto[] = [];
+let shownRows: CasRow[] = [];
 
 /** Vis en samling hentet utenom øyeblikksbildet; neste bilde sender den da på nytt. */
 export function showShelves(next: Shelves) {
@@ -156,6 +166,33 @@ function kept<T>(previous: T, next: T, depth = 0): T {
   return out as T;
 }
 
+/**
+ * Flett objektene og radene i `next` inn i det som vises (`listChanges.ts`). Med endringer
+ * beholder det uendrede referansen uten sammenligning; en hel liste sammenlignes med den som vises
+ * (`kept`). Passer endringene ikke, hentes hele listene på nytt.
+ */
+function showLists(next: Snapshot) {
+  let objectsNext: ObjectDto[];
+  let rowsNext: CasRow[];
+  try {
+    objectsNext = applyObjects(shownObjects, next.objects);
+    rowsNext = applyRows(shownRows, next.casRows);
+  } catch (reason) {
+    if (!(reason instanceof OutOfStep)) throw reason;
+    logError(reason);
+    known.objects = "";
+    known.casRows = "";
+    void refresh();
+    return;
+  }
+  if (next.objects.kind === "all") objectsNext = kept(shownObjects, objectsNext);
+  if (next.casRows.kind === "all") rowsNext = kept(shownRows, rowsNext);
+  if (objectsNext !== shownObjects) setObjects((shownObjects = objectsNext));
+  if (rowsNext !== shownRows) setCasRows((shownRows = rowsNext));
+  known.objects = next.objectsStamp;
+  known.casRows = next.casStamp;
+}
+
 /** Er det bedt om en henting som skyldes mer enn at noe flytter på seg? */
 let more = false;
 /** Se [`calmRevision`]. */
@@ -175,20 +212,23 @@ const reload = coalescing(async () => {
     enterDocument(next.document.documentGeneration);
     // Likedan for flaten: det som viser til den forrige flatens objekter og rader, nullstilles.
     enterSurface(next.document.surface);
-    setObjects(kept(untrack(objects), next.objects));
-    if (next.casRows) setCasRows(kept(untrack(casRows), next.casRows));
+    showLists(next);
     if (next.tools) setShelves(next.tools);
-    known.casRows = next.casStamp;
     known.tools = next.toolsStamp;
     setDocumentState(next.document);
     setTaskList(kept(untrack(taskList), next.tasks));
-    setSubtasks(kept(untrack(subtasks), next.subtasks));
+    if (next.subtasks) setSubtasks(kept(untrack(subtasks), next.subtasks));
+    known.subtasks = next.subtasksStamp;
     // Den nye verdien brukes direkte: i Solid 2 gir `revision()` her fortsatt den gamle.
     const nextRevision = untrack(revision) + 1;
     setRevision(nextRevision);
     if (!onlyMoved) nextDraw();
     if (!onlyMoved || !inMotion()) setCalm(nextRevision);
   } catch (reason) {
+    // Svaret kan ha kommet fram til motoren uten å bli vist; neste henting tar hele listene.
+    known.objects = "";
+    known.casRows = "";
+    known.subtasks = "";
     fail(reason);
   }
   // Ved oppstart slipper første henting grafikken, også når den feilet: ellers ble grafikken

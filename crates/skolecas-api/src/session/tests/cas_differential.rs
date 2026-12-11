@@ -8,10 +8,10 @@
 use super::*;
 
 /// Små, faste tilfeldige tall (splitmix64), så testen ikke trenger en avhengighet.
-struct Dice(u64);
+pub(crate) struct Dice(pub(crate) u64);
 
 impl Dice {
-    fn next(&mut self) -> u64 {
+    pub(crate) fn next(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
         let mut z = self.0;
         z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
@@ -19,16 +19,16 @@ impl Dice {
         z ^ (z >> 31)
     }
 
-    fn below(&mut self, n: usize) -> usize {
+    pub(crate) fn below(&mut self, n: usize) -> usize {
         (self.next() % n as u64) as usize
     }
 
-    fn pick<'a>(&mut self, items: &[&'a str]) -> &'a str {
+    pub(crate) fn pick<'a>(&mut self, items: &[&'a str]) -> &'a str {
         items[self.below(items.len())]
     }
 
     /// Et lite utvalg verdier, så svar ofte skifter mellom feil (deling med null) og tall.
-    fn small(&mut self) -> f64 {
+    pub(crate) fn small(&mut self) -> f64 {
         // Med et negativt tall, så fortegnet i radteksten skifter.
         [-1.0, 1.0, 2.0, 3.0][self.below(4)]
     }
