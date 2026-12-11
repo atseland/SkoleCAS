@@ -133,6 +133,20 @@ describe("Besvarelsen", () => {
     await t.until(async () => (await panel().count()) === 0, "panelet lukket");
   });
 
+  // Solid 2-grunnlaget S1: `calmRevision` settes ved slutten av dra-bevegelsen, og endringen rett
+  // etter må likevel gi en ny verdi, ellers henter panelet ikke på nytt.
+  it("panelet følger endringen rett etter at et punkt er dratt", async () => {
+    await t.casTypeAll("a)", "A := (1, 1)");
+    await t.until(async () => (await t.casRows()).every((r) => r.shown), "punktet vises");
+    await openPanel();
+    await field("a").waitFor();
+    await t.drag([1, 1], [2, 2]);
+    await t.until(async () => (await t.named("A"))?.text === "A = (2, 2)", "punktet er dratt");
+    await t.idle();
+    await t.casType("b)");
+    await t.until(async () => (await field("b").count()) === 1, "svarfeltet for b)");
+  });
+
   it("svaret står der etter oppgavebytte, også når feltet ikke ble forlatt", async () => {
     await t.casTypeAll("a)", "2 + 3");
     await openPanel();

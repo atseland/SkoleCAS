@@ -277,6 +277,20 @@ describe("Layout og navigasjon", () => {
     assert.equal(await keyboard().count(), 0);
   });
 
+  // Solid 2-grunnlaget (fase1-funn F6): Escape på en tast lukker tastaturet med første trykk, også
+  // når fokus går tilbake til feltet (og `focusin` der) før valget er oppdatert.
+  it("Escape på en tast i skjermtastaturet lukker det med én gang", async () => {
+    await input().click();
+    const toggle = t.page.getByRole("button", { name: "Matematisk tastatur", exact: true });
+    await t.press(toggle);
+    await keyboard().waitFor();
+    await keyboard().getByRole("tab").first().focus();
+    await t.page.keyboard.press("Escape");
+    await t.idle();
+    assert.equal(await keyboard().count(), 0, "tastaturet er lukket");
+    assert.equal(await input().evaluate((el) => el === document.activeElement), true, "fokus tilbake i feltet");
+  });
+
   it("viser beskjeder over innholdet uten å flytte det, og lar dem forsvinne", async () => {
     await t.type("f(x) = x^2 + 1");
     const workspace = () => t.page.locator(".workspace").boundingBox();

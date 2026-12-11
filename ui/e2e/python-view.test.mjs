@@ -134,6 +134,19 @@ test("Visning lukkes med Escape, og fokus går tilbake til knappen", async () =>
   assert.ok(await viewButton().evaluate((el) => el === document.activeElement));
 });
 
+// Solid 2-grunnlaget S6: fokus flyttes inn i menyen når den åpnes, ikke når den lukkes.
+test("Programmenyen gir fokus til første valg når den åpnes, og Escape gir det tilbake", async () => {
+  const menu = app.page.getByRole("button", { name: "Program: åpne, eksporter og del" });
+  await menu.click();
+  assert.equal(await menu.getAttribute("aria-expanded"), "true");
+  await app.page.waitForFunction(() => document.activeElement?.closest("[role=menu]") !== null);
+  const first = app.page.getByRole("menu").getByRole("menuitem").first();
+  assert.ok(await first.evaluate((el) => el === document.activeElement), "første valg har fokus");
+  await app.page.keyboard.press("Escape");
+  assert.equal(await menu.getAttribute("aria-expanded"), "false");
+  assert.ok(await menu.evaluate((el) => el === document.activeElement), "fokus tilbake på knappen");
+});
+
 test("Visning: over hverandre, uten skillelinje", async () => {
   await choose("Over hverandre");
   await app.page.keyboard.press("Escape");

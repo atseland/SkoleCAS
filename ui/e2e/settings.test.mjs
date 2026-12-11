@@ -184,6 +184,39 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     assert.ok(Math.abs(zoom - 18 / 14) < 1e-3, `zoom ${zoom}`);
   });
 
+  // Solid 2-grunnlaget S2: et språk som bare er husket i nettleseren, sendes til motoren ved oppstart.
+  it("sender et språk som bare er husket i nettleseren, til motoren ved oppstart", async () => {
+    assert.equal((await t.rpc("app_settings")).language ?? null, null, "motoren kjenner ikke noe språk");
+    await t.page.evaluate(() => localStorage.setItem("skolecas.language", "nn"));
+    await t.reload();
+    await t.until(async () => (await t.rpc("app_settings")).language === "nn", "språket lagret i motoren");
+    assert.equal(await t.page.evaluate(() => document.documentElement.lang), "nn");
+  });
+
+  // Lesemodus og storskjerm står som attributter på roten, både ved oppstart og etter et bytte.
+  it("setter data-dysleksi og data-storskjerm på roten fra appens valg", async () => {
+    const attributes = () =>
+      t.page.evaluate(() => [
+        document.documentElement.hasAttribute("data-dysleksi"),
+        document.documentElement.hasAttribute("data-storskjerm"),
+      ]);
+    assert.deepEqual(await attributes(), [false, false]);
+    const saved = await t.rpc("app_settings");
+    await t.rpc("set_app_settings", { settings: { ...saved, dyslexia: true, largeScreen: true } });
+    await t.reload();
+    await t.until(async () => (await attributes()).every(Boolean), "attributtene ved oppstart");
+    await t.menu("Innstillinger …");
+    const box = t.dialog("Innstillinger");
+    await box.getByRole("tab", { name: "Lesing og syn" }).click();
+    const large = box.getByRole("switch", { name: "Storskjerm", exact: true });
+    assert.equal(await large.getAttribute("aria-checked"), "true");
+    await large.click();
+    await box.getByRole("button", { name: "Bruk", exact: true }).click();
+    await t.closed(box);
+    await t.until(async () => JSON.stringify(await attributes()) === "[true,false]", "storskjerm av");
+    assert.equal((await t.rpc("app_settings")).largeScreen, false);
+  });
+
   it("eksporterer SVG med funksjonsgrafen, PNG og tekstfiler", async () => {
     await t.type("f(x) = x^2");
     const { id } = await t.named("f");

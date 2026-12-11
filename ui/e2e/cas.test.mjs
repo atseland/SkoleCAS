@@ -417,6 +417,23 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.equal((await t.rpc("view_state")).settings.angleUnit, "standard");
   });
 
+  // Solid 2-grunnlaget S7: historikken ruller til det nye svaret, ikke til forrige bunn.
+  it("ruller kalkulatorens historikk ned til det nyeste svaret", async () => {
+    // Nok historikk til at listen ruller, hentet når panelet først vises.
+    for (let i = 1; i <= 30; i++) await t.rpc("calc_run", { text: `${i} + 1` });
+    await t.app("Kalkulator");
+    const input = t.page.getByRole("combobox", { name: "Regnestykke" });
+    const log = t.page.locator(".kalk-historikk");
+    await t.until(async () => (await t.page.locator(".calc-row").count()) === 30, "historikken");
+    assert.ok(await log.evaluate((el) => el.scrollHeight > el.clientHeight + 100), "listen ruller");
+    await input.fill("100 + 1");
+    await t.idle();
+    await input.press("Enter");
+    await t.until(async () => (await t.page.locator(".calc-row").count()) === 31, "det nye svaret");
+    const gap = await log.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight);
+    assert.ok(gap < 2, `listen står ${gap} px over bunnen`);
+  });
+
   it("viser en delt forskrift med krøllparentes, og f(a) velger biten", async () => {
     await t.app("2D");
     await enter(1, "f(x) := x^2 - 1, x < -1; 1 - x^2, -1 <= x < 1; x^2 - 1, x >= 1");

@@ -65,6 +65,19 @@ describe("CAS-raden: form, merking, analyse og taster", () => {
     await t.until(async () => (await marked().count()) === 0, "ingen merket");
   });
 
+  // Solid 2-grunnlaget S4: kunngjøringen sier tilstanden etter merkingen, ikke den før.
+  it("Ctrl/Cmd+Skift+mellomrom merker raden og sier den nye tilstanden", async () => {
+    await t.casType("A := (1, 1)");
+    const announcer = t.page.locator("[data-announcer]");
+    await t.casField(1).focus();
+    await t.page.keyboard.press("ControlOrMeta+Shift+Space");
+    await t.until(async () => (await announcer.textContent()) === "Rad 1 er merket", "«merket»");
+    assert.equal(await marked().count(), 1);
+    await t.page.keyboard.press("ControlOrMeta+Shift+Space");
+    await t.until(async () => (await announcer.textContent()) === "Rad 1 er ikke merket lenger", "«ikke merket»");
+    assert.equal(await marked().count(), 0);
+  });
+
   it("merker objekter i grafikken med Ctrl/Cmd-klikk, og raden som eier dem", async () => {
     await t.casTypeAll("A := (1, 1)", "B := (-2, 2)");
     await t.until(async () => (await t.casRows()).every((r) => r.shown), "punktene vises");
