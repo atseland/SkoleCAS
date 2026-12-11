@@ -15,7 +15,8 @@ export interface Editing {
 export type SheetEditing = ReturnType<typeof sheetEditing>;
 
 export function sheetEditing(view: SheetViewport, dom: SheetDom) {
-  const [editing, setEditing] = createSignal<Editing>();
+  // `ownedWrite`: en dialog som lukkes, gir fokus tilbake til formellinja i sin opprydding.
+  const [editing, setEditing] = createSignal<Editing | undefined>(undefined, { ownedWrite: true });
   // Det halvskrevne hører til dokumentet; byttes det ut, skal det ikke skrives dit.
   onCleanup(onNewDocument(() => setEditing(undefined)));
 

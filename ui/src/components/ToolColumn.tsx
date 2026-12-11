@@ -27,7 +27,8 @@ export default function ToolColumn() {
   void loadTools();
   const [menu, setMenu] = createSignal<{ core: CoreTool; x: number; y: number }>();
   // Den ene tabulatorstoppen: knappen fokus sist var på, ellers den som er valgt.
-  const [rover, setRover] = createSignal<string>();
+  // `ownedWrite`: «Alle verktøy» gir fokus tilbake hit i sin opprydding, og fokus setter denne.
+  const [rover, setRover] = createSignal<string | undefined>(undefined, { ownedWrite: true });
   const active = createMemo(() => {
     const index = cores.findIndex((c) => (c.tools as string[]).includes(tool()));
     if (index >= 0) return `core:${index}`;

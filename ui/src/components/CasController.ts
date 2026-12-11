@@ -194,7 +194,8 @@ export interface CasCtx {
 
 export function createCasController(): CasCtx {
   let list: HTMLOListElement | undefined;
-  const [active, setActive] = createSignal<number>();
+  // `ownedWrite`: fokus som settes tilbake når en dialog lukkes (i dens opprydding), velger raden.
+  const [active, setActive] = createSignal<number | undefined>(undefined, { ownedWrite: true });
   const [error, setError] = createSignal<RowFailure>();
   const [substituting, setSubstituting] = createSignal<number>();
   const [more, setMore] = createSignal<MenuAt>();

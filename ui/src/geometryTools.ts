@@ -37,8 +37,9 @@ export const groupsOf = (on: AppId = app()): readonly ToolGroup[] => PRESETS[on]
 
 const MAX_RECENT = 8;
 
-/** «Alle verktøy» er åpent (kolonnen i CAS og knappen i 3D åpner det samme vinduet). */
-export const [allToolsOpen, setAllToolsOpen] = createSignal(false);
+/** «Alle verktøy» er åpent (kolonnen i CAS og knappen i 3D åpner det samme vinduet).
+ * `ownedWrite`: vinduet setter den tilbake i sin egen opprydding (ellers en dev-feil i Solid 2). */
+export const [allToolsOpen, setAllToolsOpen] = createSignal(false, { ownedWrite: true });
 // Verktøylistene er ulike i 2D og 3D, så vinduet lukkes når flaten byttes.
 onSurfaceChange(() => setAllToolsOpen(false));
 

@@ -192,7 +192,8 @@ export default function ProtocolPanel() {
 
   // Når panelet lukkes, vises hele konstruksjonen igjen.
   onCleanup(() => {
-    stop();
+    // Bare tidsuret: signalet forsvinner med panelet, og en skriving her er en dev-feil i Solid 2.
+    clearInterval(timer());
     // Noden er alt ryddet bort her (barn før eierens opprydding); den gir da siste verdi.
     if (found()?.current != null) void change(protocolApi.show(null));
   });

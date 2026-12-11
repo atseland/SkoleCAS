@@ -43,15 +43,20 @@ export const regressionApi = {
 
 /** Datasettet visningen viser; `null` er en tom tabell som ennå ikke er en rad. */
 export const [dataset, setDataset] = createSignal<number | null>(null);
-/** Modellen som tegnes stiplet: den eleven peker på, ellers den som er valgt. */
-export const [shownModel, setShownModel] = createSignal<RegressionModel>();
+/** Modellen som tegnes stiplet: den eleven peker på, ellers den som er valgt.
+ * `ownedWrite` her og på `selectedPoint`: visningen nullstiller dem i sin egen opprydding. */
+export const [shownModel, setShownModel] = createSignal<RegressionModel | undefined>(undefined, {
+  ownedWrite: true,
+});
 export const [modelOptions, setModelOptions] = createSignal<RegressionOptions>({
   degree: 2,
   natural: false,
   custom: "",
 });
 /** Raden i tabellen som er valgt, fra 0; punktet ringes inn i grafikken. */
-export const [selectedPoint, setSelectedPoint] = createSignal<number>();
+export const [selectedPoint, setSelectedPoint] = createSignal<number | undefined>(undefined, {
+  ownedWrite: true,
+});
 
 /** Åpne visningen, med datasettet `id` (inngang B) eller en tom tabell (inngang A). */
 export function openRegression(id: number | null = null) {
