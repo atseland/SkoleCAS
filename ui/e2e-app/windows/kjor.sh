@@ -58,6 +58,8 @@ ssh "$host" "mkdir -p $data/ui $share/jobb"
 rsync -a --exclude skjermbilder "$ui/e2e-app/" "$host:$data/e2e-app/"
 rsync -a "$ui/package.json" "$ui/pnpm-lock.yaml" "$ui/pnpm-workspace.yaml" "$host:$data/ui/"
 rsync -a "$cache/skolecas-app-e2e.exe" "$host:$data/"
+# smoke.test.mjs sammenligner «Om SkoleCAS» med NOTICE i repo-roten.
+rsync -a "$ui/../NOTICE" "$host:$data/"
 shasum -a 256 "$cache/skolecas-app-e2e.exe" | cut -d' ' -f1 | ssh "$host" "cat > $data/sha256"
 rsync -a "$ui/e2e-app/windows/runner.ps1" "$ui/e2e-app/windows/kjor-jobber.cmd" "$host:$share/"
 
