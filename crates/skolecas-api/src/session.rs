@@ -451,7 +451,7 @@ impl Session {
         let Some(object) = self.surface.construction.get(ObjectId(id)) else {
             return false;
         };
-        if !(x.is_finite() && y.is_finite()) || !object.is_draggable_point() {
+        if !(x.is_finite() && y.is_finite() && object.is_draggable_point()) {
             return false;
         }
         let scale = 10f64.powi(pixel_decimals(units_per_px).into());
@@ -471,8 +471,7 @@ impl Session {
 
     /// Forskyv et objekt til `(dx, dy)` fra der drabevegelsen begynte.
     pub fn drag_object(&mut self, id: u64, dx: f64, dy: f64, gesture: u64) -> bool {
-        if !(dx.is_finite() && dy.is_finite())
-            || !self.surface.construction.is_movable(ObjectId(id))
+        if !(dx.is_finite() && dy.is_finite() && self.surface.construction.is_movable(ObjectId(id)))
         {
             return false;
         }

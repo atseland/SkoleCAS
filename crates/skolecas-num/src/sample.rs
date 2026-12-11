@@ -342,7 +342,7 @@ fn sample_curve(
     (tmin, tmax): (f64, f64),
     view: &Viewport,
 ) -> Vec<Polyline> {
-    if !view.is_valid() || !(tmax > tmin && (tmax - tmin).is_finite()) {
+    if !(view.is_valid() && tmax > tmin && (tmax - tmin).is_finite()) {
         return Vec::new();
     }
     let samples = (view.px_width as usize).clamp(600, 4000);

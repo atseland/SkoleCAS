@@ -83,15 +83,14 @@ impl GeoObject {
     /// Kan flyttes med [`Construction::drag_point`].
     pub fn is_draggable_point(&self) -> bool {
         !self.style.look.fixed
-            && matches!(
+            && (matches!(
                 self.definition,
                 Definition::FreePoint { .. }
                     | Definition::PointOnObject { .. }
                     | Definition::PointAtDistance { .. }
             )
-            // Et punkt på en skrevet kurve dras langs den.
-            || !self.style.look.fixed
-                && matches!(&self.definition, Definition::Inline(d) if d.is_point_on_object())
+                // Et punkt på en skrevet kurve dras langs den.
+                || matches!(&self.definition, Definition::Inline(d) if d.is_point_on_object()))
     }
 }
 

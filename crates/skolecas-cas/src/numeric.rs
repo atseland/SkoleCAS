@@ -72,7 +72,7 @@ pub(crate) fn lost_period(node: &Node) -> bool {
         let Some(v) = raw_value(a) else { return false };
         // Et tall som er nøyaktig et flyttall, reduseres riktig uansett størrelse.
         v.abs() > MAX_INEXACT_ANGLE
-            && !a.as_num().is_some_and(|r| BigRational::from_float(v).as_ref() == Some(r))
+            && a.as_num().is_none_or(|r| BigRational::from_float(v).as_ref() != Some(r))
     })
 }
 

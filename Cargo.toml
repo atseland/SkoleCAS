@@ -45,10 +45,12 @@ dbg_macro = "warn"
 todo = "warn"
 uninlined_format_args = "warn"
 allow_attributes_without_reason = "warn"
-# `nonminimal_bool` venter: 2 av 7 treff er i `skolecas-api/src/session.rs`, som ytelsessporet endrer nå.
 semicolon_if_nothing_returned = "warn"
 redundant_closure_for_method_calls = "warn"
 ignored_unit_patterns = "warn"
+# Lint trinn 2 (S13): regelvalgene under er orkestratorens forslag (B11/S13), ikke brukerens.
+# Brukeren ga frie tøyler for trinn 2 (2026-12-11).
+nonminimal_bool = "warn"
 
 # Mindre byggemapper: mange parallelle worktrees fylte disken 3. desember 2026.
 [profile.dev]
