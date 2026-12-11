@@ -224,6 +224,7 @@ const TEXT_DEPTH: u32 = 8;
 /// Viser objektet `x` i `a` det samme som `y` i `b`? Tekster sammenlignes slik de leses, siden
 /// henvisningene kan stå med navnet på et hjelpeobjekt.
 fn gives_the_same(a: &Construction, x: ObjectId, b: &Construction, y: ObjectId) -> bool {
+    #[expect(clippy::float_cmp, reason = "samme tall, eller begge NaN")]
     fn same(a: &Construction, x: ObjectId, b: &Construction, y: ObjectId, depth: u32) -> bool {
         match (a.value(x), b.value(y)) {
             (Some(GeoValue::Text(first)), Some(GeoValue::Text(second))) => {

@@ -440,6 +440,7 @@ mod tests {
         }
     }
 
+    #[expect(clippy::float_cmp, reason = "testen ser etter en verdi som står urørt i dataene")]
     #[test]
     fn shape_thinning_keeps_a_lone_spike() {
         let mut points = wave(10_000);

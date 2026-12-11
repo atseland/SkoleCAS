@@ -225,6 +225,7 @@ fn drawn_ids(s: &Session) -> Vec<u64> {
         .collect()
 }
 
+#[expect(clippy::float_cmp, reason = "glideren har nøyaktig verdien 2")]
 #[test]
 fn inequalities_texts_and_sliders_are_drawn_and_exported() {
     let mut s = session();

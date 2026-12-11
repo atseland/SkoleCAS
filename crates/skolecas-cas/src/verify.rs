@@ -48,6 +48,7 @@ fn count_real_roots(p: &UPoly) -> Option<usize> {
 }
 
 /// Newtons metode med eksakt utregning av polynomet.
+#[expect(clippy::float_cmp, reason = "Newton stopper når skrittet ikke flytter roten")]
 fn polish(p: &UPoly, slope: &UPoly, mut root: f64) -> f64 {
     for _ in 0..8 {
         let Some(x) = BigRational::from_float(root) else { break };

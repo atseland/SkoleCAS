@@ -1097,6 +1097,7 @@ fn is_predicate(expr: &Expr) -> bool {
 }
 
 /// Svaret 1 eller 0 (også `p = 0`) på et ja/nei-spørsmål som sann eller usann.
+#[expect(clippy::float_cmp, reason = "et sannhetssvar regnes ut til nøyaktig 1 eller 0")]
 fn predicate_truth(result: &Expr) -> Option<bool> {
     let value = match result {
         Expr::Assign { params: None, .. } => result.assigned_value()?,

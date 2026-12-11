@@ -190,6 +190,10 @@ impl Session {
             .collect()
     }
 
+    #[expect(
+        clippy::float_cmp,
+        reason = "endene er tallene brukeren skrev; like ender gir ingen animasjon"
+    )]
     pub(super) fn start_animation(
         &mut self,
         request: AnimationRequest,

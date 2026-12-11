@@ -14,6 +14,7 @@ fn set(c: &mut Construction, name: &str, value: f64) {
     c.set_number(id, value).unwrap();
 }
 
+#[expect(clippy::float_cmp, reason = "n er et heltall")]
 #[test]
 fn an_element_with_a_variable_number_never_has_the_wrong_type() {
     for start in [2.0, 1.0] {

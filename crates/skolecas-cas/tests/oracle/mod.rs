@@ -1,6 +1,9 @@
 //! Uavhengig fasit: alle svar fra motoren kontrolleres numerisk med `eval_f64`.
 //! Ingenting her bruker motorens egen forenkling, innsetting eller numerikk.
-
+#![allow(
+    clippy::float_cmp,
+    reason = "fasiten sammenlikner som brukeren skrev, med egne toleranser der det trengs"
+)]
 #![allow(dead_code, reason = "delt mellom flere testfiler, og hver bruker bare en del av fasiten")]
 
 pub mod ode;

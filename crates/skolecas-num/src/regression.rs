@@ -160,6 +160,7 @@ impl Curve {
 
     /// Modellen som uttrykk i `var`, til plotting og visning. `None` hvis en koeffisient ikke er
     /// endelig.
+    #[expect(clippy::float_cmp, reason = "x0 = 1 gir et enklere uttrykk")]
     pub fn to_expr(&self, var: &str) -> Option<Expr> {
         let x = || Expr::symbol(var);
         let num = |v: f64| {

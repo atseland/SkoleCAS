@@ -25,6 +25,10 @@ impl Span {
     }
 
     /// Finnes det noe tall i intervallet?
+    #[expect(
+        clippy::float_cmp,
+        reason = "et intervall med like endepunkter er tomt når ikke begge er lukket"
+    )]
     pub fn is_empty(&self) -> bool {
         self.from > self.to || (self.from == self.to && !(self.from_closed && self.to_closed))
     }

@@ -1,5 +1,9 @@
 //! Fasit for matriser, Taylorpolynomer, rekker, prosentregning, vekstformelen og trigonometriske
 //! likninger og ulikheter. All regning her er egen; motoren brukes bare til å gi svarene.
+#![allow(
+    clippy::float_cmp,
+    reason = "fasiten sammenlikner som brukeren skrev, med egne toleranser der det trengs"
+)]
 
 use skolecas_cas::{Mode, degree_solutions, eval_command, simplify};
 use skolecas_expr::{BinaryOp, Env, Expr, RelOp, eval_f64, to_text};

@@ -200,6 +200,7 @@ pub struct Bin {
 }
 
 /// Histogram med gitte klassegrenser (stigende, minst to). Tall utenfor grensene telles ikke.
+#[expect(clippy::float_cmp, reason = "siste klasse tar med det høyre endepunktet")]
 pub fn histogram(data: &[f64], edges: &[f64]) -> Option<Vec<Bin>> {
     let v = sorted(data)?;
     if edges.len() < 2 || !valid(edges) || edges.windows(2).any(|w| w[0] >= w[1]) {
@@ -222,6 +223,7 @@ pub fn histogram(data: &[f64], edges: &[f64]) -> Option<Vec<Bin>> {
 }
 
 /// Histogram med `bins` like brede klasser fra minste til største verdi (høyst 10 000 klasser).
+#[expect(clippy::float_cmp, reason = "alle dataene er det samme tallet")]
 pub fn histogram_equal_width(data: &[f64], bins: usize) -> Option<Vec<Bin>> {
     let q = quartiles(data)?;
     if bins == 0 || bins > 10_000 {

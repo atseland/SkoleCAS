@@ -47,6 +47,7 @@ fn floor(x: f64) -> i64 {
     (x + 1e-9).floor() as i64
 }
 
+#[expect(clippy::float_cmp, reason = "sannsynligheten nøyaktig 1 er et kanttilfelle")]
 fn discrete(d: &impl Discrete, value: f64, cumulative: bool, inverse: bool) -> f64 {
     if inverse {
         return match d.inverse_cdf(value) {

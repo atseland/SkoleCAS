@@ -127,6 +127,7 @@ impl Bounds {
 
     /// Deler de to mengdene noen verdi? `None` når en grense ikke er et tall under `env`
     /// (en ukjent som `k` i `x < k`): da kan det ikke avgjøres.
+    #[expect(clippy::float_cmp, reason = "like endepunkter")]
     pub fn overlaps(&self, other: &Bounds, env: &dyn Env) -> Option<bool> {
         let value = |b: &Option<Bound>| match b {
             None => Some(None),

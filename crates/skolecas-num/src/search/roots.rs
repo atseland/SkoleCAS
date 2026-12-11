@@ -40,6 +40,7 @@ fn edge(f: &dyn Fn(f64) -> f64, a: f64, b: f64, holds: impl Fn(f64) -> bool) -> 
 }
 
 /// Let etter fortegnsskifter i punkter som nærmer seg `edge` logaritmisk fra `from`.
+#[expect(clippy::float_cmp, reason = "søket stopper når x ikke lenger flytter seg")]
 fn approach_edge(f: &dyn Fn(f64) -> f64, edge: f64, from: f64, charge: Charge, out: &mut Vec<f64>) {
     let width = from - edge;
     let mut previous = (from, f(from));

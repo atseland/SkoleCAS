@@ -257,6 +257,10 @@ pub(crate) enum ValueError {
 /// synkende x, og grenenes x-områder ikke overlapper (de kan møtes i ett punkt med samme y). Da
 /// har hver x høyst én y-verdi, og et knekkpunkt gir punktets egen y. En kurve som ikke er en
 /// graf, gir [`ValueError::NotGraph`] for alle x, uansett om x ligger der den er entydig.
+#[expect(
+    clippy::float_cmp,
+    reason = "punkter fra samme sampling har nøyaktig samme x og y der linjene møtes"
+)]
 pub(crate) fn value_at(lines: &[Vec<Point2>], x: f64) -> Result<f64, ValueError> {
     if x.is_nan() {
         return Err(ValueError::NoValue);

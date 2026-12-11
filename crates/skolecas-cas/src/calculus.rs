@@ -317,6 +317,7 @@ fn numeric_limit(f: &Node, x: &str, at: f64) -> Result<Node> {
 }
 
 /// Som [`numeric_limit`]; med `side` (`-1.0` eller `1.0`) følges bare den ene siden av et endelig punkt.
+#[expect(clippy::float_cmp, reason = "nøyaktig likhet først, så toleranse")]
 fn numeric_limit_from(f: &Node, x: &str, at: f64, side: Option<f64>) -> Result<Node> {
     if numeric::has_steps(f) && at.is_infinite() {
         return Err(CasError::NoLimit);

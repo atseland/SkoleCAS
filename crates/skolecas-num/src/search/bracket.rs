@@ -20,6 +20,10 @@ impl Half {
 
 /// Halver mellom `a` og `b` (i hvilken som helst rekkefølge) til midtpunktet faller sammen med en
 /// ende, `choose` svarer [`Half::Here`] eller `steps` halveringer er brukt. Gir endene.
+#[expect(
+    clippy::float_cmp,
+    reason = "halveringen stopper når midtpunktet er et av endepunktene: ingen flere flyttall mellom"
+)]
 pub(super) fn bisection(
     mut a: f64,
     mut b: f64,

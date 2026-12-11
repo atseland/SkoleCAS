@@ -230,6 +230,7 @@ fn definite_integrals() {
     report.finish(24);
 }
 
+#[expect(clippy::float_cmp, reason = "uendelig er bare likt seg selv")]
 #[test]
 fn limits() {
     let mut report = Report::new("grenser");

@@ -571,6 +571,7 @@ mod tests {
     use super::*;
 
     /// Heltallsregningen skal gi samme verdi som brøkregning, bit for bit.
+    #[expect(clippy::float_cmp, reason = "nøyaktig likhet først, så toleranse")]
     #[test]
     fn exact_polynomials_agree_with_rational_arithmetic() {
         let r = |n: i64, d: i64| BigRational::new(BigInt::from(n), BigInt::from(d));

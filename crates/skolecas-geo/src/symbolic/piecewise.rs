@@ -34,6 +34,7 @@ fn number(e: &Expr) -> Option<f64> {
 }
 
 /// Er de to grensene samme tall?
+#[expect(clippy::float_cmp, reason = "nøyaktig likhet først, så toleranse")]
 fn same(a: &Expr, b: &Expr) -> bool {
     a == b
         || number(a)
@@ -71,6 +72,10 @@ fn open_breakpoints(pieces: &[Piece], var: &str, name: &str) -> Result<Vec<Piece
 }
 
 /// Snittet av to mengder. `None` når en grense ikke er et tall; `Some(None)` når snittet er tomt.
+#[expect(
+    clippy::float_cmp,
+    reason = "like grenser; et snitt med like endepunkter er tomt når ikke begge er lukket"
+)]
 fn intersect(a: &Bounds, b: &Bounds) -> Option<Option<Bounds>> {
     fn pick(a: &Option<Bound>, b: &Option<Bound>, lower: bool) -> Option<Option<Bound>> {
         match (a, b) {

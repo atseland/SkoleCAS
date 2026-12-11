@@ -195,6 +195,10 @@ impl Tracer<'_> {
     }
 
     /// Siste endelige punkt på vei fra `good` mot `bad`.
+    #[expect(
+        clippy::float_cmp,
+        reason = "halveringen stopper når midtpunktet er et av endepunktene: ingen flere flyttall mellom"
+    )]
     fn domain_edge(&self, mut good: f64, mut point: Point, mut bad: f64) -> Point {
         for _ in 0..BISECTIONS {
             let tm = f64::midpoint(good, bad);
@@ -424,6 +428,7 @@ mod tests {
         assert_clipped(&lines);
     }
 
+    #[expect(clippy::float_cmp, reason = "en trinnfunksjon har nøyaktig samme y på hvert trinn")]
     #[test]
     fn floor_breaks_at_jumps() {
         let lines = plot("floor(x)", -2.5, 2.5);
@@ -433,6 +438,7 @@ mod tests {
         }
     }
 
+    #[expect(clippy::float_cmp, reason = "en trinnfunksjon har nøyaktig samme y på hvert trinn")]
     #[test]
     fn sign_has_no_connecting_line() {
         let lines = plot("sign(x)", -5.0, 5.0);

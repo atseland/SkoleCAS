@@ -43,6 +43,7 @@ fn rounding(a: f64, b: f64) -> bool {
 }
 
 /// Er to endepunkter (eller delepunkter) samme tall?
+#[expect(clippy::float_cmp, reason = "to endepunkter er like når tallene er like")]
 fn same(a: &End, b: &End) -> bool {
     match (&a.node, &b.node) {
         (Some(p), Some(q)) if a.apart || b.apart => p == q || rounding(a.value, b.value),
@@ -122,6 +123,7 @@ struct Critical {
     apart: bool,
 }
 
+#[expect(clippy::float_cmp, reason = "sammenlikningen brukeren skrev, regnet på tall")]
 fn compare(op: RelOp, l: f64, r: f64) -> bool {
     if l.is_nan() || r.is_nan() {
         return false;
@@ -219,6 +221,7 @@ fn collect(
 
 /// Sannhetsverdien i det åpne intervallet `(a, b)` uten delepunkter, etterprøvd i flere punkter.
 /// Uenighet betyr at et delepunkt mangler eller at avrunding avgjør, og da gir vi opp.
+#[expect(clippy::float_cmp, reason = "like verdier på begge sider er en likhet i punktet")]
 fn between(
     op: RelOp,
     l: &Fun,
@@ -524,6 +527,10 @@ fn opens_window(e: &CasError) -> bool {
 
 /// Ulikheter (og likninger) med grenser på begge sider av den ukjente, `{f(t) > c, t >= 0,
 /// t <= 24}`, løses som `Løs(…, 0 <= t <= 24; t)`: periodiske delepunkter settes inn for k i vinduet.
+#[expect(
+    clippy::float_cmp,
+    reason = "et intervall med like endepunkter er tomt når ikke begge er lukket"
+)]
 fn inequality_with_bounds(expr: &Expr, var: &str) -> Result<Option<Vec<Solution>>> {
     let mut leaves = Vec::new();
     conjuncts(expr, &mut leaves);
@@ -599,6 +606,7 @@ fn bound_of(e: &Expr, var: &str) -> Option<Bound> {
 /// Den strengeste nedre eller øvre grensen: `(verdi, node, lukket)`.
 type Edge = (f64, Node, bool);
 
+#[expect(clippy::float_cmp, reason = "et endepunkt som er det samme tallet")]
 fn window(bounds: &[Bound]) -> (Option<Edge>, Option<Edge>) {
     let (mut low, mut high): (Option<Edge>, Option<Edge>) = (None, None);
     for b in bounds {
@@ -742,6 +750,10 @@ fn one_sided(roots: &[solve::Root], bounds: &[Bound], var: &str) -> Result<Vec<S
 /// Én likning krysset med grenser på den ukjente. `None` når de vanlige delepunktene rekker
 /// (alle løsninger er tall). Periodiske løsninger telles opp i vinduet fra grensene, og
 /// løsninger med parametre prøves mot grensene symbolsk. Det som ikke kan avgjøres, gir feil.
+#[expect(
+    clippy::float_cmp,
+    reason = "et intervall med like endepunkter er tomt når ikke begge er lukket"
+)]
 fn equation_with_bounds(expr: &Expr, var: &str) -> Result<Option<Vec<Solution>>> {
     let mut leaves = Vec::new();
     conjuncts(expr, &mut leaves);

@@ -32,6 +32,10 @@ fn vanishes(g: &Node) -> bool {
 
 /// `g` skrevet uten knekk og sprang, slik den er i alle punktene `at`. `None` når punktene ikke
 /// ligger på samme gren.
+#[expect(
+    clippy::float_cmp,
+    reason = "floor og round gir hele tall; alle verdiene må være det samme tallet"
+)]
 fn resolve(g: &Node, var: &str, at: &[f64]) -> Option<Node> {
     if !g.depends_on(var) {
         return Some(g.clone());
@@ -105,6 +109,10 @@ fn resolve(g: &Node, var: &str, at: &[f64]) -> Option<Node> {
 }
 
 /// Grensen mellom `inside`, der `holds` gjelder, og `outside`, der den ikke gjør det.
+#[expect(
+    clippy::float_cmp,
+    reason = "halveringen stopper når midtpunktet er et av endepunktene: ingen flere flyttall mellom"
+)]
 fn boundary(holds: &dyn Fn(f64) -> bool, mut inside: f64, mut outside: f64) -> f64 {
     for _ in 0..100 {
         let m = f64::midpoint(inside, outside);

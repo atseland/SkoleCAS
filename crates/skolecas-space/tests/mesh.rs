@@ -147,6 +147,7 @@ fn nan_holes_get_sharp_edges() {
     assert!(mesh.positions.iter().all(|p| p[0] > 0.0));
 }
 
+#[expect(clippy::float_cmp, reason = "floor gir hele tall")]
 #[test]
 fn poles_and_jumps_make_no_walls() {
     let view = ViewBox::cube(5.0);

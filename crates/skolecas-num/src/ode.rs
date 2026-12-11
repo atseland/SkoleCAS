@@ -73,6 +73,7 @@ struct Node {
 
 /// Skrittene fra `x0` mot `to`, med stigningen i hvert punkt. Stopper der løsningen ikke kan
 /// følges, eller når den går ut av `(low, high)`.
+#[expect(clippy::float_cmp, reason = "siste skritt er nøyaktig det som er igjen")]
 fn integrate(
     f: &dyn Fn(f64, f64) -> f64,
     (x0, y0): (f64, f64),
