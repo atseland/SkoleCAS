@@ -71,8 +71,8 @@ async function switchNow(action: () => Promise<TaskList>): Promise<boolean> {
       refused(reason);
       done = false;
     }
+    // Henter også innholdet.
     await loadView();
-    await refresh();
     return done;
   } finally {
     setBusy(false);

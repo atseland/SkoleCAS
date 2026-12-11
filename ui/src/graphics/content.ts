@@ -6,7 +6,7 @@ import { t } from "../i18n";
 import { tool } from "../layout";
 import type { Camera, Size } from "../render";
 import { coalescing } from "../queue";
-import { fail, revision } from "../state";
+import { drawingHeld, fail, revision } from "../state";
 import { viewportOf } from "../viewstate";
 import { createWording } from "../wording";
 
@@ -59,10 +59,10 @@ export function drawListOf(view: ViewId, camera: () => Camera, size: () => Size)
   createEffect(
     () => {
       revision();
-      return { cam: camera(), s: size() };
+      return { cam: camera(), s: size(), held: drawingHeld() };
     },
-    ({ cam, s }) => {
-      if (s.width < 1 || s.height < 1) return;
+    ({ cam, s, held }) => {
+      if (held || s.width < 1 || s.height < 1) return;
       const sequence = ++requested;
       api
         .drawList(view, viewportOf(cam, s))

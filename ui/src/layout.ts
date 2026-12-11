@@ -4,7 +4,7 @@ import { api, type SurfaceKind } from "./api";
 import { APPS, type AppId, type ToolId } from "./generated/contract";
 import type { Key } from "./i18n";
 import { newest, serial } from "./queue";
-import { change, documentState, refresh, revision } from "./state";
+import { change, documentState, fail, refresh, revision } from "./state";
 
 export { APPS, type AppId };
 
@@ -185,7 +185,35 @@ function syncSurface(on: AppId, cancelTool = false) {
     if (cancelTool) await api.toolCancel();
     return api.setSurface(surfaceOf(on));
   });
+  if (collecting) return collecting(call, current);
   void change(call).then(() => confirmSurface(current));
+}
+
+/** Tar imot flatebyttene mens [`restoringSurface`] kjører, i stedet for at de henter selv. */
+let collecting: ((call: Promise<unknown>, current: () => boolean) => void) | undefined;
+
+/**
+ * Kjør `restore` (oppsettet til et dokument som lastes), der flatebyttene ikke henter innholdet
+ * selv: den som kaller, henter én gang når løftet er ferdig og byttene er utført, og kaller så
+ * svaret, som retter opp et bytte som feilet (`confirmSurface`). Ellers ba både flatebyttet og den
+ * som lastet, om hver sin henting av øyeblikksbildet.
+ */
+export async function restoringSurface(restore: () => void): Promise<() => Promise<void>> {
+  const calls: Promise<unknown>[] = [];
+  let last: (() => boolean) | undefined;
+  collecting = (call, current) => {
+    calls.push(call.catch(fail));
+    last = current;
+  };
+  try {
+    restore();
+  } finally {
+    collecting = undefined;
+  }
+  await Promise.all(calls);
+  return async () => {
+    if (last) await confirmSurface(last);
+  };
 }
 
 /**

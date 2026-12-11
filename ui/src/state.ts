@@ -91,6 +91,15 @@ export function showShelves(next: Shelves) {
   setShelves(next);
 }
 
+const [drawingHeld, setDrawingHeld] = createSignal(false);
+/**
+ * Grafikken venter med nye tegnelister fra et dokument eller en oppgave lastes (`loadView`), til
+ * innholdet er hentet: utsnittet og innstillingene som settes underveis, gjelder det nye innholdet,
+ * og en tegneliste bedt om før det, ville blitt kastet med visningen.
+ */
+export { drawingHeld };
+export const holdDrawing = () => setDrawingHeld(true);
+
 /** Er det bedt om en henting som skyldes mer enn at noe flytter på seg? */
 let more = false;
 /** Se [`calmRevision`]. */
@@ -121,6 +130,8 @@ const reload = coalescing(async () => {
   } catch (reason) {
     fail(reason);
   }
+  // Også når hentingen feilet: ellers ble grafikken stående.
+  setDrawingHeld(false);
 });
 
 /** Hent innholdet på nytt. Kall som kommer mens en henting pågår, slås sammen til én ny. */

@@ -4,10 +4,10 @@ import { createEffect, createRoot, createSignal, flush } from "solid-js";
 import type { ViewId } from "./api";
 import { onNewDocument } from "./documentScope";
 import { language, setLanguage } from "./i18n";
-import { layoutState, restoreLayout, showDefaultApp } from "./layout";
+import { layoutState, restoreLayout, restoringSurface, showDefaultApp } from "./layout";
 import { prefsApi, type AppSettings, type DocSettings, type GraphicsSettings } from "./prefsApi";
 import { orbit, restoreOrbit } from "./space/orbit";
-import { fail, refresh } from "./state";
+import { fail, holdDrawing, refresh } from "./state";
 import { chooseTheme, theme } from "./theme";
 import { setZoom, track } from "./transport";
 import { cameras, HOME, pending, setPending, sizes, viewportOf } from "./viewstate";
@@ -70,14 +70,22 @@ export function holdView() {
   generation = undefined;
 }
 
-/** Vis dokumentet slik det ble lagret: innstillinger, paneler og utsnitt. */
+/**
+ * Vis dokumentet slik det ble lagret: innstillinger, paneler og utsnitt, og hent innholdet. Etter
+ * et bytte av dokument eller oppgave hentes innholdet her, én gang, når flaten i motoren er valgt;
+ * den som kaller, henter ikke selv.
+ */
 export async function loadView() {
   holdView();
+  // Grafikken som står, viser det forrige innholdet; utsnittet og innstillingene settes under.
+  holdDrawing();
+  let confirm = async () => {};
   try {
     const state = await prefsApi.viewState();
     setDocSettings(state.settings);
-    if (state.layout) restoreLayout(state.layout);
-    else showDefaultApp();
+    const surfaced = restoringSurface(() =>
+      state.layout ? restoreLayout(state.layout) : showDefaultApp(),
+    );
     const next: ReturnType<typeof pending> = {};
     for (const view of ["graphics", "graphics2"] as const) {
       const bounds = state[view];
@@ -88,9 +96,12 @@ export async function loadView() {
     restoreOrbit(state.camera);
     generation = state.generation;
     schedule();
+    confirm = await surfaced;
   } catch (reason) {
     fail(reason);
   }
+  await refresh();
+  await confirm();
 }
 
 const bounds = (view: ViewId) => {
