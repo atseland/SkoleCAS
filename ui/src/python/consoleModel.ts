@@ -43,14 +43,21 @@ const textOf = (c: Chunk) => (c.kind === "stdout" || c.kind === "stderr" || c.ki
 
 export function createConsole() {
   const [chunks, setChunks] = createSignal<Chunk[]>([]);
+  /** Lista som sist ble satt. Leses i stedet for `chunks()` rett etter en `flush`, som ikke må vente på visningen. */
+  let current: Chunk[] = [];
   let queued: Chunk[] = [];
   let frame = 0;
+
+  function show(next: Chunk[]) {
+    current = next;
+    setChunks(next);
+  }
 
   function flush() {
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
     if (queued.length === 0) return;
-    const next = chunks().slice();
+    const next = current.slice();
     for (const chunk of queued) {
       const last = next[next.length - 1];
       if ((chunk.kind === "stdout" || chunk.kind === "stderr") && last?.kind === chunk.kind)
@@ -67,7 +74,7 @@ export function createConsole() {
       dropped = true;
     }
     if (dropped && next[0]?.kind !== "truncated") next.unshift({ kind: "truncated" });
-    setChunks(next);
+    show(next);
   }
 
   function push(chunk: Chunk) {
@@ -79,14 +86,14 @@ export function createConsole() {
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
     queued = [];
-    for (const c of chunks()) if (c.kind === "figure") URL.revokeObjectURL(c.url);
-    setChunks([]);
+    for (const c of current) if (c.kind === "figure") URL.revokeObjectURL(c.url);
+    show([]);
   }
 
   /** Siste linje med utskrift: ledeteksten når programmet venter på input(). */
   function lastLine() {
     flush();
-    const last = chunks()[chunks().length - 1];
+    const last = current[current.length - 1];
     return last?.kind === "stdout" ? (last.text.split("\n").pop() ?? "").trim() : "";
   }
 

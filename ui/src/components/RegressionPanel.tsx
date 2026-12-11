@@ -227,11 +227,12 @@ export default function RegressionPanel() {
    * Send de ferdige radene til datasettet som vises. Løses når motoren har dem, og feiler med
    * motorens feil når den avviser dem; da står utkastet og feilen i tabellen. Grafen legges rundt
    * punktene når de endres; det gjøres utenfor køen, for utsnittet venter til grafikken er tegnet.
+   * `current` er radene som sist ble satt: den som nettopp har satt dem, sender dem med.
    */
-  function commit(): Promise<void> {
+  function commit(current = rows()): Promise<void> {
     clearTimeout(timer);
     timer = undefined;
-    const ready = rows().filter(complete);
+    const ready = current.filter(complete);
     const from = table;
     const epoch = documentEpoch();
     return saves(async () => {
@@ -258,9 +259,9 @@ export default function RegressionPanel() {
     });
   }
   /** Punktene tegnes mens eleven skriver, når feltene er rene tall; ellers når feltet forlates. */
-  function soon() {
+  function soon(current = rows()) {
     clearTimeout(timer);
-    const typed = rows().filter(complete);
+    const typed = current.filter(complete);
     if (!typed.every((p) => p.every((v) => Number.isFinite(plain(v))))) return;
     timer = setTimeout(() => void commit().catch(reported), 300);
   }
@@ -270,15 +271,17 @@ export default function RegressionPanel() {
     if (locked()) return;
     const next = rows().map((p): Point => [p[0], p[1]]);
     next[row][column] = value;
-    setRows(padded(next));
-    soon();
+    const shown = padded(next);
+    setRows(shown);
+    soon(shown);
   }
 
   function remove(row: number) {
     if (locked()) return;
-    setRows(padded(rows().filter((_, i) => i !== row)));
+    const next = padded(rows().filter((_, i) => i !== row));
+    setRows(next);
     setSelectedPoint(undefined);
-    void commit().catch(reported);
+    void commit(next).catch(reported);
   }
 
   function focusField(row: number, column: number) {
@@ -328,9 +331,10 @@ export default function RegressionPanel() {
       if (column === 1) next[at][1] = x;
       else next[at] = [x, y ?? next[at][1]];
     });
-    setRows(padded(next));
+    const shown = padded(next);
+    setRows(shown);
     if (converted > 0) inform(() => t("regression.commaConverted", { count: converted }), "info");
-    void commit().catch(reported);
+    void commit(shown).catch(reported);
   }
 
   /** Raden i tabellen sin plass i datalisten, når raden er ferdig utfylt. */

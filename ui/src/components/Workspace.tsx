@@ -1,5 +1,5 @@
 // Kortene for det aktive arbeidsområdet: fast bredde for panelene, og grafikken tar resten.
-import { createEffect, createSignal, For, lazy, Match, on, onCleanup, onMount, Show, Switch } from "solid-js";
+import { createEffect, createSignal, For, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch } from "solid-js";
 import { t } from "../i18n";
 import { ANALYSIS_ICONS } from "../objectActions";
 import { keyboardOpen } from "../keyboard";
@@ -71,11 +71,16 @@ function Content(props: { panel: PanelId }) {
       <Match when={props.panel === "sheet"}>
         <SheetPanel />
       </Match>
+      {/* Suspense bare rundt de lazy kortene: de vises når koden er lastet, uten noe imens. */}
       <Match when={props.panel === "python"}>
-        <PythonPanel />
+        <Suspense>
+          <PythonPanel />
+        </Suspense>
       </Match>
       <Match when={props.panel === "graphics3d"}>
-        <SpaceView />
+        <Suspense>
+          <SpaceView />
+        </Suspense>
       </Match>
     </Switch>
   );

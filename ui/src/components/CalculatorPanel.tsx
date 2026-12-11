@@ -3,7 +3,7 @@
 // Kalkulatoren er frakoblet: den regner bare med det som står i regnestykket (tall, konstanter,
 // innebygde funksjoner og tidligere svar) og ser ikke objektene i figuren. Bare vinkelenheten
 // følger dokumentet. Historikken regnes ikke ut på nytt når figuren endres.
-import { createSignal, For, onMount, Show, type JSX } from "solid-js";
+import { createEffect, createSignal, For, on, onMount, Show, type JSX } from "solid-js";
 import { api, type CalcAnswer, type CalcEntry } from "../api";
 import { announce, speak } from "../a11y";
 import { numberKeys, setNumberKeys } from "../choices";
@@ -91,6 +91,19 @@ export default function CalculatorPanel() {
   let back = 0;
   let busy = false;
   onMount(fetchHistory);
+  /** Et nytt svar rulles fram når det er tegnet; i Solid 2 er listen ikke tegnet rett etter `setHistory`. */
+  let follow = false;
+  createEffect(
+    on(
+      history,
+      () => {
+        if (!follow) return;
+        follow = false;
+        log.scrollTop = log.scrollHeight;
+      },
+      { defer: true },
+    ),
+  );
 
   async function run() {
     const source = input();
@@ -103,10 +116,10 @@ export default function CalculatorPanel() {
         if (input() === source) setError({ ...result, source });
       } else {
         setError(undefined);
+        follow = true;
         setHistory((all) => [...all, { source, answer: result.answer }].slice(-result.kept));
         if (input() === source) setInput("");
         back = 0;
-        log.scrollTop = log.scrollHeight;
         const said = lines(result.answer).map(
           async (line) =>
             `${t(SIGNS[line.sign].lead)} ${await speak(line.value.text)}${

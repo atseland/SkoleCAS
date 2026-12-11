@@ -110,14 +110,11 @@ export function DeliveryPrint() {
   return (
     <Show when={printing()} keyed>
       {(job) => (
-        <Portal
-          ref={(mount) => {
-            mount.classList.add("delivery-print");
-            // Bare for utskriften: skjermlesere har sidene i forhåndsvisningen.
-            mount.setAttribute("aria-hidden", "true");
-          }}
-        >
-          <DeliveryPages view={job.view} header={() => job.view.header} onReady={job.ready} />
+        <Portal>
+          {/* Bare for utskriften: skjermlesere har sidene i forhåndsvisningen. */}
+          <div class="delivery-print" aria-hidden="true">
+            <DeliveryPages view={job.view} header={() => job.view.header} onReady={job.ready} />
+          </div>
         </Portal>
       )}
     </Show>

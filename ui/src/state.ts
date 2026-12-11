@@ -38,9 +38,18 @@ onSurfaceSource(() => untrack(() => documentState().surface));
 /** Øker hver gang innholdet kan ha endret seg. */
 const [revision, setRevision] = createSignal(0);
 /** Oppgavene i dokumentet, til fanene. Kommer med øyeblikksbildet og svarene på `task_*`. */
-const [taskList, setTaskList] = createSignal<TaskList>({ tasks: [], active: 0, restorable: null });
+const [taskList, setTaskListSignal] = createSignal<TaskList>({ tasks: [], active: 0, restorable: null });
+/**
+ * Den valgte oppgaven, satt sammen med `taskList`. Kall som sendes rett etter et bytte, i samme
+ * synkrone løp, skal ha den nye; i Solid 2 viser signalet den først når oppdateringene er kjørt.
+ */
+let activeTask = 0;
+function setTaskList(next: TaskList) {
+  activeTask = next.active;
+  setTaskListSignal(next);
+}
 // Et kall gjelder oppgaven som er valgt da det sendes; motoren avviser det etter et bytte.
-onTaskSource(() => untrack(() => taskList().active));
+onTaskSource(() => activeTask);
 /** Deloppgavene i den valgte oppgaven og neste ledige merke (P3). Kommer med øyeblikksbildet. */
 const [subtasks, setSubtasks] = createSignal<Subtasks>({ groups: [], next: "a" });
 export { objects, casRows, documentState, revision, taskList, setTaskList, subtasks };
@@ -94,8 +103,10 @@ const reload = coalescing(async () => {
       setDocumentState(next.document);
       setTaskList(next.tasks);
       setSubtasks(next.subtasks);
-      setRevision((r) => r + 1);
-      if (!onlyMoved || !inMotion()) setCalm(revision());
+      // Den nye verdien brukes direkte: i Solid 2 gir `revision()` her fortsatt den gamle.
+      const nextRevision = untrack(revision) + 1;
+      setRevision(nextRevision);
+      if (!onlyMoved || !inMotion()) setCalm(nextRevision);
     });
   } catch (reason) {
     fail(reason);

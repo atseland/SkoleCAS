@@ -159,8 +159,8 @@ export async function setDegrees(on: boolean) {
   await applySettings({ ...docSettings(), angleUnit: on ? "degrees" : radianChoice });
 }
 
-export async function saveAppSettings(change: Partial<AppSettings>) {
-  const current = appSettings();
+/** `current`: valgene det bygges på, når de nettopp er satt (Solid 2 viser dem først etter oppdateringen). */
+export async function saveAppSettings(change: Partial<AppSettings>, current = appSettings()) {
   if (!current) return;
   const next = { ...current, ...change };
   setAppSettings(next);
@@ -194,7 +194,7 @@ export async function startPreferences() {
     setAppSettings(found);
     if (found.language) setLanguage(found.language);
     // Motoren skriver menyen og filvelgerne, så den må kjenne et språk som bare er husket her.
-    else if (language() !== "nb") await saveAppSettings({ language: language() });
+    else if (language() !== "nb") await saveAppSettings({ language: language() }, found);
     if (found.theme) chooseTheme(found.theme);
     if (found.fontSize) setFontSize(found.fontSize);
   } catch (reason) {

@@ -114,7 +114,8 @@ export default function AxisNames(props: {
                           e.preventDefault();
                           e.stopPropagation();
                           finish(axis, found().text, e.key === "Enter");
-                          focusButton(axis);
+                          // Knappen lages på nytt når redigeringen slutter; den finnes etter tegningen.
+                          queueMicrotask(() => focusButton(axis));
                         }}
                         // Vindusbytte lagrer ikke; navnet blir stående i boksen.
                         onBlur={(e) => !leftWithWindow(e) && finish(axis, found().text, true)}

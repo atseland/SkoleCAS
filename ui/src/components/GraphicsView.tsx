@@ -124,7 +124,7 @@ export default function GraphicsView(props: { view: ViewId }) {
     );
   }
 
-  const { zoom, pan } = cameraMotion(camera, setCamera, size);
+  const { zoom, pan } = cameraMotion((change) => setCamera((b) => change({ ...b, ratio: ratioOf(props.view) })), size);
   const home = () => setCamera(HOME);
 
   const pointers = graphicsPointers({

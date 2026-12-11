@@ -39,9 +39,11 @@ export function watchFocus() {
 }
 
 export function closeKeyboard() {
+  // Fokus først: `focusin` åpner tastaturet etter valget, og skal ikke lese et valg som ikke er
+  // ferdig satt. Lukkingen under vinner uansett.
+  if (target?.isConnected) target.focus();
   setKeyboardChoice("closed");
   setKeyboardOpen(false);
-  if (target?.isConnected) target.focus();
 }
 
 /** Skjul uten å huske det, f.eks. når feltene byttes ut. */

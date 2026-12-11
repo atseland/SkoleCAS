@@ -43,15 +43,15 @@ export { shelves };
 export const loadTools = () =>
   CUSTOM_TOOLS_ENABLED ? customToolsApi.list().then(showShelves).catch(fail) : Promise.resolve();
 
-/** Verktøyene som kan brukes: dokumentets går foran bibliotekets. */
-export function usableTools(): CustomTool[] {
+/** Verktøyene som kan brukes: dokumentets går foran bibliotekets. `from`: en samling som nettopp er vist. */
+export function usableTools(from: Shelves = shelves()): CustomTool[] {
   if (!CUSTOM_TOOLS_ENABLED) return [];
-  const { document, library } = shelves();
+  const { document, library } = from;
   return [...document, ...library.filter((l) => document.every((d) => d.name !== l.name))];
 }
 
-const named = (id: string) =>
-  id.startsWith(PREFIX) ? usableTools().find((x) => x.name === id.slice(PREFIX.length)) : undefined;
+const named = (id: string, from?: Shelves) =>
+  id.startsWith(PREFIX) ? usableTools(from).find((x) => x.name === id.slice(PREFIX.length)) : undefined;
 
 export const toolTitle = (id: string) =>
   id.startsWith(PREFIX) ? id.slice(PREFIX.length) : t(`tool.${id}` as Key);
@@ -84,6 +84,7 @@ export const kindKey = (kind: string) => (KINDS.includes(kind) ? kind : "object"
 export async function changeTools(action: Promise<Shelves>) {
   const next = await action;
   showShelves(next);
-  if (tool().startsWith(PREFIX) && !named(tool())) setTool("move");
+  // Mot `next`: i Solid 2 viser `shelves()` den nye samlingen først etter oppdateringen.
+  if (tool().startsWith(PREFIX) && !named(tool(), next)) setTool("move");
   await refresh();
 }

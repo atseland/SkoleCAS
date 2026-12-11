@@ -193,7 +193,8 @@ dialog:has(.wide-form) {
     overflow: visible;
   }
 
-  .app > :not(.print-view) {
+  /* Portal legger utskriftsvisningen rett i .app (Solid 2) eller i en egen div (Solid 1). */
+  .app > :not(.print-view, :has(> .print-view)) {
     display: none !important;
   }
 

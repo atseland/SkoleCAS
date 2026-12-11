@@ -310,7 +310,8 @@
     background: #fff !important;
   }
 
-  html.delivery-printing body > :not(.delivery-print) {
+  /* Portal legger kopien rett i body (Solid 2) eller i en egen div (Solid 1). */
+  html.delivery-printing body > :not(.delivery-print, :has(> .delivery-print)) {
     display: none !important;
   }
 

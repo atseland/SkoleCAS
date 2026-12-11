@@ -91,8 +91,9 @@ export default function PythonViewMenu() {
         aria-expanded={open()}
         aria-controls={panelId}
         onClick={() => {
-          setOpen(!open());
-          if (open()) queueMicrotask(() => panel?.querySelector<HTMLElement>("input")?.focus());
+          const opening = !open();
+          setOpen(opening);
+          if (opening) queueMicrotask(() => panel?.querySelector<HTMLElement>("input")?.focus());
         }}
       >
         <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">

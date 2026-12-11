@@ -78,9 +78,10 @@ function ExportDialog(props: { onClose: () => void }) {
   /** Vinkler vises og skrives i grader. */
   const shown = (o: Animatable, v: number) => (o.angle ? degrees(v) : round(v));
 
-  function pick(id: number) {
+  /** `list` er objektene som sist ble satt; den som nettopp har satt dem, sender dem med. */
+  function pick(id: number, list = found()) {
     setChosen(id);
-    const o = object();
+    const o = list?.find((x) => x.id === id);
     if (!o) return;
     setFrom(shown(o, o.from));
     setTo(shown(o, o.to));
@@ -91,7 +92,7 @@ function ExportDialog(props: { onClose: () => void }) {
     try {
       const list = await animationApi.objects(imageRequest("graphics", 1, false).viewport);
       setFound(list);
-      if (list.length > 0) pick(list[0].id);
+      if (list.length > 0) pick(list[0].id, list);
     } catch (reason) {
       fail(reason);
     }
@@ -183,7 +184,7 @@ function ExportDialog(props: { onClose: () => void }) {
             label={t("animation.object")}
             value={chosen()!}
             options={found()!.map((o) => [o.id, label(o)])}
-            onChange={pick}
+            onChange={(id) => pick(id)}
           />
           <Show when={panels().includes("graphics2")}>
             <Choice<ViewId>

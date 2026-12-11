@@ -60,7 +60,8 @@ export default function A11yNavigator(props: NavigatorProps) {
     if (current()) {
       setContent(next);
       props.onSummary(next.summary);
-      enterNow();
+      // Listen tegnes fra innholdet; fokus flyttes når den nye listen finnes.
+      queueMicrotask(enterNow);
     }
     return next;
   }

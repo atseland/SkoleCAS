@@ -1,7 +1,7 @@
 // Universell utforming i grensesnittet: kunngjøringer til skjermleser, opplest matematikk,
 // mønstre som skiller objekter uten farge, og brukerens ønske om mindre bevegelse.
 // Alle beskrivelser lages i Rust (crates/skolecas-api/src/a11y.rs).
-import { createEffect, createMemo, createRoot, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
+import { createEffect, createMemo, createRoot, createSignal, onCleanup, type Accessor } from "solid-js";
 import type { DrawItem, DrawList, ViewId, Viewport } from "./api";
 import { inMotion } from "./calm";
 import { OBJECT_PALETTE } from "./generated/contract";
@@ -235,6 +235,8 @@ const marks = createRoot(() =>
 
 /** Det som ble tegnet i 2D sist, per objekt: den endelige stilen, med det eleven selv har valgt. */
 const [drawn, setDrawn] = createRoot(() => createSignal<ReadonlyMap<number, PatternMark>>(new Map()));
+/** Det som sist ble satt i `drawn`; to visninger kan tegne i samme tick, før signalet er oppdatert. */
+let drawnLast: ReadonlyMap<number, PatternMark> = new Map();
 let drawnKey = "";
 
 /**
@@ -277,10 +279,11 @@ export function patterned(list: DrawList): DrawList {
   };
   // Raden ved øyet viser det samme som er tegnet. Flere visninger tegner ulike objekter, så det
   // nye legges til det som står.
-  const merged = new Map([...untrack(drawn), ...final]);
+  const merged = new Map([...drawnLast, ...final]);
   const key = JSON.stringify([...merged]);
   if (key !== drawnKey) {
     drawnKey = key;
+    drawnLast = merged;
     setDrawn(merged);
   }
   return result;

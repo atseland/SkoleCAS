@@ -118,7 +118,7 @@ export function sheetPointer(
     if (cell.editing()) return;
     const at = view.positionOf(event);
     setSelection({ active: at, end: at });
-    cell.begin("edit");
+    cell.begin("edit", undefined, at);
     cell.focus();
   }
 

@@ -241,6 +241,14 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
     assert.equal(zipEntries(readFileSync(zip)), 8);
   });
 
+  it("fyller inn området til objektet som er valgt når dialogen åpnes", async () => {
+    const box = await animation(8);
+    const [first] = await t.rpc("anim_objects", { viewport: VIEWPORT });
+    assert.ok(first.from !== 0 || first.to !== 1, "området skiller seg fra feltenes startverdier 0 og 1");
+    const value = async (name) => Number(await box.getByRole("spinbutton", { name, exact: true }).inputValue());
+    await t.until(async () => (await value("Fra")) === first.from && (await value("Til")) === first.to, "området");
+  });
+
   it("kan avbryte en lang eksport", async () => {
     const box = await animation(600);
     await t.rpc("test_set_dialog_path", { name: "lang.gif" });

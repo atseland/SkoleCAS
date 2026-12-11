@@ -32,8 +32,8 @@ export function sheetEditing(view: SheetViewport, dom: SheetDom) {
 
   const focus = () => dom.sink.focus({ preventScroll: true });
 
-  function begin(mode: Mode, text?: string) {
-    const at = selection().active;
+  /** Rediger cellen `at`; den som nettopp har flyttet merkingen, sender cellen med. */
+  function begin(mode: Mode, text?: string, at = selection().active) {
     view.reveal(at);
     const value = text ?? view.inputOf(at);
     setSelection({ active: at, end: at });

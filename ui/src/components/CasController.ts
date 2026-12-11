@@ -43,8 +43,14 @@ const [allDrafts, setAllDrafts] = createSignal<Record<string, Drafts>>({});
 const draftKey = (task: number, on: SurfaceKind) => `${task}:${on}`;
 const draftsOf = (task: number, on: SurfaceKind): Drafts => allDrafts()[draftKey(task, on)] ?? {};
 function updateDrafts(task: number, on: SurfaceKind, update: Drafts | ((all: Drafts) => Drafts)): Drafts {
-  const next = typeof update === "function" ? update(draftsOf(task, on)) : update;
-  setAllDrafts((all) => ({ ...all, [draftKey(task, on)]: next }));
+  const key = draftKey(task, on);
+  let next: Drafts = {};
+  // Endringen bygger på forrige setters verdi, også når to kommer i samme løp (i Solid 2 gir
+  // `allDrafts()` den gamle til oppdateringene er kjørt; funksjonen får den nye).
+  setAllDrafts((all) => {
+    next = typeof update === "function" ? update(all[key] ?? {}) : update;
+    return { ...all, [key]: next };
+  });
   return next;
 }
 // Utkastene til oppgaver som ikke finnes lenger (slettet, eller i et dokument som er byttet ut), glemmes.
@@ -272,8 +278,9 @@ export function createCasController(): CasCtx {
     return own && COMMANDS.includes(own) ? own : "exact";
   };
 
-  function run(row: number, mode: CasMode, advance: boolean) {
-    let source = text(row);
+  /** `typed`: teksten når den nettopp er satt som utkast (Solid 2 viser utkastet først etter oppdateringen). */
+  function run(row: number, mode: CasMode, advance: boolean, typed = text(row)) {
+    let source = typed;
     // En knapp på den tomme raden virker på svaret over.
     if (source.trim() === "" && !advance && row > 1 && row === count() + 1) source = `$${row - 1}`;
     if (source.trim() === "") return focusRow(row);
@@ -543,7 +550,7 @@ export function createCasController(): CasCtx {
   /** «Mente du: …»: raden regnes ut på nytt med teksten motoren foreslo. */
   function rewrite(row: number, source: string) {
     setDraft(row, source);
-    run(row, "exact", false);
+    run(row, "exact", false, source);
   }
 
   /**
@@ -576,7 +583,7 @@ export function createCasController(): CasCtx {
       if (born !== documentEpoch()) return;
       if (!found) return focusRow(row);
       setDraft(found.row, found.source);
-      run(found.row, "exact", false);
+      run(found.row, "exact", false, found.source);
     }, fail);
   }
 

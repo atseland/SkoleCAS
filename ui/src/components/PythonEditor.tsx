@@ -28,7 +28,7 @@ import {
   type ViewUpdate,
 } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
-import { createEffect, onCleanup, onMount, untrack } from "solid-js";
+import { createEffect, createSignal, onCleanup, onMount, untrack } from "solid-js";
 import { openPythonHelp } from "../help";
 import { t } from "../i18n";
 import { completion, type CompletionSettings } from "./pythonCompletion";
@@ -253,6 +253,11 @@ export default function PythonEditor(props: {
 }) {
   let host!: HTMLDivElement;
   let view: EditorView | undefined;
+  /**
+   * Editoren finnes (laget i `onMount`). Effektene under leser den, så de kjører når den er laget,
+   * uansett om de kjører før eller etter `onMount` (Solid 2 kjører dem før).
+   */
+  const [ready, setReady] = createSignal(false);
   const language = new Compartment();
   const completing = new Compartment();
   const checking = new Compartment();
@@ -432,12 +437,13 @@ export default function PythonEditor(props: {
         view!.focus();
       },
     });
+    setReady(true);
   });
 
   // Bytt dokument: ta vare på tilstanden til det forrige, og vis det nye med dagens innstillinger.
   createEffect(() => {
     const doc = props.document;
-    if (!view || doc.key === shown) return;
+    if (!ready() || !view || doc.key === shown) return;
     states.set(shown, view.state);
     shown = doc.key;
     view.setState(states.get(doc.key) ?? createState(doc.text, doc.key, doc.python, doc.label));
@@ -452,12 +458,12 @@ export default function PythonEditor(props: {
     const label = props.document.label;
     // Leses her, så effekten kjører på nytt når et av valgene endres.
     void [props.completion.enabled, props.completion.keywords, props.liveCheck, props.wrap];
-    view?.dispatch({ effects: settings(python, label) });
+    if (ready()) view?.dispatch({ effects: settings(python, label) });
   });
   createEffect(() => {
     const line = props.errorLine;
     const word = props.errorWord;
-    view?.dispatch({ effects: [setErrorLine.of(line), setErrorWord.of(word)] });
+    if (ready()) view?.dispatch({ effects: [setErrorLine.of(line), setErrorWord.of(word)] });
   });
 
   onCleanup(() => view?.destroy());

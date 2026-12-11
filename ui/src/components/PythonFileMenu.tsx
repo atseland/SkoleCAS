@@ -54,8 +54,9 @@ export default function PythonFileMenu(props: {
         aria-expanded={open()}
         aria-controls={open() ? panelId : undefined}
         onClick={() => {
-          setOpen(!open());
-          if (open()) queueMicrotask(() => panel?.querySelector<HTMLElement>("button")?.focus());
+          const opening = !open();
+          setOpen(opening);
+          if (opening) queueMicrotask(() => panel?.querySelector<HTMLElement>("button")?.focus());
         }}
       >
         <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">

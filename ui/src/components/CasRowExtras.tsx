@@ -12,7 +12,7 @@ import { spaceApi } from "../spaceApi";
 import { inform } from "../toast";
 import { ANALYSIS_ICONS, applySuggestion, duplicateObject } from "../objectActions";
 import { announce } from "../a11y";
-import { marked, openProperties, setRenaming, toggleMark } from "../selection";
+import { openProperties, setRenaming, toggleMark } from "../selection";
 import { calmRevision, casRows, change, documentState, fail } from "../state";
 import { type CasCtx } from "./CasController";
 import { type MenuItem } from "./ContextMenu";
@@ -226,8 +226,7 @@ export function casRowKeys(ctx: CasCtx, event: KeyboardEvent, row: number): bool
   // Ctrl/Cmd+Skift+mellomrom merker eller avmerker raden, som Ctrl/Cmd-klikk. (Ctrl/Cmd+mellomrom
   // er forslagslista i feltet.)
   if ((event.ctrlKey || event.metaKey) && event.shiftKey && !event.altKey && event.code === "Space") {
-    toggleMark(object.id);
-    announce(t(marked().has(object.id) ? "cas.marked" : "cas.unmarked", { row }));
+    announce(t(toggleMark(object.id) ? "cas.marked" : "cas.unmarked", { row }));
     return true;
   }
   if (event.key === "F2" && object.name) setRenaming(object.id);

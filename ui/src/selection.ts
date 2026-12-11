@@ -16,10 +16,17 @@ createRoot(() =>
   ),
 );
 
-export function toggleMark(id: number) {
-  const next = new Set(marked());
-  if (!next.delete(id)) next.add(id);
-  setMarked(next);
+/** Merk eller avmerk `id`; `true` når det er merket etterpå. */
+export function toggleMark(id: number): boolean {
+  let on = false;
+  // Funksjonen får forrige setters verdi også i samme løp; `marked()` gir den gamle i Solid 2.
+  setMarked((all) => {
+    const next = new Set(all);
+    on = !next.delete(id);
+    if (on) next.add(id);
+    return next;
+  });
+  return on;
 }
 
 export const clearMarks = () => marked().size > 0 && setMarked(new Set<number>());

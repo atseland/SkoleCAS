@@ -96,9 +96,10 @@ function Print(props: { steps: ProtocolStep[]; onClose: () => void }) {
   let view!: HTMLDivElement;
   useCover(() => view);
   return (
-    <Portal mount={document.querySelector(".app") ?? document.body} ref={(e) => (e.className = "print-view")}>
+    <Portal mount={document.querySelector(".app") ?? document.body}>
       <div
         ref={view}
+        class="print-view"
         role="dialog"
         aria-modal="true"
         aria-label={t("protocol.print")}
