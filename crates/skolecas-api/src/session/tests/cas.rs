@@ -503,6 +503,11 @@ fn only_the_numbers_of_a_moved_point_may_change_without_a_full_evaluation() {
     assert!(s.move_point(p, 3.0, 2.0, 0.01, None));
     assert_eq!(outputs_or_errors(&s)[1], "3");
     assert_eq!(redone(&s), 2);
+    // Et fortegn som skifter, er fortsatt bare et annet tall.
+    assert!(s.move_point(p, -1.5, 2.0, 0.01, None));
+    assert_eq!(outputs_or_errors(&s)[1], "-1.5");
+    assert_eq!(redone(&s), 2);
+    assert!(s.move_point(p, 3.0, 2.0, 0.01, None));
     // Skriver eleven bare et annet tall, er det som å flytte punktet.
     s.cas_eval(1, "P := (4, 2)", CasMode::Exact);
     assert_eq!(outputs_or_errors(&s)[1], "4");

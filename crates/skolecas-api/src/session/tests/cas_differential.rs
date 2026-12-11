@@ -29,7 +29,8 @@ impl Dice {
 
     /// Et lite utvalg verdier, så svar ofte skifter mellom feil (deling med null) og tall.
     fn small(&mut self) -> f64 {
-        [1.0, 2.0, 3.0][self.below(3)]
+        // Med et negativt tall, så fortegnet i radteksten skifter.
+        [-1.0, 1.0, 2.0, 3.0][self.below(4)]
     }
 }
 
@@ -79,6 +80,9 @@ const TEMPLATES: &[&str] = &[
     "m := Linje(P, (0, 0))",
     "Stigning(m)",
     "A1 + k",
+    "u(1) := 2",
+    "u(n) := u(n - 1) + a",
+    "u(5)",
 ];
 
 fn template(dice: &mut Dice, line: usize) -> String {
@@ -136,6 +140,17 @@ struct Tally {
     partial: usize,
     rows: usize,
     answered: usize,
+    /// Steg der teksten i en rad ble skrevet om (raden til et flyttet punkt), og bare noen av
+    /// radene ble regnet ut på nytt: tallunntaket ble prøvd.
+    followed: usize,
+}
+
+/// Lagre dokumentet og last det inn igjen: objektene uten rad får rader, som i en åpnet fil.
+fn reload(s: &mut Session) {
+    let document = s.to_document().expect("dokument");
+    let mut fresh = Session::new();
+    fresh.load_document(&document).expect("lasting");
+    *s = fresh;
 }
 
 fn run(seed: u64, steps: usize, tally: &mut Tally) {
@@ -156,10 +171,20 @@ fn run(seed: u64, steps: usize, tally: &mut Tally) {
         log.push(format!("rad {line}: {text} ({mode:?})"));
         s.cas_eval(line, &text, mode);
     }
+    // Halvparten av løpene er en åpnet fil, der objektene fra algebrafeltet har rader.
+    if dice.below(2) == 0 {
+        reload(&mut s);
+        log.push("last inn igjen".to_owned());
+    }
     compare(&s, &log);
     let id = |s: &Session, name: &str| s.construction().find(name).map(|id| id.0);
+    let inputs = |s: &Session| -> Vec<String> {
+        document::rows(&s.surface.construction).into_iter().map(|r| r.input).collect()
+    };
+    // Radtekstene da radene sist ble hentet.
+    let mut since = inputs(&s);
     for _ in 0..steps {
-        let rows = s.cas_rows().len();
+        let rows = document::rows(&s.surface.construction).len();
         let roll = dice.below(100);
         let step = match roll {
             0..40 => {
@@ -231,13 +256,21 @@ fn run(seed: u64, steps: usize, tally: &mut Tally) {
             }
         };
         log.push(step);
+        // En tredjedel av gangene hentes ikke radene, så neste gjennomgang ser to endringer.
+        if dice.below(3) == 0 {
+            continue;
+        }
         compare(&s, &log);
         let rows = s.cas_rows();
         let memo = s.surface.row_memo.borrow();
+        let partial = memo.redone < rows.len();
         tally.steps += 1;
-        tally.partial += usize::from(memo.redone < rows.len());
+        tally.partial += usize::from(partial);
+        tally.followed += usize::from(partial && inputs(&s) != since);
         tally.rows += rows.len();
         tally.answered += rows.iter().filter(|r| r.error.is_none()).count();
+        drop(memo);
+        since = inputs(&s);
     }
 }
 
@@ -253,7 +286,8 @@ fn reused_rows_match_a_full_evaluation() {
         run(seed, 25, &mut tally);
     }
     eprintln!("{tally:?}");
-    // Testen må faktisk prøve gjenbruken, med rader som har svar.
+    // Testen må faktisk prøve gjenbruken og tallunntaket, med rader som har svar.
     assert!(tally.partial * 3 > tally.steps, "{tally:?}");
+    assert!(tally.followed * 20 > tally.steps, "{tally:?}");
     assert!(tally.answered * 2 > tally.rows, "{tally:?}");
 }

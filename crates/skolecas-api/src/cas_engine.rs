@@ -189,7 +189,10 @@ fn equation(expr: &Expr) -> Expr {
 /// Spørsmålet med definerte funksjoner satt inn, så vinkelsvar kjennes igjen også da.
 pub(crate) fn with_functions(question: &Expr, definitions: &Definitions) -> Expr {
     // Svar fra tidligere rader er forenklet til `sin(π·x/180)`; skrevet i grader er det `sin(x)`.
-    angles::degree_form(&symbolic::with_functions(question, &Scope::new(definitions)))
+    let scope = Scope::new(definitions);
+    let with = angles::degree_form(&symbolic::with_functions(question, &scope));
+    saw(scope.looked_up.borrow().keys());
+    with
 }
 
 /// Desimalformen av et svar skrevet i dokumentets vinkelenhet.
