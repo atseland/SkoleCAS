@@ -97,6 +97,12 @@ pub(crate) struct Locals {
     below: BTreeSet<String>,
     /// Navnene på objektene hver rad eier, i radens rekkefølge.
     owned: std::rc::Rc<Vec<Vec<String>>>,
+    /// Navnene i konstruksjonen ([`Construction::parse_context`]), bygget én gang i
+    /// [`Locals::start`].
+    figure: std::sync::Arc<ParseContext>,
+    /// Det en rad tolkes med: `figure` under og `names` over, lagt til etter hvert som radene
+    /// gjennomgås.
+    context: ParseContext,
 }
 
 impl Locals {
@@ -118,7 +124,9 @@ impl Locals {
             })
             .collect();
         let below = owned.iter().flatten().cloned().collect();
-        Locals { below, owned: std::rc::Rc::new(owned), ..Locals::default() }
+        let figure = std::sync::Arc::new(c.parse_context());
+        let context = ParseContext::over(std::sync::Arc::clone(&figure));
+        Locals { below, owned: std::rc::Rc::new(owned), figure, context, ..Locals::default() }
     }
 
     pub(crate) fn contains_key(&self, name: &str) -> bool {
@@ -127,10 +135,6 @@ impl Locals {
 
     pub(crate) fn get(&self, name: &str) -> Option<&bool> {
         self.names.get(name)
-    }
-
-    pub(crate) fn iter(&self) -> impl Iterator<Item = (&String, &bool)> {
-        self.names.iter()
     }
 
     /// Raden (fra 1) som først definerer `name`, eller viser objektet med navnet.
@@ -163,6 +167,12 @@ impl Locals {
     fn pass(&mut self, row: usize, defined: Option<(&str, bool, bool)>) {
         if let Some((name, function, sequence)) = defined {
             self.names.insert(name.to_owned(), function);
+            // Siste definisjon gjelder, som i `names`.
+            if function {
+                self.context.define_function(name);
+            } else {
+                self.context.define_variable(name);
+            }
             if !self.defined_in.contains_key(name) {
                 self.defined_in.insert(name.to_owned(), row);
                 if sequence {
@@ -596,22 +606,25 @@ fn parse_row_read(
 ) -> Result<(Expr, Vec<usize>, Option<InterpretationDto>), RowError> {
     let text = saved.input.as_str();
     let (source, refs) = placeholders(text);
-    let mut ctx: ParseContext = c.parse_context();
-    for (name, function) in locals.iter() {
-        if *function {
-            ctx.define_function(name.clone());
-        } else {
-            ctx.define_variable(name.clone());
-        }
-    }
     for &n in &refs {
         if n == 0 || n >= row {
             let name = format!("${n}");
             return Err(RowError::whole(text, msg!("unknownRow", name = name)));
         }
-        ctx.define_variable(format!("{PLACEHOLDER}_{n}"));
     }
-    let expr = parse_with(&source, &ctx).map_err(|ParseError { message, span }| {
+    // Konstruksjonens navn og radenes står i `locals`; bare plassholderne for `$n` kommer til.
+    let with_refs;
+    let ctx = if refs.is_empty() {
+        &locals.context
+    } else {
+        let mut ctx = locals.context.clone();
+        for &n in &refs {
+            ctx.define_variable(format!("{PLACEHOLDER}_{n}"));
+        }
+        with_refs = ctx;
+        &with_refs
+    };
+    let expr = parse_with(&source, ctx).map_err(|ParseError { message, span }| {
         // Posisjonene gjelder den omskrevne teksten når raden har referanser.
         let span = if refs.is_empty() { span } else { Span::new(0, text.len()) };
         RowError { error: message, span }
@@ -1180,7 +1193,8 @@ fn compute(
     cas.make_room(rows.len());
     let mut results: Vec<Option<Expr>> = Vec::new();
     let mut out = Vec::new();
-    let mut locals = Locals::start(rows, c);
+    let groups = Groups::new(c, rows);
+    let mut locals = Locals::start_with(rows, c, &groups);
     // Det objektene i figuren er definert med, og det raden ser: definisjonene i rekkefølge. Et
     // objekt en rad eier, ses først av radene etter den (R-b).
     let figure_definitions = cas_engine::definitions(c);
@@ -1449,7 +1463,7 @@ fn compute(
             object: saved.object(c).map(|o| o.id.0),
             owns: saved
                 .object(c)
-                .map(|o| owned_with(c, rows, o.id))
+                .map(|o| owned_with(c, &groups, o.id))
                 .unwrap_or_default()
                 .into_iter()
                 .map(|id| id.0)
@@ -1648,7 +1662,7 @@ fn wanted_sliders(
     trial: &mut Option<Construction>,
 ) -> Vec<String> {
     let saved = &rows[row - 1];
-    let Ok(expr) = c.parse(&saved.input) else { return Vec::new() };
+    let Ok(expr) = c.parse_over(&locals.figure, &saved.input) else { return Vec::new() };
     let params: BTreeSet<&String> = match &expr {
         Expr::Assign { params: Some(p), .. } => p.iter().collect(),
         _ => BTreeSet::new(),
@@ -3041,7 +3055,8 @@ pub(crate) fn removal(c: &Construction, rows: &[Row], row: usize) -> Removal {
             dependents: Vec::new(),
         };
     };
-    let mut group: Vec<ObjectId> = std::iter::once(id).chain(companions(c, rows, id)).collect();
+    let groups = Groups::new(c, rows);
+    let mut group: Vec<ObjectId> = std::iter::once(id).chain(groups.of(id)).collect();
     let mut gone = c.deletion_set(&group);
     // Radene som går med, tar det de selv eier (sidene i en mangekant) med seg, også det som ikke
     // bygger på det som slettes (M4). Det kan igjen få flere rader til å gå, så det gjentas.
@@ -3052,7 +3067,7 @@ pub(crate) fn removal(c: &Construction, rows: &[Row], row: usize) -> Removal {
             .collect();
         let more: Vec<ObjectId> = doomed_objects
             .iter()
-            .flat_map(|g| companions(c, rows, *g))
+            .flat_map(|g| groups.of(*g))
             .filter(|o| !group.contains(o))
             .collect();
         if more.is_empty() {
@@ -3066,14 +3081,14 @@ pub(crate) fn removal(c: &Construction, rows: &[Row], row: usize) -> Removal {
         .collect();
     // Meldingen nevner objektene som gikk fordi de bygde på det som ble slettet, ikke det raden
     // selv eier (sider, hjørner, nye punkter). Objektet til en rad som går med, nevnes.
-    let owned: BTreeSet<ObjectId> = owned_with(c, rows, id)
+    let owned: BTreeSet<ObjectId> = owned_with(c, &groups, id)
         .into_iter()
         .chain(
             doomed
                 .iter()
                 .filter_map(|&r| rows[r - 1].shown_id())
                 .filter(|g| *g != id)
-                .flat_map(|g| owned_with(c, rows, g).into_iter().skip(1)),
+                .flat_map(|g| owned_with(c, &groups, g).into_iter().skip(1)),
         )
         .collect();
     let dependents = gone
@@ -3135,25 +3150,27 @@ fn drop_unused_points(
 // Hvert objekt har en rad.
 
 /// Det raden som viser `id`, eier: objektet, det teksten lager i tillegg ([`companions`]) og de
-/// frie punktene det er laget av («Nye punkter»).
-fn owned_with(c: &Construction, rows: &[Row], id: ObjectId) -> Vec<ObjectId> {
+/// frie punktene det er laget av («Nye punkter»). `groups` er oppslaget for radene.
+fn owned_with(c: &Construction, groups: &Groups, id: ObjectId) -> Vec<ObjectId> {
     let mut owned = vec![id];
-    owned.extend(companions(c, rows, id));
+    owned.extend(groups.of(id));
     owned.extend(free_points_of(c, id));
     owned
 }
 
 /// Objektene radene eier, se [`owned_with`].
-pub(crate) fn owned(c: &Construction, rows: &[Row]) -> BTreeSet<ObjectId> {
+fn owned(c: &Construction, rows: &[Row], groups: &Groups) -> BTreeSet<ObjectId> {
     let shown: Vec<ObjectId> = rows.iter().filter_map(|r| r.object(c)).map(|o| o.id).collect();
-    shown.into_iter().flat_map(|id| owned_with(c, rows, id)).collect()
+    shown.into_iter().flat_map(|id| owned_with(c, groups, id)).collect()
 }
 
 /// Objektene i `made` (laget av Python, regnearket, dupliser, forslag, glidere …) som ingen rad
 /// eier, får hver sin figurrad som viser dem, i rekkefølgen de ble laget. Ingenting slettes; et
 /// objekt som ikke kan skrives som en rad, står uten.
 pub(crate) fn give_rows(c: &Construction, rows: &mut Vec<Row>, made: &[ObjectId]) {
-    let mut owned = owned(c, rows);
+    // Oppslaget følger med radene som kommer til; konstruksjonen endres ikke her.
+    let mut groups = Groups::new(c, rows);
+    let mut owned = owned(c, rows, &groups);
     for &id in made {
         if owned.contains(&id) || c.get(id).is_none() {
             continue;
@@ -3170,7 +3187,8 @@ pub(crate) fn give_rows(c: &Construction, rows: &mut Vec<Row>, made: &[ObjectId]
             flipped: false,
             included: None,
         });
-        owned.extend(owned_with(c, rows, id));
+        groups.add_row(id, &rows[rows.len() - 1].input);
+        owned.extend(owned_with(c, &groups, id));
     }
 }
 
