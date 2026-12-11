@@ -1,5 +1,5 @@
 // Utsnittet av regnearket: mål, rulling og cellene som hentes fra Rust.
-import { batch, createEffect, createMemo, createSignal, onCleanup, onSettled } from "solid-js";
+import { createEffect, createMemo, createSignal, onSettled } from "solid-js";
 import { newest } from "../queue";
 import {
   bounds,
@@ -80,7 +80,8 @@ export function sheetViewport(dom: SheetDom) {
     return low;
   }
 
-  const same = (a: number[], b: number[]) => a.every((v, i) => v === b[i]);
+  const same = (a: number[] | undefined, b: number[] | undefined) =>
+    !!a && !!b && a.every((v, i) => v === b[i]);
   /** `[første rad, antall rader, første kolonne, antall kolonner]` som tegnes. */
   const window_ = createMemo(
     () => {
@@ -93,7 +94,6 @@ export function sheetViewport(dom: SheetDom) {
       const cols = Math.min(COLS - col, columnAt(left + width) - col + 2 * COL_BLOCK);
       return [row, rows, col, cols];
     },
-    undefined,
     { equals: same },
   );
   const range = (from: number, count: number) => Array.from({ length: count }, (_, i) => from + i);
@@ -105,22 +105,24 @@ export function sheetViewport(dom: SheetDom) {
   /** Utsnittet [`view`] gjelder; det ligger etter [`window_`] rett etter rulling. */
   const [loaded, setLoaded] = createSignal<number[]>();
   const ask = newest();
-  createEffect(() => {
-    const asked = window_();
-    const [row, rows, col, cols] = asked;
-    revision();
-    const current = ask();
-    sheetApi
-      .view(row, rows, col, cols)
-      .then((next) => {
-        if (!current()) return;
-        batch(() => {
+  createEffect(
+    () => {
+      revision();
+      return window_();
+    },
+    (asked) => {
+      const [row, rows, col, cols] = asked;
+      const current = ask();
+      sheetApi
+        .view(row, rows, col, cols)
+        .then((next) => {
+          if (!current()) return;
           setView(next);
           setLoaded(asked);
-        });
-      })
-      .catch(fail);
-  });
+        })
+        .catch(fail);
+    },
+  );
 
   const cells = createMemo(() => new Map(view().cells.map((c) => [c.row * COLS + c.col, c])));
   const cellAt = (p: Pos): CellDto | undefined => cells().get(p.row * COLS + p.col);
@@ -132,23 +134,36 @@ export function sheetViewport(dom: SheetDom) {
     const [first, rows, left, cols] = area;
     return row >= first && row < first + rows && col >= left && col < left + cols;
   };
-  createEffect(() => {
-    const active = selection().active;
-    if (!within(loaded(), active)) return;
-    setKnown({ name: cellName(active), input: cellAt(active)?.input ?? "" });
-  });
-  createEffect(() => {
-    const { col, row } = selection().active;
-    const name = cellName({ col, row });
-    if (within(window_(), { col, row })) return;
-    revision();
-    sheetApi
-      .view(row, 1, col, 1)
-      .then((v) => {
-        if (name === cellName(selection().active)) setKnown({ name, input: v.cells[0]?.input ?? "" });
-      })
-      .catch(fail);
-  });
+  // Lesingen i beregningen, skrivingen i anvendelsen (Solid 2).
+  createEffect(
+    () => {
+      const active = selection().active;
+      if (!within(loaded(), active)) return undefined;
+      return { name: cellName(active), input: cellAt(active)?.input ?? "" };
+    },
+    (found) => {
+      if (found) setKnown(found);
+    },
+  );
+  createEffect(
+    () => {
+      const { col, row } = selection().active;
+      if (within(window_(), { col, row })) return undefined;
+      revision();
+      return { col, row };
+    },
+    (outside) => {
+      if (!outside) return;
+      const { col, row } = outside;
+      const name = cellName({ col, row });
+      sheetApi
+        .view(row, 1, col, 1)
+        .then((v) => {
+          if (name === cellName(selection().active)) setKnown({ name, input: v.cells[0]?.input ?? "" });
+        })
+        .catch(fail);
+    },
+  );
   const inputOf = (p: Pos) => {
     const hit = known();
     return hit.name === cellName(p) ? hit.input : (cellAt(p)?.input ?? "");
@@ -202,7 +217,7 @@ export function sheetViewport(dom: SheetDom) {
       setSize({ width: body.clientWidth, height: body.clientHeight }),
     );
     observer.observe(body);
-    onCleanup(() => observer.disconnect());
+    return () => observer.disconnect();
   });
 
   return {

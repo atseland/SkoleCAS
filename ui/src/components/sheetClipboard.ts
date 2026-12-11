@@ -27,22 +27,24 @@ const normalize = (text: string) => text.replace(/\r\n?/g, "\n").replace(/\n$/, 
 /** `moved` flytter en celle et antall kolonner og rader, innenfor arket. */
 export function sheetClipboard(moved: (from: Pos, columns: number, rows: number) => Pos) {
   let prefetched: { range: string; at: number; values: string; inputs: string } | undefined;
-  createEffect(() => {
-    const range = rangeName(selection());
-    const b = bounds(selection());
-    // Hentes ikke på nytt for hvert bilde; et bilde fra før en endring brukes ikke.
-    calmRevision();
-    const at = untrack(revision);
-    prefetched = undefined;
-    if ((b.right - b.left + 1) * (b.bottom - b.top + 1) > PREFETCH) return;
-    void settled().then(() =>
-      Promise.all([sheetApi.copy(range, false), sheetApi.copy(range, true)])
-        .then(([values, inputs]) => {
-          if (range === rangeName(selection())) prefetched = { range, at, values, inputs };
-        })
-        .catch(fail),
-    );
-  });
+  createEffect(
+    () => {
+      // Hentes ikke på nytt for hvert bilde; et bilde fra før en endring brukes ikke.
+      calmRevision();
+      return { range: rangeName(selection()), b: bounds(selection()), at: untrack(revision) };
+    },
+    ({ range, b, at }) => {
+      prefetched = undefined;
+      if ((b.right - b.left + 1) * (b.bottom - b.top + 1) > PREFETCH) return;
+      void settled().then(() =>
+        Promise.all([sheetApi.copy(range, false), sheetApi.copy(range, true)])
+          .then(([values, inputs]) => {
+            if (range === rangeName(selection())) prefetched = { range, at, values, inputs };
+          })
+          .catch(fail),
+      );
+    },
+  );
 
   // En klipping er ferdig når teksten er på utklippstavlen og cellene er tømt. Før oppgaven eller
   // dokumentet byttes, ventes den ut (`flushEdits`), så tømmingen ikke kommer etter byttet.

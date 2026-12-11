@@ -1,5 +1,5 @@
 // Kortene for det aktive arbeidsområdet: fast bredde for panelene, og grafikken tar resten.
-import { createEffect, createSignal, For, lazy, Match, on, onCleanup, onSettled, Show, Loading, Switch } from "solid-js";
+import { createEffect, createSignal, For, lazy, Match, onSettled, Show, Loading, Switch } from "solid-js";
 import { t } from "../i18n";
 import { ANALYSIS_ICONS } from "../objectActions";
 import { keyboardOpen } from "../keyboard";
@@ -167,7 +167,7 @@ const OWN_HEADER: PanelId[] = ["graphics3d"];
 
 export default function Workspace() {
   // Egenskapsdialogen hører til delappen; en gammel forespørsel følger ikke med videre.
-  createEffect(on(app, () => setPropertiesFor(undefined), { defer: true }));
+  createEffect(app, () => void setPropertiesFor(undefined), { defer: true });
   // Fast bredde bare når et annet panel deler plassen; ellers fyller panelet flaten.
   const fixed = (panel: PanelId) => (panels().length > 1 ? widthOf(panel) : undefined);
   const grid = (panel: PanelId) => panel === "graphics" || panel === "graphics3d";
@@ -176,7 +176,7 @@ export default function Workspace() {
   onSettled(() => {
     const watch = new ResizeObserver(() => setRoom(main.clientWidth - 24 - 12));
     watch.observe(main);
-    onCleanup(() => watch.disconnect());
+    return () => watch.disconnect();
   });
   return (
     <main class="workspace kropp" ref={main}>

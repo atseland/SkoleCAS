@@ -1,5 +1,5 @@
 // Banneret og rammen som viser at eksamensmodus er aktiv: klokke, brukt tid og hendelser.
-import { createEffect, createSignal, on, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, onCleanup, Show } from "solid-js";
 import { dialogCommand } from "../commands";
 import { exam, examActive, refreshExam } from "../exam";
 import { language, t } from "../i18n";
@@ -19,7 +19,9 @@ function Active() {
 
   const [warning, setWarning] = createSignal(false);
   const incidents = () => exam().focusLosses + exam().closeAttempts + exam().minimizeAttempts;
-  createEffect(on(incidents, (count, before) => count > (before ?? count) && setWarning(true)));
+  createEffect(incidents, (count, before) => {
+    if (count > (before ?? count)) setWarning(true);
+  });
 
   return (
     <>

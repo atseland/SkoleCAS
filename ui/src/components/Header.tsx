@@ -1,5 +1,5 @@
 // Toppfeltet: logo, filknapp med dokumentnavn, arbeidsområdene som faner, og angre, gjør om og Visning.
-import { createEffect, For, on, onCleanup, onSettled } from "solid-js";
+import { createEffect, For, onSettled } from "solid-js";
 import { answersOpen, setAnswersOpen } from "../choices";
 import { appSettings, fontSize } from "../prefs";
 import { arrowNav } from "../focus";
@@ -21,15 +21,12 @@ export default function Header() {
   };
   // Skjuler brukeren arbeidsområdet som er framme, går visningen til første synlige fane.
   createEffect(
-    on(
-      () => (appSettings()?.hiddenApps ?? []).join(","),
-      () => {
-        const hidden = appSettings()?.hiddenApps ?? [];
-        const first = APPS.find((id) => !hidden.includes(id));
-        if (first && hidden.includes(app())) setApp(first);
-      },
-      { defer: true },
-    ),
+    (): string[] => appSettings()?.hiddenApps ?? [],
+    (hidden) => {
+      const first = APPS.find((id) => !hidden.includes(id));
+      if (first && hidden.includes(app())) setApp(first);
+    },
+    { defer: true },
   );
   // Toppfeltet velger form etter om innholdet faktisk får plass, ikke etter faste bruddpunkter: normal,
   // så kompakt, så brutt (to linjer). Det gir samme resultat med CSS-zoom og webview-zoom (Storskjerm,
@@ -61,16 +58,18 @@ export default function Header() {
       refit();
     });
     watch.observe(bar);
-    onCleanup(() => {
+    return () => {
       watch.disconnect();
       cancelAnimationFrame(frame);
-    });
+    };
   });
   // Innholdet som kan gjøre fanene og knappene bredere: språk, valgte faner, dokumentnavn og størrelse.
-  createEffect(() => {
-    void [t("app.cas"), tabs().length, documentState().name, fontSize(), appSettings()?.largeScreen];
-    if (bar) refit();
-  });
+  createEffect(
+    () => void [t("app.cas"), tabs().length, documentState().name, fontSize(), appSettings()?.largeScreen],
+    () => {
+      if (bar) refit();
+    },
+  );
   return (
     <header>
       <SkipLink />

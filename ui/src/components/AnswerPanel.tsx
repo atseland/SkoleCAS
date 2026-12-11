@@ -2,7 +2,7 @@
 // docs/design/system/components/Besvarelse): den valgte oppgaven med én seksjon per deloppgave, ●/○ per rad,
 // figuren med «Juster», svarfeltet og «Svar uten deloppgave». Motoren regner ut alt
 // (`answer_view`); panelet viser det og sender elevens valg.
-import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
 import {
   answerApi,
   confirmationCount,
@@ -37,22 +37,20 @@ export default function AnswerPanel() {
   const [view, setView] = createSignal<AnswerView>();
   let asked = 0;
   // Hentes på nytt når innholdet er endret (ikke for hvert steg i en dra-bevegelse).
-  createEffect(
-    on(calmRevision, () => {
-      const mine = ++asked;
-      const before = confirmationCount();
-      answerApi.view().then(
-        (next) => {
-          if (mine !== asked) return;
-          // Et svar ble bekreftet mens hentingen pågikk; den kan ha den gamle teksten.
-          if (before !== confirmationCount()) return void refresh();
-          viewArrived();
-          setView(next);
-        },
-        (reason) => mine === asked && !outdated(reason) && fail(reason),
-      );
-    }),
-  );
+  createEffect(calmRevision, () => {
+    const mine = ++asked;
+    const before = confirmationCount();
+    answerApi.view().then(
+      (next) => {
+        if (mine !== asked) return;
+        // Et svar ble bekreftet mens hentingen pågikk; den kan ha den gamle teksten.
+        if (before !== confirmationCount()) return void refresh();
+        viewArrived();
+        setView(next);
+      },
+      (reason) => mine === asked && !outdated(reason) && fail(reason),
+    );
+  });
   onCleanup(() => void ++asked);
 
   const status = () => {
@@ -210,13 +208,17 @@ function FigureBox(props: { letter: string | null }) {
   const [adjusting, setAdjusting] = createSignal(false);
   let asked = 0;
   createEffect(
-    on([calmRevision, () => props.letter], () => {
+    () => {
+      calmRevision();
+      return props.letter;
+    },
+    (letter) => {
       const mine = ++asked;
-      answerApi.figure(props.letter, FIGURE_W, FIGURE_H).then(
+      answerApi.figure(letter, FIGURE_W, FIGURE_H).then(
         (figure) => mine === asked && setSvg(figure.svg ?? undefined),
         (reason) => mine === asked && !outdated(reason) && fail(reason),
       );
-    }),
+    },
   );
   onCleanup(() => void ++asked);
   const name = () => (props.letter ? t("answers.figure", { letter: props.letter }) : t("answers.figureFirst"));

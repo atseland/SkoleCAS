@@ -2,7 +2,7 @@
 // crates/skolecas-api/src/regression.rs og det visningen deler med grafikken (modellen som vises
 // stiplet og punktet som er valgt i tabellen). Dataene og modellene er vanlige CAS-rader; her lagres
 // ingenting av dem.
-import { createEffect, createRoot, createSignal } from "solid-js";
+import { createEffect, createRoot, createSignal, runWithOwner } from "solid-js";
 import { onNewDocument, onSurfaceChange } from "./documentScope";
 import type { CasResult, DrawList, ViewId } from "./api";
 import type {
@@ -94,15 +94,21 @@ let watching = false;
 export function isDataset(id: number | undefined) {
   if (!watching) {
     watching = true;
-    createRoot(() =>
-      createEffect(() => {
-        // Står stille mens noe dras, så drabevegelsen ikke henter datasettene for hvert steg.
-        calmRevision();
-        regressionApi
-          .datasets()
-          .then((found) => setDatasets(new Set(found.map((d) => d.id))))
-          .catch(fail);
-      }),
+    // Uten eier: i Solid 2 hører en indre `createRoot` ellers til komponenten som spør først, og
+    // forsvinner med den. Effekten skal leve hele økten, som i 1.9.
+    runWithOwner(null, () =>
+      createRoot(() =>
+        createEffect(
+          // Står stille mens noe dras, så drabevegelsen ikke henter datasettene for hvert steg.
+          calmRevision,
+          () => {
+            regressionApi
+              .datasets()
+              .then((found) => setDatasets(new Set(found.map((d) => d.id))))
+              .catch(fail);
+          },
+        ),
+      ),
     );
   }
   return id !== undefined && datasets().has(id);
@@ -128,33 +134,39 @@ export function regressionOverlay(view: ViewId, camera: () => Camera, size: () =
   let asked = 0;
   /** Datasettet og modellen den viste kurven gjelder. */
   let drawn = "";
-  createEffect(() => {
-    const id = dataset();
-    const open = drill() === "regression" && view === "graphics";
-    const s = size();
-    const cam = camera();
-    const model = shownModel() ?? null;
-    const options = modelOptions();
-    const selected = selectedPoint() ?? null;
-    revision();
-    const mine = ++asked;
-    // Byttes datasett eller modell, fjernes den gamle kurven med en gang, ikke først når den nye
-    // er regnet ut. Når bare utsnittet endres, står den til den nye kommer.
-    const showing = JSON.stringify([id, model, options]);
-    if (showing !== drawn) {
-      drawn = showing;
-      setOverlay(NOTHING);
-    }
-    if (!open || id === null || s.width < 1 || s.height < 1 || (model === null && selected === null)) {
-      ask.drop();
-      setOverlay(NOTHING);
-      return;
-    }
-    const vp = viewportOf(cam, s);
-    void ask(async () => {
-      const list = await regressionApi.overlay(id, model, options, selected, vp);
-      if (mine === asked) setOverlay(list);
-    });
-  });
+  createEffect(
+    () => {
+      revision();
+      return {
+        id: dataset(),
+        open: drill() === "regression" && view === "graphics",
+        s: size(),
+        cam: camera(),
+        model: shownModel() ?? null,
+        options: modelOptions(),
+        selected: selectedPoint() ?? null,
+      };
+    },
+    ({ id, open, s, cam, model, options, selected }) => {
+      const mine = ++asked;
+      // Byttes datasett eller modell, fjernes den gamle kurven med en gang, ikke først når den nye
+      // er regnet ut. Når bare utsnittet endres, står den til den nye kommer.
+      const showing = JSON.stringify([id, model, options]);
+      if (showing !== drawn) {
+        drawn = showing;
+        setOverlay(NOTHING);
+      }
+      if (!open || id === null || s.width < 1 || s.height < 1 || (model === null && selected === null)) {
+        ask.drop();
+        setOverlay(NOTHING);
+        return;
+      }
+      const vp = viewportOf(cam, s);
+      void ask(async () => {
+        const list = await regressionApi.overlay(id, model, options, selected, vp);
+        if (mine === asked) setOverlay(list);
+      });
+    },
+  );
   return overlay;
 }

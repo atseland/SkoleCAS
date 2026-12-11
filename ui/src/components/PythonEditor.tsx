@@ -441,30 +441,36 @@ export default function PythonEditor(props: {
   });
 
   // Bytt dokument: ta vare på tilstanden til det forrige, og vis det nye med dagens innstillinger.
-  createEffect(() => {
-    const doc = props.document;
-    if (!ready() || !view || doc.key === shown) return;
-    states.set(shown, view.state);
-    shown = doc.key;
-    view.setState(states.get(doc.key) ?? createState(doc.text, doc.key, doc.python, doc.label));
-    states.delete(doc.key);
-    // Feillinjen hører til fila som vises nå; effekten for den kan ha kjørt før dokumentet byttet.
-    view.dispatch({ effects: settings(doc.python, doc.label) });
-    view.dispatch({ effects: [setErrorLine.of(untrack(() => props.errorLine)), setErrorWord.of(untrack(() => props.errorWord))] });
-  });
+  createEffect(
+    () => (ready() ? props.document : undefined),
+    (doc) => {
+      if (!doc || !view || doc.key === shown) return;
+      states.set(shown, view.state);
+      shown = doc.key;
+      view.setState(states.get(doc.key) ?? createState(doc.text, doc.key, doc.python, doc.label));
+      states.delete(doc.key);
+      // Feillinjen hører til fila som vises nå; effekten for den kan ha kjørt før dokumentet byttet.
+      view.dispatch({ effects: settings(doc.python, doc.label) });
+      view.dispatch({ effects: [setErrorLine.of(untrack(() => props.errorLine)), setErrorWord.of(untrack(() => props.errorWord))] });
+    },
+  );
 
-  createEffect(() => {
-    const python = props.document.python;
-    const label = props.document.label;
-    // Leses her, så effekten kjører på nytt når et av valgene endres.
-    void [props.completion.enabled, props.completion.keywords, props.liveCheck, props.wrap];
-    if (ready()) view?.dispatch({ effects: settings(python, label) });
-  });
-  createEffect(() => {
-    const line = props.errorLine;
-    const word = props.errorWord;
-    if (ready()) view?.dispatch({ effects: [setErrorLine.of(line), setErrorWord.of(word)] });
-  });
+  createEffect(
+    () => {
+      // Leses her, så effekten kjører på nytt når et av valgene endres.
+      void [props.completion.enabled, props.completion.keywords, props.liveCheck, props.wrap];
+      return { ready: ready(), python: props.document.python, label: props.document.label };
+    },
+    ({ ready, python, label }) => {
+      if (ready) view?.dispatch({ effects: settings(python, label) });
+    },
+  );
+  createEffect(
+    () => ({ ready: ready(), line: props.errorLine, word: props.errorWord }),
+    ({ ready, line, word }) => {
+      if (ready) view?.dispatch({ effects: [setErrorLine.of(line), setErrorWord.of(word)] });
+    },
+  );
 
   onCleanup(() => view?.destroy());
 

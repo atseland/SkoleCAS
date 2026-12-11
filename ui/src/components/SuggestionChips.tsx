@@ -1,5 +1,5 @@
 // Forslagene under et objekt, på én linje: de som ikke får plass, ligger under «Mer …».
-import { createEffect, createSignal, For, onCleanup, onSettled, Show } from "solid-js";
+import { createEffect, createSignal, For, onSettled, Show } from "solid-js";
 import type { Suggestion } from "../api";
 import { t, type Key } from "../i18n";
 import ContextMenu from "./ContextMenu";
@@ -43,13 +43,13 @@ export default function SuggestionChips(props: {
   onSettled(() => {
     const observer = new ResizeObserver(measure);
     observer.observe(line);
-    onCleanup(() => observer.disconnect());
+    return () => observer.disconnect();
   });
   // Nye forslag eller et annet språk gir andre bredder.
-  createEffect(() => {
-    props.suggestions.map(label);
-    queueMicrotask(() => line.isConnected && measure());
-  });
+  createEffect(
+    () => props.suggestions.map(label),
+    () => queueMicrotask(() => line.isConnected && measure()),
+  );
 
   return (
     <div ref={line} class="suggestions" role="group" aria-label={t("suggest.label")}>

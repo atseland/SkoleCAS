@@ -1,7 +1,7 @@
 // 3D-visningen: scenen, tegningen og verktøyene. Innholdet regnes ut av motoren og tegnes av
 // `space/renderer.ts`; pekerne, tastene, kamerabevegelsene og merkene over lerretet har hver sin
 // modul i `space/`.
-import { createEffect, createMemo, createSignal, For, on, onCleanup, onSettled, Show, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, onSettled, Show } from "solid-js";
 import { patternOf, type A11yObject } from "../a11y";
 import type { Vec2, Viewport } from "../api";
 import { allToolsOpen, setAllToolsOpen } from "../geometryTools";
@@ -79,7 +79,8 @@ export default function SpaceView() {
     settling?.();
   };
   createEffect(
-    on([box, revision, clicks, tool], () => {
+    () => [box(), revision(), clicks(), tool()],
+    () => {
       unsettle();
       void load("coarse");
       settling = track();
@@ -87,7 +88,7 @@ export default function SpaceView() {
         void load("fine");
         settling?.();
       }, SETTLE_MS);
-    }),
+    },
   );
   onCleanup(unsettle);
 
@@ -107,38 +108,48 @@ export default function SpaceView() {
     });
   }
 
-  createEffect(() => {
-    const current = content();
-    colors();
-    // Leses her, så scenen tegnes på nytt når valget eller punktrekkefølgen endres.
-    patternOf(-1);
-    if (!ready() || !view || !current) return;
-    const space = view;
-    untrack(() => {
-      space.setContent(current.scene, color, patternOf);
-      marks.build(space.labels, space.points);
+  createEffect(
+    () => {
+      colors();
+      // Leses her, så scenen tegnes på nytt når valget eller punktrekkefølgen endres.
+      patternOf(-1);
+      return { ready: ready(), current: content() };
+    },
+    ({ ready, current }) => {
+      if (!ready || !view || !current) return;
+      view.setContent(current.scene, color, patternOf);
+      marks.build(view.labels, view.points);
       redraw();
-    });
-  });
+    },
+  );
 
-  createEffect(() => {
-    const highlight = new Set(picked());
-    for (const id of [hover()?.object, selected()]) if (id != null) highlight.add(id);
-    content();
-    if (!ready() || !view) return;
-    queueMicrotask(() => {
-      view?.highlight(highlight);
+  createEffect(
+    () => {
+      const highlight = new Set(picked());
+      for (const id of [hover()?.object, selected()]) if (id != null) highlight.add(id);
+      content();
+      return { ready: ready(), highlight };
+    },
+    ({ ready, highlight }) => {
+      if (!ready || !view) return;
+      queueMicrotask(() => {
+        view?.highlight(highlight);
+        redraw();
+      });
+    },
+  );
+
+  createEffect(
+    () => {
+      orbit();
+      return { ready: ready(), size: size(), ratio: pixelRatio() };
+    },
+    ({ ready, size: { width, height }, ratio }) => {
+      if (!ready || !view || width < 1) return;
+      view.resize(width, height, ratio);
       redraw();
-    });
-  });
-
-  createEffect(() => {
-    orbit();
-    const { width, height } = size();
-    if (!ready() || !view || width < 1) return;
-    view.resize(width, height, pixelRatio());
-    redraw();
-  });
+    },
+  );
 
   autoSpin(spinning);
 
@@ -247,13 +258,13 @@ export default function SpaceView() {
     });
     observer.observe(container);
     const unzoom = listenZoom(canvas, zoom);
-    onCleanup(() => {
+    return () => {
       observer.disconnect();
       unzoom();
       cancelAnimationFrame(frame);
       view?.dispose();
       view = undefined;
-    });
+    };
   });
 
   return (

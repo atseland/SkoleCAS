@@ -27,11 +27,13 @@ export function rubberBand(camera: () => Camera, size: () => Size) {
     }
   });
   // Skissen gjelder ikke lenger når verktøyet eller innholdet endres.
-  createEffect(() => {
-    tool();
-    revision();
-    setPreview(NOTHING);
-  });
+  createEffect(
+    () => {
+      tool();
+      revision();
+    },
+    () => void setPreview(NOTHING),
+  );
 
   return {
     preview,
@@ -54,21 +56,24 @@ export function drawListOf(view: ViewId, camera: () => Camera, size: () => Size)
   const [failure, setFailure] = createWording();
   let requested = 0;
   let shown = 0;
-  createEffect(() => {
-    const cam = camera();
-    const s = size();
-    revision();
-    if (s.width < 1 || s.height < 1) return;
-    const sequence = ++requested;
-    api
-      .drawList(view, viewportOf(cam, s))
-      .then((next) => {
-        if (sequence < shown) return;
-        shown = sequence;
-        setList(next);
-        setFailure();
-      })
-      .catch((reason) => setFailure(() => t("engine.failed", { reason: String(reason) })));
-  });
+  createEffect(
+    () => {
+      revision();
+      return { cam: camera(), s: size() };
+    },
+    ({ cam, s }) => {
+      if (s.width < 1 || s.height < 1) return;
+      const sequence = ++requested;
+      api
+        .drawList(view, viewportOf(cam, s))
+        .then((next) => {
+          if (sequence < shown) return;
+          shown = sequence;
+          setList(next);
+          setFailure();
+        })
+        .catch((reason) => setFailure(() => t("engine.failed", { reason: String(reason) })));
+    },
+  );
   return { list, failure };
 }

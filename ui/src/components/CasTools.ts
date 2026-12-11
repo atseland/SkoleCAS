@@ -11,9 +11,12 @@ import { type CasCtx } from "./CasController";
 /** Kalles én gang i `CasPanel`, under panelets eier. */
 export function useCasTools(ctx: CasCtx) {
   // Verktøyet «Sett inn» i verktøylista åpner dialogen for den valgte raden.
-  createEffect(() => {
-    if (tool() !== "substitute") return;
-    setTool("move");
-    ctx.setSubstituting(ctx.current());
-  });
+  createEffect(
+    () => tool() === "substitute",
+    (substitute) => {
+      if (!substitute) return;
+      setTool("move");
+      ctx.setSubstituting(ctx.current());
+    },
+  );
 }

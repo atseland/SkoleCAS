@@ -1,7 +1,7 @@
 // Objektlisten til en grafikkvisning: alt som kan gjøres med pekeren i visningen, kan gjøres her
 // med tastaturet. Beskrivelsene lages i Rust.
 import { toolTitle } from "../customTools";
-import { createEffect, createSignal, createUniqueId, For, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, createUniqueId, For, Show } from "solid-js";
 import { a11yApi, announce, type A11yObject, type A11yView, type A11yViewId } from "../a11y";
 import { api, type Viewport } from "../api";
 import { errorText, language, t } from "../i18n";
@@ -76,22 +76,26 @@ export default function A11yNavigator(props: NavigatorProps) {
     (chosen ?? items()[0] ?? root.querySelector<HTMLElement>(".a11y-navigator-toggle"))?.focus();
   }
 
-  createEffect(() => {
-    calmRevision();
-    language();
-    props.viewport();
-    const delay = open() ? 60 : SETTLE_MS;
-    // Den utsatte hentingen regnes som underveis.
-    const done = track();
-    const timer = setTimeout(() => {
-      void load().catch(fail);
-      done();
-    }, delay);
-    onCleanup(() => {
-      clearTimeout(timer);
-      done();
-    });
-  });
+  createEffect(
+    () => {
+      calmRevision();
+      language();
+      props.viewport();
+      return open() ? 60 : SETTLE_MS;
+    },
+    (delay) => {
+      // Den utsatte hentingen regnes som underveis.
+      const done = track();
+      const timer = setTimeout(() => {
+        void load().catch(fail);
+        done();
+      }, delay);
+      return () => {
+        clearTimeout(timer);
+        done();
+      };
+    },
+  );
 
   // Radene følger id-en, så en knapp beholder fokus når beskrivelsen hentes på nytt.
   const ids = () => content().objects.map((o) => o.id);

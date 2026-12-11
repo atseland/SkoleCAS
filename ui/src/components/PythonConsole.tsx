@@ -1,7 +1,7 @@
 // Resultatfeltet: utskrift, svar, plott, feil og sluttlinje som ett ark, med merker i margen.
 // Feltet er en navngitt region som kan leses linje for linje, men ikke en live region; skjermleseren
 // får utskriften gjennom announcer.ts.
-import { createEffect, createSignal, For, Match, on, Show, Switch } from "solid-js";
+import { createEffect, createSignal, For, Match, Show, Switch } from "solid-js";
 import { language, t } from "../i18n";
 import type { Chunk } from "../python/consoleModel";
 import type { FigureData } from "../python/runner";
@@ -54,14 +54,18 @@ export default function PythonConsole(props: {
 
   // Følg med nederst så lenge eleven ikke har rullet opp for å lese.
   createEffect(
-    on([() => props.chunks, () => props.waitingFor], () => {
+    () => [props.chunks, props.waitingFor],
+    () => {
       if (following()) queueMicrotask(() => (box.scrollTop = box.scrollHeight));
       else setMissed(true);
-    }),
+    },
   );
-  createEffect(() => {
-    if (props.waitingFor !== null) queueMicrotask(() => field?.focus());
-  });
+  createEffect(
+    () => props.waitingFor !== null,
+    (waiting) => {
+      if (waiting) queueMicrotask(() => field?.focus());
+    },
+  );
 
   return (
     <div class="python-console-wrap">

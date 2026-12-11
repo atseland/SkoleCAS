@@ -1,4 +1,4 @@
-import { createEffect, on, onCleanup, onSettled, Show } from "solid-js";
+import { createEffect, onSettled, Show } from "solid-js";
 import A11yAnnouncer from "./components/A11yAnnouncer";
 import "./styles/a11y.css";
 import { showAppNotices } from "./appdata";
@@ -56,17 +56,22 @@ const writes = (target: EventTarget | null) =>
   (target instanceof HTMLElement && target.isContentEditable);
 
 export default function App() {
-  createEffect(() => {
-    document.documentElement.lang = language();
+  createEffect(language, (lang) => {
+    document.documentElement.lang = lang;
   });
 
-  createEffect(on(app, hideKeyboard, { defer: true }));
+  createEffect(app, () => void hideKeyboard(), { defer: true });
   // Et påbegynt verktøy avbrytes når et annet velges.
-  createEffect(on(tool, () => void cancel(), { defer: true }));
-  createEffect(() => {
-    const { name, dirty } = documentState();
-    document.title = `${name ?? t("document.untitled")}${dirty ? " •" : ""} – SkoleCAS`;
-  });
+  createEffect(tool, () => void cancel(), { defer: true });
+  createEffect(
+    () => {
+      const { name, dirty } = documentState();
+      return `${name ?? t("document.untitled")}${dirty ? " •" : ""} – SkoleCAS`;
+    },
+    (title) => {
+      document.title = title;
+    },
+  );
 
   // I appen på macOS tar menylinjen filhurtigtastene.
   const menuHandlesFiles = inApp && onMac();
@@ -138,15 +143,16 @@ export default function App() {
     const unwatch = watchFocus();
     window.addEventListener("keydown", shortcuts);
     const unmenu = onHost<MenuAction>("menu", fileCommand);
-    onCleanup(() => {
+    void refresh();
+    void showAppNotices();
+    const unexam = watchExam();
+    void refreshExam().then(() => (void offerPendingLog(), startPreferences()));
+    return () => {
+      unexam();
       unmenu();
       unwatch();
       window.removeEventListener("keydown", shortcuts);
-    });
-    void refresh();
-    void showAppNotices();
-    onCleanup(watchExam());
-    void refreshExam().then(() => (void offerPendingLog(), startPreferences()));
+    };
   });
 
   return (

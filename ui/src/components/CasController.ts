@@ -1,7 +1,7 @@
 // Tilstanden og handlingene i CAS-flaten: utkast, aktiv rad, feil, menyer og utregning. Komponentene
 // (CasLog, CasRow, CasComposer, CasNextSteps) leser og kaller bare gjennom `CasCtx`. Alt regnes ut i
 // Rust; her styres bare hva som vises og sendes.
-import { createEffect, createRoot, createSignal, on, onCleanup, untrack, type Accessor, type Setter } from "solid-js";
+import { createEffect, createRoot, createSignal, onCleanup, untrack, type Accessor, type Setter } from "solid-js";
 import { api, type CasMode, type CasRow, type Interpretation, type SurfaceKind } from "../api";
 import { documentEpoch, onNewDocument, onSurfaceChange } from "../documentScope";
 import { setApp } from "../layout";
@@ -56,12 +56,12 @@ function updateDrafts(task: number, on: SurfaceKind, update: Drafts | ((all: Dra
 // Utkastene til oppgaver som ikke finnes lenger (slettet, eller i et dokument som er byttet ut), glemmes.
 createRoot(() =>
   createEffect(
-    on(taskList, (list) => {
-      const live = new Set(list.tasks.map((task) => String(task.id)));
+    () => new Set(taskList().tasks.map((task) => String(task.id))),
+    (live) => {
       const all = untrack(allDrafts);
       const kept = Object.entries(all).filter(([key]) => live.has(key.split(":")[0]!));
       if (kept.length < Object.keys(all).length) setAllDrafts(Object.fromEntries(kept));
-    }),
+    },
   ),
 );
 
@@ -119,24 +119,22 @@ let listed: { rows: CasRow[]; task: number } | undefined;
 onNewDocument(() => (listed = undefined));
 onSurfaceChange(() => (listed = undefined));
 createRoot(() =>
-  createEffect(
-    on(casRows, (rows) => {
-      const task = untrack(() => taskList().active);
-      const shift = listed?.task === task ? rowShift(listed.rows, rows) : undefined;
-      listed = { rows, task };
-      if (!shift || evaluating > 0) return;
-      // Utkastene følger raden de hører til.
-      updateDrafts(taskList().active, documentState().surface, (all) => {
-        const next: Record<number, string> = {};
-        for (const [key, text] of Object.entries(all)) {
-          const moved = movedRow(Number(key), shift);
-          if (moved !== undefined) next[moved] = text;
-        }
-        return next;
-      });
-      shiftListeners.forEach((listener) => listener(shift));
-    }),
-  ),
+  createEffect(casRows, (rows) => {
+    const task = untrack(() => taskList().active);
+    const shift = listed?.task === task ? rowShift(listed.rows, rows) : undefined;
+    listed = { rows, task };
+    if (!shift || evaluating > 0) return;
+    // Utkastene følger raden de hører til.
+    updateDrafts(taskList().active, documentState().surface, (all) => {
+      const next: Record<number, string> = {};
+      for (const [key, text] of Object.entries(all)) {
+        const moved = movedRow(Number(key), shift);
+        if (moved !== undefined) next[moved] = text;
+      }
+      return next;
+    });
+    shiftListeners.forEach((listener) => listener(shift));
+  }),
 );
 
 /** Det CAS-komponentene deler. Lages én gang per `CasPanel`. */

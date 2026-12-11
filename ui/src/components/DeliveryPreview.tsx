@@ -1,7 +1,7 @@
 // «Forhåndsvis PDF» (docs/besvarelse.md K10, U4, docs/design/system/components/Levering): sidene
 // slik de leveres, og til venstre toppteksten, valget om CAS-loggen som vedlegg og hva som mangler
 // svar. `DeliveryPrint` er kopien som skrives ut ved eksport, med de samme sidene.
-import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
 import { Portal } from "@solidjs/web";
 import {
   attachLog,
@@ -29,15 +29,13 @@ const FIELDS: [keyof DeliveryHeader, Key][] = [
 export default function DeliveryPreview() {
   const [view, setView] = createSignal<DeliveryView>();
   let asked = 0;
-  createEffect(
-    on(calmRevision, () => {
-      const mine = ++asked;
-      deliveryApi.view().then(
-        (next) => mine === asked && setView(next),
-        (reason) => mine === asked && fail(reason),
-      );
-    }),
-  );
+  createEffect(calmRevision, () => {
+    const mine = ++asked;
+    deliveryApi.view().then(
+      (next) => mine === asked && setView(next),
+      (reason) => mine === asked && fail(reason),
+    );
+  });
   onCleanup(() => void ++asked);
 
   const header = () => shownHeader(view()?.header ?? { candidate: "", subject: "", date: "" });

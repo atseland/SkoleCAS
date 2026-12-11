@@ -2,7 +2,7 @@
 // panelene bare trenger merket. Forslagene kommer fra motoren; her vises de og velges de.
 //
 // Tastene lyttes på selve feltet, så de tas før panelets egne (Enter, piltaster og Escape).
-import { createEffect, createSignal, For, onCleanup, onSettled, Show } from "solid-js";
+import { createEffect, createSignal, For, onSettled, Show } from "solid-js";
 import { fieldInput, fieldOf, openHelp, recent, remember, touched, write, writing } from "../help";
 import { helpApi, type Completion, type SignatureHint, type Suggestion } from "../helpApi";
 import { language, t } from "../i18n";
@@ -277,32 +277,43 @@ export default function CompletionLayer() {
     const follow = () => setScrolled((n) => n + 1);
     document.addEventListener("scroll", follow, true);
     attach(document.activeElement);
-    onCleanup(() => {
+    return () => {
       document.removeEventListener("focusin", focused);
       window.removeEventListener("keydown", helpKey);
       window.removeEventListener("resize", close);
       document.removeEventListener("submit", close, true);
       document.removeEventListener("scroll", follow, true);
       close();
-    });
+    };
   });
 
   // Feltet forteller skjermleseren om listen er framme og hvilket forslag som er valgt.
-  createEffect<HTMLInputElement | undefined>((before) => {
-    const shown = popup();
-    if (before && before !== shown?.input) {
-      before.setAttribute("aria-expanded", "false");
-      before.removeAttribute("aria-activedescendant");
-    }
-    if (!shown) return undefined;
-    shown.input.setAttribute("aria-expanded", "true");
-    shown.input.setAttribute("aria-activedescendant", `completion-${active()}`);
-    return shown.input;
-  });
+  let expanded: HTMLInputElement | undefined;
+  createEffect(
+    () => {
+      const shown = popup();
+      return shown && { input: shown.input, at: active() };
+    },
+    (shown) => {
+      const before = expanded;
+      expanded = shown?.input;
+      if (before && before !== shown?.input) {
+        before.setAttribute("aria-expanded", "false");
+        before.removeAttribute("aria-activedescendant");
+      }
+      if (!shown) return;
+      shown.input.setAttribute("aria-expanded", "true");
+      shown.input.setAttribute("aria-activedescendant", `completion-${shown.at}`);
+    },
+  );
 
-  createEffect<HTMLInputElement | undefined>((before) => {
-    const input = hint()?.input;
-    const describe = (field: HTMLInputElement, on: boolean) => {
+  let described: HTMLInputElement | undefined;
+  createEffect(
+    () => hint()?.input,
+    (input) => {
+      const before = described;
+      described = input;
+      const describe = (field: HTMLInputElement, on: boolean) => {
       const others = (field.getAttribute("aria-describedby") ?? "")
         .split(" ")
         .filter((id) => id && id !== "completion-hint");
@@ -310,15 +321,17 @@ export default function CompletionLayer() {
       if (ids.length) field.setAttribute("aria-describedby", ids.join(" "));
       else field.removeAttribute("aria-describedby");
     };
-    if (before && before !== input) describe(before, false);
-    if (input) describe(input, true);
-    return input;
-  });
+      if (before && before !== input) describe(before, false);
+      if (input) describe(input, true);
+    },
+  );
 
-  createEffect(() => {
-    const at = active();
-    if (popup()) list.children[at]?.scrollIntoView({ block: "nearest" });
-  });
+  createEffect(
+    () => (popup() ? active() : undefined),
+    (at) => {
+      if (at !== undefined) list.children[at]?.scrollIntoView({ block: "nearest" });
+    },
+  );
 
   const position = () => {
     scrolled();

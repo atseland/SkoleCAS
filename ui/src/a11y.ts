@@ -1,7 +1,7 @@
 // Universell utforming i grensesnittet: kunngjøringer til skjermleser, opplest matematikk,
 // mønstre som skiller objekter uten farge, og brukerens ønske om mindre bevegelse.
 // Alle beskrivelser lages i Rust (crates/skolecas-api/src/a11y.rs).
-import { createEffect, createMemo, createRoot, createSignal, onCleanup, type Accessor } from "solid-js";
+import { createEffect, createMemo, createRoot, createSignal, type Accessor } from "solid-js";
 import type { DrawItem, DrawList, ViewId, Viewport } from "./api";
 import { inMotion } from "./calm";
 import { OBJECT_PALETTE } from "./generated/contract";
@@ -109,33 +109,35 @@ async function flush() {
 /** Uttrykket i `text` lest opp; `undefined` til svaret har kommet. Forespørslene samles. */
 export function useSpeech(text: Accessor<string | undefined>): Accessor<string | undefined> {
   const [said, setSaid] = createSignal<string>();
-  createEffect(() => {
-    const source = text();
-    const lang = language();
-    if (!source) return setSaid(undefined);
-    const found = spoken.get(`${lang} ${source}`);
-    if (found !== undefined) return setSaid(found);
-    // Det som er i bevegelse, leses opp når det står stille.
-    if (inMotion()) return;
-    let current = true;
-    // Den utsatte hentingen regnes som underveis.
-    const done = track();
-    const settle = setTimeout(() => {
-      const waiting = wanted.get(source) ?? [];
-      waiting.push((value) => current && setSaid(value));
-      wanted.set(source, waiting);
-      if (!scheduled) {
-        scheduled = true;
-        queueMicrotask(() => void flush());
-      }
-      done();
-    }, SPEECH_SETTLE_MS);
-    onCleanup(() => {
-      current = false;
-      clearTimeout(settle);
-      done();
-    });
-  });
+  // Lesingen i beregningen, skrivingen og hentingen i anvendelsen (Solid 2).
+  createEffect(
+    () => ({ source: text(), lang: language(), moving: inMotion() }),
+    ({ source, lang, moving }) => {
+      if (!source) return void setSaid(undefined);
+      const found = spoken.get(`${lang} ${source}`);
+      if (found !== undefined) return void setSaid(found);
+      // Det som er i bevegelse, leses opp når det står stille.
+      if (moving) return;
+      let current = true;
+      // Den utsatte hentingen regnes som underveis.
+      const done = track();
+      const settle = setTimeout(() => {
+        const waiting = wanted.get(source) ?? [];
+        waiting.push((value) => current && setSaid(value));
+        wanted.set(source, waiting);
+        if (!scheduled) {
+          scheduled = true;
+          queueMicrotask(() => void flush());
+        }
+        done();
+      }, SPEECH_SETTLE_MS);
+      return () => {
+        current = false;
+        clearTimeout(settle);
+        done();
+      };
+    },
+  );
   return said;
 }
 

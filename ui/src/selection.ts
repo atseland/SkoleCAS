@@ -1,18 +1,19 @@
 // Objektene som er merket for felles endring, og hvilke egenskapsdialogen viser.
-import { createEffect, createRoot, createSignal, on } from "solid-js";
+import { createEffect, createRoot, createSignal } from "solid-js";
 import { onNewDocument, onSurfaceChange } from "./documentScope";
 import { objects } from "./state";
 
 export const [marked, setMarked] = createSignal<ReadonlySet<number>>(new Set<number>());
 
 // Merkingen følger objektene: det som er slettet (også av angre), er ikke lenger merket.
+// Beregningen leser bare objektene (som `on(objects)` før); anvendelsen skriver.
 createRoot(() =>
   createEffect(
-    on(objects, (all) => {
-      const alive = new Set(all.map((o) => o.id));
+    () => new Set(objects().map((o) => o.id)),
+    (alive) => {
       const kept = [...marked()].filter((id) => alive.has(id));
       if (kept.length !== marked().size) setMarked(new Set(kept));
-    }),
+    },
   ),
 );
 

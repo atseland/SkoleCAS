@@ -3,7 +3,7 @@
 // Kalkulatoren er frakoblet: den regner bare med det som står i regnestykket (tall, konstanter,
 // innebygde funksjoner og tidligere svar) og ser ikke objektene i figuren. Bare vinkelenheten
 // følger dokumentet. Historikken regnes ikke ut på nytt når figuren endres.
-import { createEffect, createSignal, For, on, onSettled, Show } from "solid-js";
+import { createEffect, createSignal, For, onSettled, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { api, type CalcAnswer, type CalcEntry } from "../api";
 import { announce, speak } from "../a11y";
@@ -96,15 +96,13 @@ export default function CalculatorPanel() {
   /** Et nytt svar rulles fram når det er tegnet; i Solid 2 er listen ikke tegnet rett etter `setHistory`. */
   let follow = false;
   createEffect(
-    on(
-      history,
-      () => {
-        if (!follow) return;
-        follow = false;
-        log.scrollTop = log.scrollHeight;
-      },
-      { defer: true },
-    ),
+    history,
+    () => {
+      if (!follow) return;
+      follow = false;
+      log.scrollTop = log.scrollHeight;
+    },
+    { defer: true },
   );
 
   async function run() {

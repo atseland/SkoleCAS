@@ -1,4 +1,4 @@
-import { createSignal, onCleanup, onSettled, Show } from "solid-js";
+import { createSignal, onSettled, Show } from "solid-js";
 import { api } from "../api";
 import { settleEdits } from "../documentScope";
 import { save, setWaiting, waiting } from "../files";
@@ -12,11 +12,9 @@ export default function CloseDialog() {
   const [closing, setClosing] = createSignal(false);
   const [problem, setProblem] = createSignal<string>();
 
-  onSettled(() => {
-    onCleanup(
-      onHost<{ verify?: boolean } | null>("close-requested", (request) => void ask(request?.verify === true)),
-    );
-  });
+  onSettled(() =>
+    onHost<{ verify?: boolean } | null>("close-requested", (request) => void ask(request?.verify === true)),
+  );
 
   /** `verify`: dokumentet i motoren er lagret, men noe (f.eks. det eleven nettopp skrev i
    * Python-panelet) kan være på vei dit. Send det først; mangler ingenting da, lukkes vinduet. */

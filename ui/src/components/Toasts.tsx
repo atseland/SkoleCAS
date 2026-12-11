@@ -1,5 +1,5 @@
 // Meldingene: feil som blir stående til de lukkes, og beskjeder som forsvinner av seg selv.
-import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, For, Show } from "solid-js";
 import { t } from "../i18n";
 import { dismissNotice, duration, notices, setToast, toast } from "../toast";
 import Icon from "./Icon";
@@ -16,22 +16,26 @@ export default function Toasts() {
   // Beskjeden blir stående så lenge pekeren eller fokus er på den.
   const [held, setHeld] = createSignal(false);
   createEffect(
-    on([toast, held], ([shown, held]) => {
+    () => [toast(), held()] as const,
+    ([shown, held]) => {
       const ms = shown && !held ? duration(shown) : undefined;
       if (ms === undefined) return;
       // Tidtakeren meldes ikke til `track`: grensesnittet er ledig mens beskjeden står.
       const timer = setTimeout(() => setToast(undefined), ms);
-      onCleanup(() => clearTimeout(timer));
-    }),
+      return () => clearTimeout(timer);
+    },
   );
   const close = () => {
     setHeld(false);
     setToast(undefined);
   };
   // Et tilbud som ikke lenger gjelder, trekkes.
-  createEffect(() => {
-    if (toast()?.valid?.() === false) close();
-  });
+  createEffect(
+    () => toast()?.valid?.() === false,
+    (gone) => {
+      if (gone) close();
+    },
+  );
 
   return (
     <div class="toasts">

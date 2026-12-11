@@ -1,6 +1,6 @@
 // «Kommandohjelp»: alle kommandoer, funksjoner og konstanter, med søk, skrivemåter og eksempler
 // som settes inn med ett klikk. Tekstene og søket kommer fra motoren.
-import { createEffect, createSignal, createUniqueId, For, on, Show } from "solid-js";
+import { createEffect, createSignal, createUniqueId, For, Show } from "solid-js";
 import { exampleField, fieldOf, helpRequest, insertLine, setHelpRequest, type HelpRequest } from "../help";
 import { CATEGORIES, helpApi, type Category, type Example, type Help, type HelpItem } from "../helpApi";
 import { arrowNav } from "../focus";
@@ -33,7 +33,8 @@ function Contents(props: { request: HelpRequest }) {
   let list!: HTMLUListElement;
 
   createEffect(
-    on([query, category, language], ([text, kind, lang], previous) => {
+    () => [query(), category(), language()] as const,
+    ([text, kind, lang], previous) => {
       const current = search();
       helpApi
         .list(text, kind, lang)
@@ -47,28 +48,30 @@ function Contents(props: { request: HelpRequest }) {
           );
         })
         .catch(fail);
-    }),
+    },
   );
 
   createEffect(
-    on([selected, language], ([name, lang]) => {
+    () => [selected(), language()] as const,
+    ([name, lang]) => {
       const current = lookup();
       setProblem(undefined);
-      if (!name) return setDetails([]);
+      if (!name) return void setDetails([]);
       helpApi
         .command(name, lang)
         .then((found) => current() && setDetails(found))
         .catch(fail);
-    }),
+    },
   );
 
   // Beslektet: andre kommandoer i samme kategori som den valgte, bare mens det søkes.
   createEffect(
-    on([selected, query, language], ([name, text, lang]) => {
+    () => [selected(), query(), language()] as const,
+    ([name, text, lang]) => {
       const current = related();
       // Valgt kommando kan komme fra «Beslektet» selv; da beholdes gruppen.
       const kind = (items().find((i) => i.id === name) ?? others().find((i) => i.id === name))?.category;
-      if (!name || !kind || text.trim() === "") return setOthers([]);
+      if (!name || !kind || text.trim() === "") return void setOthers([]);
       helpApi
         .list("", kind, lang)
         .then((found) => {
@@ -77,7 +80,7 @@ function Contents(props: { request: HelpRequest }) {
           setOthers(found.filter((i) => !shown.has(i.id)).slice(0, 5));
         })
         .catch(fail);
-    }),
+    },
   );
 
   async function insert(entry: Help, example: Example) {

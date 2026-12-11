@@ -66,12 +66,16 @@ export default function ProbabilityDistribution() {
   let target: HTMLInputElement | undefined;
   const ask = newest();
 
-  createEffect(() => {
-    const current = s();
-    revision();
-    const valid = ask();
-    probabilityApi.compute(current).then((reply) => valid() && setComputed(reply), fail);
-  });
+  createEffect(
+    () => {
+      revision();
+      return s();
+    },
+    (current) => {
+      const valid = ask();
+      probabilityApi.compute(current).then((reply) => valid() && setComputed(reply), fail);
+    },
+  );
 
   const result = () => computed()?.result ?? undefined;
   const error = () => computed()?.error ?? undefined;

@@ -1,5 +1,5 @@
 import { toolHint } from "../customTools";
-import { createEffect, createMemo, createSignal, onCleanup, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, onSettled, Show } from "solid-js";
 import { patterned, type A11yObject } from "../a11y";
 import { api, type Vec2, type ViewId } from "../api";
 import { fitCanvas } from "../canvas";
@@ -48,21 +48,23 @@ export default function GraphicsView(props: { view: ViewId }) {
   const camera = createMemo<Camera>(() => ({ ...base(), ratio: ratioOf(props.view) }));
   const [size, setSize] = createSignal<Size>({ width: 0, height: 0 });
   // Et lagret utsnitt settes når visningen har fått en størrelse.
-  createEffect(() => {
-    const saved = pending()[props.view];
-    const s = size();
-    if (!saved || s.width < 1) return;
-    setCamera(cameraFor(saved, s));
-    setPending(({ [props.view]: _, ...rest }) => rest);
-  });
+  createEffect(
+    () => ({ saved: pending()[props.view], s: size() }),
+    ({ saved, s }) => {
+      if (!saved || s.width < 1) return;
+      setCamera(cameraFor(saved, s));
+      setPending(({ [props.view]: _, ...rest }) => rest);
+    },
+  );
   // Utsnitt som skal legges etter innholdet, venter også på størrelsen.
-  createEffect(() => {
-    const waiting = fitRequests()[props.view];
-    const s = size();
-    if (!waiting || s.width < 1 || s.height < 1) return;
-    setFitRequests(({ [props.view]: _, ...rest }) => rest);
-    waiting(s);
-  });
+  createEffect(
+    () => ({ waiting: fitRequests()[props.view], s: size() }),
+    ({ waiting, s }) => {
+      if (!waiting || s.width < 1 || s.height < 1) return;
+      setFitRequests(({ [props.view]: _, ...rest }) => rest);
+      waiting(s);
+    },
+  );
   const { list, failure } = drawListOf(props.view, camera, size);
   const sketch = rubberBand(camera, size);
   // Regresjonsvisningen: modellen stiplet og punktet som er valgt i tabellen.
@@ -75,21 +77,28 @@ export default function GraphicsView(props: { view: ViewId }) {
   let enterList: (() => void) | undefined;
 
   // Tegner straks med gjeldende kamera, også mens neste tegneliste er underveis.
-  createEffect(() => {
-    const s = size();
-    const cam = camera();
-    const current = list();
-    const preview = sketch.preview();
-    const fitted = regression();
-    docSettings();
-    // Merkede objekter (Ctrl/Cmd-klikk) vises med glorie, som det valgte.
-    const highlight = new Set([...picked(), ...marked()]);
-    for (const id of [hover()?.object, selected()]) if (id != null) highlight.add(id);
-    colors();
-    const { ctx, ratio } = fitCanvas(canvas, s.width, s.height, true);
-    if (!ctx) return;
-    render(ctx, [patterned(current), preview, fitted], cam, s, ratio, highlight);
-  });
+  createEffect(
+    () => {
+      docSettings();
+      colors();
+      // Merkede objekter (Ctrl/Cmd-klikk) vises med glorie, som det valgte.
+      const highlight = new Set([...picked(), ...marked()]);
+      for (const id of [hover()?.object, selected()]) if (id != null) highlight.add(id);
+      return {
+        s: size(),
+        cam: camera(),
+        current: list(),
+        preview: sketch.preview(),
+        fitted: regression(),
+        highlight,
+      };
+    },
+    ({ s, cam, current, preview, fitted, highlight }) => {
+      const { ctx, ratio } = fitCanvas(canvas, s.width, s.height, true);
+      if (!ctx) return;
+      render(ctx, [patterned(current), preview, fitted], cam, s, ratio, highlight);
+    },
+  );
 
   const visible = () => (size().width >= 1 ? viewportOf(camera(), size()) : undefined);
 
@@ -172,10 +181,10 @@ export default function GraphicsView(props: { view: ViewId }) {
     });
     observer.observe(canvas.parentElement!);
     const unzoom = listenZoom(canvas, (factor, at) => zoom(factor, localPoint(canvas, at)));
-    onCleanup(() => {
+    return () => {
       observer.disconnect();
       unzoom();
-    });
+    };
   });
 
   return (

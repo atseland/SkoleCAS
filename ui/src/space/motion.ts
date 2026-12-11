@@ -1,5 +1,5 @@
 // Bevegelsene til 3D-kameraet: rotasjon, zoom, panorering og rotasjonen som går av seg selv.
-import { createEffect, onCleanup, type Accessor } from "solid-js";
+import { createEffect, type Accessor } from "solid-js";
 import { reducedMotion } from "../a11y";
 import type { Vec3 } from "../spaceApi";
 import { clampElevation, clampHalf, screenAxes } from "./camera";
@@ -31,8 +31,8 @@ export function pan(view: SpaceRenderer | undefined, dx: number, dy: number) {
 
 /** Roter jevnt rundt så lenge `spinning` er sann. */
 export function autoSpin(spinning: Accessor<boolean>) {
-  createEffect(() => {
-    if (!spinning()) return;
+  createEffect(spinning, (on) => {
+    if (!on) return;
     let previous: number | undefined;
     let tick = requestAnimationFrame(function step(now) {
       // Med mindre bevegelse roteres visningen i rolige hopp, ett i sekundet.
@@ -46,6 +46,6 @@ export function autoSpin(spinning: Accessor<boolean>) {
       setOrbit((o) => ({ ...o, azimuth: o.azimuth + elapsed * SPIN_SPEED }));
       tick = requestAnimationFrame(step);
     });
-    onCleanup(() => cancelAnimationFrame(tick));
+    return () => cancelAnimationFrame(tick);
   });
 }

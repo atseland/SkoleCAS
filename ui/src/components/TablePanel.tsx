@@ -43,33 +43,36 @@ function Values(props: { only?: number }) {
   const [table, setTable] = createSignal<Table>();
   const [problem, setProblem] = createWording();
 
-  createEffect(() => {
-    revision();
+  createEffect(revision, () => {
     tableApi.functions().then(setFunctions).catch(fail);
   });
 
   const ask = newest();
-  createEffect(() => {
-    revision();
-    const ids = functions()
-      .map((f) => f.id)
-      .filter((id) => props.only !== undefined || !leftOut().has(id));
-    const { start, end, step } = tableInterval();
-    const current = ask();
-    tableApi
-      .values(ids, start, end, step)
-      .then((reply) => {
-        if (!current()) return;
-        if (reply.status === "ok") {
-          setTable(reply.table);
-          setProblem();
-        } else {
-          setTable(undefined);
-          setProblem(() => errorText(reply.error));
-        }
-      })
-      .catch(fail);
-  });
+  createEffect(
+    () => {
+      revision();
+      const ids = functions()
+        .map((f) => f.id)
+        .filter((id) => props.only !== undefined || !leftOut().has(id));
+      return { ids, ...tableInterval() };
+    },
+    ({ ids, start, end, step }) => {
+      const current = ask();
+      tableApi
+        .values(ids, start, end, step)
+        .then((reply) => {
+          if (!current()) return;
+          if (reply.status === "ok") {
+            setTable(reply.table);
+            setProblem();
+          } else {
+            setTable(undefined);
+            setProblem(() => errorText(reply.error));
+          }
+        })
+        .catch(fail);
+    },
+  );
 
   const toggle = (id: number, on: boolean) => {
     const next = new Set(leftOut());
@@ -201,26 +204,30 @@ function Points() {
     setRows(padded([...(list?.rows ?? []), ...unfinished]));
   }
 
-  createEffect(() => {
-    revision();
-    const id = manualId();
-    void saves
-      .settled()
-      .then(() => tableApi.manual())
-      .then((found) => {
-        setLists(found);
-        if (id !== manualId()) return;
-        const list = found.find((l) => l.id === id);
-        // Listen er slettet eller angret bort.
-        if (id !== null && !list) {
-          setManualId(null);
-          synced = "";
-          return setRows([["", ""]]);
-        }
-        if (list) show(list);
-      })
-      .catch(fail);
-  });
+  createEffect(
+    () => {
+      revision();
+      return manualId();
+    },
+    (id) => {
+      void saves
+        .settled()
+        .then(() => tableApi.manual())
+        .then((found) => {
+          setLists(found);
+          if (id !== manualId()) return;
+          const list = found.find((l) => l.id === id);
+          // Listen er slettet eller angret bort.
+          if (id !== null && !list) {
+            setManualId(null);
+            synced = "";
+            return setRows([["", ""]]);
+          }
+          if (list) show(list);
+        })
+        .catch(fail);
+    },
+  );
 
   function choose(id: number | null) {
     synced = "";

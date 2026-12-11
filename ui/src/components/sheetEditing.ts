@@ -61,11 +61,15 @@ export function sheetEditing(view: SheetViewport, dom: SheetDom) {
   }
 
   // Feltet er tomt når det ikke redigeres, så neste tegn starter fra blankt.
-  createEffect(() => {
-    const e = editing();
-    const value = e && e.mode !== "bar" ? e.text : "";
-    if (dom.sink.value !== value) dom.sink.value = value;
-  });
+  createEffect(
+    () => {
+      const e = editing();
+      return e && e.mode !== "bar" ? e.text : "";
+    },
+    (value) => {
+      if (dom.sink.value !== value) dom.sink.value = value;
+    },
+  );
 
   return { editing, setEditing, select, step, focus, begin, setText, commit, cancel, clearSelection };
 }

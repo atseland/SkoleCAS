@@ -1,5 +1,5 @@
 // Innhold som rulles sidelengs: «…» i kanten viser at det er mer, til man har rullet helt dit.
-import { createSignal, onCleanup, onSettled } from "solid-js";
+import { createSignal, onSettled } from "solid-js";
 import type { JSX } from "@solidjs/web";
 
 export default function Clip(props: { children: JSX.Element }) {
@@ -19,11 +19,11 @@ export default function Clip(props: { children: JSX.Element }) {
     content.observe(scroller, { childList: true, subtree: true });
     scroller.addEventListener("scroll", check);
     watch();
-    onCleanup(() => {
+    return () => {
       sizes.disconnect();
       content.disconnect();
       scroller.removeEventListener("scroll", check);
-    });
+    };
   });
   return (
     <div ref={box} class="clip" data-more={String(more())}>

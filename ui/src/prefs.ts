@@ -1,6 +1,6 @@
 // Innstillingene slik grensesnittet viser dem. Motoren eier dem; her holdes en kopi, og utsnitt og
 // paneler sendes tilbake så de lagres med dokumentet.
-import { createEffect, createRoot, createSignal, on } from "solid-js";
+import { createEffect, createRoot, createSignal, flush } from "solid-js";
 import type { ViewId } from "./api";
 import { onNewDocument } from "./documentScope";
 import { language, setLanguage } from "./i18n";
@@ -129,14 +129,16 @@ function schedule() {
 }
 
 createRoot(() => {
-  createEffect(() => {
-    // Alt som lagres, leses her, så en endring planlegger en ny sending.
-    layoutState();
-    bounds("graphics");
-    bounds("graphics2");
-    orbit();
-    schedule();
-  });
+  createEffect(
+    () => {
+      // Alt som lagres, leses her, så en endring planlegger en ny sending.
+      layoutState();
+      bounds("graphics");
+      bounds("graphics2");
+      orbit();
+    },
+    () => schedule(),
+  );
 });
 
 export async function applySettings(next: DocSettings) {
@@ -172,18 +174,21 @@ export async function saveAppSettings(change: Partial<AppSettings>, current = ap
 
 /** Lesemodus og storskjerm står som attributter på roten (CSS leser dem); én effekt for alle veier inn. */
 createRoot(() => {
-  createEffect(() => {
-    const root = document.documentElement;
-    const settings = appSettings();
-    root.toggleAttribute("data-dysleksi", settings?.dyslexia ?? false);
-    root.toggleAttribute("data-storskjerm", settings?.largeScreen ?? false);
-  });
   createEffect(
-    on(
-      [fontSize, () => appSettings()?.largeScreen ?? false],
-      ([size, large]) => setZoom((size + (large ? LARGE_SCREEN_STEP : 0)) / BASE_FONT),
-      { defer: true },
-    ),
+    () => ({
+      dyslexia: appSettings()?.dyslexia ?? false,
+      large: appSettings()?.largeScreen ?? false,
+    }),
+    ({ dyslexia, large }) => {
+      const root = document.documentElement;
+      root.toggleAttribute("data-dysleksi", dyslexia);
+      root.toggleAttribute("data-storskjerm", large);
+    },
+  );
+  createEffect(
+    () => [fontSize(), appSettings()?.largeScreen ?? false] as const,
+    ([size, large]) => void setZoom((size + (large ? LARGE_SCREEN_STEP : 0)) / BASE_FONT),
+    { defer: true },
   );
 });
 
@@ -200,13 +205,14 @@ export async function startPreferences() {
   } catch (reason) {
     fail(reason);
   }
+  // Valgene over er satt, men vises først etter oppdateringen i Solid 2. Uten `flush()` ville
+  // effekten under starte med de gamle verdiene og lagre én gang for mye ved oppstart.
+  flush();
   createRoot(() => {
     createEffect(
-      on(
-        [language, theme],
-        ([language, theme]) => void saveAppSettings({ language, theme }).catch(fail),
-        { defer: true },
-      ),
+      () => [language(), theme()] as const,
+      ([language, theme]) => void saveAppSettings({ language, theme }).catch(fail),
+      { defer: true },
     );
   });
   await loadView();

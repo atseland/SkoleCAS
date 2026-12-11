@@ -1,5 +1,5 @@
 // «Visning»: valg som gjelder hele appen og virker med en gang, i en liten flate under toppfeltet.
-import { createEffect, createSignal, createUniqueId, For, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, createUniqueId, For, Show } from "solid-js";
 import { setDialog } from "../commands";
 import type { PythonFigures } from "../generated/dto";
 import { t, type Key } from "../i18n";
@@ -132,15 +132,15 @@ export default function ViewMenu() {
   };
 
   // Lyttere og fokus følger om flaten er åpen.
-  createEffect(() => {
-    if (!open()) return;
+  createEffect(open, (isOpen) => {
+    if (!isOpen) return;
     document.addEventListener("pointerdown", outside, true);
     document.addEventListener("keydown", escape, true);
     queueMicrotask(() => panel?.querySelector<HTMLElement>("button")?.focus());
-    onCleanup(() => {
+    return () => {
       document.removeEventListener("pointerdown", outside, true);
       document.removeEventListener("keydown", escape, true);
-    });
+    };
   });
 
   const settings = () => appSettings();

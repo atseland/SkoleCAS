@@ -1,6 +1,6 @@
 // Grafen over en fordeling: stolper eller tetthetskurve med skravert intervall. Tallene kommer
 // ferdig regnet ut fra Rust; her tegnes de bare.
-import { createEffect, createSignal, onCleanup, onSettled, Show } from "solid-js";
+import { createEffect, createSignal, onSettled, Show } from "solid-js";
 import { t } from "../i18n";
 import type { Bar, Chart, Sample, Tick } from "../probability";
 import { colors } from "../theme";
@@ -266,17 +266,31 @@ export default function ProbabilityChart(props: Props) {
       setSize({ width: host.clientWidth, height: host.clientHeight }),
     );
     observer.observe(host);
-    onCleanup(() => observer.disconnect());
+    return () => observer.disconnect();
   });
 
-  createEffect(() => {
-    colors();
-    const { width, height } = size();
-    const chart = props.chart;
-    const { ctx } = fitCanvas(canvas, width, height);
-    if (!ctx || !chart || width < 80 || height < 60) return;
-    draw(ctx, chart, frame(chart, props.cumulative, width, height), props, hover());
-  });
+  createEffect(
+    () => {
+      colors();
+      // Verdiene `draw` leser, som vanlige verdier: tegningen kjører utenfor sporingen.
+      const shown: Props = {
+        chart: props.chart,
+        discrete: props.discrete,
+        cumulative: props.cumulative,
+        describedBy: props.describedBy,
+        label: props.label,
+        axis: props.axis,
+        onMove: props.onMove,
+      };
+      return { size: size(), shown, hover: hover() };
+    },
+    ({ size: { width, height }, shown, hover }) => {
+      const chart = shown.chart;
+      const { ctx } = fitCanvas(canvas, width, height);
+      if (!ctx || !chart || width < 80 || height < 60) return;
+      draw(ctx, chart, frame(chart, shown.cumulative, width, height), shown, hover);
+    },
+  );
 
   function point(event: PointerEvent) {
     const chart = props.chart;

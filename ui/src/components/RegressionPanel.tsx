@@ -163,7 +163,10 @@ export default function RegressionPanel() {
   const usable = (kind: RegressionModel) => latest(kind)?.fitted === true;
 
   // Modellen eleven peker på, ellers den som er valgt, tegnes stiplet.
-  createEffect(() => setShownModel(pointed() ?? (chosen() && usable(chosen()!) ? chosen() : undefined)));
+  createEffect(
+    () => pointed() ?? (chosen() && usable(chosen()!) ? chosen() : undefined),
+    (model) => void setShownModel(model),
+  );
   onCleanup(() => {
     setShownModel(undefined);
     setSelectedPoint(undefined);
@@ -181,43 +184,47 @@ export default function RegressionPanel() {
     setRows(padded([...next, ...unfinished]));
   }
 
-  createEffect(() => {
-    revision();
-    const id = dataset();
-    void saves
-      .settled()
-      .then(() => regressionApi.datasets())
-      .then((found) => {
-        if (disposed) return;
-        setLists(found);
-        if (id !== dataset()) return;
-        const list = found.find((l) => l.id === id);
-        // Raden er slettet eller angret bort.
-        if (id !== null && !list) {
-          setDataset(null);
-          synced = [];
-          return setRows([["", ""]]);
-        }
-        if (list) show(list);
-      })
-      .catch(fail);
-  });
+  createEffect(
+    () => {
+      revision();
+      return dataset();
+    },
+    (id) => {
+      void saves
+        .settled()
+        .then(() => regressionApi.datasets())
+        .then((found) => {
+          if (disposed) return;
+          setLists(found);
+          if (id !== dataset()) return;
+          const list = found.find((l) => l.id === id);
+          // Raden er slettet eller angret bort.
+          if (id !== null && !list) {
+            setDataset(null);
+            synced = [];
+            return setRows([["", ""]]);
+          }
+          if (list) show(list);
+        })
+        .catch(fail);
+    },
+  );
 
   const ask = newest();
-  createEffect(() => {
-    const at = revision();
-    const id = dataset();
-    const options = modelOptions();
-    const mine = ask();
-    if (id === null) return setAnswered(undefined);
-    regressionApi
-      .models(id, options)
-      .then((reply) => {
-        if (!mine() || disposed) return;
-        setAnswered({ key: keyOf(id, options, at), models: reply.status === "ok" ? reply.models : [] });
-      })
-      .catch(fail);
-  });
+  createEffect(
+    () => ({ at: revision(), id: dataset(), options: modelOptions() }),
+    ({ at, id, options }) => {
+      const mine = ask();
+      if (id === null) return void setAnswered(undefined);
+      regressionApi
+        .models(id, options)
+        .then((reply) => {
+          if (!mine() || disposed) return;
+          setAnswered({ key: keyOf(id, options, at), models: reply.status === "ok" ? reply.models : [] });
+        })
+        .catch(fail);
+    },
+  );
 
   /** En avvisning er alt vist ved tabellen; andre feil meldes. */
   const reported = (reason: unknown) => {

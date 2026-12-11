@@ -9,7 +9,7 @@
 // avsnitt) eller flyttes til neste side, og en overskrift følger blokken etter. En rad som er
 // bredere enn plassen, krympes (aldri klippes), og det samme gjør en blokk som alene er høyere
 // enn en side.
-import { createEffect, createRoot, on, onCleanup, Show } from "solid-js";
+import { createEffect, createRoot, flush, onCleanup, runWithOwner, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import type { DeliveryHeader, DeliveryRow, DeliveryTask, DeliveryView } from "../generated/dto";
 import { errorText, t } from "../i18n";
@@ -275,46 +275,53 @@ export default function DeliveryPages(props: {
   });
 
   createEffect(
-    on(
-      () => props.view,
-      async (view) => {
-        // Samme innhold (også samme topptekst og vedleggsvalg) gir de samme sidene.
-        if (view.revision === laid) return props.onReady?.(host.childElementCount);
-        const mine = ++run;
-        await fontsLoaded();
-        if (mine !== run) return;
-        dispose?.();
-        host.textContent = "";
-        createRoot((done) => {
-          dispose = done;
-          const blocks = [...view.tasks.flatMap(taskBlocks), ...(view.casLogAttached ? logBlocks(view) : [])];
-          let number = 0;
-          paginate(host, blocks, () => {
-            const n = ++number;
-            let body!: HTMLDivElement;
-            const page = el(
-              <div class="d-page" data-page={n}>
-                <div class="d-meta">
-                  <span class="d-meta-left">{headerLeft(props.header())}</span>
-                  {/* En lang dato brytes; sidetallet står alltid helt. */}
-                  <span class="d-meta-right">
-                    <Show when={props.header().date.trim()}>
-                      {(date) => <span class="d-date">{date()} · </span>}
-                    </Show>
-                    <span class="d-pageno">{t("delivery.page", { n })}</span>
-                  </span>
-                </div>
-                <div class="d-body" ref={body} />
-              </div>,
-            );
-            return { page, body };
-          });
-        });
-        laid = view.revision;
-        props.onReady?.(host.childElementCount);
-      },
-    ),
+    () => props.view,
+    (view) => void layout(view),
   );
+
+  async function layout(view: DeliveryView) {
+    // Samme innhold (også samme topptekst og vedleggsvalg) gir de samme sidene.
+    if (view.revision === laid) return props.onReady?.(host.childElementCount);
+    const mine = ++run;
+    await fontsLoaded();
+    if (mine !== run) return;
+    dispose?.();
+    host.textContent = "";
+    // Eget rotområde: sidene lever til neste oppdeling, ikke bare til effekten kjører igjen.
+    runWithOwner(null, () =>
+      createRoot((done) => {
+        dispose = done;
+        const blocks = [...view.tasks.flatMap(taskBlocks), ...(view.casLogAttached ? logBlocks(view) : [])];
+        // I Solid 2 er dynamisk tekst og formler ikke satt inn før køen er kjørt; sidedelingen
+        // måler høyden, så innholdet må stå der først (D6 i fase1-funn.md).
+        flush();
+        let number = 0;
+        paginate(host, blocks, () => {
+          const n = ++number;
+          let body!: HTMLDivElement;
+          const page = el(
+            <div class="d-page" data-page={n}>
+              <div class="d-meta">
+                <span class="d-meta-left">{headerLeft(props.header())}</span>
+                {/* En lang dato brytes; sidetallet står alltid helt. */}
+                <span class="d-meta-right">
+                  <Show when={props.header().date.trim()}>
+                    {(date) => <span class="d-date">{date()} · </span>}
+                  </Show>
+                  <span class="d-pageno">{t("delivery.page", { n })}</span>
+                </span>
+              </div>
+              <div class="d-body" ref={body} />
+            </div>,
+          );
+          flush();
+          return { page, body };
+        });
+      }),
+    );
+    laid = view.revision;
+    props.onReady?.(host.childElementCount);
+  }
 
   return <div class="d-pages" ref={host} />;
 }

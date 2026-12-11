@@ -7,7 +7,7 @@
 // (`sheetEditing`), tastene (`sheetKeyboard`), pekeren (`sheetPointer`) og rutenettet (`SheetGrid`)
 // har hver sin modul.
 import type { EngineError } from "../api";
-import { createEffect, createSignal, on, onCleanup, onSettled, Show } from "solid-js";
+import { createEffect, createSignal, onSettled, Show } from "solid-js";
 import { documentEpoch } from "../documentScope";
 import { flowApi } from "../flow";
 import { errorText, t } from "../i18n";
@@ -184,15 +184,14 @@ export default function SheetPanel() {
     cell.focus();
   }
 
-  onSettled(() =>
-    onCleanup(() => {
-      cell.commit();
-      setStatsRequest(undefined);
-    }),
-  );
+  // Oppryddingen fra `onSettled` kjører før panelets egne `onCleanup`, som i 1.x.
+  onSettled(() => () => {
+    cell.commit();
+    setStatsRequest(undefined);
+  });
 
   // Menyen gjaldt innholdet slik det var.
-  createEffect(on(revision, () => setMenu(undefined), { defer: true }));
+  createEffect(revision, () => void setMenu(undefined), { defer: true });
 
   return (
     <div class="panel-body sheet">

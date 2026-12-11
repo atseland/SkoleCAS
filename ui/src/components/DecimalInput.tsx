@@ -22,15 +22,20 @@ export default function DecimalInput(props: { value: number; onValue: (value: nu
     setProblem(message);
   }
   // Etter et språkbytte.
-  createEffect(() => input.setCustomValidity(problem() ?? ""));
+  createEffect(
+    () => problem() ?? "",
+    (message) => input.setCustomValidity(message),
+  );
 
-  createEffect(() => {
-    const value = props.value;
-    if (Object.is(value, read)) return;
-    read = value;
-    input.value = String(value);
-    show();
-  });
+  createEffect(
+    () => props.value,
+    (value) => {
+      if (Object.is(value, read)) return;
+      read = value;
+      input.value = String(value);
+      show();
+    },
+  );
 
   async function check() {
     const current = ask();
