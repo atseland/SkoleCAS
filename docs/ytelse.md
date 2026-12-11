@@ -223,26 +223,37 @@ Rettingen [kode], i `cas_rows.rs` og `cas_names.rs`:
 - `Memo` husker forrige gjennomgang (`Last`): radene, en kopi av objektene, og per rad hva den
   leste (`Trace`: navnene i teksten og uttrykket, definisjonene den slo opp, `$n`, punktene den
   la til og det den ga videre). Etter en endring finner `Reuse` objektene som er endret
-  (sammenlignet med kopien) og alt som bygger på dem. En rad regnes ut på nytt bare når teksten
-  er endret, den leser et endret navn, en celle i regnearket, eller en `$n`-rad som er regnet ut
-  på nytt. De andre spilles av. Gir en ny utregning radene under noe annet å lese, regnes alt ut.
+  (sammenlignet med kopien) og alt som bygger på dem. En rad regnes ut på nytt når den har
+  feil, leser et endret navn, en celle i regnearket, eller en `$n`-rad som er regnet ut på nytt,
+  eller når raden selv er endret. De andre spilles av. Gir en ny utregning radene under noe annet
+  å lese, regnes alt ut. Velg heller å regne en rad for mye enn å spille av en som er feil
+  (orkestratorens valg etter Codex-review, se «Rettingsrunde 1» under).
+- Objekter som leser celler (`f(x) = A1 x`), regnes alltid som endret, med alt som bygger på dem:
+  cellene er ingen foreldre, og verdien kan være den samme selv om svaret er et annet.
 - Alt regnes ut som før når formen er endret: et objekt eller en rad er lagt til eller tatt bort,
-  et navn er endret, eller valgene (flate, modus, vist i grafikken) er endret. Da kommer kopien
+  et navn er endret, søkeutsnittet er endret, valgene (flate, modus, vist i grafikken) er endret,
+  eller teksten i en rad er endret. Unntaket er raden til et objekt som er flyttet: teksten følger
+  objektet, og bare tallene i den er andre (`P = (1, 2)` blir `P = (1.5, 2)`, `shape`). Da kommer kopien
   av objektene og sporene i tillegg: første skjerm og lagring etter inntastingen tar 10–20 ms
   mer enn før (tabellen under).
 - `name_rows` husker hvilke rader som følger grafikken og følgeobjektene per rad (`Names`), og
   regner bare kildene for rader som er regnet ut på nytt. Begge bygger på tekst og definisjoner,
   ikke på utsnittet; hva som vises (synlig, definert verdi), regnes ved hvert kall. Setningen i
   «Retting av cas_rows» om at `name_rows` ikke huskes, gjelder ikke lenger.
-- I debug-bygg (testene og e2e) regnes alt også ut på nytt og sammenlignes rad for rad med det som
-  er spilt av (`same_as_full`), og grafikkildene sjekkes mot en ny utregning.
+- I debug-bygg (testene og e2e) regnes alt også ut på nytt med en egen CAS-motor uten hukommelse
+  og sammenlignes rad for rad med det som er spilt av (`same_as_full`), og grafikkildene sjekkes
+  mot en ny utregning. Treff på samme nøkkel (ingenting endret) sjekkes ikke; de er som før.
+- `cas_move_to_space` sjekker flyttetilbudet mot en ny utregning av alle radene, ikke mot de
+  huskede.
 
-Radene er de samme: låsetesten `tests/cas_rows_unchanged.rs` har fått fem tilfeller som logger
+Radene er de samme: låsetesten `tests/cas_rows_unchanged.rs` har fått ni tilfeller som logger
 radene etter hvert steg (flytte punkt, glider, endret rad med `$n` og definisjoner under, angre og
-gjøre om, skjule og omdøpe, celler og følger, utsnitt flyttet før en flytting). Fasiten for dem
-er laget med koden før rettingen; de ti tilfellene fra før er uendret.
-`a_change_redoes_only_the_rows_it_touches` (`session/tests/cas.rs`) sjekker at en flytting,
-en glider, en endret rad og angre regner 2 av 24 rader.
+gjøre om, skjule og omdøpe, celler og følger, utsnitt flyttet før en flytting, Codex F1–F3, og
+flytting i en lastet fil der objektene har rader). Fasiten for dem er laget med koden før
+rettingen (`90e08e01`, i egen byggemappe); de ti tilfellene fra før er uendret.
+`a_change_redoes_only_the_rows_it_touches` (`session/tests/cas.rs`) sjekker at en flytting og en
+glider regner 3 av 25 rader (feilraden er én), at en endret rad regner alle, og at en endret celle
+regner raden som leser den gjennom et objekt.
 
 Stor fil (`bench_dokument`, release, gammel og ny binær annenhver gang, to kjøringer, ms,
 median; før / etter; første skjerm og lagringene også fra to kjøringer til):
@@ -289,6 +300,34 @@ Igjen [målt, ikke bygget]: `cas_rows` tar fortsatt ca. 47 ms rett etter en flyt
 fila. Ca. 24 ms er fast arbeid per rad også når raden spilles av (navnene over raden, kopier av
 radene og sporene, `Groups`), resten er `name_rows` og sammenligningen av objektene. Ny CAS-rad og
 nytt objekt regner fortsatt alt (ca. 250 ms i den store fila). Begge står i `docs/gjenstar.md`.
+
+### Rettingsrunde 1 (Codex, 11. desember 2026)
+
+Tre feil der en rad ble spilt av med et foreldet svar, alle gjenskapt som låsetest. Alle tre gir
+feil rader på `ddf7f86e` i release-bygg, og F1 stopper debug-kontrollen der [målt]:
+
+- **F1** (`a`, `a := 2`, `1 / ($1 - 2)`, så `a := 3`): motoren ga opp på rad 3 og glemte at den
+  slo opp `a`. Rettet: `run` beholder oppslagene ved feil, feilrader regnes alltid på nytt, og en
+  endret radtekst gir full utregning.
+- **F2** (`A1 = 1`, `f(x) = A1 x`, `Normal(0, 1, f(1), false)`, så `A1 = 2`): `f` har samme
+  definisjon og verdi. Rettet: objekter som leser celler, regnes alltid som endret.
+- **F3** (`u := (1, 2, 3)`, `"au"` → `au`): flyttetilbudet på rad 1 avhenger av rad 2. Rettet:
+  endret radtekst gir full utregning, tilbud står bare på feilrader (som alltid regnes), og
+  `cas_move_to_space` sjekker mot en ny utregning.
+
+Andre kjeder sjekket i koden [kode]: glidere, lister og funksjoner med objekter i definisjonen
+(barn i `parents()`, regnes som endret); frie navn som senere defineres (nytt objekt, full
+utregning); Python-objekter (vanlige objekter); tilfeldige tall (finnes ikke i motoren);
+innstillinger, språk og vinkelenhet (i `Stamp`, full utregning); søkeutsnittet (full utregning
+når det er endret); utsatte symbolske svar (`derived` i objektet, sammenlignes); celler direkte i
+en CAS-rad (alltid på nytt). Ikke sjekket: stil og betinget farge (ikke i radene), `Labeling`.
+
+Tall etter rettingen (`bench_dokument`, gammel og ny binær annenhver gang, to kjøringer, ms,
+median, last 2,7–5): flytte ett punkt, hel UI-runde 176 / 176 → 92 / 93 (maks 186–188 når alt
+regnes ut, trolig når et fortegn skifter); dra 176 / 183 → 93 / 93; glider 154 / 157 → 63 / 64;
+skrive én celle 169 / 169 → 78 / 79; `cas_rows` rett etter en flytting 132 / 131 → 47 / 49.
+`e2e:ytelse` (last 2,1–2,4): dra punkt steg 46,8 ms (motor 5,2), ny CAS-rad 74,9 ms (motor 34,4),
+som før rettingen av radene (47,1 / 74,4).
 
 ## Retting av cas_rows (11. desember 2026)
 
