@@ -59,6 +59,24 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
   const points = async (id) =>
     (await t.drawList()).filter((i) => i.type === "point" && i.object === id).map((i) => i.pos);
 
+  // Solid 2-grunnlaget (fase1-funn R4): dobbeltklikk redigerer cellen som ble klikket, også med Skift
+  // holdt nede (da står den forrige aktive cellen igjen etter pekertrykket).
+  it("Skift+dobbeltklikk redigerer cellen som ble klikket", async () => {
+    await open();
+    await cell("A1").click();
+    await t.page.keyboard.type("5");
+    await key("Enter");
+    await expect("A1", "5");
+    await cell("A1").click();
+    await t.idle();
+    await cell("C3").dblclick({ modifiers: ["Shift"] });
+    await editor().waitFor();
+    await t.page.keyboard.type("7");
+    await key("Enter");
+    await expect("C3", "7");
+    assert.equal(await copy("A1"), "5", "A1 er urørt");
+  });
+
   it("skriver, regner ut og fyller formler med relative referanser", async () => {
     await open();
     await cell("A1").click();

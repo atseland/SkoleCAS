@@ -137,7 +137,7 @@ describe("Besvarelsen", () => {
   // etter må likevel gi en ny verdi, ellers henter panelet ikke på nytt.
   it("panelet følger endringen rett etter at et punkt er dratt", async () => {
     await t.casTypeAll("a)", "A := (1, 1)");
-    await t.until(async () => (await t.casRows()).every((r) => r.shown), "punktet vises");
+    await t.until(async () => (await t.casRows()).find((r) => r.defines === "A")?.shown, "punktet vises");
     await openPanel();
     await field("a").waitFor();
     await t.drag([1, 1], [2, 2]);

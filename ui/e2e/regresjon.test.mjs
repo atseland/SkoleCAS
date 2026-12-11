@@ -162,6 +162,36 @@ describe("regresjon i CAS", () => {
     await rowWith("data := {(1, 2.5)}");
   });
 
+  // Solid 2-grunnlaget (fase1-funn R1): det som sendes etter «Fjern rad», er tabellen uten raden.
+  it("«Fjern rad» sender tabellen uten raden", async () => {
+    await open();
+    await typePoints([
+      ["1", "2"],
+      ["2", "4"],
+      ["3", "6"],
+    ]);
+    await rowWith("data := {(1, 2), (2, 4), (3, 6)}");
+    await panel().getByRole("button", { name: "Fjern rad 2", exact: true }).click();
+    await rowWith("data := {(1, 2), (3, 6)}");
+  });
+
+  // Solid 2-grunnlaget (fase1-funn R3): sjekken av om feltene er rene tall, gjelder teksten slik den
+  // er etter tastetrykket, så punktene tegnes straks feltet er rettet.
+  it("punktene sendes mens eleven skriver, straks et felt er rettet til et tall", async () => {
+    await open();
+    await cell("x", 1).click();
+    await t.page.keyboard.type("1");
+    await t.page.keyboard.press("Tab");
+    await t.page.keyboard.type("2a");
+    await t.page.waitForTimeout(500);
+    await t.idle();
+    assert.deepEqual(await inputs(), [], "ingenting sendt med en bokstav i feltet");
+    // Feltet beholder fokus: ingen Enter og ingen blur.
+    await t.page.keyboard.press("Backspace");
+    await rowWith("data := {(1, 2)}");
+    assert.equal(await cell("y", 1).evaluate((el) => el === document.activeElement), true);
+  });
+
   it("R² og «Bruk modellen» venter på svaret for valgene slik de er nå", async () => {
     await open();
     await typePoints([
