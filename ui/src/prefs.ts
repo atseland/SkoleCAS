@@ -7,7 +7,7 @@ import { language, setLanguage } from "./i18n";
 import { layoutState, restoreLayout, restoringSurface, showDefaultApp } from "./layout";
 import { prefsApi, type AppSettings, type DocSettings, type GraphicsSettings } from "./prefsApi";
 import { orbit, restoreOrbit } from "./space/orbit";
-import { fail, holdDrawing, refresh } from "./state";
+import { fail, holdDrawing, refresh, releaseDrawing, revision } from "./state";
 import { chooseTheme, theme } from "./theme";
 import { setZoom, track } from "./transport";
 import { cameras, HOME, pending, setPending, sizes, viewportOf } from "./viewstate";
@@ -78,7 +78,7 @@ export function holdView() {
 export async function loadView() {
   holdView();
   // Grafikken som står, viser det forrige innholdet; utsnittet og innstillingene settes under.
-  holdDrawing();
+  const held = holdDrawing();
   let confirm = async () => {};
   try {
     const state = await prefsApi.viewState();
@@ -100,7 +100,16 @@ export async function loadView() {
   } catch (reason) {
     fail(reason);
   }
-  await refresh();
+  try {
+    // Feiler hentingen, prøves den én gang til: ellers sto det forrige innholdet (en annen
+    // oppgaves rader) redigerbart under den nye oppgaven (Codex F2). Hver vellykket henting øker
+    // `revision`.
+    const before = revision();
+    await refresh();
+    if (revision() === before) await refresh();
+  } finally {
+    releaseDrawing(held);
+  }
   await confirm();
 }
 

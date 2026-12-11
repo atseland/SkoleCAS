@@ -74,7 +74,9 @@ export function replacing(action: () => Promise<unknown>) {
     const shown = documentState();
     const keys = Object.keys(engine) as (keyof typeof engine)[];
     if (keys.some((key) => engine[key] !== shown[key])) await refresh();
-    return engine.dirty;
+    // Kan en endring ha kommet etter at tilstanden ble lest (en lagring som pågikk, svarte
+    // `dirty: false`), viser den siste hentingen det: spør da heller én gang for mye (Codex F1).
+    return engine.dirty || documentState().dirty;
   })
     .then(async (dirty) => {
       if (dirty) setWaiting(() => run);
