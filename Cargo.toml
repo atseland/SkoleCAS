@@ -52,7 +52,7 @@ ignored_unit_patterns = "warn"
 # Brukeren ga frie tøyler for trinn 2 (2026-12-11).
 nonminimal_bool = "warn"
 # `unwrap_used` og `expect_used` står ikke her, men som `#![warn]` i hver `lib.rs`/`main.rs`: her
-# ville de gjelde hjelpekoden i 95 filer under `tests/` og `examples/` også. `clippy.toml` slipper
+# ville de gjelde hjelpekoden i 94 filer under `tests/` og `examples/` også. `clippy.toml` slipper
 # dem i `#[test]` og `#[cfg(test)]`.
 cast_lossless = "warn"
 # `f64::midpoint` er bitlikt `(a + b) / 2.0` når |a|, |b| <= MAX/2 (målt 2026-12-11); svaret endres bare nær overflyt.
