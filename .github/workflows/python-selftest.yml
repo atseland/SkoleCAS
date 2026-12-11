@@ -51,7 +51,8 @@ jobs:
 
       # uv kjører `pyodide py-compile` når Pyodide hentes (.pyc gir raskere import); uten uv
       # brukes pakkene ukompilert.
-      - uses: astral-sh/setup-uv@v10
+      # setup-uv har ingen flytende v10-tagg.
+      - uses: astral-sh/setup-uv@v10.4.2
 
       # Henter Pyodide og bygger grensesnittet som Tauri bygger inn i appen.
       - run: pnpm -C ui install --frozen-lockfile
