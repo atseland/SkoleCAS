@@ -616,6 +616,45 @@ mod slim_tests {
         assert!(count(&slim) * 2 < count(&full), "{} av {}", count(&slim), count(&full));
     }
 
+    /// Antall fargekanaler som er ulike i de to bildene, og den største forskjellen.
+    fn difference(a: &crate::DrawList, b: &crate::DrawList, b_view: &Viewport) -> (usize, u8) {
+        let rasterizer = crate::raster::Rasterizer::new();
+        let a = rasterizer.render(a, &VIEW, 1.0).expect("bilde");
+        let b = rasterizer.render(b, b_view, 1.0).expect("bilde");
+        let diffs = a.data().iter().zip(b.data()).map(|(x, y)| x.abs_diff(*y)).filter(|d| *d > 0);
+        diffs.fold((0, 0), |(n, worst), d| (n + 1, worst.max(d)))
+    }
+
+    /// Bildet av de forenklede kurvene skiller seg mye mindre fra det fulle enn det samme bildet
+    /// flyttet 0,05 px til siden gjør, og ingen piksel mer enn omtrent ett trinn i
+    /// kantutjevningen. Stiplet `sin(1/x)` er ikke med: der svinger kurven tettere enn 0,05 px
+    /// nær 0, og strekmønsteret forskyves (docs/ytelse.md).
+    #[test]
+    fn slimmed_curves_paint_the_same_picture() {
+        let shift = 0.05 * (VIEW.xmax - VIEW.xmin) / VIEW.width_px;
+        let moved = Viewport { xmin: VIEW.xmin + shift, xmax: VIEW.xmax + shift, ..VIEW };
+        let curves =
+            ["f(x) = 300x^2 + 2x - 300", "g(x) = sin(x)", "m(x) = x^3/20", "k(x) = sin(1/x)"];
+        for (dash, count) in [(None, 4), (Some(vec![10.0, 7.0]), 3)] {
+            let mut host = Host::new(None);
+            for text in &curves[..count] {
+                assert!(matches!(host.session.eval_input(text), InputResult::Ok { .. }), "{text}");
+            }
+            let mut full = host.session.draw_list("graphics", &VIEW);
+            for item in &mut full.items {
+                if let DrawItem::Polyline { style, .. } = item {
+                    style.dash.clone_from(&dash);
+                }
+            }
+            let mut slimmed = full.clone();
+            slim(&mut slimmed, &VIEW);
+            let (changed, worst) = difference(&full, &slimmed, &VIEW);
+            let (shifted, _) = difference(&full, &full, &moved);
+            assert!(changed * 10 < shifted, "{dash:?}: {changed} mot {shifted} kanaler");
+            assert!(worst <= 80, "{dash:?}: største forskjell {worst}");
+        }
+    }
+
     #[test]
     fn a_straight_line_keeps_three_points() {
         let line: Vec<[f64; 2]> = (0..=100).map(|i| [f64::from(i) * 0.1 - 5.0, 3.0]).collect();
