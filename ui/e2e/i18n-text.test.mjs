@@ -9,7 +9,7 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const ui = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const ts = createRequire(join(ui, "package.json"))("typescript");
+const ts = createRequire(join(ui, "package.json"))("typescript-api");
 
 /**
  * Mapper uten egne tekster: ordlistene selv, filene Rust skriver, og selvtesten av appen, som
