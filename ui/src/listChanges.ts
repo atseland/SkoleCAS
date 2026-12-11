@@ -25,10 +25,11 @@ export function applyObjects(shown: ObjectDto[], next: ObjectList): ObjectDto[] 
   for (const o of changed) if (!had.has(o.id)) out.push(o);
   if (!order) return out;
   const byId = new Map(out.map((o) => [o.id, o]));
-  if (order.length !== out.length) throw new OutOfStep("rekkefølgen har feil lengde");
+  if (order.length !== out.length)
+    throw new OutOfStep(`order: ${order.length} ids, ${out.length} objects`);
   return order.map((id) => {
     const o = byId.get(id);
-    if (!o) throw new OutOfStep(`objekt ${id} i rekkefølgen finnes ikke`);
+    if (!o) throw new OutOfStep(`order: unknown id ${id}`);
     return o;
   });
 }
