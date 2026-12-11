@@ -16,6 +16,8 @@
 //! );
 //! assert_eq!(scene.items.len(), 1);
 //! ```
+// unwrap/expect bare i src, ikke i hjelpekode under tests/ og examples/ (S13, orkestratorens forslag).
+#![warn(clippy::unwrap_used, clippy::expect_used)]
 
 mod analytic;
 mod env;

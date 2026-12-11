@@ -305,13 +305,12 @@ pub(crate) fn func(name: &str, mut args: Vec<Node>) -> Node {
             _ => {}
         }
     }
-    if matches!(name, "min" | "max")
-        && !args.is_empty()
-        && args.iter().all(|a| a.as_num().is_some())
-    {
+    if matches!(name, "min" | "max") && args.iter().all(|a| a.as_num().is_some()) {
         let it = args.iter().filter_map(|a| a.as_num().cloned());
-        let v = if name == "min" { it.min() } else { it.max() };
-        return num(v.expect("ikke tom"));
+        // Ingen argumenter gir `None`, og da går vi videre som før.
+        if let Some(v) = if name == "min" { it.min() } else { it.max() } {
+            return num(v);
+        }
     }
     if name == "mod"
         && let [Node::Num(a), Node::Num(b)] = args.as_slice()

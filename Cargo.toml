@@ -51,6 +51,9 @@ ignored_unit_patterns = "warn"
 # Lint trinn 2 (S13): regelvalgene under er orkestratorens forslag (B11/S13), ikke brukerens.
 # Brukeren ga frie tøyler for trinn 2 (2026-12-11).
 nonminimal_bool = "warn"
+# `unwrap_used` og `expect_used` står ikke her, men som `#![warn]` i hver `lib.rs`/`main.rs`: her
+# ville de gjelde hjelpekoden i 95 filer under `tests/` og `examples/` også. `clippy.toml` slipper
+# dem i `#[test]` og `#[cfg(test)]`.
 
 # Mindre byggemapper: mange parallelle worktrees fylte disken 3. desember 2026.
 [profile.dev]

@@ -33,6 +33,10 @@ fn word_part(c: char) -> bool {
 
 impl NameRepairs {
     /// Hvilke av objektene (navn, type og lagret definisjon) som må få nytt navn.
+    #[expect(
+        clippy::expect_used,
+        reason = "søket går gjennom uendelig mange navn, og bare endelig mange er tatt"
+    )]
     pub fn plan<'a>(objects: impl IntoIterator<Item = (&'a str, ObjectKind, &'a str)>) -> Self {
         let objects: Vec<_> = objects.into_iter().collect();
         let mut taken: BTreeSet<String> = objects.iter().map(|(n, ..)| (*n).to_owned()).collect();

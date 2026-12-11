@@ -46,6 +46,8 @@
 //! `(a)` gruppering, `(a, b)` punkt/vektor, `{a, b}` liste, `[[1, 2], [3, 4]]` matrise,
 //! `[a, b]`, `⟨a, b⟩`, `[a, b⟩`, `[a, b)`, `(a, b]` intervall, `|x|` absoluttverdi.
 //! Desimalskilletegn er punktum; komma skiller argumenter.
+// unwrap/expect bare i src, ikke i hjelpekode under tests/ og examples/ (S13, orkestratorens forslag).
+#![warn(clippy::unwrap_used, clippy::expect_used)]
 
 mod ast;
 mod builtins;
@@ -53,6 +55,10 @@ mod decimal_comma;
 mod error;
 mod eval;
 mod latex;
+#[allow(
+    clippy::expect_used,
+    reason = "lexeren rettes i et eget spor (t3/fix-unicode-lint-user-errors); S13"
+)]
 mod lexer;
 pub mod lexical;
 mod message;

@@ -11,6 +11,10 @@ const GREEK: &str = "αβγδεζηθικλμνξρστφχψω";
 const VECTORS: &str = "uvw";
 
 /// Det første ledige navnet for en objekttype.
+#[expect(
+    clippy::expect_used,
+    reason = "søket går gjennom uendelig mange navn, og bare endelig mange er tatt"
+)]
 pub(crate) fn auto_name(kind: ObjectKind, taken: impl Fn(&str) -> bool) -> String {
     let (letters, from) = match kind {
         ObjectKind::Point => (UPPER, 'A'),
@@ -70,6 +74,10 @@ pub(crate) fn typed_number_name(taken: impl Fn(&str) -> bool) -> String {
     auto_name(ObjectKind::Segment, taken)
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "søket går gjennom uendelig mange navn, og bare endelig mange er tatt"
+)]
 fn numbered(prefix: &str, taken: impl Fn(&str) -> bool) -> String {
     (1..).map(|n| format!("{prefix}{n}")).find(|s| !taken(s)).expect("uendelig mange navn")
 }

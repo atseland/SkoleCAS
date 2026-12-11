@@ -1186,6 +1186,7 @@ fn define(name: &str, outcome: Outcome, definitions: &mut Definitions) -> Outcom
 /// videre. En rad ser bare oppover (R-b, brukerens valg 2026-12-09, Q10): et navn som ikke er
 /// definert over raden, er et fritt symbol i den, selv om det defineres lenger ned. Hvert navn
 /// har én definisjon (R-a); en rad som definerer det på nytt, gir feil.
+#[expect(clippy::expect_used, reason = "pass uten gjenbruk (None) gir alltid Some")]
 fn compute(
     rows: &[Row],
     c: &Construction,
@@ -2157,6 +2158,7 @@ pub(crate) struct Memo {
 
 impl Memo {
     /// Radene `rows` for innholdet `stamp`, regnet ut når de ikke huskes.
+    #[expect(clippy::expect_used, reason = "pass uten gjenbruk (None) gir alltid Some")]
     pub(crate) fn get(
         &mut self,
         stamp: Stamp,
@@ -2215,6 +2217,7 @@ impl Memo {
     }
 
     /// Det navnene i radene regnes av, for radene [`Memo::get`] sist ga.
+    #[expect(clippy::expect_used, reason = "kalles bare etter Memo::get, som setter last")]
     pub(crate) fn names(&mut self) -> &mut Names {
         &mut self.last.as_mut().expect("radene er regnet ut").names
     }
@@ -2224,6 +2227,7 @@ impl Memo {
 /// testene og e2e prøver gjenbruken). Utregningen bruker en egen motor uten hukommelse, så et
 /// husket svar ikke kan skjule en feil.
 #[cfg(debug_assertions)]
+#[expect(clippy::expect_used, reason = "pass uten gjenbruk (None) gir alltid Some")]
 fn same_as_full(reused: &Pass, rows: &[Row], c: &Construction, form: AnswerForm) {
     let fresh = SymbolicCas::default();
     let full = pass(rows, c, &fresh, form, None).expect("uten gjenbruk gir gjennomgangen svar");

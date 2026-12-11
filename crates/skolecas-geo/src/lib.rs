@@ -19,6 +19,8 @@
 //! c.drag_point(b, 6.0, 2.0).unwrap();
 //! assert_eq!(c.value(m).unwrap().as_point(), Some(Point2::new(3.0, 1.0)));
 //! ```
+// unwrap/expect bare i src, ikke i hjelpekode under tests/ og examples/ (S13, orkestratorens forslag).
+#![warn(clippy::unwrap_used, clippy::expect_used)]
 
 mod actions;
 pub mod angles;

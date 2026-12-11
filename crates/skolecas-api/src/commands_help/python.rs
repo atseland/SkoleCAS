@@ -69,6 +69,10 @@ struct Source {
     entries: Vec<Entry>,
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "pythonHelp.json er bakt inn med include_str og skrives av oss"
+)]
 fn entries() -> &'static [Entry] {
     static ENTRIES: OnceLock<Vec<Entry>> = OnceLock::new();
     ENTRIES.get_or_init(|| {

@@ -66,6 +66,7 @@ pub(crate) fn compile(body: &str, ctx: &Arc<ParseContext>) -> Formula {
 
 /// Forklaringen til et tall med E i en formel: tallet en vanlig celle ville lest, og produktet en
 /// kan ha ment når det er en formel arket forstår.
+#[expect(clippy::expect_used, reason = "kalles bare når skanneren har funnet en E i teksten")]
 fn ambiguous_exponent(written: &str) -> Message {
     let at = written.find(['e', 'E']).expect("skanneren fant en E");
     let (mantissa, rest) = written.split_at(at);

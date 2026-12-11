@@ -130,10 +130,15 @@ fn combine(sites: &[Site], var: &str) -> Result<Vec<Combination>, Message> {
         }
         combos = next;
     }
-    let low =
-        |b: &Bounds| b.lower.as_ref().map_or(f64::NEG_INFINITY, |l| number(&l.value).unwrap());
-    combos.sort_by(|a, b| low(&a.1).total_cmp(&low(&b.1)));
-    Ok(combos.into_iter().map(|(picks, bounds)| (picks, bounds.to_expr(var))).collect())
+    // En nedre grense som står alene, er ikke sjekket som tall i `intersect`.
+    let low = |b: &Bounds| b.lower.as_ref().map_or(Some(f64::NEG_INFINITY), |l| number(&l.value));
+    let mut keyed = combos
+        .into_iter()
+        .map(|(picks, bounds)| Some((low(&bounds)?, picks, bounds)))
+        .collect::<Option<Vec<_>>>()
+        .ok_or_else(|| unsupported(sites.first().map_or("", |s| s.name.as_str())))?;
+    keyed.sort_by(|a, b| a.0.total_cmp(&b.0));
+    Ok(keyed.into_iter().map(|(_, picks, bounds)| (picks, bounds.to_expr(var))).collect())
 }
 
 impl Evaluator<'_> {

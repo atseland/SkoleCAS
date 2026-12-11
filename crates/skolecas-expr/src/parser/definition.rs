@@ -312,6 +312,7 @@ fn pieces(
 }
 
 /// Gir to biter verdier av parameteren der begge gjelder? Bare grenser som er tall kontrolleres.
+#[expect(clippy::expect_used, reason = "bounds er Some bare når stykket har betingelse")]
 fn check_overlap(
     name: &str,
     param: &str,
@@ -345,6 +346,7 @@ fn check_overlap(
 }
 
 /// Et uttrykk uten `:=` og kolon.
+#[expect(clippy::expect_used, reason = "assigns_with_equals sjekker at assign_head gir Some")]
 fn expression(tokens: Vec<Token>, limits: &'static Limits) -> Result<Expr, ParseError> {
     let double = top_level_position(&tokens, &Tok::EqEq).is_some();
     let named = meant_as_name(&tokens);

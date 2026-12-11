@@ -236,6 +236,7 @@ impl Parser {
     }
 
     /// Sammenlikningen, og hvor mange nivåer en kjede av dem la til.
+    #[expect(clippy::expect_used, reason = "kalles bare når neste symbol er en sammenlikning")]
     fn comparison(&mut self, lhs: Expr) -> Result<(Expr, usize), ParseError> {
         let tok = self.bump();
         let mut links = 0;

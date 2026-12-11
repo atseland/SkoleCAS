@@ -176,8 +176,10 @@ pub(crate) fn points(model: Model, args: &[Expr]) -> Result<(Vec<(f64, f64)>, us
 pub(crate) fn custom_parts(args: &[Expr]) -> Result<(&[Expr], &Expr), Message> {
     match Expr::call_groups("", args) {
         (data, Some([model])) if !data.is_empty() => Ok((data, model)),
-        (main, None) if main.len() >= 2 => {
-            let (model, data) = main.split_last().expect("minst to argumenter");
+        (main, None)
+            if main.len() >= 2
+                && let Some((model, data)) = main.split_last() =>
+        {
             Ok((data, model))
         }
         _ => Err(msg!("fit.customForm")),

@@ -13,6 +13,8 @@
 //! let d = skolecas_cas::derivative(&e, "x", 1).unwrap();
 //! assert_eq!(to_text(&d), "2*x - 5");
 //! ```
+// unwrap/expect bare i src, ikke i hjelpekode under tests/ og examples/ (S13, orkestratorens forslag).
+#![warn(clippy::unwrap_used, clippy::expect_used)]
 
 mod analysis;
 mod angle;

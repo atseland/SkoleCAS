@@ -67,8 +67,11 @@ pub(super) fn mul_depth(factors: Vec<Node>, depth: u8) -> Node {
     // Tallrøtter med samme rotindeks slås sammen: √2·√3 = √6.
     let mut radicals: BTreeMap<u32, Vec<(BigInt, BigInt)>> = BTreeMap::new();
     let mut again = false;
-    for (base, mut exps) in bases {
-        let exponent = if exps.len() == 1 { exps.pop().expect("en") } else { add(exps) };
+    for (base, exps) in bases {
+        let exponent = match <[Node; 1]>::try_from(exps) {
+            Ok([only]) => only,
+            Err(exps) => add(exps),
+        };
         let p = pow(base, exponent);
         match p {
             Node::Undefined => return Node::Undefined,
@@ -120,8 +123,10 @@ pub(super) fn mul_depth(factors: Vec<Node>, depth: u8) -> Node {
         return Node::Num(coeff);
     }
     if out.len() == 1 {
-        if coeff.is_one() {
-            return out.pop().expect("en faktor");
+        if coeff.is_one()
+            && let Some(only) = out.pop()
+        {
+            return only;
         }
         // Et tall ganger en sum ganges inn: 2(x + 1) = 2x + 2.
         if let Node::Add(terms) = &out[0] {
