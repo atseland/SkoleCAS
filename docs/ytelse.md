@@ -227,8 +227,8 @@ Spor (`--profil --spor`) av «dra punkt (100 objekter): steg» før rettingen, r
 | | svar på `draw_list`, tegningen på lerretet | 0,9 + 0,3 |
 | ferdig tegnet (13,9) | neste bilde | ca. 3,5 |
 
-Den største posten er ikke grensesnittets kode: Chromium holder `pointermove` (og `wheel`) tilbake
-til starten av neste bilde. Målingen gir inndataen rett etter et bilde, så ventetiden er nesten
+Den største posten er ikke grensesnittets kode: Chromium holder `pointermove` tilbake til starten
+av neste bilde. Målingen gir inndataen rett etter et bilde, så ventetiden er nesten
 et helt bilde. Et lite Playwright-skript (ikke i repoet) bekreftet det: i hodeløs Chromium kom
 `pointermove` 12–18 ms etter tidsstempelet og `pointerrawupdate` 0–0,2 ms etter; i WebKit kom
 `pointermove` 0–2 ms etter, og `pointerrawupdate` finnes ikke. Ingen tidtaker eller
@@ -281,13 +281,14 @@ før.
 | CAS 300 rader: ny rad | 75,0 / 76,9 / 77,5 | 64,8 / 75,3 / 75,6 | 36,3 / 36,2 | 15,0 / 7,6 |
 | CAS 300 rader: merke rad | 18,8 / 20,0 / 20,4 | 19,4 / 20,1 / 20,5 | | 3,6 / 3,5 |
 
-Før-utgaven trengte tre bilder per drasteg i denne kjøringen (48,5 ms; 33 ms i målingene over med
-lavere last). Glidertrekket går gjennom samme vei (gliderknotten i grafikkfeltet) og fikk samme
+Hovedtallet er **33 → 17 ms** (to bilder → ett): 33 ms er utgangspunktet i oppdraget og i
+profilmålingen over. I denne kjøringen, med mer last, trengte før-utgaven tre bilder (48,5 ms). Glidertrekket går gjennom samme vei (gliderknotten i grafikkfeltet) og fikk samme
 gevinst. Antall kall og bytes er uendret i alle målingene.
 
-**Under 16 ms går ikke i denne målingen**, uansett kontrakt: inndataen kommer rett etter et bilde,
-og alt som trenger et svar fra motoren, kan tidligst vises i neste bilde, ca. 16,5–17 ms senere.
-Steg uten kall ligger på samme gulv («rulle» 15,8, «trykk» 5,6–16). Etter rettingen lander
+**Median under 16 ms er ikke noe arbeid kan sikre i denne målingen**, uansett kontrakt: inndataen
+kommer rett etter et bilde, og alt som trenger et svar fra motoren, kan tidligst vises i neste
+bilde. Når steget vises der, leser medianen 15,8–17,1 ms etter fasen mot bildet, ikke etter
+arbeidet (glidertrekk 15,8 og drasteg 16,7–17,1 i ulike kjøringer; «rulle», uten kall, 15,8). Etter rettingen lander
 drasteget i det første mulige bildet i 92–100 % av stegene (56 av 60, 33 av 36, 35 av 36 og 36 av
 36 i fire kjøringer; før: 0 av 60). K1 (objektene
 som endringer) ville spart bytes og sammenligningen i `kept`, ikke et bilde. Rettingen av
@@ -295,13 +296,18 @@ som endringer) ville spart bytes og sammenligningen i `kept`, ikke et bilde. Ret
 
 **Slipp** er 1–1,7 ms senere i median, også med 12 runder (dra 31,4 → 32,6, glider 30,9 → 32,6),
 men i samme bilde (to bilder i begge), med lik tid i hovedtråden og mindre CPU i skript. Sporet av
-et glider-slipp i begge utgavene viser samme kall og samme arbeid i grensesnittet (under 2 ms); det
-første kallet etter `pointerup` tar 15–17 ms som HTTP i begge, mens motoren melder under 1 ms, så
-svaret kommer like etter ett bilde og vises i det neste. Forskjellen i median er fasen mot bildet,
-ikke mer arbeid [tolkning av sporet; årsaken til de 15–17 ms i testserveren er ikke undersøkt].
+et glider-slipp i begge utgavene viser samme kall og samme arbeid i grensesnittet (ca. 2 ms fra
+første til siste svar). Svaret på første kall og en tidtaker med 0 ms satt ved `pointerup` leveres
+begge først like etter neste bilde (17,4 og 15,2 ms), med hovedtråden ledig imellom: Chromium
+holder dem til bildet etter `pointerup`. «Transport» for slipp (15–18 ms) er derfor ventetid til
+bildet, ikke testserveren, og forskjellen i median er fasen mot bildet, ikke mer arbeid [målt i
+sporet].
 «Skrive én celle» (+0,6 ms, lik CPU) og «merke rad» (+0,6) er innenfor samme støy.
 
 Ikke verifisert: tiden i den ekte appen (WKWebView og WebView2); målingen er Chromium over HTTP.
+At svaret på `draw_list` kommer etter øyeblikksbildet, er bare sjekket over HTTP med ett kall om
+gangen. Hva `kept` koster i den store fila (dyp sammenligning av ca. 3,7 MB per steg) er ikke
+målt; den fila åpnes ikke i `e2e:ytelse`.
 
 ## Retting av cas_rows (11. desember 2026)
 
