@@ -165,9 +165,9 @@ fn first_screen(h: &mut Host) {
 /// - `ark.skcas`: de 10 000 cellene, glideren `a` i grafikkfeltet og `=A·a` i B1:B1000, så et
 ///   glidertrekk endrer 9000 celler, og ingen andre objekter.
 ///
-/// Dokumentet med 5000 objekter kan ikke brukes: `cas_rows` (og `ui_snapshot`, som grensesnittet
-/// henter etter hver endring) vokser kubisk med antall objekter (se `--skala`, målt 2026-12-11).
-/// Glideren settes inn som post: å lagre den store fila etter en innskriving tok over 10 minutter.
+/// Filene er de samme som før rettingen av `cas_rows` (11. desember 2026), så målingene i
+/// grensesnittet kan sammenlignes før og etter. Glideren settes inn som post, slik den ble da å
+/// lagre den store fila etter en innskriving tok over 10 minutter.
 fn write_fixtures(dir: &std::path::Path) {
     std::fs::create_dir_all(dir).expect("mappe");
     skolecas_doc::save(&document_with(20, false), dir.join("middels.skcas")).expect("lagring");

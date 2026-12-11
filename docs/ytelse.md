@@ -82,6 +82,73 @@ kall om gangen, ikke kanalen i Tauri. Tallene sammenligner utgaver; de er ikke t
 Én runde (alle scenariene, gammel og ny) tar ca. 4 min; fem runder ca. 19 min, pluss ca. 2,5 min
 første gang for å lage CAS-filen med 300 rader.
 
+## Retting av cas_rows (11. desember 2026)
+
+Retter flaskehals 1–3 under (grenen `t3/optimize-cas-rows`). Radene som sendes til grensesnittet
+er de samme som før: `crates/skolecas-api/tests/cas_rows_unchanged.rs` låser svarene og radene
+(plan og rom) for mangekanter, skjæringer, like kall, merker og R-a, avvist omskriving, flyttet
+utsnitt, grafikkvalg, lastet fil, referanser og rommet mot `tests/data/cas_rows_golden.json`,
+laget med koden før rettingen. Formatet, angreloggen og DTO-ene er ikke endret.
+
+Årsaker [kode], funnet med `sample` på `bench_dokument --skala`:
+
+- `companions` gikk gjennom alle objekter og alle rader for hvert kall, og ble kalt for hver rad
+  fra `Locals::start`, `compute`, `removal` og `give_rows`. Nå bygges ett oppslag (`Groups` i
+  `cas_rows.rs`: hjørner per foreldre, like kall per kommando, sider per mangekant) én gang per
+  gjennomgang.
+- `name_rows` kalte `follows_text` → `graphics_source` → `Locals::start` for hver rad. Nå regnes
+  grafikkilden for alle radene i én gjennomgang (`graphics_sources`), og bare når en rad viser
+  noe.
+- Hver radtolking bygde konstruksjonens tolkekontekst på nytt (`Construction::parse_context`). Nå
+  bygges den én gang per gjennomgang, og radenes lokale navn legges i et lag over den
+  (`ParseContext::over`, `Locals::context`). `wanted_sliders` bruker samme lag
+  (`Construction::parse_over`).
+
+Ikke endret (forslag fra rådgiveren, ikke brukerens valg): `name_rows` huskes fortsatt ikke
+sammen med radene, fordi svaret avhenger av utsnittet; `Host::snapshot` regner fortsatt radene før
+den sammenligner (`snapshot.rs`). `withdraw`, `set_shown`, `sync_where` og `session/rows.rs`
+bygger fortsatt oppslaget én gang per kall til `companions`; det koster én gjennomgang, ikke én per
+rad.
+
+Skalering (`bench_dokument -- --skala`, ms, før / etter):
+
+| Objekter | åpne | `cas_rows` | `ui_snapshot` | Øyeblikksbilde |
+|---|---|---|---|---|
+| 50 blandet | 25,6 / 24,5 | 33,1 / 3,3 | 25,3 / 0,7 | 35 kB |
+| 100 blandet | 17,7 / 21,6 | 136,5 / 3,5 | 126,9 / 1,1 | 73 kB |
+| 200 blandet | 20,2 / 18,8 | 845 / 6,2 | 823 / 2,0 | 147 kB |
+| 500 blandet | 38,7 / 22,6 | 12 504 / 14,3 | 12 258 / 5,1 | 359 kB |
+| 1000 blandet | 116 / 30,4 | 111 517 / 29,4 | 122 346 / 10,3 | 743 kB |
+| 2000 blandet | – / 43,6 | – / 58,3 | – / 20,9 | 1471 kB |
+| 5000 blandet | – / 87,3 | – / 148,6 | – / 54,0 | 3701 kB |
+| 1000 punkter | 28,2 / 28,4 | 78 205 / 24,6 | 77 813 / 8,0 | 659 kB |
+
+`cas_rows` vokser nå lineært (ca. 0,03 ms per objekt). 1000-målingene før gikk samtidig med bygg.
+
+Stor fil (5000 objekter, 10 000 celler, `bench_dokument` uten argumenter), etter: åpne 91 ms
+(før 6,1–6,6 s), første skjerm 177 ms (før ikke innen 90 s), lagre 70 ms (før over 10 min), minne
+26 MiB (topp 53 MiB). Flytte ett punkt: motorsteg 8,8 ms i median, hel UI-runde 157 ms, der
+`objects` (1,75 MB per runde) er det meste.
+
+Grensesnittet (`e2e:ytelse --runder 3 --scenario drag --scenario cas --scenario dokument
+--scenario apne`, synlig median i ms, før / etter; motor i parentes):
+
+| Måling | Før | Etter |
+|---|---|---|
+| dra punkt (100 objekter): steg | 182 (147) | 33,3 (4,0) |
+| dra punkt: slipp | 168 (140) | 32,5 (2,9) |
+| CAS 300 rader: ny rad | 2722 (2660) | 102 (42) |
+| bytte dokument: middels til CAS-fil | 1484 (1345) | 267 (88) |
+| bytte dokument: CAS-fil til middels | 1565 (1482) | 149 (56) |
+| åpne middels fil | 399 (331) | 130 (41) |
+| åpne regneark | 215 (182) | 80 (36) |
+
+Én runde av før-målingen gikk samtidig med en annen måling. Hele kjøringen tok 356 s før og 96 s
+etter.
+
+Igjen etter rettingen [målt]: ny CAS-rad i dokumentet med 300 rader sender fortsatt ca. 3,9 MB, og
+bytte til CAS-fila ca. 14,6 MB (flaskehals 2 og 4, ikke undersøkt her).
+
 ## Resultater (11. desember 2026)
 
 Målt etter stack-oppdateringen: «gammel» er `ed7e5753` (Solid 1.9, Vite 7, TypeScript 5, Rust
@@ -161,7 +228,8 @@ alle størrelsene. Kostnaden vokser omtrent med kuben av antall objekter.
 
 ### Flaskehalser (alle fantes i `ed7e5753`, ingen er regresjoner fra stack-oppdateringen)
 
-Tall er gammel / ny der begge er målt.
+Tall er gammel / ny der begge er målt. Punkt 1 og 3 er rettet, og punkt 2 i hovedsak (102 ms); se
+«Retting av cas_rows» over.
 
 1. **`cas_rows` vokser med kuben av antall objekter** og regnes ved hver endring og ved hver
    henting av øyeblikksbildet. Dra punkt i 100 objekter: 182 / 182 ms per steg, 145 ms av det i
@@ -214,7 +282,8 @@ i dag domineres av `cas_rows`, ikke av størrelsen.
 
 ## Resultater (3. desember 2026)
 
-Tallene for stor fil under kan ikke gjentas med dagens kode (se 11. desember).
+Tallene for stor fil under kunne ikke gjentas 11. desember før `cas_rows` ble rettet (se «Retting
+av cas_rows»).
 
 «Før» er motoren slik den var i `93583bf` (målt med målefilene i `79d7593`). Maskinen hadde høy
 last fra andre prosesser (lastsnitt 50–70) under målingen, så tallene er høyere enn på en ledig
@@ -350,10 +419,8 @@ den symbolske motoren husker svar til en definisjon den slo opp, endrer seg. Med
   som ikke kan utsettes (numeriske grafsøk og sampling av kurver som faktisk endres), koster
   fortsatt tid, og slippet koster det de utsatte utregningene koster (opptil 87 ms her).
 - Første tegning av tunge implisitte kurver (og hver endring av utsnittet) koster som før.
-- CAS-radene (`cas_rows`, og dermed `ui_snapshot`) vokser med kuben av antall objekter og regnes
-  ved hver endring og hver henting; se flaskehals 1–3 i resultatene fra 11. desember. Fra 100
-  objekter er dette det klart tregeste i appen, og en fil med 5000 objekter kommer ikke til
-  første skjerm.
+- CAS-radene regnes fortsatt ved hver endring og hver henting, men vokser nå lineært (se
+  «Retting av cas_rows»). En ny CAS-rad i et dokument med 300 rader sender fortsatt ca. 3,9 MB.
 - `objects` følger med i `ui_snapshot` ved hver endring (ca. 0,73 kB per objekt). Med 5000
   objekter blir det rundt 3,6 MB per endring; det krever at grensesnittet bare henter endrede
   objekter.
