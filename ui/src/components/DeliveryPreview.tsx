@@ -15,6 +15,7 @@ import type { DeliveryHeader, DeliveryView } from "../generated/dto";
 import { t, type Key } from "../i18n";
 import { leavingDocument } from "../documentScope";
 import { calmRevision, fail } from "../state";
+import { reasonText } from "../transport";
 import DeliveryPages from "./DeliveryPages";
 
 /** Lengste tekst i et felt i toppteksten (`MAX_HEADER_CHARS` i skolecas-doc). */
@@ -71,7 +72,7 @@ export default function DeliveryPreview() {
         <Show when={headerFailure()}>
           {(reason) => (
             <p class="delivery-error" role="alert">
-              {String(reason())}
+              {reasonText(reason())}
             </p>
           )}
         </Show>
