@@ -133,10 +133,10 @@ fn score(entry: &Entry, query: &str, language: Language) -> Option<u32> {
             [n, last]
         })
         .filter_map(|n| match () {
-            _ if n == query => Some(100),
-            _ if n.starts_with(query) => Some(80),
-            _ if n.contains(query) => Some(60),
-            _ => None,
+            () if n == query => Some(100),
+            () if n.starts_with(query) => Some(80),
+            () if n.contains(query) => Some(60),
+            () => None,
         })
         .max();
     best.or_else(|| fold(entry.description.get(language)).contains(query).then_some(20))

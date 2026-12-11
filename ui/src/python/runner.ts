@@ -80,10 +80,13 @@ export class PythonRunner {
   /** Pakkene kjøringen som pågår, venter på. Stopp trenger ikke avbryte Python da, bare glemme koden. */
   private waitingForPackages = false;
 
-  constructor(
-    private readonly baseUrl: string,
-    private readonly events: Partial<RunnerEvents> = {},
-  ) {}
+  private readonly baseUrl: string;
+  private readonly events: Partial<RunnerEvents>;
+
+  constructor(baseUrl: string, events: Partial<RunnerEvents> = {}) {
+    this.baseUrl = baseUrl;
+    this.events = events;
+  }
 
   /** input() og Stopp uten omstart virker (vinduet kan dele minne med workeren). */
   get canShareMemory() {

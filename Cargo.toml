@@ -15,7 +15,7 @@ members = [
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.95"
+rust-version = "1.100"
 publish = false
 
 [workspace.dependencies]
@@ -38,6 +38,17 @@ num-integer = "0.1"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+# Moderne mønstre (Rust 1.100), brukerens valg 2026-12-11: docs/review/2026-12-11/lint-kartlegging.md (L1, L2).
+# `allow_attributes` er bevisst utelatt: `expect(dead_code)` i delte testmoduler slår feil.
+manual_let_else = "warn"
+dbg_macro = "warn"
+todo = "warn"
+uninlined_format_args = "warn"
+allow_attributes_without_reason = "warn"
+# `nonminimal_bool` venter: 2 av 7 treff er i `skolecas-api/src/session.rs`, som ytelsessporet endrer nå.
+semicolon_if_nothing_returned = "warn"
+redundant_closure_for_method_calls = "warn"
+ignored_unit_patterns = "warn"
 
 # Mindre byggemapper: mange parallelle worktrees fylte disken 3. desember 2026.
 [profile.dev]

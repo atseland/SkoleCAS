@@ -198,9 +198,9 @@ fn linear_systems_and_matrix_equations() {
         let found = values(solution);
         assert_eq!(unknowns - found.len(), unknowns - rank(&a), "{text}");
         if found.len() < unknowns {
-            many += 1
+            many += 1;
         } else {
-            one += 1
+            one += 1;
         }
         let names = ["x", "y", "z"];
         for round in 0..3 {

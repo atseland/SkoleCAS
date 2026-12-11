@@ -146,7 +146,10 @@ export const clampWidth = (px: number, room = Infinity) =>
   Math.round(Math.max(PANEL_MIN, Math.min(px, Math.max(PANEL_MIN, room - GRAPHICS_MIN), 1200)));
 /** Setter bredden på panelet `sizedPanel()`; `undefined` gir standarden tilbake. */
 export function setPanelWidth(px: number | undefined) {
-  if (inProtocol()) return setProtocolWidth(px ?? PROTOCOL_WIDTH);
+  if (inProtocol()) {
+    setProtocolWidth(px ?? PROTOCOL_WIDTH);
+    return;
+  }
   const a = app();
   setCustom((all) => {
     const next = { ...all };

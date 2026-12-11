@@ -484,12 +484,12 @@ fn main() {
     println!();
     timed("angre 200 steg", || {
         for _ in 0..200 {
-            assert!(h.session.undo())
+            assert!(h.session.undo());
         }
     });
     timed("gjøre om 200 steg", || {
         for _ in 0..200 {
-            assert!(h.session.redo())
+            assert!(h.session.redo());
         }
     });
 
@@ -516,12 +516,12 @@ fn main() {
     println!();
     timed("angre 100 steg", || {
         for _ in 0..100 {
-            assert!(h.session.undo())
+            assert!(h.session.undo());
         }
     });
     timed("gjøre om 100 steg", || {
         for _ in 0..100 {
-            assert!(h.session.redo())
+            assert!(h.session.redo());
         }
     });
     let _ = std::fs::remove_dir_all(&dir);

@@ -2,7 +2,7 @@
 // når den vises som Lettlest, og knappene Kopier, Lagre … og Send til CAS og grafikk. «Som i Python» er bildet
 // matplotlib laget; «Lettlest» tegnes på nytt av dataene (readableFigure.ts). Kopier og Lagre gir alltid
 // originalen.
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import { t } from "../i18n";
 import type { Chunk } from "../python/consoleModel";
 import {
@@ -68,28 +68,28 @@ function PatternBody(props: { pattern: number; k: number }) {
   const k = props.k;
   const line = { stroke: "#ffffff", "stroke-width": 2.5 * k, fill: "none" } as const;
   const size = 10 * k;
-  switch (props.pattern) {
-    case 0:
-      return (
+  return (
+    <Switch fallback={<path d={`M${size / 2} 0V${size}M0 ${size / 2}H${size}`} {...line} />}>
+      <Match when={props.pattern === 0}>
         <path
           d={`M0 ${size}L${size} 0M${-size / 2} ${size / 2}L${size / 2} ${-size / 2}M${size / 2} ${size * 1.5}L${size * 1.5} ${size / 2}`}
           {...line}
         />
-      );
-    case 1:
-      return (
+      </Match>
+      <Match when={props.pattern === 1}>
         <path
           d={`M0 0L${size} ${size}M${-size / 2} ${size / 2}L${size / 2} ${size * 1.5}M${size / 2} ${-size / 2}L${size * 1.5} ${size / 2}`}
           {...line}
         />
-      );
-    case 2:
-      return <circle cx={size / 2} cy={size / 2} r={2.2 * k} fill="#ffffff" />;
-    case 3:
-      return <path d={`M0 ${size / 2}H${size}`} {...line} />;
-    default:
-      return <path d={`M${size / 2} 0V${size}M0 ${size / 2}H${size}`} {...line} />;
-  }
+      </Match>
+      <Match when={props.pattern === 2}>
+        <circle cx={size / 2} cy={size / 2} r={2.2 * k} fill="#ffffff" />
+      </Match>
+      <Match when={props.pattern === 3}>
+        <path d={`M0 ${size / 2}H${size}`} {...line} />
+      </Match>
+    </Switch>
+  );
 }
 
 const fillKey = (fill: Fill) => `${fill.color}|${fill.pattern}`;

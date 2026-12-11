@@ -207,7 +207,8 @@ export default function RegressionPanel() {
           if (id !== null && !list) {
             setDataset(null);
             synced = [];
-            return setRows([["", ""]]);
+            setRows([["", ""]]);
+            return;
           }
           if (list) show(list);
         })

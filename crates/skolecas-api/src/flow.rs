@@ -148,7 +148,7 @@ impl Session {
         let mut found: Vec<u16> = sheet
             .cells()
             .filter(|c| range.contains(*c) && matches!(sheet.value(*c), CellValue::Number(_)))
-            .map(|c| c.col())
+            .map(skolecas_geo::spreadsheet::CellRef::col)
             .collect();
         found.sort_unstable();
         found.dedup();

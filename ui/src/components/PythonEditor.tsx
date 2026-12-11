@@ -234,7 +234,7 @@ const errorDecorations = EditorView.decorations.compute([errorLine, errorWord], 
 });
 
 class ErrorMarker extends GutterMarker {
-  toDOM() {
+  override toDOM() {
     const mark = document.createElement("span");
     mark.className = "cm-error-marker";
     mark.textContent = "!";

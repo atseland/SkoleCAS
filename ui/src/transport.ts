@@ -55,7 +55,11 @@ export class EngineCrashed {
 
 /** Motoren avviste kallet. `String()` gir teksten på valgt språk. */
 export class EngineFailure {
-  constructor(readonly error: EngineError) {}
+  readonly error: EngineError;
+
+  constructor(error: EngineError) {
+    this.error = error;
+  }
   toString() {
     return errorText(this.error);
   }

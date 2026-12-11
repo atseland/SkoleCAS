@@ -164,15 +164,17 @@ export default function TaskTabs() {
       {/* Arbeid eller sidene slik de leveres (K10, U3), og eksporten som hovedhandling. */}
       <div class="delivery-actions">
         <div class="segment" role="group" aria-label={t("delivery.view")}>
-          {(["work", "pdf"] as DeliveryMode[]).map((mode) => (
-            <button
-              type="button"
-              aria-pressed={ariaBool(deliveryMode() === mode)}
-              onClick={() => setDeliveryMode(mode)}
-            >
-              {t(mode === "work" ? "delivery.work" : "delivery.preview")}
-            </button>
-          ))}
+          <For each={["work", "pdf"] as DeliveryMode[]}>
+            {(mode) => (
+              <button
+                type="button"
+                aria-pressed={ariaBool(deliveryMode() === mode)}
+                onClick={() => setDeliveryMode(mode)}
+              >
+                {t(mode === "work" ? "delivery.work" : "delivery.preview")}
+              </button>
+            )}
+          </For>
         </div>
         <button type="button" class="tekstknapp primar" onClick={() => void exportPdf()}>
           {t("delivery.export")}

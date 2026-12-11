@@ -177,7 +177,7 @@ fn shift_object(object: &mut GeoObject, map: &impl Fn(&str) -> Option<Option<Cel
     if let Some(condition) = &mut look.condition {
         shift_references(condition, map);
     }
-    for channel in look.color_rule.iter_mut().flat_map(|r| r.channels_mut()) {
+    for channel in look.color_rule.iter_mut().flat_map(crate::actions::ColorRule::channels_mut) {
         shift_references(channel, map);
     }
 }

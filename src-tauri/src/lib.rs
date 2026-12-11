@@ -505,7 +505,7 @@ pub fn run() {
     let builder = builder
         .setup(|app| {
             create_main_window(app)?;
-            #[allow(unused_mut)]
+            #[allow(unused_mut, reason = "`seed` endrer verten bare i debug-bygg")]
             let mut host = Host::new(if selftest::temp_data() {
                 // Selvtesten rører aldri brukerens egne innstillinger, filer og sikkerhetskopi.
                 Some(selftest::data_dir())

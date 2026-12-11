@@ -55,7 +55,7 @@ fn unnamed_derivative_and_primes() {
     assert_eq!(result(&c, h), "h(x) = 6*x + 1");
     let n = add(&mut c, "n = f'(2)");
     // `f'` finnes nå som objekt, så kallet er et vanlig funksjonskall.
-    assert_eq!(c.value(n).and_then(|v| v.as_number()), Some(12.0));
+    assert_eq!(c.value(n).and_then(skolecas_geo::GeoValue::as_number), Some(12.0));
 }
 
 #[test]

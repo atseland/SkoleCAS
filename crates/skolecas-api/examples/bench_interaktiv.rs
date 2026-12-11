@@ -174,7 +174,7 @@ fn scenario_e() {
     ] {
         match h.session.eval_input_with(text, skolecas_geo::Sliders::Create) {
             skolecas_api::InputResult::Ok { object } => {
-                println!("{} {:?}", object.text, object.error)
+                println!("{} {:?}", object.text, object.error);
             }
             other => println!("{text}: utelatt ({other:?})"),
         }

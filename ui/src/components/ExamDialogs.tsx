@@ -1,5 +1,5 @@
 // Bekreftelsene før eksamensmodus starter og avsluttes, og oppsummeringen etterpå.
-import { createSignal, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { dismissSummary, endExam, startExam, summary } from "../exam";
 import { replacing } from "../files";
 import { language, t } from "../i18n";
@@ -96,12 +96,14 @@ function Summary(props: { found: ExamSummary }) {
     <Dialog title={t("exam.summaryTitle")} onCancel={dismissSummary}>
       <div class="wide-form">
         <dl class="exam-summary">
-          {rows().map(([term, value]) => (
-            <>
-              <dt>{term}</dt>
-              <dd>{value}</dd>
-            </>
-          ))}
+          <For each={rows()}>
+            {([term, value]) => (
+              <>
+                <dt>{term}</dt>
+                <dd>{value}</dd>
+              </>
+            )}
+          </For>
         </dl>
         <Show when={saved()}>
           <p class="hint" role="status">

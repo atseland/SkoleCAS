@@ -87,37 +87,41 @@ export function Switch(props: {
       </Show>
     </button>
   );
-  return props.below ? (
-    <div style={{ display: "flex", "flex-direction": "column", gap: "4px" }}>
-      <div class="rad-flex" style={{ gap: "8px" }}>
-        {toggle}
-        <span id={`${id}-l`} style={{ font: "700 17px/1.3 var(--font-tekst)" }}>
-          {t(props.label)}
-        </span>
-        <span
-          class="tilstand"
-          style={{ font: "400 14px/1 var(--font-mono)", color: "var(--blekk-dempet)" }}
+  return (
+    <>
+      {props.below ? (
+        <div style={{ display: "flex", "flex-direction": "column", gap: "4px" }}>
+          <div class="rad-flex" style={{ gap: "8px" }}>
+            {toggle}
+            <span id={`${id}-l`} style={{ font: "700 17px/1.3 var(--font-tekst)" }}>
+              {t(props.label)}
+            </span>
+            <span
+              class="tilstand"
+              style={{ font: "400 14px/1 var(--font-mono)", color: "var(--blekk-dempet)" }}
+            >
+              {props.checked ? t("view.on") : t("view.off")}
+            </span>
+          </div>
+          <p class="hjelp" style={{ "padding-left": "60px" }}>
+            {t(props.help!)}
+          </p>
+        </div>
+      ) : (
+        <div
+          class="bryterrad"
+          style={{ "border-top": "1px solid var(--linje)", "padding-top": "12px" }}
         >
-          {props.checked ? t("view.on") : t("view.off")}
-        </span>
-      </div>
-      <p class="hjelp" style={{ "padding-left": "60px" }}>
-        {t(props.help!)}
-      </p>
-    </div>
-  ) : (
-    <div
-      class="bryterrad"
-      style={{ "border-top": "1px solid var(--linje)", "padding-top": "12px" }}
-    >
-      <div class="tekst">
-        <span id={`${id}-l`} style={{ font: "700 17px/1.3 var(--font-tekst)" }}>
-          {t(props.label)}
-        </span>
-        <span class="hjelp">{t(props.help!)}</span>
-      </div>
-      {toggle}
-    </div>
+          <div class="tekst">
+            <span id={`${id}-l`} style={{ font: "700 17px/1.3 var(--font-tekst)" }}>
+              {t(props.label)}
+            </span>
+            <span class="hjelp">{t(props.help!)}</span>
+          </div>
+          {toggle}
+        </div>
+      )}
+    </>
   );
 }
 

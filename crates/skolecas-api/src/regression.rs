@@ -170,7 +170,7 @@ fn points_of(o: &skolecas_geo::GeoObject) -> Option<Vec<[String; 2]>> {
 /// Lister et deloppgavemerke holder skjult ([`crate::cas_rows::Row::parked`]): de vises ikke, og
 /// raden er merket, så de er ikke datasett.
 fn parked(c: &Construction) -> Vec<ObjectId> {
-    document::rows(c).iter().filter_map(|r| r.parked()).collect()
+    document::rows(c).iter().filter_map(crate::cas_rows::Row::parked).collect()
 }
 
 /// Et datasett: en liste skrevet rett ut med punkter, eller tom, som ikke er holdt skjult.

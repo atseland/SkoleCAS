@@ -494,7 +494,9 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
 
   // «{esc} og så {tab} går ut av editoren»: tastene settes inn som egne elementer.
   const leaveHint = () =>
-    t("python.leaveHint", { esc: "\u0001", tab: "\u0002" }).split(/[\u0001\u0002]/);
+    t("python.leaveHint", { esc: "\u0001", tab: "\u0002" })
+      .split("\u0001")
+      .flatMap((part) => part.split("\u0002"));
   const showSplit = () => settings.layout() !== "stacked";
 
   return (

@@ -285,7 +285,10 @@ Hvilke tester som kjøres når, står i CLAUDE.md («Tester»); testregimet i [T
 ## Kvalitetskrav
 
 `cargo fmt`, `cargo clippy --workspace --all-targets -D warnings`, `cargo nextest run` og `cargo test --doc` for de berørte cratene grønt. CAS har omfattende
-enhetstester (tabelldrevne). Frontend: `pnpm -C ui build` og typecheck grønt.
+enhetstester (tabelldrevne). Frontend: `pnpm -C ui build` og typecheck grønt. `build` kjører `pnpm lint`
+(oxlint med `eslint-plugin-solid` v2 og typebevisste regler, `ui/.oxlintrc.json`): oxlint fordi det har Solid
+2-reglene og typebevisste regler på TS 7, som typescript-eslint ikke støtter; Biome formaterer bare
+([lint-kartlegging.md](review/2026-12-11/lint-kartlegging.md)).
 
 ## Faste regler
 

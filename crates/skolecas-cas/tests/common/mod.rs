@@ -7,7 +7,7 @@ use skolecas_expr::{Expr, parse, to_text};
 /// `Nullpunkt(f, a, b)` og de andre punktkommandoene med et intervall som argument finnes ikke
 /// lenger: definisjonsmengden hører til funksjonen. Testene som skrev intervallet slik, får det
 /// som `f(x) := …, a <= x <= b` her, så dekningen av intervallsøket er den samme.
-#[allow(dead_code)]
+#[allow(dead_code, reason = "brukes bare av noen av testfilene som deler modulen")]
 pub fn on_domain(name: &str, args: Vec<Expr>) -> Vec<Expr> {
     let pointed = matches!(
         command_op(name),

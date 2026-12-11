@@ -1,4 +1,7 @@
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "delt mellom flere testfiler, og hver bruker bare en del av hjelperne"
+)]
 
 use std::collections::HashMap;
 
