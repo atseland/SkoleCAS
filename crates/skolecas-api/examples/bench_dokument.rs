@@ -170,7 +170,7 @@ fn first_screen(h: &mut Host) {
 /// Glideren settes inn som post: å lagre den store fila etter en innskriving tok over 10 minutter.
 fn write_fixtures(dir: &std::path::Path) {
     std::fs::create_dir_all(dir).expect("mappe");
-    skolecas_doc::save(&document_with(20, false), &dir.join("middels.skcas")).expect("lagring");
+    skolecas_doc::save(&document_with(20, false), dir.join("middels.skcas")).expect("lagring");
     let mut document = document_with(0, false);
     let mut h = host();
     let a = input(&mut h, "a = 1");
@@ -183,7 +183,7 @@ fn write_fixtures(dir: &std::path::Path) {
     for r in 1..=1000 {
         document.tasks[0].spreadsheet.insert(format!("B{r}"), format!("=A{r}*a"));
     }
-    skolecas_doc::save(&document, &dir.join("ark.skcas")).expect("lagring");
+    skolecas_doc::save(&document, dir.join("ark.skcas")).expect("lagring");
 }
 
 /// Hvordan åpning og første skjerm vokser med antall objekter: `-- --skala [grupper ...]`

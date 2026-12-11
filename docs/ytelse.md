@@ -33,7 +33,151 @@ en gang til over de samme verdiene. Det rapporteres median, p95 og maks:
 Merk: tidene er veggklokke. Sammenlign bare tall tatt på samme maskin, annenhver gang gammel og ny
 utgave.
 
+`bench_dokument` har også to verktøy:
+
+```sh
+cargo run --release -p skolecas-api --example bench_dokument -- --skala [punkter|blandet] 50 100 200
+cargo run --release -p skolecas-api --example bench_dokument -- --skriv <mappe>
+```
+
+`--skala` måler åpning, `cas_rows`, `ui_snapshot`, `objects` og `draw_list` for filer med så mange
+objektgrupper som oppgitt (fire objekter per gruppe). `--skriv` lager testfilene til målingen av
+grensesnittet: `middels.skcas` (100 objekter og 10 000 celler) og `ark.skcas` (glider `a` og
+10 000 celler, der B1:B1000 bygger på `a`).
+
+### Grensesnittet
+
+```sh
+pnpm -C ui e2e:ytelse                                         # bare ny utgave (ui/dist)
+pnpm -C ui e2e:ytelse --gammel <dist> --runder 5 --steg 12    # gammel og ny annenhver gang
+pnpm -C ui e2e:ytelse --scenario drag --scenario celle --profil --ut <mappe>
+```
+
+`ui/e2e/ytelse-ui.mjs` går gjennom køen (`testkjor.sh --uten-gjenbruk`), bygger `e2e_server` og
+`bench_dokument` med `--release`, lager testfilene og kjører scenariene i den hodeløse
+nettleseren. Den måler tre lag for hvert steg: tid i motoren (`Server-Timing` fra testserveren),
+transport og tolking av JSON (med antall bytes), og hovedtråden fram til neste tegnede bilde.
+«Synlig» er tiden fram til bildet er tegnet etter siste kall som påvirker skjermen; «ferdig» tar
+med de utsatte kallene for skjermleseren (`a11y_*`, ca. 600 ms senere). Første steg i hver
+bevegelse er oppvarming og telles ikke. `--profil` lagrer CPU-profiler (`.cpuprofile`).
+
+En gammel utgave av grensesnittet bygges uten ny worktree:
+
+```sh
+git archive <commit> ui | tar -x -C <mappe>
+(cd <mappe>/ui && pnpm install && pnpm exec vite build --outDir <dist>)
+```
+
+Begrensninger: dette er Chromium, ikke WKWebView eller WebView2, og transporten er HTTP med ett
+kall om gangen, ikke kanalen i Tauri. Tallene sammenligner utgaver; de er ikke tiden i appen.
+Én runde (alle scenariene, gammel og ny) tar ca. 4 min; fem runder ca. 19 min, pluss ca. 2,5 min
+første gang for å lage CAS-filen med 300 rader.
+
+## Resultater (11. desember 2026)
+
+Målt etter stack-oppdateringen: «gammel» er `ed7e5753` (Solid 1.9, Vite 7, TypeScript 5, Rust
+før oppdateringen), «ny» er `main` (`683d7e6f`). Gammel og ny ble kjørt annenhver gang på samme
+maskin, uten andre tunge jobber (lastsnitt 1,1–2,6). Testserveren var bygget med `--release`.
+
+**Konklusjon: ingen regresjon i veggklokketid, verken i motoren eller i grensesnittet.** Det som
+er tregt, var like tregt i `ed7e5753`.
+
+### Grensesnittet (ms, 5 runder × 12 steg, `e2e:ytelse`)
+
+Synlig er median / p95 / maks. Motor, transport og hovedtråd er median per steg. Skript er CPU-tid
+i JavaScript per steg fra CDP (`ScriptDuration`), gammel / ny.
+
+| Måling | Synlig gammel | Synlig ny | Motor | Transport | Hovedtråd | Skript g / n | kB | Kall | Ferdig |
+|---|---|---|---|---|---|---|---|---|---|
+| oppstart til første skjerm | 260 / 276 / 276 | 261 / 276 / 276 | 0,5 | 24 | 236 | | 21–25 | 13–14 | 676 |
+| åpne middels fil | 381 / 382 / 382 | 381 / 383 / 383 | 310 | 28 | 43 | 3,6 / 33 | 170–188 | 12–13 | 980 |
+| åpne regneark | 213 / 215 / 215 | 215 / 217 / 217 | 174 | 8 | 25 | 2,1 / 9,0 | 67 | 11 | 814 |
+| dra punkt (100 objekter): steg | 182 / 184 / 184 | 182 / 184 / 185 | 143 | 3,3 | 33 | 0,3 / 3,4 | 91 | 3 | 182 |
+| dra punkt: slipp | 166 | 166 | 137 | 18 | 11 | 1,7 / 3,5 | 55 | 3 | 766 |
+| glidertrekk (1000 celler endres): steg | 32,0 / 47,1 / 49,2 | 31,4 / 47,7 / 48,1 | 9 | 4,3 | 19 | 0,5 / 1,7 | 5,6 | 3 | 32 |
+| skrive én celle | 33,1 / 35,4 / 48,0 | 32,9 / 34,8 / 49,6 | 3 | 20 | 10 | 3,9 / 7,5 | 72 | 8 | 631 |
+| rulle i regnearket | 16,0 / 101 / 104 | 15,7 / 76 / 87 | | | 16 | 0,6 / 0,5 | | 0 | 16 |
+| CAS 300 rader: ny rad | 2393 / 2508 / 2541 | 2409 / 2655 / 2813 | 2340 | 24 | 31 | 2,2 / 22 | 3866 | 4 | 2970 |
+| CAS 300 rader: merke rad | 29,0 / 31,8 / 32,7 | 28,7 / 31,3 / 32,6 | | | 29 | 8,3 / 8,8 | | 0 | 29 |
+| bytte oppgave: til middels | 414 / 415 / 415 | 414 / 416 / 416 | 276 | 27 | 109 | 2,2 / 18 | 183 | 11 | 940 |
+| bytte oppgave: til tom | 248 / 264 / 264 | 248 / 264 / 267 | 0,7 | 25 | 222 | 2,1 / 8,2 | 20 | 11 | 649 |
+| bytte dokument: middels til CAS-fil | 1381 / 1401 / 1401 | 1376 / 1449 / 1449 | 1240 | 51 / 126 | 80 / 3 | 3,5 / 74 | 7356 | 10 | 3020 |
+| bytte dokument: CAS-fil til middels | 1498 / 1516 / 1516 | 1497 / 1582 / 1582 | 1338 | 28 | 125 | 2,5 / 38 | 3800 | 13–14 | 2020 |
+
+Skript-tiden fra CDP er 2–20 ganger høyere i ny utgave, men CPU-profilene (`--profil`) viser
+nesten samme samlede tid i JavaScript: åpne 72 / 71 ms, CAS ny rad 370 / 343, bytte dokument
+653 / 648, dra 53 / 48, bytte oppgave 187 / 202, skrive celle 104 / 120 (Solid 2 bruker ca. 2,7 ms
+mer per celle). Forskjellen er trolig hvor tiden telles: i ny utgave gjøres mer av arbeidet mens
+et kall venter, så transport stiger og hovedtråd faller (bytte dokument: 126 / 3 mot 51 / 80).
+Mekanismen er ikke bekreftet.
+
+Med «dra punkt: trykk» på 5,9 ms gammel og 8,8 ms ny (5 målinger) er forskjellen for liten til å
+skille fra støy.
+
+### Motoren (`bench_interaktiv` og `bench_dokument`, gammel og ny annenhver gang)
+
+`bench_interaktiv` a, b, c, d, f og g ga samme tall i gammel og ny utgave, innenfor 0,01 ms i
+median (motorsteg a 1,08 / 1,09, b 0,24, c 2,41, d 0,87, f 1,66, g 0,10–0,30 ms). Scenario e og
+siste del av g stopper med `cas.usage` på `Ekstremalpunkt(f, 1, -20, 20)` i begge utgavene.
+
+`bench_dokument`: `Host::new` ca. 0,2 ms, første skjerm av tomt dokument ca. 0,1 ms, lese og pakke
+ut den store filen ca. 9 ms. Å åpne den store filen (5000 objekter, 10 000 celler) tar 6,1–6,6 s i
+begge utgavene (49 ms 3. desember). Første skjerm etter åpning kommer ikke innen 90 s, så tallene
+fra 3. desember for stor fil kan ikke gjentas med dagens kode.
+
+Skalering i `main` (`bench_dokument -- --skala`, ms):
+
+| Objekter | `cas_rows` (blandet) | `cas_rows` (bare punkter) | `objects` | Øyeblikksbilde |
+|---|---|---|---|---|
+| 50 | 28 | | 0,1 | 35 kB |
+| 100 | 137 | | | 72 kB |
+| 200 | 850 | | | 143 kB |
+| 250 | 1 638 | 1 405 | | |
+| 500 | 12 884 | | | |
+| 1000 | 117 322 | 76 680 | 2,9 | 732 kB |
+
+`ui_snapshot` koster det samme som `cas_rows`. Åpning tar 17–120 ms og `draw_list` under 1 ms i
+alle størrelsene. Kostnaden vokser omtrent med kuben av antall objekter.
+
+### Flaskehalser (alle fantes i `ed7e5753`, ingen er regresjoner fra stack-oppdateringen)
+
+1. **`cas_rows` vokser med kuben av antall objekter** og regnes ved hver endring og ved hver
+   henting av øyeblikksbildet. Dra punkt i 100 objekter: 143 av 182 ms er i motoren; 1000 objekter:
+   117 s. [målt] Årsak [kode]: `name_rows` regnes utenfor minnet i `rows_of`
+   (`crates/skolecas-api/src/session/rows.rs:38`); for hver rad kaller den `follows_text`
+   (`cas_rows.rs:2033`) → `graphics_source` (`:1929`) → `Locals::start` (`:104`), som kaller
+   `companions` (`:2103`) for hver rad. `companions` går gjennom alle objekter, søker gjennom alle
+   rader for hvert objekt og tolker definisjonen av hvert objekt. I tillegg regner
+   `Host::snapshot` ut radene før den sammenligner med det grensesnittet alt har
+   (`snapshot.rs:51`). Kom inn med `d446e169` (9. desember) og `70944754` (10. desember).
+   Forslag: lag `Locals` én gang per kall, slå opp radenes grafikk i et `HashSet`, tolk hver rad
+   én gang, husk `name_rows` sammen med resten av radene, og sjekk stempelet før radene regnes.
+2. **Ny CAS-rad i et dokument med 300 rader tar 2,4 s** (`cas_eval` ca. 1,1 s og `ui_snapshot` ca.
+   1,0 s), og hver endring sender 3,6 MB tegneliste. [målt] Årsak [kode]: `cas_eval` tolker alle
+   radene på nytt (`locals_before`, `cas_rows.rs:657`), og samme kjede som i punkt 1. Forslag:
+   som punkt 1, og finn ut hvorfor tegnelisten er 3,6 MB (ikke undersøkt).
+3. **En fil med 5000 objekter tar 6,3 s å åpne og kommer ikke til første skjerm.** [målt] Årsak
+   [kode]: `companions` og `definition_expr` under lasting (kvadratisk), og deretter punkt 1. Å
+   lagre etter en endring i en slik fil hang i over 10 min i `bench_dokument --skriv` (ikke
+   undersøkt nærmere). Forslag: som punkt 1.
+4. **Doble kall ved åpning og bytte.** [målt] Åpne og bytte oppgave henter `ui_snapshot` to ganger
+   (73 og 37 kB, ca. 130 ms hver, fordi den andre også regner radene); bytte dokument med en
+   CAS-fil henter `ui_snapshot` to ganger à ca. 1 s og `draw_list` fire ganger à 3,5 MB; å åpne
+   den middels fila gir ca. 100 kall til `a11y_speech`. Forslag: én henting per bytte, og
+   `a11y_speech` samlet i ett kall. Hvilken kode som sender de doble kallene, er ikke sporet.
+5. **Hovedtråden ved bytte og CAS-liste.** [målt] Bytte dokument bruker 90–190 ms i
+   layout; mye av det er `Clip.tsx:10`, som leser `scrollWidth` (tvungen layout) for hver rad
+   [kode]. Tilsvarende i gammel utgave. Fan-ut i regnearket (hver celle leser `view.cellAt` og
+   `view.area()`, `SheetGrid.tsx:135-150`, `HUGE_FAN_OUT` i `SheetPanel`) koster høyst 1–3 ms per
+   steg [målt]. Forslag: mål `Clip` med `ResizeObserver` i stedet for å lese `scrollWidth`.
+
+`objects` sendes nå i `ui_snapshot` ved hver endring, ca. 0,73 kB per objekt; for 5000 objekter
+gir det rundt 3,6 MB (regnet ut, ikke målt, siden filen ikke kommer til første skjerm). Kostnaden
+i dag domineres av `cas_rows`, ikke av størrelsen.
+
 ## Resultater (3. desember 2026)
+
+Tallene for stor fil under kan ikke gjentas med dagens kode (se 11. desember).
 
 «Før» er motoren slik den var i `93583bf` (målt med målefilene i `79d7593`). Maskinen hadde høy
 last fra andre prosesser (lastsnitt 50–70) under målingen, så tallene er høyere enn på en ledig
@@ -169,10 +313,14 @@ den symbolske motoren husker svar til en definisjon den slo opp, endrer seg. Med
   som ikke kan utsettes (numeriske grafsøk og sampling av kurver som faktisk endres), koster
   fortsatt tid, og slippet koster det de utsatte utregningene koster (opptil 87 ms her).
 - Første tegning av tunge implisitte kurver (og hver endring av utsnittet) koster som før.
-- I en fil med 5000 objekter er motorsteget godt innenfor, men hele UI-runden er over 16 ms:
-  `objects` svarer med 1,5 MB for hver endring. Det krever at grensesnittet bare henter endrede
+- CAS-radene (`cas_rows`, og dermed `ui_snapshot`) vokser med kuben av antall objekter og regnes
+  ved hver endring og hver henting; se flaskehals 1–3 i resultatene fra 11. desember. Fra 100
+  objekter er dette det klart tregeste i appen, og en fil med 5000 objekter kommer ikke til
+  første skjerm.
+- `objects` følger med i `ui_snapshot` ved hver endring (ca. 0,73 kB per objekt). Med 5000
+  objekter blir det rundt 3,6 MB per endring; det krever at grensesnittet bare henter endrede
   objekter.
-- CAS-radene regnes ut en gang per endring (ikke ved hver henting), men utsettes ikke.
+- `bench_interaktiv` e og siste del av g stopper på `Ekstremalpunkt(f, 1, -20, 20)` (`cas.usage`).
 - Tegnelisten sendes fortsatt som JSON. Den kostet lite nok i målingene til at et eget format ikke
   er innført.
 - Angreloggen deler uendrede objekter, men endres tusenvis av objekter i hvert steg, tar hvert
