@@ -228,7 +228,7 @@ fn the_pointer_is_read_to_the_resolution_of_the_view() {
             width_px: width,
             height_px: 100.0,
         };
-        crate::GraphicsFrame::new(crate::DrawList::default(), &vp).pointer_decimals
+        crate::GraphicsFrame::new(DrawList::default(), &vp).pointer_decimals
     };
     // Piksler per enhet: 60, 100, 101, 1000, 0.5 og 1e15.
     for (width, units, expected) in
@@ -778,7 +778,7 @@ fn a_waiting_tool_says_what_it_asks_for() {
 
     for tool in ["prism", "pyramid"] {
         let mut s = Session::new();
-        s.set_surface(crate::SurfaceKind::Space);
+        s.set_surface(SurfaceKind::Space);
         let mut reply = None;
         for ground in [[0.0, 0.0], [2.0, 0.0], [0.0, 2.0], [0.0, 0.0]] {
             reply = Some(s.space_tool_click(&crate::SpaceToolClick {

@@ -114,7 +114,7 @@ fn bounds_of(object: &GeoObject) -> Option<Bounds> {
     let Expr::Assign { params: Some(params), pieces, .. } = object.effective_expr()? else {
         return None;
     };
-    let [skolecas_expr::Piece { condition: Some(domain), .. }] = pieces.as_slice() else {
+    let [Piece { condition: Some(domain), .. }] = pieces.as_slice() else {
         return None;
     };
     domain::bounds(domain, params.first()?).ok()

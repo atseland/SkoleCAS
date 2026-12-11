@@ -616,11 +616,8 @@ impl Split<'_> {
     }
 
     fn outside(&self, at: f64) -> Message {
-        let domain: Vec<String> = self
-            .pieces
-            .iter()
-            .filter_map(|p| p.condition.as_ref().map(skolecas_expr::domain::text))
-            .collect();
+        let domain: Vec<String> =
+            self.pieces.iter().filter_map(|p| p.condition.as_ref().map(domain::text)).collect();
         msg!(
             "fn.outsideDomain",
             name = self.label,

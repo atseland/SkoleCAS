@@ -87,7 +87,7 @@ pub(crate) fn reliable(node: &Node) -> Value {
         return Value::Good(v);
     }
     if let Some(exact) = precise::evaluate(node) {
-        return match num_traits::ToPrimitive::to_f64(&exact) {
+        return match ToPrimitive::to_f64(&exact) {
             // En verdi som ikke er null, men blir 0 eller ∞, kan ikke skrives som flyttall.
             Some(w) if w.is_finite() && (w != 0.0 || exact.is_zero()) => Value::Good(w),
             _ => Value::Failed,
@@ -144,8 +144,7 @@ impl Polynomial {
 
     /// Fra koeffisientene, fra grad 0.
     fn from_coefficients(exact: &[BigRational]) -> Option<Polynomial> {
-        let float =
-            exact.iter().map(num_traits::ToPrimitive::to_f64).collect::<Option<Vec<_>>>()?;
+        let float = exact.iter().map(ToPrimitive::to_f64).collect::<Option<Vec<_>>>()?;
         let denominator = exact.iter().fold(BigInt::one(), |acc, c| acc.lcm(c.denom()));
         let integer = exact.iter().map(|c| c.numer() * (&denominator / c.denom())).collect();
         Some(Polynomial { integer, denominator, float, last: Cell::new(None) })

@@ -331,9 +331,7 @@ fn relation(expr: &Expr, op: RelOp, lhs: &Expr, rhs: &Expr, var: &str) -> Result
     }
     let mut conditions = Vec::new();
     constraint::as_written(expr, var, &mut conditions);
-    if difference.any(&|x| *x == Node::Const(crate::node::Cn::I))
-        || solve::has_unreal_constant(expr)
-    {
+    if difference.any(&|x| *x == Node::Const(node::Cn::I)) || solve::has_unreal_constant(expr) {
         return unsupported(msg!("cas.inequalityComplex"));
     }
     if numeric::has_steps(&difference) {

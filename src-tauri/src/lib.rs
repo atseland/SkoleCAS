@@ -316,7 +316,7 @@ async fn close_window(app: AppHandle, save: bool) -> Result<bool, ErrorDto> {
 
 /// Grensesnittet har en del som sender endringer etter hvert (se `AppState::check_interface`).
 #[tauri::command]
-fn check_before_closing(state: tauri::State<'_, AppState>) {
+fn check_before_closing(state: State<'_, AppState>) {
     state.check_interface.store(true, Ordering::SeqCst);
 }
 

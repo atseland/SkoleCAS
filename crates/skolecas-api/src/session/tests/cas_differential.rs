@@ -108,12 +108,12 @@ fn compare(s: &Session, log: &[String]) {
     let _format = s.format_scope();
     let c = &s.surface.construction;
     let rows = document::rows(c);
-    let cas = crate::cas_engine::SymbolicCas::default();
+    let cas = SymbolicCas::default();
     let form = s.frame.settings.answer_form;
     let mut fresh = cas_rows::evaluate(&rows, c, &cas, form);
     // Navnene grafikken viser, som `Session::cas_rows` legger på, uten noe husket.
-    let mut names = crate::cas_names::Names::default();
-    crate::cas_names::name_rows(&mut fresh, &rows, c, &cas, form, &mut names);
+    let mut names = cas_names::Names::default();
+    cas_names::name_rows(&mut fresh, &rows, c, &cas, form, &mut names);
     if remembered != fresh {
         for (a, b) in remembered.iter().zip(&fresh) {
             if a != b {

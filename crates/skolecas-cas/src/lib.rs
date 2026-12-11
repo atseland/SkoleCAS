@@ -127,7 +127,7 @@ fn map_parts(expr: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result<Expr> {
                 .collect::<Result<_>>()?,
         },
         Expr::Text(_) => expr.clone(),
-        Expr::Call { name, .. } if name == condition::ALL => expr.clone(),
+        Expr::Call { name, .. } if name == ALL => expr.clone(),
         Expr::Call { name, args } if name == condition::WHEN => {
             let mut out = Vec::with_capacity(args.len());
             for (i, a) in args.iter().enumerate() {
@@ -281,7 +281,7 @@ fn unknown(expr: &Expr, vars: &[String]) -> Result<String> {
     match vars {
         [] => solve::default_variable(&expr.free_symbols()),
         [v] => Ok(v.clone()),
-        _ => error::unsupported(msg!("cas.oneVariableInequality")),
+        _ => unsupported(msg!("cas.oneVariableInequality")),
     }
 }
 
@@ -312,7 +312,7 @@ pub fn solve_assuming(
             e => !is_inequality(e),
         };
         if !assumptions.is_empty() && !one_equation {
-            return error::unsupported(msg!("cas.assumptionOneEquation"));
+            return unsupported(msg!("cas.assumptionOneEquation"));
         }
         match &expr {
             Expr::List(items) if items.len() == 1 => {

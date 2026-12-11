@@ -338,7 +338,7 @@ pub fn eval_command(name: &str, args: &[Expr], mode: Mode) -> Result<Expr> {
     };
     // `Sum(k^2; k, 1, 10)`: motoren regner med leddet, variabelen og grensene som flate argumenter.
     let flat;
-    let args = match skolecas_expr::commands::series_arguments(args) {
+    let args = match commands::series_arguments(args) {
         Some(found) if matches!(command(op), Command::Sum | Command::Product) => {
             flat = found;
             flat.as_slice()

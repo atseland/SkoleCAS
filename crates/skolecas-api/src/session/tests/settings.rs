@@ -30,7 +30,7 @@ fn degrees(s: &mut Session) {
 fn cas(s: &mut Session, text: &str, mode: CasMode) -> String {
     let line = s.cas_rows().len() + 1;
     match s.cas_eval(line, text, mode) {
-        crate::CasResult::Ok { row } => {
+        CasResult::Ok { row } => {
             row.output.unwrap_or_else(|| panic!("{text}: {:?}", row.error)).text
         }
         error => panic!("{text}: {error:?}"),

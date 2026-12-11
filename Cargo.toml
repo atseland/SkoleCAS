@@ -62,6 +62,13 @@ manual_midpoint = "warn"
 float_cmp = "warn"
 # Nursery: autofiksen flytter verdien i stedet for å klone; kompilatoren sjekker at den ikke brukes etterpå.
 redundant_clone = "warn"
+# Ikke slått på (orkestratorens valg, S13): casts (`cast_possible_truncation`, `cast_sign_loss`,
+# `cast_possible_wrap`, `cast_precision_loss`, `as_conversions`), `needless_pass_by_value`,
+# `match_same_arms` og hele `pedantic`: mye støy, liten gevinst.
+
+# Orkestratorens forslag (B11/S13): rustc-lint som fjerner unødvendige stier (`std::collections::` o.l.).
+[workspace.lints.rust]
+unused_qualifications = "warn"
 
 # Mindre byggemapper: mange parallelle worktrees fylte disken 3. desember 2026.
 [profile.dev]

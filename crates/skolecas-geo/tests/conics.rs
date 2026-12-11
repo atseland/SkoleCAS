@@ -27,7 +27,7 @@ fn conic(c: &Construction, id: ObjectId) -> &Conic {
 
 #[track_caller]
 fn point(c: &Construction, id: ObjectId) -> Point2 {
-    c.value(id).and_then(skolecas_geo::GeoValue::as_point).expect("punkt")
+    c.value(id).and_then(GeoValue::as_point).expect("punkt")
 }
 
 fn text(c: &Construction, id: ObjectId) -> String {

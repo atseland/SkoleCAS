@@ -770,7 +770,7 @@ mod tests {
 
     fn line_x(c: &Construction, id: ObjectId) -> f64 {
         match c.value(id) {
-            Some(crate::GeoValue::Line(l)) => {
+            Some(GeoValue::Line(l)) => {
                 assert!(l.b.abs() < 1e-9, "linjen er ikke loddrett: {l:?}");
                 -l.c / l.a
             }
@@ -837,7 +837,7 @@ mod tests {
         let made = other.apply_tool(&tool, &args, None).unwrap();
         assert_eq!(made.len(), 2);
         match other.value(made[0]) {
-            Some(crate::GeoValue::Circle { radius, .. }) => assert!((radius - 3.0).abs() < 1e-9),
+            Some(GeoValue::Circle { radius, .. }) => assert!((radius - 3.0).abs() < 1e-9),
             value => panic!("{value:?}"),
         }
         let again = reload(&other);

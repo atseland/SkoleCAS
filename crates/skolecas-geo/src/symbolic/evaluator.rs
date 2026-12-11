@@ -698,5 +698,5 @@ fn is_integral_of_variable(e: &Expr) -> bool {
     matches!(e, Expr::Call { name, args }
         if args.len() == 4
             && matches!(args[1], Expr::Symbol(_))
-            && cas::command_op(name) == Some(skolecas_expr::commands::CasOp::Integral))
+            && cas::command_op(name) == Some(CasOp::Integral))
 }

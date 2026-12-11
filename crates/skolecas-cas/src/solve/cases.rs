@@ -178,8 +178,7 @@ pub(super) fn cases(vars: &[String], level: &Level, out: &mut Vec<Solution>) -> 
             })
             .collect()
     };
-    solutions
-        .sort_by(|a, b| key(&a.0).partial_cmp(&key(&b.0)).unwrap_or(std::cmp::Ordering::Equal));
+    solutions.sort_by(|a, b| key(&a.0).partial_cmp(&key(&b.0)).unwrap_or(Ordering::Equal));
 
     // Pivotene (produktet er determinanten) og første nullrad gir betingelsene og unntaksverdiene.
     let mut factors = if linear_path && !guards.is_empty() {

@@ -705,7 +705,7 @@ const fn build(
     names: &'static [Name],
 ) -> Command {
     let most = match params {
-        [Param::Objects] => ANY,
+        [Objects] => ANY,
         _ => params.len() as u8,
     };
     row(Op::Construction { tag, params }, (least, most), names)
@@ -1230,7 +1230,7 @@ mod tests {
         for c in COMMANDS {
             assert!(!c.names.is_empty());
             assert!(c.arity.min <= c.arity.max, "{}", c.name());
-            let mut seen = std::collections::BTreeSet::new();
+            let mut seen = BTreeSet::new();
             assert!(c.spellings().all(|n| !n.is_empty() && seen.insert(n)), "{}", c.name());
             assert_eq!(c.owner() == Owner::Cas, !c.signature.is_empty(), "{}", c.name());
         }

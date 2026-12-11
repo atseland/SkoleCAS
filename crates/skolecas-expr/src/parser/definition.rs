@@ -149,7 +149,7 @@ fn equals_with_domain(
     if params.len() != 1 || !equals_defines(&name, Some(&params)) {
         return None;
     }
-    if crate::sequence::calls(&rhs, &name) {
+    if sequence::calls(&rhs, &name) {
         return None;
     }
     let domain = domain_part(second, &name, &params[0], limits)?;

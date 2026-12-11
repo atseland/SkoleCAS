@@ -152,7 +152,7 @@ mod tests {
         assert_eq!(
             names,
             [
-                ("objects".to_owned(), serde_json::Value::Null, vec![2]),
+                ("objects".to_owned(), Value::Null, vec![2]),
                 ("draw_list".to_owned(), json!(1.0), vec![3, 1]),
             ]
         );

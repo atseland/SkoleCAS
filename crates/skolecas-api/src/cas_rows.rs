@@ -789,7 +789,7 @@ fn input_latex(text: &str, expr: &Expr, refs: &[usize]) -> String {
 }
 
 struct Outcome {
-    output: Option<crate::ValueDto>,
+    output: Option<ValueDto>,
     status: CasStatus,
     error: Option<ErrorDto>,
     /// Det senere rader får når de viser til denne.
@@ -1118,7 +1118,7 @@ fn truth_outcome(truth: bool, outcome: Outcome) -> Outcome {
     let text = if truth { "true" } else { "false" };
     let value = ValueDto { text: text.to_owned(), latex: format!(r"\text{{{text}}}") };
     Outcome {
-        lines: vec![result::line(crate::ResultSign::Gives, value.clone())],
+        lines: vec![result::line(ResultSign::Gives, value.clone())],
         decimal: None,
         output: Some(value),
         ..outcome
@@ -1168,7 +1168,7 @@ fn with_parameters(
 fn define(name: &str, outcome: Outcome, definitions: &mut Definitions) -> Outcome {
     definitions.remove(name);
     let Some(Expr::Assign { params, pieces, .. }) = &outcome.result else { return outcome };
-    let mut free = std::collections::BTreeSet::new();
+    let mut free = BTreeSet::new();
     for piece in pieces {
         free.extend(piece.value.free_symbols());
     }
@@ -1303,7 +1303,7 @@ fn pass(
         // Alle navnene motoren slår opp for raden, også i utregninger som ikke blir svaret og
         // navn som ikke var definert: får et av dem en definisjon, kan svaret bli et annet
         // (Codex F4).
-        let seen = crate::cas_engine::Seen::start();
+        let seen = cas_engine::Seen::start();
         let mut after = None;
         let mut defined = None;
         let mut equation = false;

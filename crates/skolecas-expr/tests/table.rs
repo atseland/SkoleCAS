@@ -481,14 +481,14 @@ fn lowercase_school_commands_are_calls() {
         "prosentendring",
     ] {
         let separator = if name.starts_with("taylor") { ";" } else { "," };
-        let parsed = skolecas_expr::parse(&format!("{name}(x{separator} 2)")).unwrap();
+        let parsed = parse(&format!("{name}(x{separator} 2)")).unwrap();
         assert!(
-            matches!(&parsed, skolecas_expr::Expr::Call { name: n, args } if n == name && args.len() == 2),
+            matches!(&parsed, Expr::Call { name: n, args } if n == name && args.len() == 2),
             "{name}: {parsed:?}"
         );
     }
     // En enkel `[` etter et uttrykk er fortsatt ingen multiplikasjon.
-    assert!(skolecas_expr::parse("x [0, 1]").is_err());
+    assert!(parse("x [0, 1]").is_err());
 }
 
 #[test]

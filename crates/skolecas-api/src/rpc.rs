@@ -490,7 +490,7 @@ pub fn call_file(
     take_surface(command, &mut args)?;
     let result = crate::guard::catching(host, || {
         // Noen (import til regnearket, egne verktøy) gjelder likevel den valgte oppgaven.
-        check_task(&crate::guard::lock(host), command, &mut args)?;
+        check_task(&lock(host), command, &mut args)?;
         // Eksamensreglene for filkommandoer håndheves her, for alle sammen.
         let _running = FileCommand::begin(host, command)?;
         crate::files::run(host, command, args, &Watched { host, chooser })

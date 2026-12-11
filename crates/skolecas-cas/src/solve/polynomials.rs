@@ -192,7 +192,7 @@ pub(crate) fn same_value(a: (&Node, f64, bool), b: (&Node, f64, bool)) -> bool {
     if simplify::is_zero(&difference) {
         return true;
     }
-    if simplify::simplify(&difference).is_ok_and(|d| d.as_num().is_some()) {
+    if simplify(&difference).is_ok_and(|d| d.as_num().is_some()) {
         return false;
     }
     match (precise::evaluate(p), precise::evaluate(q)) {

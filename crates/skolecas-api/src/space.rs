@@ -78,12 +78,7 @@ impl Session {
         let pending = self.surface.active.space().into_iter().flat_map(SpaceToolSession::pending);
         for [x, y] in pending {
             let style = Style3 { dashed: true, opacity: 0.6, ..Style3::color("--geo-ink") };
-            scene.items.extend(skolecas_space::Item3::point(
-                Vec3::new(x, y, 0.0),
-                style,
-                None,
-                None,
-            ));
+            scene.items.extend(Item3::point(Vec3::new(x, y, 0.0), style, None, None));
         }
         scene
     }
