@@ -36,8 +36,14 @@ export function createAnnouncer(verbosity: () => Verbosity) {
     pending = "";
     if (!text) return;
     const lines = text.split("\n");
-    const summarise = verbosity() === "summary" && (lines.length > MAX_LINES || text.length > MAX_CHARS);
-    speak(setPolite, summarise ? t("python.say.lines", { count: lines.length, last: lines[lines.length - 1] }) : text);
+    const summarise =
+      verbosity() === "summary" && (lines.length > MAX_LINES || text.length > MAX_CHARS);
+    speak(
+      setPolite,
+      summarise
+        ? t("python.say.lines", { count: lines.length, last: lines[lines.length - 1] })
+        : text,
+    );
   }
 
   return {

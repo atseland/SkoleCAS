@@ -26,7 +26,7 @@ describe("Inntastingsspråket", () => {
     assert.equal(found.length, 2);
     for (const p of found) {
       const [x, y] = coordinates(p);
-      near(x * x / 16 + y * y / 4, 1);
+      near((x * x) / 16 + (y * y) / 4, 1);
       near(y, x / 2 + 1);
     }
     // Den skrevne linjen blir ikke et eget objekt.
@@ -55,11 +55,19 @@ describe("Inntastingsspråket", () => {
     assert.match((await t.named("t")).decimalValue.text, /4\*?x - 4/);
     // I CAS eier rad 1 funksjonen; en ny rad med f ville bare gjelde radene etter seg.
     await t.casEnter(1, "f(x) = x^3");
-    await t.until(async () => /12\*?x - 16/.test((await t.named("t")).decimalValue.text), "tangenten følger f");
+    await t.until(
+      async () => /12\*?x - 16/.test((await t.named("t")).decimalValue.text),
+      "tangenten følger f",
+    );
   });
 
   it("skjærer en linje og en sirkel som er skrevet inne i kommandoen, og følger punktene", async () => {
-    await t.typeAll("A = (-4, 0)", "B = (4, 0)", "C = (1, 0)", "Skjæring(Linje(A,B), Sirkel(C, 2))");
+    await t.typeAll(
+      "A = (-4, 0)",
+      "B = (4, 0)",
+      "C = (1, 0)",
+      "Skjæring(Linje(A,B), Sirkel(C, 2))",
+    );
     const found = async () => (await points()).filter((p) => p.text.includes("Skjæring"));
     let xs = (await found()).map((p) => coordinates(p)[0]);
     assert.equal(xs.length, 2);
@@ -81,8 +89,14 @@ describe("Inntastingsspråket", () => {
     await field.fill("Skjæring(a, y = x)");
     await t.idle();
     await field.press("Enter");
-    await t.inputError()
-      .and(t.page.getByText("«Skjæring» forventer to objekter som kan skjære hverandre, fikk «a», som er et tall.", { exact: true }))
+    await t
+      .inputError()
+      .and(
+        t.page.getByText(
+          "«Skjæring» forventer to objekter som kan skjære hverandre, fikk «a», som er et tall.",
+          { exact: true },
+        ),
+      )
       .waitFor();
   });
 });

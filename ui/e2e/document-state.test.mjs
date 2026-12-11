@@ -20,8 +20,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
   });
 
   const input = () => t.field();
-  const casField = (row) =>
-    t.page.getByRole("combobox", { name: `CAS-inntasting for rad ${row}` });
+  const casField = (row) => t.page.getByRole("combobox", { name: `CAS-inntasting for rad ${row}` });
   const calcField = () => t.page.getByRole("combobox", { name: "Regnestykke" });
   const toastUndo = () => t.page.locator(".toasts").getByRole("button", { name: "Angre" });
   const cell = (name) => t.page.locator(`[data-cell="${name}"]`);
@@ -119,7 +118,10 @@ describe("Dokumenttilstand, angring og flyt", () => {
   const failing = (command, message) =>
     t.page.route("**/rpc", async (route) => {
       if (JSON.parse(route.request().postData()).command !== command) return route.continue();
-      await route.fulfill({ contentType: "application/json", body: JSON.stringify({ error: message }) });
+      await route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({ error: message }),
+      });
     });
 
   // Utklippet i regnearket.
@@ -142,7 +144,10 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await openSheet();
     await cell("B5").click();
     await clipboard("paste", taken);
-    await t.until(async () => (await sheetCopy("B5", true)) === "=A5*2", "utklippet i nytt dokument");
+    await t.until(
+      async () => (await sheetCopy("B5", true)) === "=A5*2",
+      "utklippet i nytt dokument",
+    );
     assert.equal(await sheetCopy("B1", true), "");
   });
 
@@ -204,9 +209,14 @@ describe("Dokumenttilstand, angring og flyt", () => {
     // Motorkallene holdes igjen, så ingen senere henting tegner lerretet på nytt.
     const held = await hold(() => true);
     // Visning står åpen fra forrige valg; klikket går uten å vente på motoren.
-    await t.page.getByRole("dialog", { name: "Visning" }).getByRole("button", { name: "Mørkt", exact: true }).click();
+    await t.page
+      .getByRole("dialog", { name: "Visning" })
+      .getByRole("button", { name: "Mørkt", exact: true })
+      .click();
     await t.page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
-    await t.page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await t.page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
     const found = await t.page.evaluate(() => {
       const probe = document.createElement("span");
       probe.style.color = "var(--axis)";
@@ -295,8 +305,14 @@ describe("Dokumenttilstand, angring og flyt", () => {
       await t.press(t.casLine(row).getByRole("button", { name: `Slett rad ${row}`, exact: true }));
     };
     await remove("A");
-    await t.page.locator(".toasts").getByText("Slettet A og 1 objekt som bygde på det: s").waitFor();
-    assert.deepEqual((await t.casRows()).map((r) => r.defines), ["B"]);
+    await t.page
+      .locator(".toasts")
+      .getByText("Slettet A og 1 objekt som bygde på det: s")
+      .waitFor();
+    assert.deepEqual(
+      (await t.casRows()).map((r) => r.defines),
+      ["B"],
+    );
     await t.press(toastUndo());
     await t.until(async () => (await t.objects()).length === 3, "angringen");
     // Etter en annen endring ville «Angre» tatt feil steg, så knappen forsvinner.
@@ -313,7 +329,8 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await t.reload();
     await openSheet();
     const tools = t.page.getByRole("toolbar", { name: "Regnearkverktøy" });
-    const statistics = () => t.press(tools.getByRole("button", { name: "Statistikk og regresjon" }));
+    const statistics = () =>
+      t.press(tools.getByRole("button", { name: "Statistikk og regresjon" }));
     // Én knapp; uten to kolonner sier dialogen hva regresjon trenger.
     assert.equal(await tools.getByRole("button", { name: /Regresjon|Statistikk/ }).count(), 1);
     await goTo("A1:A3");
@@ -346,7 +363,10 @@ describe("Dokumenttilstand, angring og flyt", () => {
       const error = t.page.locator(`#${id}`);
       assert.equal(await error.getAttribute("role"), "alert");
       const [above, below] = [await error.boundingBox(), await field.boundingBox()];
-      const gap = Math.min(Math.abs(below.y - (above.y + above.height)), Math.abs(above.y - (below.y + below.height)));
+      const gap = Math.min(
+        Math.abs(below.y - (above.y + above.height)),
+        Math.abs(above.y - (below.y + below.height)),
+      );
       // Navnet på raden står mellom feilen og feltet.
       assert.ok(gap < 48, `${gap} px mellom felt og feil`);
       await field.fill("1");
@@ -367,12 +387,22 @@ describe("Dokumenttilstand, angring og flyt", () => {
   it("skjuler og viser en CAS-definisjon med øyet på raden", async () => {
     await t.app("2D");
     await enter(casField(1), "p(x) := x^2");
-    await t.page.locator(".cas-row").first().locator(".cas-tag", { hasText: "Definisjon" }).waitFor();
+    await t.page
+      .locator(".cas-row")
+      .first()
+      .locator(".cas-tag", { hasText: "Definisjon" })
+      .waitFor();
     // En funksjon fra CAS tegnes med en gang.
-    const eye = t.page.locator(".cas-row").first().getByRole("button", { name: /Vis i grafikk/ });
+    const eye = t.page
+      .locator(".cas-row")
+      .first()
+      .getByRole("button", { name: /Vis i grafikk/ });
     await t.until(async () => (await eye.getAttribute("aria-pressed")) === "true", "at p vises");
     await eye.click();
-    await t.until(async () => (await eye.getAttribute("aria-pressed")) === "false", "at p er skjult");
+    await t.until(
+      async () => (await eye.getAttribute("aria-pressed")) === "false",
+      "at p er skjult",
+    );
     await eye.click();
     await t.until(() => t.named("p"), "objektet");
   });
@@ -403,7 +433,9 @@ describe("Dokumenttilstand, angring og flyt", () => {
       await t.rpc("eval_input", { text: `a_${i}(x) = a_${i - 1}(x) + 1` });
     }
     await t.type("a_70(x) = a_69(x) + 1");
-    await (await t.casRowFor("a_70(x) = a_69(x) + 1")).getByText("For tung å regne ut, dobbeltsjekk oppgaven.").waitFor();
+    await (await t.casRowFor("a_70(x) = a_69(x) + 1"))
+      .getByText("For tung å regne ut, dobbeltsjekk oppgaven.")
+      .waitFor();
   });
 
   it("lagrer med Ctrl+S fra Egenskaper-dialogen, med teksten som står i feltet", async () => {
@@ -427,12 +459,17 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await panel.locator(".probability-value output").waitFor();
     const bound = await field("Øvre grense b").inputValue();
     await enter(field("p"), "2");
-    const row = panel.locator(".probability-parameter").filter({ has: t.page.locator("#probability-p") });
+    const row = panel
+      .locator(".probability-parameter")
+      .filter({ has: t.page.locator("#probability-p") });
     await row.getByRole("alert").getByText("p må være").waitFor();
     assert.equal(await field("Øvre grense b").inputValue(), bound);
     assert.equal(await panel.locator(".probability-display.stale").count(), 1);
     await enter(field("p"), "0.4");
-    await t.until(async () => (await panel.locator(".stale").count()) === 0, "at grafen gjelder igjen");
+    await t.until(
+      async () => (await panel.locator(".stale").count()) === 0,
+      "at grafen gjelder igjen",
+    );
   });
 
   // Skriving og piltaster mens svaret ventes.
@@ -488,7 +525,10 @@ describe("Dokumenttilstand, angring og flyt", () => {
     const view = (await t.rpc("view_state")).graphics;
     const perPixel = (view.xmax - view.xmin) / (await canvas.boundingBox()).width;
     const [x] = coordinates(await t.named("A"));
-    assert.ok(Math.abs(x - (1 + 3 * 10 * perPixel)) < 0.02, `x = ${x}, ventet ${1 + 30 * perPixel}`);
+    assert.ok(
+      Math.abs(x - (1 + 3 * 10 * perPixel)) < 0.02,
+      `x = ${x}, ventet ${1 + 30 * perPixel}`,
+    );
   });
 
   it("beholder parametre som endres mens grensen løses", async () => {

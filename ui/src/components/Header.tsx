@@ -36,7 +36,9 @@ export default function Header() {
   // Fanene krymper ikke, så for lite plass viser seg som at fanelisten (eller toppfeltet) renner over.
   const fits = () => {
     const tabs = bar.querySelector<HTMLElement>('[role="tablist"]');
-    return bar.scrollWidth <= bar.clientWidth + 1 && (!tabs || tabs.scrollWidth <= tabs.clientWidth + 1);
+    return (
+      bar.scrollWidth <= bar.clientWidth + 1 && (!tabs || tabs.scrollWidth <= tabs.clientWidth + 1)
+    );
   };
   function fit() {
     for (const mode of ["normal", "kompakt"]) {
@@ -65,7 +67,14 @@ export default function Header() {
   });
   // Innholdet som kan gjøre fanene og knappene bredere: språk, valgte faner, dokumentnavn og størrelse.
   createEffect(
-    () => void [t("app.cas"), tabs().length, documentState().name, fontSize(), appSettings()?.largeScreen],
+    () =>
+      void [
+        t("app.cas"),
+        tabs().length,
+        documentState().name,
+        fontSize(),
+        appSettings()?.largeScreen,
+      ],
     () => {
       if (bar) refit();
     },

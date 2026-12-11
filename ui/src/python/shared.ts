@@ -12,7 +12,8 @@ export function sharedMemory(bytes: number): SharedArrayBuffer | null {
   if (typeof SharedArrayBuffer === "function") return new SharedArrayBuffer(bytes);
   try {
     const pages = Math.ceil(bytes / PAGE);
-    return new WebAssembly.Memory({ initial: pages, maximum: pages, shared: true }).buffer as unknown as SharedArrayBuffer;
+    return new WebAssembly.Memory({ initial: pages, maximum: pages, shared: true })
+      .buffer as unknown as SharedArrayBuffer;
   } catch {
     return null;
   }

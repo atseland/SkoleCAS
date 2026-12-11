@@ -48,7 +48,17 @@ import "./styles/geometri.css";
 import "./styles/dialog.css";
 
 /** Inndata uten tekst å angre; alle andre felt har sin egen angring. */
-const WITHOUT_TEXT = ["button", "checkbox", "color", "file", "image", "radio", "range", "reset", "submit"];
+const WITHOUT_TEXT = [
+  "button",
+  "checkbox",
+  "color",
+  "file",
+  "image",
+  "radio",
+  "range",
+  "reset",
+  "submit",
+];
 
 const writes = (target: EventTarget | null) =>
   target instanceof HTMLTextAreaElement ||
@@ -80,7 +90,8 @@ export default function App() {
     // Dialoger håndterer tastene sine selv. Lagring virker bare fra Egenskaper: utenfor 3D skrives
     // de i en dialog, og det som står i feltene, kommer med (`onPendingEdits`). Fra «Lagre
     // endringene?» og de andre dialogene ville lagringen skje mens spørsmålet venter.
-    const saving = (event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "s";
+    const saving =
+      (event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "s";
     const dialog = event.target instanceof Element ? event.target.closest("dialog") : null;
     if (dialog && !(saving && dialog.classList.contains("dialog-egenskaper"))) return;
     // Felt og menyer som selv bruker Escape, har allerede tatt den.
@@ -99,9 +110,16 @@ export default function App() {
       return;
     }
     // Kjerneverktøy 1–6 der verktøykolonnen vises; i felt og menyer er sifrene vanlige tegn.
-    if (!previewing && hasColumn() && graphicsShown() && /^[1-6]$/.test(event.key) && !(event.metaKey || event.ctrlKey || event.altKey)) {
+    if (
+      !previewing &&
+      hasColumn() &&
+      graphicsShown() &&
+      /^[1-6]$/.test(event.key) &&
+      !(event.metaKey || event.ctrlKey || event.altKey)
+    ) {
       const into = event.target;
-      const typing = writes(into) || into instanceof HTMLInputElement || into instanceof HTMLSelectElement;
+      const typing =
+        writes(into) || into instanceof HTMLInputElement || into instanceof HTMLSelectElement;
       if (!typing && !(into instanceof Element && into.closest('[role="menu"], [role="dialog"]'))) {
         event.preventDefault();
         selectTool(variantOf(CORE[Number(event.key) - 1]));

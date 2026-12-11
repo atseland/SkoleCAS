@@ -7,9 +7,12 @@ export const A4 = { width: 595.28, height: 841.89 };
 
 /** Operasjoner som tegner et bilde (rasterbilde eller innebygd bilde). */
 const IMAGE_OPS = new Set(
-  [OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject, OPS.paintImageXObjectRepeat].filter(
-    (op) => op !== undefined,
-  ),
+  [
+    OPS.paintImageXObject,
+    OPS.paintInlineImageXObject,
+    OPS.paintImageMaskXObject,
+    OPS.paintImageXObjectRepeat,
+  ].filter((op) => op !== undefined),
 );
 
 /**
@@ -25,7 +28,9 @@ export async function readPdf(file) {
     for (let n = 1; n <= pdf.numPages; n++) {
       const page = await pdf.getPage(n);
       const { width, height } = page.getViewport({ scale: 1 });
-      const items = (await page.getTextContent()).items.filter((item) => "str" in item).map((item) => item.str);
+      const items = (await page.getTextContent()).items
+        .filter((item) => "str" in item)
+        .map((item) => item.str);
       const text = items.join(" ");
       const ops = await page.getOperatorList();
       const images = ops.fnArray.filter((op) => IMAGE_OPS.has(op)).length;
@@ -38,4 +43,5 @@ export async function readPdf(file) {
 }
 
 /** Er siden A4 (stående), innenfor ett punkt? */
-export const isA4 = (page) => Math.abs(page.width - A4.width) < 1 && Math.abs(page.height - A4.height) < 1;
+export const isA4 = (page) =>
+  Math.abs(page.width - A4.width) < 1 && Math.abs(page.height - A4.height) < 1;

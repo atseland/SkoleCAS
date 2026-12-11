@@ -47,7 +47,11 @@ function remove(target: object, name: string) {
       // Faller tilbake til å overskrive under.
     }
     try {
-      Object.defineProperty(object, name, { value: undefined, configurable: false, writable: false });
+      Object.defineProperty(object, name, {
+        value: undefined,
+        configurable: false,
+        writable: false,
+      });
     } catch {
       // Står igjen som skrivebeskyttet.
     }
@@ -57,7 +61,10 @@ function remove(target: object, name: string) {
 /** Samme opphav som workeren. `URL.origin` er `null` for tauri://, så skjema og vert sammenlignes. */
 function sameOrigin(input: unknown): boolean {
   try {
-    const text = typeof input === "object" && input !== null && "url" in input ? (input as Request).url : String(input);
+    const text =
+      typeof input === "object" && input !== null && "url" in input
+        ? (input as Request).url
+        : String(input);
     const url = new URL(text, self.location.href);
     return url.protocol === self.location.protocol && url.host === self.location.host;
   } catch {

@@ -16,7 +16,9 @@ export default function SearchNotes(props: { object: ObjectDto }) {
   return (
     <>
       <Show when={props.object.searched}>
-        {(range) => <p class="search-note">{t("search.limited", { from: range()[0], to: range()[1] })}</p>}
+        {(range) => (
+          <p class="search-note">{t("search.limited", { from: range()[0], to: range()[1] })}</p>
+        )}
       </Show>
       <Show when={props.object.incomplete}>
         <p class="search-note">{t("search.incomplete")}</p>

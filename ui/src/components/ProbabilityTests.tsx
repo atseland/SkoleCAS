@@ -98,114 +98,118 @@ export default function ProbabilityTests() {
       <form class="probability-controls" onSubmit={run} aria-label={t("probability.section.tests")}>
         <ProbabilitySwitch />
         <div class="probability-body">
-        <div class="probability-field">
-          <label class="etikett" for="probability-test">{t("probability.test")}</label>
-          <span class="velg">
-          <select
-            id="probability-test"
-            class="felt tekst"
-            value={test().kind}
-            onChange={(e) => save({ kind: e.currentTarget.value as TestKind })}
-          >
-            <For each={TESTS}>
-              {(kind) => (
-                <option value={kind} selected={kind === test().kind}>
-                  {t(`probability.test.${kind}`)}
-                </option>
-              )}
-            </For>
-          </select>
-          <Chevron />
-          </span>
-        </div>
-        <div class="probability-fields">
-          <For each={FIELDS[test().kind]}>
-            {(item) => {
-              const text = createMemo(() => test().fields[item.key] ?? "");
-              return (
-                <label class={["probability-field", { wide: item.area }]}>
-                  <span class="etikett">{t(item.label)}</span>
-                  <Show
-                    when={item.area}
-                    fallback={
-                      <input
-                        class="felt liten-felt"
-                        type="text"
-                        inputmode="decimal"
-                        autocomplete="off"
+          <div class="probability-field">
+            <label class="etikett" for="probability-test">
+              {t("probability.test")}
+            </label>
+            <span class="velg">
+              <select
+                id="probability-test"
+                class="felt tekst"
+                value={test().kind}
+                onChange={(e) => save({ kind: e.currentTarget.value as TestKind })}
+              >
+                <For each={TESTS}>
+                  {(kind) => (
+                    <option value={kind} selected={kind === test().kind}>
+                      {t(`probability.test.${kind}`)}
+                    </option>
+                  )}
+                </For>
+              </select>
+              <Chevron />
+            </span>
+          </div>
+          <div class="probability-fields">
+            <For each={FIELDS[test().kind]}>
+              {(item) => {
+                const text = createMemo(() => test().fields[item.key] ?? "");
+                return (
+                  <label class={["probability-field", { wide: item.area }]}>
+                    <span class="etikett">{t(item.label)}</span>
+                    <Show
+                      when={item.area}
+                      fallback={
+                        <input
+                          class="felt liten-felt"
+                          type="text"
+                          inputmode="decimal"
+                          autocomplete="off"
+                          name={item.key}
+                          value={text()}
+                          aria-invalid={ariaBool(invalid(item.key))}
+                          aria-describedby={describedBy(item.key)}
+                          onChange={(e) => setField(item.key, e.currentTarget.value)}
+                        />
+                      }
+                    >
+                      <textarea
+                        class="felt probability-area"
+                        rows={item.key === "table" ? 4 : 2}
+                        spellcheck="false"
                         name={item.key}
+                        placeholder={item.placeholder}
                         value={text()}
                         aria-invalid={ariaBool(invalid(item.key))}
                         aria-describedby={describedBy(item.key)}
                         onChange={(e) => setField(item.key, e.currentTarget.value)}
                       />
-                    }
-                  >
-                    <textarea
-                      class="felt probability-area"
-                      rows={item.key === "table" ? 4 : 2}
-                      spellcheck="false"
-                      name={item.key}
-                      placeholder={item.placeholder}
-                      value={text()}
-                      aria-invalid={ariaBool(invalid(item.key))}
-                      aria-describedby={describedBy(item.key)}
-                      onChange={(e) => setField(item.key, e.currentTarget.value)}
-                    />
-                  </Show>
-                </label>
-              );
-            }}
-          </For>
-        </div>
-        <Show when={!chi(test().kind)}>
-          <div class="probability-field">
-            <label class="etikett" for="probability-alternative">{t("probability.alternative")}</label>
-            <span class="velg">
-            <select
-              id="probability-alternative"
-              class="felt tekst"
-              value={test().alternative}
-              onChange={(e) =>
-                save({ alternative: e.currentTarget.value as TestSettings["alternative"] })
-              }
-            >
-              <For each={TEST_SIDES}>
-                {(id) => (
-                  <option value={id} selected={id === test().alternative}>
-                    {t(`probability.alternative.${id}`)}
-                  </option>
-                )}
-              </For>
-            </select>
-            <Chevron />
-            </span>
+                    </Show>
+                  </label>
+                );
+              }}
+            </For>
           </div>
-        </Show>
-        <label class="probability-field">
-          <span class="etikett">{t("probability.alpha")}</span>
-          <input
-            class="felt liten-felt"
-            type="text"
-            inputmode="decimal"
-            autocomplete="off"
-            name="alpha"
-            value={test().alpha}
-            aria-invalid={ariaBool(invalid("alpha"))}
-            aria-describedby={describedBy("alpha")}
-            onChange={(e) => save({ alpha: e.currentTarget.value })}
-          />
-        </label>
-        <button type="submit" class="tekstknapp primar">
-          {t("probability.run")}
-        </button>
-        <Show when={error()}>
-          {(e) => (
-            <p id={errorId} class="error" role="alert">
-              {fieldErrorText(e())}
-            </p>
-          )}
-        </Show>
+          <Show when={!chi(test().kind)}>
+            <div class="probability-field">
+              <label class="etikett" for="probability-alternative">
+                {t("probability.alternative")}
+              </label>
+              <span class="velg">
+                <select
+                  id="probability-alternative"
+                  class="felt tekst"
+                  value={test().alternative}
+                  onChange={(e) =>
+                    save({ alternative: e.currentTarget.value as TestSettings["alternative"] })
+                  }
+                >
+                  <For each={TEST_SIDES}>
+                    {(id) => (
+                      <option value={id} selected={id === test().alternative}>
+                        {t(`probability.alternative.${id}`)}
+                      </option>
+                    )}
+                  </For>
+                </select>
+                <Chevron />
+              </span>
+            </div>
+          </Show>
+          <label class="probability-field">
+            <span class="etikett">{t("probability.alpha")}</span>
+            <input
+              class="felt liten-felt"
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              name="alpha"
+              value={test().alpha}
+              aria-invalid={ariaBool(invalid("alpha"))}
+              aria-describedby={describedBy("alpha")}
+              onChange={(e) => save({ alpha: e.currentTarget.value })}
+            />
+          </label>
+          <button type="submit" class="tekstknapp primar">
+            {t("probability.run")}
+          </button>
+          <Show when={error()}>
+            {(e) => (
+              <p id={errorId} class="error" role="alert">
+                {fieldErrorText(e())}
+              </p>
+            )}
+          </Show>
         </div>
       </form>
 

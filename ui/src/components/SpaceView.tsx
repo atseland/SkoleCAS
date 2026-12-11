@@ -44,7 +44,11 @@ export default function SpaceView() {
   let view: SpaceRenderer | undefined;
   const [ready, setReady] = createSignal(false);
   const [size, setSize] = createSignal({ width: 0, height: 0 });
-  const [content, setContent] = createSignal<{ scene: Scene; quality: Quality; revision: number }>();
+  const [content, setContent] = createSignal<{
+    scene: Scene;
+    quality: Quality;
+    revision: number;
+  }>();
   const [failure, setFailure] = createWording();
   const [selected, setSelected] = createSignal<number | null>(null);
   const [hover, setHover] = createSignal<Hit>();
@@ -156,7 +160,10 @@ export default function SpaceView() {
   /** Kameraet står i den standardvisningen (til «Se fra»-valget). */
   const isView = (id: StandardView) => {
     const [now, target] = [orbit(), standard(id, orbit())];
-    return Math.abs(now.azimuth - target.azimuth) < 1e-3 && Math.abs(now.elevation - target.elevation) < 1e-3;
+    return (
+      Math.abs(now.azimuth - target.azimuth) < 1e-3 &&
+      Math.abs(now.elevation - target.elevation) < 1e-3
+    );
   };
 
   function show(next: StandardView) {
@@ -242,7 +249,8 @@ export default function SpaceView() {
   const selectedText = () => objects().find((o) => o.id === selected())?.text;
 
   const meshes = () => content()?.scene.items.filter((i) => i.type === "mesh").length ?? 0;
-  const tools = (): string[] => (app() === "threeD" ? PRESETS.threeD.tools.flatMap((g) => g.tools) : []);
+  const tools = (): string[] =>
+    app() === "threeD" ? PRESETS.threeD.tools.flatMap((g) => g.tools) : [];
 
   onSettled(() => {
     try {
@@ -311,7 +319,12 @@ export default function SpaceView() {
           aria-label={t("a11y.canvas3d")}
           aria-describedby="space-description"
           style={{
-            cursor: hover()?.point?.draggable && tool() === "move" ? "move" : tool() === "move" ? "grab" : "crosshair",
+            cursor:
+              hover()?.point?.draggable && tool() === "move"
+                ? "move"
+                : tool() === "move"
+                  ? "grab"
+                  : "crosshair",
           }}
           onPointerDown={pointers.down}
           onPointerMove={pointers.move}
@@ -374,7 +387,11 @@ export default function SpaceView() {
           </button>
         </ViewCorner>
         <ToolGuide
-          hint={tool() !== "move" && tools().includes(tool()) ? t(`space.hint.${tool()}` as Key) : undefined}
+          hint={
+            tool() !== "move" && tools().includes(tool())
+              ? t(`space.hint.${tool()}` as Key)
+              : undefined
+          }
         />
         <Show when={failure()}>
           <p class="error overlay" role="alert">

@@ -29,7 +29,13 @@ export const a11yApi = {
   speech: (texts: string[]) => call<string[]>("a11y_speech", { texts, language: language() }),
   /** Valg fra tastaturet; `app` er delappen, så valget i CAS gir samme rad som et klikk. */
   toolPick: <T>(app: string, tool: string, id: number, viewport: Viewport) =>
-    call<T>("a11y_tool_pick", { app, tool, id, viewport, surface: app === "threeD" ? "space" : "plane" }),
+    call<T>("a11y_tool_pick", {
+      app,
+      tool,
+      id,
+      viewport,
+      surface: app === "threeD" ? "space" : "plane",
+    }),
 };
 
 // Kunngjøringer.
@@ -185,8 +191,25 @@ export function paletteIndex(color: string): number | undefined {
 
 /** Slagene som tegnes med strek: de får strekmønsteret til fargen sin. */
 const STROKED = new Set<ObjectKind>([
-  "function", "equation", "curve", "conic", "line", "segment", "ray", "circle", "polygon", "vector",
-  "inequality", "locus", "arc", "sector", "line3", "segment3", "circle3", "polygon3", "curve3",
+  "function",
+  "equation",
+  "curve",
+  "conic",
+  "line",
+  "segment",
+  "ray",
+  "circle",
+  "polygon",
+  "vector",
+  "inequality",
+  "locus",
+  "arc",
+  "sector",
+  "line3",
+  "segment3",
+  "circle3",
+  "polygon3",
+  "curve3",
 ]);
 /** Kurvene der motoren selv gir hver ny kurve en strek (`next_curve_style`), uavhengig av fargen. */
 const ROTATING = new Set<ObjectKind>(["function", "equation", "curve", "conic", "curve3"]);
@@ -227,7 +250,12 @@ const marks = createRoot(() =>
       } else if (o.visible && STROKED.has(o.kind)) {
         const index = paletteIndex(o.color);
         if (index !== undefined) {
-          found.set(o.id, { dash: DASHES[index], shape: "dot", rotating: ROTATING.has(o.kind), stroke: true });
+          found.set(o.id, {
+            dash: DASHES[index],
+            shape: "dot",
+            rotating: ROTATING.has(o.kind),
+            stroke: true,
+          });
         }
       }
     }
@@ -236,7 +264,9 @@ const marks = createRoot(() =>
 );
 
 /** Det som ble tegnet i 2D sist, per objekt: den endelige stilen, med det eleven selv har valgt. */
-const [drawn, setDrawn] = createRoot(() => createSignal<ReadonlyMap<number, PatternMark>>(new Map()));
+const [drawn, setDrawn] = createRoot(() =>
+  createSignal<ReadonlyMap<number, PatternMark>>(new Map()),
+);
 /** Det som sist ble satt i `drawn`; to visninger kan tegne i samme tick, før signalet er oppdatert. */
 let drawnLast: ReadonlyMap<number, PatternMark> = new Map();
 let drawnKey = "";
@@ -268,7 +298,9 @@ export function patterned(list: DrawList): DrawList {
       if (!mark) return item;
       if (item.type === "point") {
         final.set(item.object, mark);
-        return mark.shape === "dot" ? item : ({ ...item, type: "marker", shape: mark.shape } as DrawItem);
+        return mark.shape === "dot"
+          ? item
+          : ({ ...item, type: "marker", shape: mark.shape } as DrawItem);
       }
       // Et punkt med stil eleven har valgt (ring, kors …), tegnes slik og beholder den.
       if (item.type === "marker") {

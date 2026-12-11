@@ -7,7 +7,15 @@ import { t } from "../i18n";
 import { shortcut } from "../shortcuts";
 import { ariaBool } from "../aria";
 
-export type Phase = "preparing" | "ready" | "running" | "waiting" | "done" | "error" | "stopped" | "failed";
+export type Phase =
+  | "preparing"
+  | "ready"
+  | "running"
+  | "waiting"
+  | "done"
+  | "error"
+  | "stopped"
+  | "failed";
 
 /** Ikonet i statuschipet; formen alene skiller tilstandene, uten farge. */
 const ICON: Record<Phase, string> = {
@@ -57,7 +65,10 @@ export default function PythonRunStrip(props: {
       <h2 class="skjult">{t("python.output")}</h2>
       <button
         type="button"
-        class={["tekstknapp python-run", { primar: !props.canStop, kant: props.canStop, "python-stop": props.canStop }]}
+        class={[
+          "tekstknapp python-run",
+          { primar: !props.canStop, kant: props.canStop, "python-stop": props.canStop },
+        ]}
         aria-disabled={ariaBool(!props.canStop && !props.canRun)}
         aria-keyshortcuts={props.canStop ? shortcut("stop").keys : shortcut("run").keys}
         title={
@@ -85,7 +96,10 @@ export default function PythonRunStrip(props: {
           {t("python.stop")}
         </Show>
       </button>
-      <span class={`statuschip python-phase python-phase-${props.phase} ${CHIP[props.phase]}`} data-phase={props.phase}>
+      <span
+        class={`statuschip python-phase python-phase-${props.phase} ${CHIP[props.phase]}`}
+        data-phase={props.phase}
+      >
         <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
           <path d={ICON[props.phase]} />
         </svg>

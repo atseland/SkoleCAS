@@ -13,7 +13,10 @@ export default function CloseDialog() {
   const [problem, setProblem] = createSignal<string>();
 
   onSettled(() =>
-    onHost<{ verify?: boolean } | null>("close-requested", (request) => void ask(request?.verify === true)),
+    onHost<{ verify?: boolean } | null>(
+      "close-requested",
+      (request) => void ask(request?.verify === true),
+    ),
   );
 
   /** `verify`: dokumentet i motoren er lagret, men noe (f.eks. det eleven nettopp skrev i

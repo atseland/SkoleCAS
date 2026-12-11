@@ -530,10 +530,7 @@ export default function ProbabilityDistribution() {
             {t("flow.stale")}
           </p>
         </Show>
-        <Show
-          when={shownView() === "chart"}
-          fallback={<ProbabilityTable chart={drawn()?.chart} />}
-        >
+        <Show when={shownView() === "chart"} fallback={<ProbabilityTable chart={drawn()?.chart} />}>
           <ProbabilityChart
             chart={drawn()?.chart}
             discrete={discrete()}

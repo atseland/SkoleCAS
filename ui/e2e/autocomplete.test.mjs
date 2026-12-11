@@ -29,7 +29,8 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     t.until(async () => (await selection(field)) === wanted, `merkingen «${wanted}»`);
   const param = (wanted) =>
     t.until(
-      async () => (await activeParam().count()) === 1 && (await activeParam().textContent()) === wanted,
+      async () =>
+        (await activeParam().count()) === 1 && (await activeParam().textContent()) === wanted,
       `parameteren ${wanted}`,
     );
 
@@ -55,7 +56,10 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     assert.match(await first.textContent(), /Løs\( <Likning>; <Variabel> \)/);
     assert.equal(await input().getAttribute("aria-expanded"), "true");
     assert.equal(await input().getAttribute("aria-controls"), await list().getAttribute("id"));
-    assert.equal(await input().getAttribute("aria-activedescendant"), await first.getAttribute("id"));
+    assert.equal(
+      await input().getAttribute("aria-activedescendant"),
+      await first.getAttribute("id"),
+    );
     assert.equal(await first.getAttribute("aria-selected"), "true");
     assert.match(await t.page.locator("[data-completion-status]").textContent(), /^\d+ forslag/);
 
@@ -105,7 +109,8 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     await write(input(), "Løs(x^2 = 4, ");
     await param("<Variabel>");
     // CAS-feltet beskrives også av tastaturhjelpen (`cas-keys`); hintet kommer i tillegg.
-    const describedBy = async () => (await input().getAttribute("aria-describedby"))?.split(" ") ?? [];
+    const describedBy = async () =>
+      (await input().getAttribute("aria-describedby"))?.split(" ") ?? [];
     assert.ok((await describedBy()).includes("completion-hint"));
     await input().press("Escape");
     await activeParam().waitFor({ state: "detached" });
@@ -190,7 +195,9 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     const commands = help().getByRole("list", { name: "Kommandoer" });
     await commands.getByRole("button", { name: "Nullpunkt", exact: true }).click();
     await help().getByRole("heading", { name: "Nullpunkt", level: 3 }).waitFor();
-    await help().getByRole("button", { name: "Sett inn eksempelet Nullpunkt(f)", exact: true }).click();
+    await help()
+      .getByRole("button", { name: "Sett inn eksempelet Nullpunkt(f)", exact: true })
+      .click();
     await help().waitFor({ state: "detached" });
     await value(input(), "Nullpunkt(f_1)");
     await input().press("Enter");
@@ -232,7 +239,10 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     await help().getByRole("combobox", { name: "Kategori" }).selectOption("algebra");
     await t.until(async () => (await sections())[0][1][0] === "Delbrøk", "algebra");
     const algebra = await sections();
-    assert.deepEqual(algebra.map(([h]) => h), ["", "Konstanter"]);
+    assert.deepEqual(
+      algebra.map(([h]) => h),
+      ["", "Konstanter"],
+    );
     await t.page.keyboard.press("Escape");
     await help().waitFor({ state: "detached" });
     await t.language("en");

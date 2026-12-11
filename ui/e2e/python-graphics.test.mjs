@@ -44,8 +44,14 @@ test("dialogen viser navn og antall, alt avkrysset, og utsnittet er på", async 
   assert.equal(rows.length, 2);
   assert.match(rows[0], /måling.*linje.*5 punkter/);
   assert.match(rows[1], /data1.*punktsett.*5 punkter/);
-  for (const box of await dialog().getByRole("checkbox").all()) assert.equal(await box.isChecked(), true);
-  assert.equal(await dialog().getByRole("checkbox", { name: /utsnitt/ }).isChecked(), true);
+  for (const box of await dialog().getByRole("checkbox").all())
+    assert.equal(await box.isChecked(), true);
+  assert.equal(
+    await dialog()
+      .getByRole("checkbox", { name: /utsnitt/ })
+      .isChecked(),
+    true,
+  );
 });
 
 test("send lager punktlister og polylinje, utsnittet følger plottet, ett angre fjerner alt", async () => {
@@ -54,7 +60,10 @@ test("send lager punktlister og polylinje, utsnittet følger plottet, ett angre 
   await dialog().getByRole("button", { name: "Send", exact: true }).click();
   await dialog().waitFor({ state: "detached" });
   assert.match(await toast().innerText(), /Laget .*måling.*målingLinje.*data1/);
-  assert.deepEqual((await names()).filter(Boolean).sort(), ["data1", "måling", "målingLinje"].sort());
+  assert.deepEqual(
+    (await names()).filter(Boolean).sort(),
+    ["data1", "måling", "målingLinje"].sort(),
+  );
 
   const view = (await app.rpc("view_state")).graphics;
   assert.ok(view, "utsnittet er lagret");
@@ -65,7 +74,10 @@ test("send lager punktlister og polylinje, utsnittet følger plottet, ett angre 
   await app.app("2D");
   await app.page.locator(".cas-row").nth(2).waitFor();
   const inputs = (await app.rpc("cas_rows")).map((r) => r.input);
-  assert.deepEqual(inputs.map((i) => i.split(" :=")[0]), ["måling", "målingLinje", "data1"]);
+  assert.deepEqual(
+    inputs.map((i) => i.split(" :=")[0]),
+    ["måling", "målingLinje", "data1"],
+  );
 
   // Ett angresteg fjerner alt Python laget (utsnittet blir stående), og gjentak får det tilbake.
   await app.rpc("undo");
@@ -104,7 +116,10 @@ test("ny sending av samme navn oppdaterer listen, og dialogen sier det", async (
   // R-d (brukerens valg 2026-12-09, Q10): en ny sending er ingen ny definisjon.
   const cas = await app.rpc("cas_rows");
   assert.equal(cas.filter((r) => r.defines === "måling").length, 1, "måling har én rad");
-  assert.ok(cas.every((r) => !r.error), JSON.stringify(cas.map((r) => r.error)));
+  assert.ok(
+    cas.every((r) => !r.error),
+    JSON.stringify(cas.map((r) => r.error)),
+  );
 });
 
 test("avkryssing og utsnittsvalget følger med til motoren", async () => {
@@ -112,7 +127,9 @@ test("avkryssing og utsnittsvalget følger med til motoren", async () => {
   const before = (await app.rpc("view_state")).graphics;
   await openDialog(PLOT);
   await dialog().getByRole("checkbox", { name: /data1/ }).uncheck();
-  await dialog().getByRole("checkbox", { name: /utsnitt/ }).uncheck();
+  await dialog()
+    .getByRole("checkbox", { name: /utsnitt/ })
+    .uncheck();
   await dialog().getByRole("button", { name: "Send", exact: true }).click();
   await dialog().waitFor({ state: "detached" });
   assert.deepEqual((await names()).filter(Boolean).sort(), ["måling", "målingLinje"].sort());
@@ -142,10 +159,15 @@ test("figurer uten linjer eller punkter har ikke knappen", async () => {
 
 test("uten valgt serie er Send avslått og ingenting sendes", async () => {
   await app.fresh();
-  await openDialog("import matplotlib.pyplot as plt\nplt.plot([1, 2], [1, 2], label='a')\nplt.show()");
+  await openDialog(
+    "import matplotlib.pyplot as plt\nplt.plot([1, 2], [1, 2], label='a')\nplt.show()",
+  );
   await dialog().getByRole("checkbox", { name: /a/ }).first().uncheck();
   // Ingen serier valgt: knappen er avslått og ingenting sendes.
-  assert.equal(await dialog().getByRole("button", { name: "Send", exact: true }).getAttribute("aria-disabled"), "true");
+  assert.equal(
+    await dialog().getByRole("button", { name: "Send", exact: true }).getAttribute("aria-disabled"),
+    "true",
+  );
   await dialog().getByRole("button", { name: "Avbryt" }).click();
   assert.deepEqual((await names()).filter(Boolean), []);
 });

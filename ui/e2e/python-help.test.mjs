@@ -6,7 +6,9 @@ import { after, before, describe, test } from "node:test";
 import { start } from "./python-harness.mjs";
 
 const LANGUAGES = ["nb", "nn", "en"];
-const help = JSON.parse(readFileSync(new URL("../src/components/pythonHelp.json", import.meta.url), "utf8"));
+const help = JSON.parse(
+  readFileSync(new URL("../src/components/pythonHelp.json", import.meta.url), "utf8"),
+);
 
 /** Programmene i et eksempel: ett felles, eller ett per språk (like versjoner kjøres én gang). */
 function programs(example) {
@@ -24,14 +26,19 @@ const filled = (text) => typeof text === "string" && text.trim() !== "";
 describe("innholdet", () => {
   test("alle tekster finnes på bokmål, nynorsk og engelsk", () => {
     for (const group of help.groups) {
-      for (const language of LANGUAGES) assert.ok(filled(group.name[language]), `${group.id}: navn på ${language}`);
+      for (const language of LANGUAGES)
+        assert.ok(filled(group.name[language]), `${group.id}: navn på ${language}`);
     }
     for (const entry of help.entries) {
       for (const language of LANGUAGES) {
         assert.ok(filled(entry.description[language]), `${entry.id}: forklaring på ${language}`);
       }
       // Engelsk som er kopiert fra bokmål, er glemt.
-      assert.notEqual(entry.description.en, entry.description.nb, `${entry.id}: engelsk er ikke oversatt`);
+      assert.notEqual(
+        entry.description.en,
+        entry.description.nb,
+        `${entry.id}: engelsk er ikke oversatt`,
+      );
       for (const [i, example] of entry.examples.entries()) {
         if (Array.isArray(example.code)) continue;
         for (const language of LANGUAGES) {
@@ -49,11 +56,17 @@ describe("innholdet", () => {
     const names = new Map();
     for (const entry of help.entries) {
       assert.ok(groups.has(entry.group), `${entry.id}: ukjent gruppe ${entry.group}`);
-      assert.ok(entry.signatures.length > 0 && entry.signatures.every((s) => filled(s.label)), `${entry.id}: skrivemåte`);
+      assert.ok(
+        entry.signatures.length > 0 && entry.signatures.every((s) => filled(s.label)),
+        `${entry.id}: skrivemåte`,
+      );
       assert.ok(entry.examples.length > 0, `${entry.id}: eksempel`);
       for (const name of [entry.id, entry.name, ...entry.aliases]) {
         const owner = names.get(name);
-        assert.ok(owner === undefined || owner === entry.id, `«${name}» brukes av både ${owner} og ${entry.id}`);
+        assert.ok(
+          owner === undefined || owner === entry.id,
+          `«${name}» brukes av både ${owner} og ${entry.id}`,
+        );
         names.set(name, entry.id);
       }
       for (const example of entry.examples) {
@@ -65,7 +78,10 @@ describe("innholdet", () => {
         }
       }
     }
-    assert.ok(help.entries.length >= 40 && help.entries.length <= 65, `${help.entries.length} oppføringer`);
+    assert.ok(
+      help.entries.length >= 40 && help.entries.length <= 65,
+      `${help.entries.length} oppføringer`,
+    );
   });
 });
 
@@ -94,7 +110,10 @@ describe("eksemplene kjører", () => {
           assert.equal(phase, "done", text);
           assert.doesNotMatch(text, /Warning/, text);
           if (/\bplt\.show\(\)/.test(code)) {
-            assert.ok((await app.output().locator(".python-figure img").count()) > 0, "ingen figur");
+            assert.ok(
+              (await app.output().locator(".python-figure img").count()) > 0,
+              "ingen figur",
+            );
           }
         });
       }

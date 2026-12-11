@@ -36,7 +36,8 @@ export function pinch(
   const before = Math.hypot(previous[0] - other[0], previous[1] - other[1]);
   const after = Math.hypot(at[0] - other[0], at[1] - other[1]);
   view.pan((at[0] - previous[0]) / 2, (at[1] - previous[1]) / 2);
-  if (before > 0 && after > 0) view.zoom(after / before, [(at[0] + other[0]) / 2, (at[1] + other[1]) / 2]);
+  if (before > 0 && after > 0)
+    view.zoom(after / before, [(at[0] + other[0]) / 2, (at[1] + other[1]) / 2]);
 }
 
 /**

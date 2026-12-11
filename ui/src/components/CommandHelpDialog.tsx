@@ -1,8 +1,22 @@
 // «Kommandohjelp»: alle kommandoer, funksjoner og konstanter, med søk, skrivemåter og eksempler
 // som settes inn med ett klikk. Tekstene og søket kommer fra motoren.
 import { createEffect, createSignal, createUniqueId, For, Show } from "solid-js";
-import { exampleField, fieldOf, helpRequest, insertLine, setHelpRequest, type HelpRequest } from "../help";
-import { CATEGORIES, helpApi, type Category, type Example, type Help, type HelpItem } from "../helpApi";
+import {
+  exampleField,
+  fieldOf,
+  helpRequest,
+  insertLine,
+  setHelpRequest,
+  type HelpRequest,
+} from "../help";
+import {
+  CATEGORIES,
+  helpApi,
+  type Category,
+  type Example,
+  type Help,
+  type HelpItem,
+} from "../helpApi";
 import { arrowNav } from "../focus";
 import { language, t } from "../i18n";
 import { change, fail } from "../state";
@@ -13,7 +27,9 @@ import { ariaBool } from "../aria";
 
 /** Feltene en skrivemåte virker i. Utforsk (`algebra`) er borte; det den tok, tar CAS. */
 const fieldNames = (fields: Field[]) =>
-  [...new Set(fields.map((f) => (f === "algebra" ? "cas" : f)))].map((f) => t(`panel.${f}`)).join(", ");
+  [...new Set(fields.map((f) => (f === "algebra" ? "cas" : f)))]
+    .map((f) => t(`panel.${f}`))
+    .join(", ");
 
 function Contents(props: { request: HelpRequest }) {
   const python = props.request.python;
@@ -70,7 +86,8 @@ function Contents(props: { request: HelpRequest }) {
     ([name, text, lang]) => {
       const current = related();
       // Valgt kommando kan komme fra «Beslektet» selv; da beholdes gruppen.
-      const kind = (items().find((i) => i.id === name) ?? others().find((i) => i.id === name))?.category;
+      const kind = (items().find((i) => i.id === name) ?? others().find((i) => i.id === name))
+        ?.category;
       if (!name || !kind || text.trim() === "") return void setOthers([]);
       helpApi
         .list("", kind, lang)
@@ -173,43 +190,47 @@ function Contents(props: { request: HelpRequest }) {
       </div>
       <div class="help-body">
         <nav class="help-nav" aria-label={t("help.list")}>
-        <span class="merkelapp" aria-live="polite">
-          {t("help.found", { n: items().length })}
-        </span>
-        <ul ref={list} class="help-list" aria-label={t("help.list")} onKeyDown={arrowNav}>
-          <For each={items()}>
-            {(item, index) => (
-              <li>
-                <Show when={heading(index())}>{(title) => <h3>{title()}</h3>}</Show>
-                <button
-                  type="button"
-                  aria-current={ariaBool(selected() === item.id)}
-                  onClick={() => setSelected(item.id)}
-                  onFocus={() => setSelected(item.id)}
-                >
-                  {item.name}
-                </button>
-              </li>
-            )}
-          </For>
-          <Show when={items().length === 0}>
-            <li class="hint">{t("help.noResults")}</li>
-          </Show>
-        </ul>
-        <Show when={others().length > 0}>
-          <span class="merkelapp">{t("help.related")}</span>
-          <ul class="help-related" aria-label={t("help.related")} onKeyDown={arrowNav}>
-            <For each={others()}>
-              {(item) => (
+          <span class="merkelapp" aria-live="polite">
+            {t("help.found", { n: items().length })}
+          </span>
+          <ul ref={list} class="help-list" aria-label={t("help.list")} onKeyDown={arrowNav}>
+            <For each={items()}>
+              {(item, index) => (
                 <li>
-                  <button type="button" onClick={() => setSelected(item.id)} onFocus={() => setSelected(item.id)}>
+                  <Show when={heading(index())}>{(title) => <h3>{title()}</h3>}</Show>
+                  <button
+                    type="button"
+                    aria-current={ariaBool(selected() === item.id)}
+                    onClick={() => setSelected(item.id)}
+                    onFocus={() => setSelected(item.id)}
+                  >
                     {item.name}
                   </button>
                 </li>
               )}
             </For>
+            <Show when={items().length === 0}>
+              <li class="hint">{t("help.noResults")}</li>
+            </Show>
           </ul>
-        </Show>
+          <Show when={others().length > 0}>
+            <span class="merkelapp">{t("help.related")}</span>
+            <ul class="help-related" aria-label={t("help.related")} onKeyDown={arrowNav}>
+              <For each={others()}>
+                {(item) => (
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => setSelected(item.id)}
+                      onFocus={() => setSelected(item.id)}
+                    >
+                      {item.name}
+                    </button>
+                  </li>
+                )}
+              </For>
+            </ul>
+          </Show>
         </nav>
         <div class="help-detail" tabindex="0" role="region" aria-label={t("help.detail")}>
           <For each={details()} fallback={<p class="hint">{t("help.choose")}</p>}>
@@ -219,7 +240,9 @@ function Contents(props: { request: HelpRequest }) {
                 <p class="help-meta">
                   <span class="merkelapp">{t(`help.category.${entry.category}`)}</span>
                   <Show when={entry.aliases.length > 0}>
-                    <span class="liten dempet">{t("help.aliases", { names: entry.aliases.join(", ") })}</span>
+                    <span class="liten dempet">
+                      {t("help.aliases", { names: entry.aliases.join(", ") })}
+                    </span>
                   </Show>
                 </p>
                 <p>{entry.description}</p>
@@ -255,7 +278,9 @@ function Contents(props: { request: HelpRequest }) {
                         <button
                           type="button"
                           class="tekstknapp kant"
-                          aria-label={t("help.insertExample", { example: example.line.split("\n")[0] })}
+                          aria-label={t("help.insertExample", {
+                            example: example.line.split("\n")[0],
+                          })}
                           onClick={() => void insert(entry, example)}
                         >
                           {t("help.insert")}

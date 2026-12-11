@@ -27,7 +27,9 @@ function Table(props: {
       <caption class="visually-hidden">{t("panel.protocol")}</caption>
       <thead>
         <tr>
-          <th scope="col" class="tall">{t("protocol.nr")}</th>
+          <th scope="col" class="tall">
+            {t("protocol.nr")}
+          </th>
           <th scope="col">{t("protocol.name")}</th>
           <th scope="col">{t("protocol.definition")}</th>
           <th scope="col">{t("protocol.value")}</th>
@@ -140,14 +142,19 @@ export default function ProtocolPanel() {
   const [onlyBreakpoints, setOnlyBreakpoints] = createSignal(false);
   const [timer, setTimer] = createSignal<ReturnType<typeof setInterval>>();
   const [printing, setPrinting] = createSignal(false);
-  const breakpoints = createMemo(() => steps().filter((s) => s.breakpoint).map((s) => s.nr));
+  const breakpoints = createMemo(() =>
+    steps()
+      .filter((s) => s.breakpoint)
+      .map((s) => s.nr),
+  );
 
   /** Steget neste eller forrige knapp går til. */
   function neighbour(from: number, direction: 1 | -1): number {
     const last = steps().length;
     if (onlyBreakpoints() && breakpoints().length > 0) {
       const stops = [0, ...breakpoints(), last];
-      const found = direction > 0 ? stops.find((s) => s > from) : stops.reverse().find((s) => s < from);
+      const found =
+        direction > 0 ? stops.find((s) => s > from) : stops.reverse().find((s) => s < from);
       return found ?? from;
     }
     return Math.min(last, Math.max(0, from + direction));
@@ -166,7 +173,9 @@ export default function ProtocolPanel() {
     if (!shown) return announce(t("protocol.empty0"));
     try {
       const [said] = await a11yApi.describe([shown.id]);
-      announce(`${t("protocol.stepOf", { nr: target, count: steps().length })}. ${said ?? shown.name}`);
+      announce(
+        `${t("protocol.stepOf", { nr: target, count: steps().length })}. ${said ?? shown.name}`,
+      );
     } catch (reason) {
       fail(reason);
     }
@@ -254,15 +263,30 @@ export default function ProtocolPanel() {
       <Show when={steps().length > 0} fallback={<p class="hint">{t("protocol.empty")}</p>}>
         <div class="verktoyrad protocol-nav" role="group" aria-label={t("protocol.navigation")}>
           {button(t("protocol.first"), "M17 6l-6 6 6 6M7 6v12", () => void go(0), current() === 0)}
-          {button(t("protocol.previous"), "M15 6l-6 6 6 6", () => void go(neighbour(at(), -1)), current() === 0)}
+          {button(
+            t("protocol.previous"),
+            "M15 6l-6 6 6 6",
+            () => void go(neighbour(at(), -1)),
+            current() === 0,
+          )}
           <button type="button" class="tekstknapp primar" onClick={play}>
             <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
               <path d={timer() ? "M9 5v14M15 5v14" : "M8 5v14l11-7z"} />
             </svg>
             {t(timer() ? "protocol.pause" : "protocol.play")}
           </button>
-          {button(t("protocol.next"), "m9 6 6 6-6 6", () => void go(neighbour(at(), 1)), current() === steps().length)}
-          {button(t("protocol.last"), "m7 6 6 6-6 6M17 6v12", () => void go(steps().length), current() === steps().length)}
+          {button(
+            t("protocol.next"),
+            "m9 6 6 6-6 6",
+            () => void go(neighbour(at(), 1)),
+            current() === steps().length,
+          )}
+          {button(
+            t("protocol.last"),
+            "m7 6 6 6-6 6M17 6v12",
+            () => void go(steps().length),
+            current() === steps().length,
+          )}
           <span class="mono protocol-position" aria-live="polite">
             {t("protocol.stepOf", { nr: current(), count: steps().length })}
           </span>
@@ -275,7 +299,13 @@ export default function ProtocolPanel() {
             {t("protocol.onlyBreakpoints")}
           </label>
         </div>
-        <div class="protocol-scroll scroll" tabindex="0" role="region" aria-label={t("protocol.steps")} onKeyDown={keys}>
+        <div
+          class="protocol-scroll scroll"
+          tabindex="0"
+          role="region"
+          aria-label={t("protocol.steps")}
+          onKeyDown={keys}
+        >
           <Table
             steps={steps()}
             current={current()}

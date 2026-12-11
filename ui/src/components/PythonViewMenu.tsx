@@ -10,7 +10,13 @@ import { ariaBool } from "../aria";
 const LAYOUTS: Layout[] = ["auto", "side", "stacked"];
 const VERBOSITIES: Verbosity[] = ["all", "summary", "status"];
 
-function Check(props: { label: string; help?: string; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
+function Check(props: {
+  label: string;
+  help?: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (on: boolean) => void;
+}) {
   const id = createUniqueId();
   return (
     <div class="python-view-row">
@@ -38,7 +44,14 @@ function Check(props: { label: string; help?: string; checked: boolean; disabled
   );
 }
 
-function Choice<T extends string>(props: { legend: string; name: string; values: T[]; value: T; label: (v: T) => string; onChange: (v: T) => void }) {
+function Choice<T extends string>(props: {
+  legend: string;
+  name: string;
+  values: T[];
+  value: T;
+  label: (v: T) => string;
+  onChange: (v: T) => void;
+}) {
   return (
     <fieldset class="python-view-set">
       <legend>{props.legend}</legend>
@@ -135,8 +148,17 @@ export default function PythonViewMenu() {
               disabled={settings.large()}
               onChange={settings.setWrap}
             />
-            <Check label={t("python.view.liveCheck")} help={t("python.view.liveCheckHelp")} checked={settings.liveCheck()} onChange={settings.setLiveCheck} />
-            <Check label={t("python.view.completion")} checked={settings.completion()} onChange={settings.setCompletion} />
+            <Check
+              label={t("python.view.liveCheck")}
+              help={t("python.view.liveCheckHelp")}
+              checked={settings.liveCheck()}
+              onChange={settings.setLiveCheck}
+            />
+            <Check
+              label={t("python.view.completion")}
+              checked={settings.completion()}
+              onChange={settings.setCompletion}
+            />
             <Check
               label={t("python.view.keywords")}
               checked={settings.completion() && settings.keywords()}

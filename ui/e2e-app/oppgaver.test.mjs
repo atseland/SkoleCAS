@@ -13,18 +13,25 @@ let b;
 
 const until = (what, check, timeout = 30_000) =>
   b.waitUntil(check, { timeout, timeoutMsg: `ventet på: ${what}`, interval: 100 });
-const tab = (name) => b.$(`//nav[@aria-label="Oppgaver"]//*[@role="tab"][normalize-space()="${name}"]`);
+const tab = (name) =>
+  b.$(`//nav[@aria-label="Oppgaver"]//*[@role="tab"][normalize-space()="${name}"]`);
 const field = (row) => b.$(`[aria-label="CAS-inntasting for rad ${row}"]`);
 const rows = () => b.execute(() => document.querySelectorAll(".cas-row").length);
 const selected = (name) =>
-  until(`${name} er valgt`, async () => (await (await tab(name)).getAttribute("aria-selected")) === "true");
+  until(
+    `${name} er valgt`,
+    async () => (await (await tab(name)).getAttribute("aria-selected")) === "true",
+  );
 
 async function enter(text) {
   const input = await field(1);
   await input.waitForDisplayed();
   await input.setValue(text);
   await b.keys("Enter");
-  await until(`raden «${text}»`, async () => (await rows()) >= 1 && (await (await field(2)).isExisting()));
+  await until(
+    `raden «${text}»`,
+    async () => (await rows()) >= 1 && (await (await field(2)).isExisting()),
+  );
 }
 
 /**
@@ -118,13 +125,18 @@ describe("oppgavefaner i den ekte appen", () => {
       b.execute(() => document.activeElement?.getAttribute("aria-label") === "Navn på oppgaven"),
     );
     mkdirSync(SHOTS, { recursive: true });
-    writeFileSync(path.join(SHOTS, "oppgavenavn.png"), Buffer.from(await b.takeScreenshot(), "base64"));
+    writeFileSync(
+      path.join(SHOTS, "oppgavenavn.png"),
+      Buffer.from(await b.takeScreenshot(), "base64"),
+    );
     await b.keys([MOD, "a"]);
     await b.keys("Derivasjon");
     await b.keys("Enter");
     await (await tab("Derivasjon")).waitForExist();
     const names = await b.execute(() =>
-      [...document.querySelectorAll('nav[aria-label="Oppgaver"] [role="tab"]')].map((el) => el.textContent.trim()),
+      [...document.querySelectorAll('nav[aria-label="Oppgaver"] [role="tab"]')].map((el) =>
+        el.textContent.trim(),
+      ),
     );
     assert.deepEqual(names, ["Derivasjon", "Oppgave 2"]);
   });
@@ -136,12 +148,20 @@ describe("oppgavefaner i den ekte appen", () => {
     await composer.waitForDisplayed();
     await composer.click();
     await b.keys(["Alt", "d"]);
-    await until("merket a) på rad 2", async () => (await rows()) === 2 && (await (await field(2)).getValue()) === "a)");
+    await until(
+      "merket a) på rad 2",
+      async () => (await rows()) === 2 && (await (await field(2)).getValue()) === "a)",
+    );
     await until("knappen viser b)", () =>
-      b.execute(() => document.querySelector(".cas-new-subtask")?.textContent?.startsWith("Ny deloppgave b)")),
+      b.execute(() =>
+        document.querySelector(".cas-new-subtask")?.textContent?.startsWith("Ny deloppgave b)"),
+      ),
     );
     assert.equal(await (await field(3)).getValue(), "", "ingen ∂ i feltet nederst");
-    assert.ok(await b.execute(() => !!document.querySelector(".cas-row.cas-merke")), "merket er en overskrift");
+    assert.ok(
+      await b.execute(() => !!document.querySelector(".cas-row.cas-merke")),
+      "merket er en overskrift",
+    );
   });
 
   // Besvarelsen (B9 fase 3): panelet åpnes fra toppfeltet, svaret skrives uten at feltet forlates,
@@ -175,6 +195,9 @@ describe("oppgavefaner i den ekte appen", () => {
       "ingen melding om oppgavebytte",
     );
     mkdirSync(SHOTS, { recursive: true });
-    writeFileSync(path.join(SHOTS, "besvarelse.png"), Buffer.from(await b.takeScreenshot(), "base64"));
+    writeFileSync(
+      path.join(SHOTS, "besvarelse.png"),
+      Buffer.from(await b.takeScreenshot(), "base64"),
+    );
   });
 });

@@ -49,7 +49,9 @@ export default function RenameDialog(props: { id: number; onClose: () => void })
             }}
           />
         </label>
-        <p class="hint" id="rename-help">{t("rename.help")}</p>
+        <p class="hint" id="rename-help">
+          {t("rename.help")}
+        </p>
         <Show when={problem()}>
           <p class="error" role="alert" id="rename-error">
             {problem()}

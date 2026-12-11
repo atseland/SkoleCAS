@@ -138,7 +138,10 @@ export default function GraphicsView(props: { view: ViewId }) {
     );
   }
 
-  const { zoom, pan } = cameraMotion((change) => setCamera((b) => change({ ...b, ratio: ratioOf(props.view) })), size);
+  const { zoom, pan } = cameraMotion(
+    (change) => setCamera((b) => change({ ...b, ratio: ratioOf(props.view) })),
+    size,
+  );
   const home = () => setCamera(HOME);
 
   const pointers = graphicsPointers({
@@ -226,7 +229,9 @@ export default function GraphicsView(props: { view: ViewId }) {
         <AxisNames view={props.view} list={list()} camera={camera()} size={size()} />
         <p id={`${props.view}-description`} class="visually-hidden">
           {summary()}
-          <Show when={selectedText()}>{(text) => ` ${t("graphics.selected", { text: text() })}`}</Show>
+          <Show when={selectedText()}>
+            {(text) => ` ${t("graphics.selected", { text: text() })}`}
+          </Show>
         </p>
         <A11yNavigator
           view={props.view}

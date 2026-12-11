@@ -18,7 +18,8 @@ describe("Oppgavefaner", () => {
   const list = () => t.page.getByRole("tablist", { name: "Oppgave", exact: true });
   const tab = (name) => list().getByRole("tab", { name, exact: true });
   const names = async () => (await list().getByRole("tab").allInnerTexts()).map((s) => s.trim());
-  const selected = (name) => t.until(async () => (await tab(name).getAttribute("aria-selected")) === "true", name);
+  const selected = (name) =>
+    t.until(async () => (await tab(name).getAttribute("aria-selected")) === "true", name);
   const f = async () => (await t.named("f"))?.text;
 
   async function add() {
@@ -97,7 +98,11 @@ describe("Oppgavefaner", () => {
     assert.equal(active, tasks[1].id, "oppgave 2 er valgt");
     assert.ok(sent.length > 0, "visningen hentes ved byttet");
     assert.deepEqual([...new Set(sent)], [active], "visningen hentes for oppgaven det byttes til");
-    assert.equal(await t.page.locator(".error-toast").count(), 0, await t.page.locator(".toasts").innerText());
+    assert.equal(
+      await t.page.locator(".error-toast").count(),
+      0,
+      await t.page.locator(".toasts").innerText(),
+    );
   });
 
   it("lagre og åpne gir alle oppgavene tilbake", async () => {
@@ -106,7 +111,10 @@ describe("Oppgavefaner", () => {
     await t.page.keyboard.press("Control+s");
     await t.until(async () => (await t.page.title()) === "oppgaver – SkoleCAS", "lagringen");
     await t.menu("Ny");
-    await t.until(async () => (await names()).length === 1 && (await f()) === undefined, "nytt dokument");
+    await t.until(
+      async () => (await names()).length === 1 && (await f()) === undefined,
+      "nytt dokument",
+    );
     await t.page.keyboard.press("Control+o");
     await t.until(async () => (await names()).length === 2, "åpningen");
     await selected("Oppgave 1");
@@ -120,7 +128,8 @@ describe("Oppgavefaner", () => {
     const sent = [];
     t.page.on("request", (request) => {
       const body = request.postData() ?? "";
-      if (request.url().endsWith("/rpc") && body.includes('"python_set_code"')) sent.push(JSON.parse(body));
+      if (request.url().endsWith("/rpc") && body.includes('"python_set_code"'))
+        sent.push(JSON.parse(body));
     });
     // CAS: en rad uten Enter, og så en ny oppgave.
     await t.casOpen();
@@ -152,7 +161,10 @@ describe("Oppgavefaner", () => {
     assert.match(await t.page.locator(".cm-content").innerText(), /print\(2\)# b$/);
     const second = Number(await tab("Oppgave 2").getAttribute("data-task"));
     assert.ok(sent.length > 0, "programmet ble sendt");
-    assert.ok(sent.every((call) => call.args.task === second), JSON.stringify(sent.map((c) => c.args.task)));
+    assert.ok(
+      sent.every((call) => call.args.task === second),
+      JSON.stringify(sent.map((c) => c.args.task)),
+    );
   });
 
   it("to raske klikk på fanene ender på den siste", async () => {
@@ -171,7 +183,10 @@ describe("Oppgavefaner", () => {
     await field.fill("Derivasjon");
     await field.press("Enter");
     await tab("Derivasjon").waitFor();
-    assert.ok(await tab("Derivasjon").evaluate((el) => el === document.activeElement), "fokus tilbake på fanen");
+    assert.ok(
+      await tab("Derivasjon").evaluate((el) => el === document.activeElement),
+      "fokus tilbake på fanen",
+    );
     await tab("Derivasjon").dblclick();
     await field.fill("Noe annet");
     await field.press("Escape");

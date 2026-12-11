@@ -22,14 +22,32 @@ const NAMES = new Set(["SkoleCAS", "ans"]);
 
 /** Tastenavn (`KeyboardEvent.key`) og plattformen, som er ett ord med stor forbokstav. */
 const KEYS = new Set([
-  "Alt", "Backspace", "Control", "Delete", "End", "Enter", "Escape", "Home", "Mac", "Meta",
-  "PageDown", "PageUp", "Shift", "Space", "Tab",
+  "Alt",
+  "Backspace",
+  "Control",
+  "Delete",
+  "End",
+  "Enter",
+  "Escape",
+  "Home",
+  "Mac",
+  "Meta",
+  "PageDown",
+  "PageUp",
+  "Shift",
+  "Space",
+  "Tab",
 ]);
 
 /** Attributtene som vises eller leses opp. */
 const SHOWN_ATTRIBUTES = new Set([
-  "alt", "aria-description", "aria-label", "aria-roledescription", "aria-valuetext",
-  "placeholder", "title",
+  "alt",
+  "aria-description",
+  "aria-label",
+  "aria-roledescription",
+  "aria-valuetext",
+  "placeholder",
+  "title",
 ]);
 
 /** Feltene i et objekt som gjerne havner på skjermen. */
@@ -64,7 +82,11 @@ export function hardcoded(name, source) {
       if (ts.isLiteralTypeNode(parent)) return true;
       if (ts.isCallExpression(parent) && LOGGING.test(parent.expression.getText())) return true;
       // Ordlisten for oppstartsfeil står utenfor i18n med vilje, se crash.ts.
-      if (ts.isVariableDeclaration(parent) && name === "crash.ts" && parent.name.getText() === "FAILED")
+      if (
+        ts.isVariableDeclaration(parent) &&
+        name === "crash.ts" &&
+        parent.name.getText() === "FAILED"
+      )
         return true;
       // Pythons egen feilmelding på engelsk; pythonErrors.ts kjenner den igjen og forklarer den.
       if (
@@ -81,12 +103,16 @@ export function hardcoded(name, source) {
     const parent = node.parent;
     if (ts.isJsxAttribute(parent)) return SHOWN_ATTRIBUTES.has(parent.name.getText());
     if (ts.isJsxExpression(parent)) {
-      if (ts.isJsxAttribute(parent.parent)) return SHOWN_ATTRIBUTES.has(parent.parent.name.getText());
+      if (ts.isJsxAttribute(parent.parent))
+        return SHOWN_ATTRIBUTES.has(parent.parent.name.getText());
       return true;
     }
     // Greinene i `{betingelse ? "…" : "…"}` og `{a || "…"}`.
     if (ts.isConditionalExpression(parent) && node !== parent.condition) return shown(parent);
-    if (ts.isBinaryExpression(parent) && ["||", "??", "&&"].includes(parent.operatorToken.getText()))
+    if (
+      ts.isBinaryExpression(parent) &&
+      ["||", "??", "&&"].includes(parent.operatorToken.getText())
+    )
       return shown(parent);
     return false;
   };
@@ -138,7 +164,9 @@ describe("Tekst utenfor språkfilene", () => {
     const src = join(ui, "src");
     const files = sources(src);
     assert.ok(files.length > 50, "kildene er lest");
-    const found = files.flatMap((path) => hardcoded(relative(src, path), readFileSync(path, "utf8")));
+    const found = files.flatMap((path) =>
+      hardcoded(relative(src, path), readFileSync(path, "utf8")),
+    );
     assert.deepEqual(found, [], `flytt tekstene til src/i18n:\n${found.join("\n")}`);
   });
 

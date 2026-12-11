@@ -81,30 +81,30 @@ export default function PythonFileMenu(props: {
             } else arrowNav(e);
           }}
         >
-            <button
-              type="button"
-              role="menuitem"
-              class="menyvalg"
-              aria-disabled={ariaBool(!props.canOpen)}
-              onClick={() => props.canOpen && pick(props.onOpen)()}
-            >
-              <Icon d="M3 7h6l2 2h10v10H3z" />
-              {t("python.program.open")}
-            </button>
-            <button type="button" role="menuitem" class="menyvalg" onClick={pick(props.onExport)}>
-              <Icon d="M12 4v11M7 10l5 5 5-5M5 20h14" />
-              {t("python.program.export")}
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              class="menyvalg"
-              aria-disabled={ariaBool(!props.canCopy)}
-              onClick={() => props.canCopy && pick(props.onCopy)()}
-            >
-              <Icon d="M8 8h12v12H8zM16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
-              {props.copy === "copy" ? t("python.copySheet") : t("python.runAndCopy")}
-            </button>
+          <button
+            type="button"
+            role="menuitem"
+            class="menyvalg"
+            aria-disabled={ariaBool(!props.canOpen)}
+            onClick={() => props.canOpen && pick(props.onOpen)()}
+          >
+            <Icon d="M3 7h6l2 2h10v10H3z" />
+            {t("python.program.open")}
+          </button>
+          <button type="button" role="menuitem" class="menyvalg" onClick={pick(props.onExport)}>
+            <Icon d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+            {t("python.program.export")}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            class="menyvalg"
+            aria-disabled={ariaBool(!props.canCopy)}
+            onClick={() => props.canCopy && pick(props.onCopy)()}
+          >
+            <Icon d="M8 8h12v12H8zM16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+            {props.copy === "copy" ? t("python.copySheet") : t("python.runAndCopy")}
+          </button>
         </div>
       </Show>
     </span>

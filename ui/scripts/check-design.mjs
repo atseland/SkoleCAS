@@ -77,10 +77,16 @@ for (const dok of dokumenter) {
     const forste = tekst.split("\n")[0];
     const m = /^Kode: (.+)$/.exec(forste);
     if (!m) {
-      feil.push(`${vis(dok)}: første linje må være «Kode: <sti>, <sti>» med filene som bygger komponenten.`);
+      feil.push(
+        `${vis(dok)}: første linje må være «Kode: <sti>, <sti>» med filene som bygger komponenten.`,
+      );
     } else {
-      for (const sti of m[1].split(",").map((s) => s.trim()).filter(Boolean)) {
-        if (!existsSync(join(rot, sti))) feil.push(`${vis(dok)}: stien «${sti}» i Kode-linjen finnes ikke.`);
+      for (const sti of m[1]
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)) {
+        if (!existsSync(join(rot, sti)))
+          feil.push(`${vis(dok)}: stien «${sti}» i Kode-linjen finnes ikke.`);
       }
     }
   }
@@ -90,7 +96,8 @@ for (const dok of dokumenter) {
     const kl = /^((?:\.[A-Za-z_][\w-]*)+)(\[[^\]]*\])?$/.exec(innhold);
     if (kl) {
       for (const k of kl[1].split(".").filter(Boolean)) {
-        if (!finnesKlasse(k)) feil.push(`${vis(dok)}: klassen «.${k}» (i \`${innhold}\`) finnes ikke i ui/src.`);
+        if (!finnesKlasse(k))
+          feil.push(`${vis(dok)}: klassen «.${k}» (i \`${innhold}\`) finnes ikke i ui/src.`);
       }
     } else if (/^(ui|crates|docs|src-tauri)\//.test(innhold)) {
       sjekkSti(dok, innhold, "i backticks");
@@ -99,14 +106,17 @@ for (const dok of dokumenter) {
   for (const [, mal] of utenKode.matchAll(/\]\(([^)\s]+)\)/g)) {
     if (/^(https?:|mailto:|#)/.test(mal)) continue;
     const ren = mal.replace(/#.*$/, "");
-    if (ren && !existsSync(resolve(dirname(dok), ren))) feil.push(`${vis(dok)}: lenken «${mal}» peker på en fil som ikke finnes.`);
+    if (ren && !existsSync(resolve(dirname(dok), ren)))
+      feil.push(`${vis(dok)}: lenken «${mal}» peker på en fil som ikke finnes.`);
   }
 }
 
 if (feil.length > 0) {
   console.error("Designsystemet stemmer ikke med koden:");
   for (const f of feil) console.error(`  - ${f}`);
-  console.error("Oppdater komponentbeskrivelsen i docs/design/system/ i samme commit som UI-endringen.");
+  console.error(
+    "Oppdater komponentbeskrivelsen i docs/design/system/ i samme commit som UI-endringen.",
+  );
   process.exit(1);
 }
 console.log(`check-design: ${dokumenter.length} dokumenter OK.`);

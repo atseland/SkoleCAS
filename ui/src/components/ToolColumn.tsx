@@ -37,7 +37,10 @@ export default function ToolColumn() {
     return recent().includes(id) ? `recent:${id}` : "core:0";
   });
   const stop = (key: string) => ((rover() ?? active()) === key ? 0 : -1);
-  const recents = () => recent().filter((id) => !coreOf(id) && !pinned().includes(id)).slice(0, 3);
+  const recents = () =>
+    recent()
+      .filter((id) => !coreOf(id) && !pinned().includes(id))
+      .slice(0, 3);
 
   function press(index: number, event: MouseEvent) {
     const core = cores[index];
@@ -87,7 +90,10 @@ export default function ToolColumn() {
           const name = () => t(core.label);
           const key = `core:${index()}`;
           const title = () =>
-            t(variants ? "toolcolumn.tipVariants" : "toolcolumn.tip", { name: name(), key: index() + 1 });
+            t(variants ? "toolcolumn.tipVariants" : "toolcolumn.tip", {
+              name: name(),
+              key: index() + 1,
+            });
           return (
             <button
               type="button"

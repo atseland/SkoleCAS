@@ -5,7 +5,6 @@ import { coordinates, near, start, VIEWPORT } from "./harness.mjs";
 
 let t;
 
-
 describe("Lister, regresjon og vektorer", () => {
   before(async () => (t = await start()), { timeout: 600_000 });
   after(() => t?.stop());
@@ -20,7 +19,13 @@ describe("Lister, regresjon og vektorer", () => {
     const points = (await t.drawn("L")).filter((i) => i.type === "point");
     assert.deepEqual(
       points.map((p) => p.pos),
-      [[-2, 1], [-1, 0.25], [0, 0], [1, 0.25], [2, 1]],
+      [
+        [-2, 1],
+        [-1, 0.25],
+        [0, 0],
+        [1, 0.25],
+        [2, 1],
+      ],
     );
     assert.equal((await t.objects()).length, 1);
   });
@@ -44,7 +49,9 @@ describe("Lister, regresjon og vektorer", () => {
     };
     const follows = async () => {
       const line = await expected();
-      const curve = (await t.drawn("f")).filter((i) => i.type === "polyline").flatMap((i) => i.points);
+      const curve = (await t.drawn("f"))
+        .filter((i) => i.type === "polyline")
+        .flatMap((i) => i.points);
       return curve.length > 1 && curve.every(([x, y]) => Math.abs(y - line(x)) < 1e-6);
     };
     assert.ok(await follows());
@@ -53,7 +60,10 @@ describe("Lister, regresjon og vektorer", () => {
     await t.page.mouse.down();
     await t.page.mouse.move(...(await t.screen(3, 1)), { steps: 8 });
     // Også før punktet slippes.
-    await t.until(async () => coordinates(await t.named("D"))[1] < 1.2 && follows(), "linjen under draingen");
+    await t.until(
+      async () => coordinates(await t.named("D"))[1] < 1.2 && follows(),
+      "linjen under draingen",
+    );
     await t.page.mouse.up();
     assert.ok(await follows());
     near(coordinates(await t.named("D"))[1], 1, 0.1);
@@ -72,7 +82,10 @@ describe("Lister, regresjon og vektorer", () => {
     const [x, y] = curve[0];
     near(y, 0.4 * x + 0.4, 0.1 * (1 + Math.abs(x)));
     const view = await t.rpc("a11y_view", { view: "graphics", viewport: VIEWPORT, language: "nb" });
-    assert.match(view.objects.find((o) => o.name === "f").description, /regresjon.*forklaringsgrad/);
+    assert.match(
+      view.objects.find((o) => o.name === "f").description,
+      /regresjon.*forklaringsgrad/,
+    );
   });
 
   it("regner skalarproduktet av vektorer og tegner dem som piler", async () => {
@@ -83,7 +96,10 @@ describe("Lister, regresjon og vektorer", () => {
     assert.equal(await value("w"), "(3, 3)");
     const arrow = await t.drawn("w");
     assert.deepEqual(arrow.map((i) => i.type).sort(), ["polygon", "polyline"], "strek og pilspiss");
-    assert.deepEqual(arrow.find((i) => i.type === "polyline").points, [[0, 0], [3, 3]]);
+    assert.deepEqual(arrow.find((i) => i.type === "polyline").points, [
+      [0, 0],
+      [3, 3],
+    ]);
 
     assert.equal((await t.named("p")).boolean, false);
     const { id } = await t.named("p");
@@ -91,9 +107,13 @@ describe("Lister, regresjon og vektorer", () => {
     assert.match(said, /^Påstanden p: .* er usann$/);
 
     await t.drag([1, 2], [5, 2]);
-    await t.until(async () => Math.abs(Number(await value("s")) - 0) < 0.2, "at skalarproduktet følger A");
-    const described = (await t.rpc("a11y_view", { view: "graphics", viewport: VIEWPORT, language: "nb" }))
-      .objects;
+    await t.until(
+      async () => Math.abs(Number(await value("s")) - 0) < 0.2,
+      "at skalarproduktet følger A",
+    );
+    const described = (
+      await t.rpc("a11y_view", { view: "graphics", viewport: VIEWPORT, language: "nb" })
+    ).objects;
     assert.match(described.find((o) => o.name === "w").description, /^Vektor w er lik/);
   });
 
@@ -111,7 +131,10 @@ describe("Lister, regresjon og vektorer", () => {
     await t.casEnter(1, "l = {4, 4, 9}");
     await t.until(async () => (await value("h")) === "{4, 4, 9}", "at filteret følger listen");
     const view = await t.rpc("a11y_view", { view: "graphics", viewport: VIEWPORT, language: "nb" });
-    assert.match(view.objects.find((o) => o.name === "h").description, /^Listen h, 3 ledd: 4; 4; 9/);
+    assert.match(
+      view.objects.find((o) => o.name === "h").description,
+      /^Listen h, 3 ledd: 4; 4; 9/,
+    );
   });
 
   it("tolker Normal etter argumentene", async () => {
@@ -132,6 +155,9 @@ describe("Lister, regresjon og vektorer", () => {
     await field.fill("Normal(1, 2)");
     await t.idle();
     await field.press("Enter");
-    await t.inputError().and(t.page.getByText(/Normalfordeling\(μ, σ, x\)/)).waitFor();
+    await t
+      .inputError()
+      .and(t.page.getByText(/Normalfordeling\(μ, σ, x\)/))
+      .waitFor();
   });
 });

@@ -7,11 +7,13 @@ export type Platform = "windows" | "mac" | "chromebook";
 export function platform(): Platform {
   const nav = typeof navigator === "undefined" ? undefined : navigator;
   const name =
-    (nav as (Navigator & { userAgentData?: { platform?: string } }) | undefined)?.userAgentData?.platform ||
+    (nav as (Navigator & { userAgentData?: { platform?: string } }) | undefined)?.userAgentData
+      ?.platform ||
     nav?.platform ||
     nav?.userAgent ||
     "";
-  if (/CrOS|Chrome OS/i.test(nav?.userAgent ?? "") || /CrOS|Chrome OS/i.test(name)) return "chromebook";
+  if (/CrOS|Chrome OS/i.test(nav?.userAgent ?? "") || /CrOS|Chrome OS/i.test(name))
+    return "chromebook";
   if (/Mac|iPhone|iPad/i.test(name)) return "mac";
   return "windows";
 }
@@ -29,8 +31,20 @@ interface Keys {
 
 const KEYS = {
   new: { windows: "Ctrl+N", mac: "⌘N", chromebook: "Ctrl+N", aria: "Control+N", ariaMac: "Meta+N" },
-  open: { windows: "Ctrl+O", mac: "⌘O", chromebook: "Ctrl+O", aria: "Control+O", ariaMac: "Meta+O" },
-  save: { windows: "Ctrl+S", mac: "⌘S", chromebook: "Ctrl+S", aria: "Control+S", ariaMac: "Meta+S" },
+  open: {
+    windows: "Ctrl+O",
+    mac: "⌘O",
+    chromebook: "Ctrl+O",
+    aria: "Control+O",
+    ariaMac: "Meta+O",
+  },
+  save: {
+    windows: "Ctrl+S",
+    mac: "⌘S",
+    chromebook: "Ctrl+S",
+    aria: "Control+S",
+    ariaMac: "Meta+S",
+  },
   saveAs: {
     windows: "Ctrl+Shift+S",
     mac: "⇧⌘S",
@@ -38,9 +52,27 @@ const KEYS = {
     aria: "Control+Shift+S",
     ariaMac: "Meta+Shift+S",
   },
-  export: { windows: "Ctrl+E", mac: "⌘E", chromebook: "Ctrl+E", aria: "Control+E", ariaMac: "Meta+E" },
-  print: { windows: "Ctrl+P", mac: "⌘P", chromebook: "Ctrl+P", aria: "Control+P", ariaMac: "Meta+P" },
-  settings: { windows: "Ctrl+,", mac: "⌘,", chromebook: "Ctrl+,", aria: "Control+,", ariaMac: "Meta+," },
+  export: {
+    windows: "Ctrl+E",
+    mac: "⌘E",
+    chromebook: "Ctrl+E",
+    aria: "Control+E",
+    ariaMac: "Meta+E",
+  },
+  print: {
+    windows: "Ctrl+P",
+    mac: "⌘P",
+    chromebook: "Ctrl+P",
+    aria: "Control+P",
+    ariaMac: "Meta+P",
+  },
+  settings: {
+    windows: "Ctrl+,",
+    mac: "⌘,",
+    chromebook: "Ctrl+,",
+    aria: "Control+,",
+    ariaMac: "Meta+,",
+  },
   help: {
     windows: "F1",
     mac: "⇧⌘?",
@@ -49,7 +81,13 @@ const KEYS = {
     ariaMac: "Meta+Shift+?",
     ariaChromebook: "Meta+1",
   },
-  undo: { windows: "Ctrl+Z", mac: "⌘Z", chromebook: "Ctrl+Z", aria: "Control+Z", ariaMac: "Meta+Z" },
+  undo: {
+    windows: "Ctrl+Z",
+    mac: "⌘Z",
+    chromebook: "Ctrl+Z",
+    aria: "Control+Z",
+    ariaMac: "Meta+Z",
+  },
   redo: {
     windows: "Ctrl+Y",
     mac: "⇧⌘Z",
@@ -65,8 +103,20 @@ const KEYS = {
     ariaMac: "Enter",
     ariaChromebook: "Meta+2",
   },
-  duplicate: { windows: "Ctrl+D", mac: "⌘D", chromebook: "Ctrl+D", aria: "Control+D", ariaMac: "Meta+D" },
-  properties: { windows: "Ctrl+I", mac: "⌘I", chromebook: "Ctrl+I", aria: "Control+I", ariaMac: "Meta+I" },
+  duplicate: {
+    windows: "Ctrl+D",
+    mac: "⌘D",
+    chromebook: "Ctrl+D",
+    aria: "Control+D",
+    ariaMac: "Meta+D",
+  },
+  properties: {
+    windows: "Ctrl+I",
+    mac: "⌘I",
+    chromebook: "Ctrl+I",
+    aria: "Control+I",
+    ariaMac: "Meta+I",
+  },
   delete: {
     windows: "Delete",
     mac: "⌫",
@@ -75,9 +125,21 @@ const KEYS = {
     ariaMac: "Backspace",
     ariaChromebook: "Alt+Backspace",
   },
-  run: { windows: "Ctrl+Enter", mac: "⌘↩", chromebook: "Ctrl+Enter", aria: "Control+Enter", ariaMac: "Meta+Enter" },
+  run: {
+    windows: "Ctrl+Enter",
+    mac: "⌘↩",
+    chromebook: "Ctrl+Enter",
+    aria: "Control+Enter",
+    ariaMac: "Meta+Enter",
+  },
   cancelTool: { windows: "Esc", mac: "Esc", chromebook: "Esc", aria: "Escape", ariaMac: "Escape" },
-  stop: { windows: "Ctrl+.", mac: "⌘.", chromebook: "Ctrl+.", aria: "Control+.", ariaMac: "Meta+." },
+  stop: {
+    windows: "Ctrl+.",
+    mac: "⌘.",
+    chromebook: "Ctrl+.",
+    aria: "Control+.",
+    ariaMac: "Meta+.",
+  },
 } satisfies Record<string, Keys>;
 
 export type ShortcutId = keyof typeof KEYS;

@@ -49,7 +49,8 @@ export function widgetAt(shown: Shown, at: Vec2): Widget | undefined {
       const { x, y, knob } = sliderGeometry(item, shown.camera, shown.size);
       const within = at[0] >= x - HIT_RADIUS && at[0] <= x + SLIDER_PX + HIT_RADIUS;
       const onTrack = within && Math.abs(at[1] - y) <= 9;
-      if (onTrack || Math.hypot(at[0] - knob, at[1] - y) <= HIT_RADIUS) return { type: "knob", item };
+      if (onTrack || Math.hypot(at[0] - knob, at[1] - y) <= HIT_RADIUS)
+        return { type: "knob", item };
       // Teksten over sporet er håndtaket som flytter hele feltet.
       if (within && !item.fixed && at[1] < y && at[1] > y - 30) return { type: "frame", item };
     } else if (item.type === "textBox" && item.draggable && overText(shown, item, at)) {

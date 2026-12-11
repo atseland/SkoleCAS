@@ -28,7 +28,10 @@ describe("Feil på valgt språk", () => {
   async function inEveryLanguage(expected) {
     for (const [id, text] of Object.entries(expected)) {
       await language(id);
-      await t.inputError().and(t.page.getByText(text, { exact: true })).waitFor();
+      await t
+        .inputError()
+        .and(t.page.getByText(text, { exact: true }))
+        .waitFor();
     }
   }
 
@@ -77,7 +80,9 @@ describe("Feil på valgt språk", () => {
     await t.page.keyboard.press("Control+o");
     // Innstillinger-dialogen rører dokumentets valg, så Åpne spør først om endringene.
     await t.press(t.page.getByRole("dialog").getByRole("button", { name: "Ikkje lagre" }));
-    await t.page.getByText(/^Kunne ikkje opne: Kunne ikkje lese eller skrive «.*finst-ikkje\.skcas»: /).waitFor();
+    await t.page
+      .getByText(/^Kunne ikkje opne: Kunne ikkje lese eller skrive «.*finst-ikkje\.skcas»: /)
+      .waitFor();
 
     const refusal = await t.rpc("open", { path: null }).catch((e) => e.error);
     assert.equal(refusal.code, "file.io");

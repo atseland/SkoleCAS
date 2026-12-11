@@ -9,7 +9,18 @@ import NextSteps from "./CasNextSteps";
 import { NEW_SUBTASK_SHORTCUT, type CasCtx } from "./CasController";
 
 export default function CasComposer(props: { ctx: CasCtx }) {
-  const { composer, composerFailure, text, setDraft, run, enterMode, keys, setActive, current, show } = props.ctx;
+  const {
+    composer,
+    composerFailure,
+    text,
+    setDraft,
+    run,
+    enterMode,
+    keys,
+    setActive,
+    current,
+    show,
+  } = props.ctx;
   return (
     <Komponist
       label={t("cas.label", { row: composer() })}
@@ -38,7 +49,8 @@ export default function CasComposer(props: { ctx: CasCtx }) {
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => props.ctx.newSubtask()}
             >
-              {t("cas.newSubtask", { letter: letter() })} <kbd aria-hidden="true">{NEW_SUBTASK_SHORTCUT}</kbd>
+              {t("cas.newSubtask", { letter: letter() })}{" "}
+              <kbd aria-hidden="true">{NEW_SUBTASK_SHORTCUT}</kbd>
             </button>
           )}
         </Show>

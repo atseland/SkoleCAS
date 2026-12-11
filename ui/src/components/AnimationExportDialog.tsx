@@ -200,11 +200,25 @@ function ExportDialog(props: { onClose: () => void }) {
             />
           </Show>
           <div class="felt-par">
-            <DecimalField label={t(object()?.angle ? "animation.fromDegrees" : "animation.from")} value={from()} onChange={setFrom} />
-            <DecimalField label={t(object()?.angle ? "animation.toDegrees" : "animation.to")} value={to()} onChange={setTo} />
+            <DecimalField
+              label={t(object()?.angle ? "animation.fromDegrees" : "animation.from")}
+              value={from()}
+              onChange={setFrom}
+            />
+            <DecimalField
+              label={t(object()?.angle ? "animation.toDegrees" : "animation.to")}
+              value={to()}
+              onChange={setTo}
+            />
           </div>
           <div class="felt-par">
-            <Field label={t("animation.frames")} value={frames()} min={2} max={600} onChange={setFrames} />
+            <Field
+              label={t("animation.frames")}
+              value={frames()}
+              min={2}
+              max={600}
+              onChange={setFrames}
+            />
             <Field label={t("animation.fps")} value={fps()} min={1} max={50} onChange={setFps} />
           </div>
           <div class="felt-par">
@@ -212,7 +226,10 @@ function ExportDialog(props: { onClose: () => void }) {
             <Choice<AnimationRequest["format"]>
               label={t("animation.format")}
               value={format()}
-              options={(["gif", "frames"] as const).map((f) => [f, t(`animation.format.${f}` as Key)])}
+              options={(["gif", "frames"] as const).map((f) => [
+                f,
+                t(`animation.format.${f}` as Key),
+              ])}
               onChange={setFormat}
             />
           </div>

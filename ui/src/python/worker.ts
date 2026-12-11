@@ -25,7 +25,16 @@ declare const self: {
   postMessage(message: FromWorker, transfer: Transferable[]): void;
   onmessage: ((event: MessageEvent<ToWorker>) => void) | null;
   skolepyReadLine: () => string | null;
-  skolepyFigure: (png: Uint8Array, width: number, height: number, description: string, data: string, layout: string, line: number, file: string) => void;
+  skolepyFigure: (
+    png: Uint8Array,
+    width: number,
+    height: number,
+    description: string,
+    data: string,
+    layout: string,
+    line: number,
+    file: string,
+  ) => void;
   skolepyTurtle: (ops: string) => void;
 };
 
@@ -122,7 +131,18 @@ async function init(baseUrl: string, buffers: SharedBuffers | null) {
       // Uten oppsettet vises figuren som originalen i Lettlest.
     }
     post(
-      { type: "figure", id: current, png: bytes, width, height, description: parsed, data: figureData, layout: figureLayout, line, file },
+      {
+        type: "figure",
+        id: current,
+        png: bytes,
+        width,
+        height,
+        description: parsed,
+        data: figureData,
+        layout: figureLayout,
+        line,
+        file,
+      },
       [bytes.buffer],
     );
   };
@@ -270,12 +290,17 @@ function execute(id: number, code: string, files: UserFile[], modules: UserFile[
   current = id;
   if (shared) Atomics.store(new Int32Array(shared.interrupt), 0, 0);
   const before = prepare(files);
-  const result = JSON.parse(runPy(code, modules.map((m) => m.name.slice(0, -3)))) as Omit<
-    Extract<FromWorker, { type: "done" }>,
-    "type" | "id" | "files"
-  >;
+  const result = JSON.parse(
+    runPy(
+      code,
+      modules.map((m) => m.name.slice(0, -3)),
+    ),
+  ) as Omit<Extract<FromWorker, { type: "done" }>, "type" | "id" | "files">;
   const written = collect(before);
-  post({ type: "done", id, ...result, files: written }, written.flatMap((f) => (f.bytes ? [f.bytes.buffer] : [])));
+  post(
+    { type: "done", id, ...result, files: written },
+    written.flatMap((f) => (f.bytes ? [f.bytes.buffer] : [])),
+  );
 }
 
 function fail(message: ToWorker, error: unknown) {
@@ -307,7 +332,11 @@ self.onmessage = (event: MessageEvent<ToWorker>) => {
     return;
   }
   // init må være ferdig før noe kjører; kjøringer venter på køen selv.
-  const work = message.type === "init" ? init(message.baseUrl, message.shared) : run(message.id, message.code, message.files);
-  if (message.type === "init") queue = queue.then(() => work).catch((error) => fail(message, error));
+  const work =
+    message.type === "init"
+      ? init(message.baseUrl, message.shared)
+      : run(message.id, message.code, message.files);
+  if (message.type === "init")
+    queue = queue.then(() => work).catch((error) => fail(message, error));
   else void work.catch((error) => fail(message, error));
 };

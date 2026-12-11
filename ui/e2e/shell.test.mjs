@@ -57,11 +57,16 @@ describe("skallet", () => {
     await t.page.getByRole("button", { name: "Arkiv" }).click();
     assert.equal(await t.page.getByRole("menuitem", { name: /eksamensmodus/i }).count(), 0);
     await t.page.keyboard.press("Escape");
-    await assert.rejects(t.rpc("exam_start", { blockPaste: false, utcOffsetMinutes: 0 }), /avskrudd/);
+    await assert.rejects(
+      t.rpc("exam_start", { blockPaste: false, utcOffsetMinutes: 0 }),
+      /avskrudd/,
+    );
     assert.equal((await t.rpc("exam_status")).active, false);
   });
 
-  it("viser eksamensloggen igjen etter en omstart til den er lukket", { skip: EXAM_SKIP }, async () => {
+  it("viser eksamensloggen igjen etter en omstart til den er lukket", {
+    skip: EXAM_SKIP,
+  }, async () => {
     await t.rpc("exam_start", { blockPaste: false, utcOffsetMinutes: 0 });
     await t.rpc("exam_event", { kind: "focusLost" });
     // Under eksamen kan vinduet ikke lukkes.
@@ -76,7 +81,10 @@ describe("skallet", () => {
     const summary = t.dialog("Eksamensmodus er avsluttet");
     await summary.waitFor();
     const value = (term) =>
-      summary.locator("dt", { hasText: new RegExp(`^${term}`) }).locator("+ dd").innerText();
+      summary
+        .locator("dt", { hasText: new RegExp(`^${term}`) })
+        .locator("+ dd")
+        .innerText();
     assert.equal(await value("Fokus tapt$"), "1");
     assert.equal(await value("Forsøk på å lukke"), "1");
     assert.equal(await value("Filvelger framme"), "1");

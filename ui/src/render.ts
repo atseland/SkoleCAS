@@ -25,7 +25,10 @@ export function toScreen(cam: Camera, size: Size, [x, y]: Vec2): Vec2 {
 }
 
 export function toWorld(cam: Camera, size: Size, [sx, sy]: Vec2): Vec2 {
-  return [cam.cx + (sx - size.width / 2) / cam.scale, cam.cy - (sy - size.height / 2) / scaleY(cam)];
+  return [
+    cam.cx + (sx - size.width / 2) / cam.scale,
+    cam.cy - (sy - size.height / 2) / scaleY(cam),
+  ];
 }
 
 interface Painter {
@@ -47,7 +50,15 @@ function painter(ctx: CanvasRenderingContext2D, ratio: number): Painter {
   const matte = getComputedStyle(ctx.canvas).getPropertyValue("--font-matte").trim();
   const font = fontOf(ctx.canvas);
   const thick = ctx.canvas.ownerDocument.documentElement.hasAttribute("data-storskjerm") ? 1.5 : 1;
-  return { ctx, color: cssColors(ctx.canvas), font, matte: matte || font, mono: mono || "monospace", ratio, thick };
+  return {
+    ctx,
+    color: cssColors(ctx.canvas),
+    font,
+    matte: matte || font,
+    mono: mono || "monospace",
+    ratio,
+    thick,
+  };
 }
 
 function stroke({ ctx, color, thick }: Painter, style: Style) {
@@ -74,8 +85,16 @@ function crisp(points: Vec2[], width: number, ratio: number): Vec2[] {
   const odd = Math.round(width * ratio) % 2 === 1;
   const snap = (v: number) => (Math.round(v * ratio - (odd ? 0.5 : 0)) + (odd ? 0.5 : 0)) / ratio;
   const [[x1, y1], [x2, y2]] = points;
-  if (x1 === x2) return [[snap(x1), y1], [snap(x2), y2]];
-  if (y1 === y2) return [[x1, snap(y1)], [x2, snap(y2)]];
+  if (x1 === x2)
+    return [
+      [snap(x1), y1],
+      [snap(x2), y2],
+    ];
+  if (y1 === y2)
+    return [
+      [x1, snap(y1)],
+      [x2, snap(y2)],
+    ];
   return points;
 }
 
@@ -84,11 +103,20 @@ function path(ctx: CanvasRenderingContext2D, points: Vec2[]) {
   points.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
 }
 
-function text(p: Painter, color: string, size: number, shown: string, [x, y]: Vec2, italic = false) {
+function text(
+  p: Painter,
+  color: string,
+  size: number,
+  shown: string,
+  [x, y]: Vec2,
+  italic = false,
+) {
   // Tallene på aksene får et ekte minustegn (U+2212) i stedet for bindestrek.
   const content = color === "--axis-label" ? shown.replace(/^-(?=\d)/, "\u2212") : shown;
   // Tallene på aksene har egen farge (--axis-label) og står i mono; navn og tekster i vanlig skrift.
-  p.ctx.font = italic ? `italic ${size}px ${p.matte}` : `${size}px ${color === "--axis-label" ? p.mono : p.font}`;
+  p.ctx.font = italic
+    ? `italic ${size}px ${p.matte}`
+    : `${size}px ${color === "--axis-label" ? p.mono : p.font}`;
   p.ctx.setLineDash([]);
   if (italic) {
     // Liten flate-lapp bak navnet, så det leses mot kurver og rutenett.
@@ -232,14 +260,28 @@ export function render(
         ctx.stroke();
         if (item.label !== null) {
           // Punktstørrelsen er diameteren, så etiketten får fast skriftstørrelse.
-          text(p, item.style.color, POINT_LABEL_PX, item.label, [x + radius + 3, y - radius - 3], true);
+          text(
+            p,
+            item.style.color,
+            POINT_LABEL_PX,
+            item.label,
+            [x + radius + 3, y - radius - 3],
+            true,
+          );
         }
         break;
       }
       case "text":
         // Aksenavnene er bokser i HTML-laget over lerretet (AxisNames).
         if (item.axis) break;
-        text(p, item.style.color, item.style.pointSize, item.text, screen(item.pos), item.style.color !== "--axis-label");
+        text(
+          p,
+          item.style.color,
+          item.style.pointSize,
+          item.text,
+          screen(item.pos),
+          item.style.color !== "--axis-label",
+        );
         break;
       case "background":
         ctx.fillStyle = p.color(item.color);
@@ -264,7 +306,14 @@ export function render(
         }
         marker(p, item.shape, item.style, [x, y], radius);
         if (item.label !== null) {
-          text(p, item.style.color, POINT_LABEL_PX, item.label, [x + radius + 3, y - radius - 3], true);
+          text(
+            p,
+            item.style.color,
+            POINT_LABEL_PX,
+            item.label,
+            [x + radius + 3, y - radius - 3],
+            true,
+          );
         }
         break;
       }

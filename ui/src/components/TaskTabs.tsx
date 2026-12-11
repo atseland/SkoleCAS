@@ -24,9 +24,13 @@ export default function TaskTabs() {
   const several = () => taskList().tasks.length > 1;
   /** «Mangler svar: a), c)» når oppgaven har deloppgaver uten svar (K9). */
   const missing = (task: Task) =>
-    task.missing.length ? t("answers.tabMissing", { letters: task.missing.map((l) => `${l})`).join(", ") }) : undefined;
+    task.missing.length
+      ? t("answers.tabMissing", { letters: task.missing.map((l) => `${l})`).join(", ") })
+      : undefined;
   const focusTab = (id: number) =>
-    queueMicrotask(() => row.querySelector<HTMLElement>(`[role="tab"][data-task="${id}"]`)?.focus());
+    queueMicrotask(() =>
+      row.querySelector<HTMLElement>(`[role="tab"][data-task="${id}"]`)?.focus(),
+    );
 
   async function remove(task: Task) {
     if (!several()) return;
@@ -115,7 +119,9 @@ export default function TaskTabs() {
                       }
                     }}
                     // Vindusbytte lagrer ikke; navnet blir stående i feltet.
-                    onBlur={(event) => !leftWithWindow(event) && finish(task(), event.currentTarget, true)}
+                    onBlur={(event) =>
+                      !leftWithWindow(event) && finish(task(), event.currentTarget, true)
+                    }
                   />
                 </Show>
                 {/* Krysset tar plass på alle fanene, så de ikke flytter seg når valget skifter (et
@@ -124,7 +130,10 @@ export default function TaskTabs() {
                 <Show when={several()}>
                   <button
                     type="button"
-                    class={["task-close", { shown: active() && editing() !== task().id && !switchingTask() }]}
+                    class={[
+                      "task-close",
+                      { shown: active() && editing() !== task().id && !switchingTask() },
+                    ]}
                     tabindex={-1}
                     aria-label={t("tasks.delete", { name: task().name })}
                     title={t("tasks.delete", { name: task().name })}
@@ -171,7 +180,10 @@ export default function TaskTabs() {
       </div>
       <Show when={asking()}>
         {(task) => (
-          <Dialog title={t("tasks.confirmTitle", { name: task().name })} onCancel={() => setAsking(undefined)}>
+          <Dialog
+            title={t("tasks.confirmTitle", { name: task().name })}
+            onCancel={() => setAsking(undefined)}
+          >
             <p>{t("tasks.confirmText")}</p>
             <div class="actions">
               <button type="button" onClick={() => setAsking(undefined)}>

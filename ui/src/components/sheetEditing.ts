@@ -72,5 +72,16 @@ export function sheetEditing(view: SheetViewport, dom: SheetDom) {
     },
   );
 
-  return { editing, setEditing, select, step, focus, begin, setText, commit, cancel, clearSelection };
+  return {
+    editing,
+    setEditing,
+    select,
+    step,
+    focus,
+    begin,
+    setText,
+    commit,
+    cancel,
+    clearSelection,
+  };
 }

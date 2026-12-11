@@ -13,12 +13,59 @@ const PX_PER_S = [0, 50, 80, 120, 170, 230, 300, 400, 550, 750, 1000];
 const MAX_PER_FRAME = 20_000;
 
 const SHAPES: Record<string, [number, number][]> = {
-  classic: [[0, 0], [-5, -9], [0, -7], [5, -9]],
-  arrow: [[-10, 0], [10, 0], [0, 10]],
-  turtle: [[0, 16], [-2, 14], [-1, 10], [-4, 7], [-7, 9], [-9, 8], [-6, 5], [-7, 1], [-5, -3], [-8, -6], [-6, -8], [-4, -5], [0, -7], [4, -5], [6, -8], [8, -6], [5, -3], [7, 1], [6, 5], [9, 8], [7, 9], [4, 7], [1, 10], [2, 14]],
-  circle: Array.from({ length: 20 }, (_, a) => [10 * Math.cos((a * Math.PI) / 10), 10 * Math.sin((a * Math.PI) / 10)] as [number, number]),
-  square: [[10, -10], [10, 10], [-10, 10], [-10, -10]],
-  triangle: [[10, -5.77], [0, 11.55], [-10, -5.77]],
+  classic: [
+    [0, 0],
+    [-5, -9],
+    [0, -7],
+    [5, -9],
+  ],
+  arrow: [
+    [-10, 0],
+    [10, 0],
+    [0, 10],
+  ],
+  turtle: [
+    [0, 16],
+    [-2, 14],
+    [-1, 10],
+    [-4, 7],
+    [-7, 9],
+    [-9, 8],
+    [-6, 5],
+    [-7, 1],
+    [-5, -3],
+    [-8, -6],
+    [-6, -8],
+    [-4, -5],
+    [0, -7],
+    [4, -5],
+    [6, -8],
+    [8, -6],
+    [5, -3],
+    [7, 1],
+    [6, 5],
+    [9, 8],
+    [7, 9],
+    [4, 7],
+    [1, 10],
+    [2, 14],
+  ],
+  circle: Array.from(
+    { length: 20 },
+    (_, a) =>
+      [10 * Math.cos((a * Math.PI) / 10), 10 * Math.sin((a * Math.PI) / 10)] as [number, number],
+  ),
+  square: [
+    [10, -10],
+    [10, 10],
+    [-10, 10],
+    [-10, -10],
+  ],
+  triangle: [
+    [10, -5.77],
+    [0, 11.55],
+    [-10, -5.77],
+  ],
 };
 
 /** Alle kommandoene fra én kjøring. Avspillerne lytter etter nye porsjoner. */
@@ -75,7 +122,9 @@ export class TurtleScene {
     const player = new TurtlePlayer(this, canvas, { instant: true, scale: 2 });
     while (!player.atEnd) player.step(Infinity);
     player.dispose();
-    return new Promise((done, fail) => canvas.toBlob((b) => (b ? done(b) : fail(new Error("toBlob"))), "image/png"));
+    return new Promise((done, fail) =>
+      canvas.toBlob((b) => (b ? done(b) : fail(new Error("toBlob"))), "image/png"),
+    );
   }
 }
 
@@ -91,10 +140,28 @@ interface Pose {
 
 /** Noe som er ferdig tegnet og kan tegnes på nytt (etter clear() på én skilpadde). */
 type Mark =
-  | { kind: "line"; id: number; x1: number; y1: number; x2: number; y2: number; color: string; width: number }
+  | {
+      kind: "line";
+      id: number;
+      x1: number;
+      y1: number;
+      x2: number;
+      y2: number;
+      color: string;
+      width: number;
+    }
   | { kind: "fill"; id: number; points: number[]; color: string }
   | { kind: "dot"; id: number; x: number; y: number; size: number; color: string }
-  | { kind: "text"; id: number; x: number; y: number; text: string; align: string; font: string; color: string }
+  | {
+      kind: "text";
+      id: number;
+      x: number;
+      y: number;
+      text: string;
+      align: string;
+      font: string;
+      color: string;
+    }
   | { kind: "stamp"; id: number; pose: Pose };
 
 export class TurtlePlayer {
@@ -212,7 +279,15 @@ export class TurtlePlayer {
   private pose(id: number): Pose {
     let pose = this.turtles.get(id);
     if (!pose) {
-      pose = { x: 0, y: 0, heading: 0, visible: true, shape: "classic", pen: "black", fill: "black" };
+      pose = {
+        x: 0,
+        y: 0,
+        heading: 0,
+        visible: true,
+        shape: "classic",
+        pen: "black",
+        fill: "black",
+      };
       this.turtles.set(id, pose);
     }
     return pose;
@@ -245,7 +320,17 @@ export class TurtlePlayer {
       case "move": {
         const pose = this.pose(id);
         const [x1, y1, x2, y2] = op.slice(2, 6).map(Number);
-        if (op[6]) this.add({ kind: "line", id, x1, y1, x2, y2, color: String(op[7]), width: Number(op[8]) });
+        if (op[6])
+          this.add({
+            kind: "line",
+            id,
+            x1,
+            y1,
+            x2,
+            y2,
+            color: String(op[7]),
+            width: Number(op[8]),
+          });
         pose.x = x2;
         pose.y = y2;
         break;
@@ -278,7 +363,12 @@ export class TurtlePlayer {
       case "fill": {
         const start = this.fillStart.get(id) ?? this.marks.length;
         this.fillStart.delete(id);
-        const mark: Mark = { kind: "fill", id, points: (op[2] as number[]).map(Number), color: String(op[3]) };
+        const mark: Mark = {
+          kind: "fill",
+          id,
+          points: (op[2] as number[]).map(Number),
+          color: String(op[3]),
+        };
         // Fyllet legges under strekene som ble tegnet etter begin_fill: tegn det, og så strekene på nytt.
         this.marks.splice(start, 0, mark);
         const g = this.context(this.layer);
@@ -287,7 +377,14 @@ export class TurtlePlayer {
         break;
       }
       case "dot":
-        this.add({ kind: "dot", id, x: Number(op[2]), y: Number(op[3]), size: Number(op[4]), color: String(op[5]) });
+        this.add({
+          kind: "dot",
+          id,
+          x: Number(op[2]),
+          y: Number(op[3]),
+          size: Number(op[4]),
+          color: String(op[5]),
+        });
         break;
       case "write":
         this.add({
@@ -302,7 +399,12 @@ export class TurtlePlayer {
         });
         break;
       case "stamp": {
-        const pose = { ...this.pose(id), x: Number(op[2]), y: Number(op[3]), heading: Number(op[4]) };
+        const pose = {
+          ...this.pose(id),
+          x: Number(op[2]),
+          y: Number(op[3]),
+          heading: Number(op[4]),
+        };
         pose.shape = String(op[5]);
         pose.fill = String(op[6]);
         pose.pen = String(op[7]);
@@ -368,7 +470,8 @@ export class TurtlePlayer {
       case "fill":
         g.fillStyle = mark.color;
         g.beginPath();
-        for (let i = 0; i < mark.points.length; i += 2) g.lineTo(this.sx(mark.points[i]), this.sy(mark.points[i + 1]));
+        for (let i = 0; i < mark.points.length; i += 2)
+          g.lineTo(this.sx(mark.points[i]), this.sy(mark.points[i + 1]));
         g.closePath();
         g.fill("evenodd");
         break;
@@ -381,7 +484,8 @@ export class TurtlePlayer {
       case "text":
         g.fillStyle = mark.color;
         g.font = mark.font;
-        g.textAlign = mark.align === "center" ? "center" : mark.align === "right" ? "right" : "left";
+        g.textAlign =
+          mark.align === "center" ? "center" : mark.align === "right" ? "right" : "left";
         g.textBaseline = "alphabetic";
         g.fillText(mark.text, this.sx(mark.x), this.sy(mark.y));
         break;
@@ -397,7 +501,8 @@ export class TurtlePlayer {
     const cos = Math.cos(a);
     const sin = Math.sin(a);
     g.beginPath();
-    for (const [px, py] of points) g.lineTo(this.sx(pose.x + px * cos - py * sin), this.sy(pose.y + px * sin + py * cos));
+    for (const [px, py] of points)
+      g.lineTo(this.sx(pose.x + px * cos - py * sin), this.sy(pose.y + px * sin + py * cos));
     g.closePath();
     g.fillStyle = pose.fill;
     g.fill();
@@ -425,7 +530,16 @@ export class TurtlePlayer {
         pose.x = x1 + (x2 - x1) * this.progress;
         pose.y = y1 + (y2 - y1) * this.progress;
         if (op[6])
-          this.paint(g, { kind: "line", id, x1, y1, x2: pose.x, y2: pose.y, color: String(op[7]), width: Number(op[8]) });
+          this.paint(g, {
+            kind: "line",
+            id,
+            x1,
+            y1,
+            x2: pose.x,
+            y2: pose.y,
+            color: String(op[7]),
+            width: Number(op[8]),
+          });
       } else if (op[0] === "turn") {
         pose.heading = Number(op[2]) + (Number(op[3]) - Number(op[2])) * this.progress;
       }

@@ -50,7 +50,10 @@ export default function CasPanel() {
         )}
       </Show>
       <Show when={ctx.substituting()}>
-        <SubstituteDialog onApply={ctx.substitute} onCancel={() => ctx.setSubstituting(undefined)} />
+        <SubstituteDialog
+          onApply={ctx.substitute}
+          onCancel={() => ctx.setSubstituting(undefined)}
+        />
       </Show>
     </div>
   );

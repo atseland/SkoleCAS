@@ -1,7 +1,14 @@
 // Verktøykolonnen (CAS) og «Alle verktøy»: hvilke verktøy som står hvor, og hva som huskes.
 // Selve verktøyene ligger i Rust; her er bare oppstillingen og valget som huskes (se choices.ts).
 import { createSignal } from "solid-js";
-import { chosenVariants, pinnedTools, recentTools, setChosenVariants, setPinnedTools, setRecentTools } from "./choices";
+import {
+  chosenVariants,
+  pinnedTools,
+  recentTools,
+  setChosenVariants,
+  setPinnedTools,
+  setRecentTools,
+} from "./choices";
 import { PREFIX, usableTools } from "./customTools";
 import type { ToolId } from "./generated/contract";
 import { iconOr } from "./components/Icon";
@@ -72,7 +79,8 @@ export function selectTool(id: string) {
     const others = chosenVariants().filter((v) => !(core.tools as string[]).includes(v));
     setChosenVariants([...others, id]);
   }
-  if (id !== "move") setRecentTools([id, ...recentTools().filter((r) => r !== id)].slice(0, MAX_RECENT));
+  if (id !== "move")
+    setRecentTools([id, ...recentTools().filter((r) => r !== id)].slice(0, MAX_RECENT));
 }
 
 /** Festede verktøy som finnes i delappen (et slettet eget verktøy er borte). */

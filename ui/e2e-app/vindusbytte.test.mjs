@@ -16,7 +16,9 @@ const until = (what, check, timeout = 30_000) =>
   b.waitUntil(check, { timeout, timeoutMsg: `ventet på: ${what}`, interval: 100 });
 const tab = (name) => b.$(`//*[@role="tab"][normalize-space()="${name}"]`);
 const output = () =>
-  b.execute(() => (document.querySelector(".probability-value output")?.textContent ?? "").replace(/\s/g, ""));
+  b.execute(() =>
+    (document.querySelector(".probability-value output")?.textContent ?? "").replace(/\s/g, ""),
+  );
 
 describe("vindusbytte i den ekte appen (WKWebView)", () => {
   before(
@@ -45,7 +47,10 @@ describe("vindusbytte i den ekte appen (WKWebView)", () => {
     });
     assert.equal(await (await b.$('.axis-name[data-axis="x"] input')).getValue(), "tid");
     await b.keys("Enter");
-    await until("navnet lagres", async () => (await (await b.$('.axis-name[data-axis="x"] button')).getText()) === "tid");
+    await until(
+      "navnet lagres",
+      async () => (await (await b.$('.axis-name[data-axis="x"] button')).getText()) === "tid",
+    );
   });
 
   it("sannsynlighetsfeltet beholder teksten ved vindusbytte og sender inn med Enter", async () => {

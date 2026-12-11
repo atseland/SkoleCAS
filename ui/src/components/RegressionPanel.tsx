@@ -80,7 +80,8 @@ const DECIMAL_COMMA = /^([−-]?\d+),(\d+)$/;
 const complete = (p: Point) => p[0].trim() !== "" && p[1].trim() !== "";
 const blank = (p: Point) => p[0].trim() === "" && p[1].trim() === "";
 /** Alltid en tom rad nederst å skrive i. */
-const padded = (rows: Point[]): Point[] => (rows.length && blank(rows[rows.length - 1]) ? rows : [...rows, ["", ""]]);
+const padded = (rows: Point[]): Point[] =>
+  rows.length && blank(rows[rows.length - 1]) ? rows : [...rows, ["", ""]];
 /** Samme verdi: samme tall skrevet på hver sin måte (`2.50` og `2.5`), ellers samme tekst (`1/2`). */
 function sameValue(a: string, b: string) {
   const [x, y] = [plain(a), plain(b)];
@@ -109,7 +110,10 @@ function pasted(text: string): { rows: Clipped[]; unreadable: number[] } | undef
   });
   const twoColumns = cells.some((c) => c.length >= 2);
   if (!twoColumns && lines.length < 2) return undefined;
-  return { rows: cells.map((c): Clipped => [c[0] ?? "", twoColumns ? (c[1] ?? "") : undefined]), unreadable };
+  return {
+    rows: cells.map((c): Clipped => [c[0] ?? "", twoColumns ? (c[1] ?? "") : undefined]),
+    unreadable,
+  };
 }
 
 /** Svaret med modellene, og det det gjelder: datasettet, modellvalgene og dokumentets revisjon. */
@@ -117,7 +121,8 @@ interface Answered {
   key: string;
   models: ModelFit[];
 }
-const keyOf = (id: number | null, options: unknown, at: number) => JSON.stringify([id, options, at]);
+const keyOf = (id: number | null, options: unknown, at: number) =>
+  JSON.stringify([id, options, at]);
 
 export default function RegressionPanel() {
   let body!: HTMLTableSectionElement;
@@ -220,7 +225,10 @@ export default function RegressionPanel() {
         .models(id, options)
         .then((reply) => {
           if (!mine() || disposed) return;
-          setAnswered({ key: keyOf(id, options, at), models: reply.status === "ok" ? reply.models : [] });
+          setAnswered({
+            key: keyOf(id, options, at),
+            models: reply.status === "ok" ? reply.models : [],
+          });
         })
         .catch(fail);
     },
@@ -449,7 +457,12 @@ export default function RegressionPanel() {
           </label>
         </Show>
         <Show when={dataset() !== null}>
-          <button type="button" class="tekstknapp kant" disabled={locked()} onClick={() => void choose(null).catch(fail)}>
+          <button
+            type="button"
+            class="tekstknapp kant"
+            disabled={locked()}
+            onClick={() => void choose(null).catch(fail)}
+          >
             {t("regression.new")}
           </button>
         </Show>
@@ -476,7 +489,11 @@ export default function RegressionPanel() {
           >
             <For keyed={false} each={rows()}>
               {(point, row) => (
-                <tr class={{ selected: selectedPoint() !== undefined && selectedPoint() === pointIndex(row) }}>
+                <tr
+                  class={{
+                    selected: selectedPoint() !== undefined && selectedPoint() === pointIndex(row),
+                  }}
+                >
                   <For keyed={false} each={point()}>
                     {(value, column) => (
                       <td>
@@ -525,7 +542,10 @@ export default function RegressionPanel() {
               const mark = NO_CONSTANT[kind];
               return (
                 <div
-                  class={["regression-model", { unavailable: !!fit()?.error, chosen: chosen() === kind }]}
+                  class={[
+                    "regression-model",
+                    { unavailable: !!fit()?.error, chosen: chosen() === kind },
+                  ]}
                   data-model={kind}
                   onPointerEnter={() => usable(kind) && setPointed(kind)}
                   onPointerLeave={() => setPointed(undefined)}
@@ -545,7 +565,9 @@ export default function RegressionPanel() {
                     {/* Bare for svaret på dataene og valgene slik de er nå; mens et nytt ventes, står plassen tom. */}
                     <Show when={fit()?.fitted}>
                       <span class={["model-r2", { stale: !now() }]}>
-                        {fit()!.rSquared != null ? `R² = ${r2Text(fit()!.rSquared!)}` : t("regression.r2Undefined")}
+                        {fit()!.rSquared != null
+                          ? `R² = ${r2Text(fit()!.rSquared!)}`
+                          : t("regression.r2Undefined")}
                       </span>
                     </Show>
                   </label>
@@ -594,7 +616,9 @@ export default function RegressionPanel() {
                       }}
                     />
                   </Show>
-                  <Show when={fit()?.error}>{(error) => <p class="hint model-why">{errorText(error())}</p>}</Show>
+                  <Show when={fit()?.error}>
+                    {(error) => <p class="hint model-why">{errorText(error())}</p>}
+                  </Show>
                 </div>
               );
             }}

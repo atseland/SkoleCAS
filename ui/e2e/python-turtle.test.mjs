@@ -34,30 +34,50 @@ test("turtle tegner på et lerret i resultatfeltet, med alt-tekst når tegningen
     "import turtle\nt = turtle.Turtle()\nt.speed(0)\nt.pensize(5)\nfor _ in range(4):\n    t.forward(100)\n    t.left(90)\nprint('ferdig')",
   );
   await canvas().and(app.page.locator('[aria-label^="Figur 1: Skilpaddetegning"]')).waitFor();
-  assert.equal(await canvas().getAttribute("aria-label"), "Figur 1: Skilpaddetegning med 4 streker.");
+  assert.equal(
+    await canvas().getAttribute("aria-label"),
+    "Figur 1: Skilpaddetegning med 4 streker.",
+  );
   assert.deepEqual(await pixel(50, 0), [0, 0, 0, 255], "streken langs x-aksen er svart");
   assert.deepEqual(await pixel(50, 50), [255, 255, 255, 255], "midt i kvadratet er det hvitt");
   assert.equal(await app.page.getByRole("button", { name: "Vis ferdig" }).count(), 0);
   // Utskriften kommer etter tegningen, i den rekkefølgen den kom.
-  const order = await app.output().evaluate((el) =>
-    [...el.querySelectorAll(".python-el, .python-turtle, .python-end")].map((e) => e.className.match(/python-(turtle|stdout|end)/)?.[1]),
-  );
+  const order = await app
+    .output()
+    .evaluate((el) =>
+      [...el.querySelectorAll(".python-el, .python-turtle, .python-end")].map(
+        (e) => e.className.match(/python-(turtle|stdout|end)/)?.[1],
+      ),
+    );
   assert.deepEqual(order.filter(Boolean), ["turtle", "stdout", "end"]);
 });
 
 test("tegningen animeres i valgt fart, og Vis ferdig tegner resten med en gang", async () => {
-  await runCode("import turtle\nturtle.speed(1)\nturtle.pensize(4)\nturtle.forward(200)\nturtle.left(90)\nturtle.forward(200)");
+  await runCode(
+    "import turtle\nturtle.speed(1)\nturtle.pensize(4)\nturtle.forward(200)\nturtle.left(90)\nturtle.forward(200)",
+  );
   const skip = app.page.getByRole("button", { name: "Vis ferdig" });
   await skip.waitFor();
   // Vent til den første streken er i gang (50 piksler i sekundet).
   await app.page.waitForFunction(() => {
     const el = document.querySelector(".python-turtle canvas");
     const scale = el.width / parseFloat(el.style.maxWidth);
-    return el.getContext("2d").getImageData((el.width / scale / 2 + 3) * scale, (el.height / scale / 2) * scale, 1, 1).data[3] === 255;
+    return (
+      el
+        .getContext("2d")
+        .getImageData((el.width / scale / 2 + 3) * scale, (el.height / scale / 2) * scale, 1, 1)
+        .data[3] === 255
+    );
   });
-  assert.deepEqual(await pixel(200, 150), [255, 255, 255, 255], "den andre streken er ikke tegnet ennå");
+  assert.deepEqual(
+    await pixel(200, 150),
+    [255, 255, 255, 255],
+    "den andre streken er ikke tegnet ennå",
+  );
   await skip.click();
-  await canvas().and(app.page.locator('[aria-label="Figur 1: Skilpaddetegning med 2 streker."]')).waitFor();
+  await canvas()
+    .and(app.page.locator('[aria-label="Figur 1: Skilpaddetegning med 2 streker."]'))
+    .waitFor();
   assert.deepEqual(await pixel(200, 150), [0, 0, 0, 255]);
 });
 
@@ -65,7 +85,9 @@ test("redusert bevegelse: alt tegnes med en gang", async () => {
   await app.page.emulateMedia({ reducedMotion: "reduce" });
   try {
     await runCode("from turtle import *\nspeed(1)\nforward(200)");
-    await canvas().and(app.page.locator('[aria-label="Figur 1: Skilpaddetegning med 1 strek."]')).waitFor({ timeout: 2000 });
+    await canvas()
+      .and(app.page.locator('[aria-label="Figur 1: Skilpaddetegning med 1 strek."]'))
+      .waitFor({ timeout: 2000 });
   } finally {
     await app.page.emulateMedia({ reducedMotion: "no-preference" });
   }
@@ -82,7 +104,7 @@ test("posisjon, retning, fyll, prikker, tekst og bakgrunn", async () => {
       "print(t.pos(), t.heading())",
       "t.left(90)",
       "print(round(t.heading()), t.distance(0, 0))",
-      'turtle.colormode(255)',
+      "turtle.colormode(255)",
       "t.color((200, 0, 0), (0, 128, 0))",
       "t.begin_fill()",
       "t.circle(40)",
@@ -111,7 +133,9 @@ test("ukjent farge gir et feilkort på norsk, på linjen i elevens kode", async 
 });
 
 test("tegningen vises før programmet spør med input()", async () => {
-  await app.setCode('import turtle\nturtle.speed(0)\nturtle.forward(100)\nn = input("Hvor mange? ")\nprint(n)');
+  await app.setCode(
+    'import turtle\nturtle.speed(0)\nturtle.forward(100)\nn = input("Hvor mange? ")\nprint(n)',
+  );
   await app.run();
   await app.answerField().waitFor();
   await canvas().waitFor();
@@ -128,7 +152,9 @@ test("hver kjøring får nytt lerret og ny skilpadde", async () => {
 });
 
 test("Stopp avbryter en uendelig turtle-løkke", async () => {
-  await app.setCode("import turtle\nturtle.speed(0)\nwhile True:\n    turtle.forward(1)\n    turtle.left(1)");
+  await app.setCode(
+    "import turtle\nturtle.speed(0)\nwhile True:\n    turtle.forward(1)\n    turtle.left(1)",
+  );
   await app.run();
   await canvas().waitFor();
   await app.page.getByRole("button", { name: "Stopp", exact: true }).click();

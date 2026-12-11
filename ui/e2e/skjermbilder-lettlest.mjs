@@ -13,7 +13,12 @@ mkdirSync(dir, { recursive: true });
 const t = await start();
 async function mode(pythonFigures) {
   await t.rpc("set_app_settings", {
-    settings: { ...(await t.rpc("app_settings")), python: PYTHON_DEFAULTS, largeScreen: false, pythonFigures },
+    settings: {
+      ...(await t.rpc("app_settings")),
+      python: PYTHON_DEFAULTS,
+      largeScreen: false,
+      pythonFigures,
+    },
   });
   await t.page.reload();
   await t.idle();
@@ -29,8 +34,15 @@ try {
       await t.setCode(code);
       await t.run();
       await t.finished();
-      const path = resolve(dir, `lettlest-${name}-${pythonFigures === "readable" ? "lettlest" : "original"}.png`);
-      await t.page.locator(".python-figure").last().locator("img, svg.python-figure-svg").screenshot({ path });
+      const path = resolve(
+        dir,
+        `lettlest-${name}-${pythonFigures === "readable" ? "lettlest" : "original"}.png`,
+      );
+      await t.page
+        .locator(".python-figure")
+        .last()
+        .locator("img, svg.python-figure-svg")
+        .screenshot({ path });
       console.log(path);
     }
   }

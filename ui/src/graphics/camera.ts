@@ -22,7 +22,11 @@ export function cameraMotion(update: (change: (cam: Camera) => Camera) => void, 
 
   /** Flytt innholdet `dx`, `dy` piksler. */
   function pan(dx: number, dy: number) {
-    update((cam) => ({ ...cam, cx: cam.cx - dx / cam.scale, cy: cam.cy + dy / (cam.scale * (cam.ratio ?? 1)) }));
+    update((cam) => ({
+      ...cam,
+      cx: cam.cx - dx / cam.scale,
+      cy: cam.cy + dy / (cam.scale * (cam.ratio ?? 1)),
+    }));
   }
 
   return { zoom, pan };

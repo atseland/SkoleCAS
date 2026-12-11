@@ -17,7 +17,8 @@ describe("CAS-raden: form, merking, analyse og taster", () => {
   });
 
   const marked = () => t.page.locator(".cas-row.marked");
-  const functions = async () => (await t.objects()).filter((o) => o.kind === "function").map((o) => o.name);
+  const functions = async () =>
+    (await t.objects()).filter((o) => o.kind === "function").map((o) => o.name);
 
   /** Ctrl-klikk (Cmd på macOS) i punktet `(x, y)` i grafikken. Bør flyttes til harness.mjs. */
   async function markAt(x, y) {
@@ -32,12 +33,21 @@ describe("CAS-raden: form, merking, analyse og taster", () => {
   it("viser kjeglesnittet i generell form og tilbake fra menyen på raden", async () => {
     const row = await t.casType("x^2/9 + y^2/4 = 1");
     await t.casMenuItem(row, "Vis generell form");
-    await t.until(async () => (await t.objects()).find((o) => o.kind === "conic")?.conic.general, "generell form");
-    await t.until(async () => (await t.casLine(row).innerText()).includes("36"), "likningen i raden");
+    await t.until(
+      async () => (await t.objects()).find((o) => o.kind === "conic")?.conic.general,
+      "generell form",
+    );
+    await t.until(
+      async () => (await t.casLine(row).innerText()).includes("36"),
+      "likningen i raden",
+    );
     // Navnet står alltid i raden og likninger bruker kolonformen (V1, 59e9cbc9); raden er skrevet uten navn, så motoren gir det.
     assert.equal(await t.casAnswer(row), "c: 4x^2 + 9y^2 - 36 = 0");
     await t.casMenuItem(row, "Vis standardform");
-    await t.until(async () => (await t.casAnswer(row)) === "c: x^2/9 + y^2/4 = 1", "standardform igjen");
+    await t.until(
+      async () => (await t.casAnswer(row)) === "c: x^2/9 + y^2/4 = 1",
+      "standardform igjen",
+    );
   });
 
   it("svarer med likningen på en figurrad med kjeglesnitt, i formen som er valgt", async () => {
@@ -75,7 +85,10 @@ describe("CAS-raden: form, merking, analyse og taster", () => {
     await t.until(async () => (await announcer.textContent()) === "Rad 1 er merket", "«merket»");
     assert.equal(await marked().count(), 1);
     await t.page.keyboard.press("ControlOrMeta+Shift+Space");
-    await t.until(async () => (await announcer.textContent()) === "Rad 1 er ikke merket lenger", "«ikke merket»");
+    await t.until(
+      async () => (await announcer.textContent()) === "Rad 1 er ikke merket lenger",
+      "«ikke merket»",
+    );
     assert.equal(await marked().count(), 0);
   });
 
@@ -103,7 +116,10 @@ describe("CAS-raden: form, merking, analyse og taster", () => {
     await t.idle();
     const discard = t.page.getByRole("dialog").getByRole("button", { name: "Ikke lagre" });
     if (await discard.count()) await discard.click();
-    await t.until(async () => (await t.rpc("document_state")).generation !== before, "det nye dokumentet");
+    await t.until(
+      async () => (await t.rpc("document_state")).generation !== before,
+      "det nye dokumentet",
+    );
     await t.casType("g(x) := x");
     assert.equal(await marked().count(), 0);
   });
@@ -123,8 +139,14 @@ describe("CAS-raden: form, merking, analyse og taster", () => {
 
     await t.casMenuItem(row, "Integral …");
     const composer = t.casField(rows.length + 1);
-    await t.until(async () => (await composer.inputValue()) === "Integral(s; ", "teksten i inntastingen");
-    await t.until(() => composer.evaluate((e) => e === document.activeElement), "fokus i inntastingen");
+    await t.until(
+      async () => (await composer.inputValue()) === "Integral(s; ",
+      "teksten i inntastingen",
+    );
+    await t.until(
+      () => composer.evaluate((e) => e === document.activeElement),
+      "fokus i inntastingen",
+    );
     await t.page.keyboard.type("0, 2)");
     await composer.press("Enter");
     await t.until(async () => (await t.casAnswer(rows.length + 1)) === "4", "integralet");

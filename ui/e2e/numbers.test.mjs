@@ -95,7 +95,10 @@ describe("Tall og vinkler i alle delapper", () => {
     assert.equal(await badge("grader").count(), 0);
     await unit("degrees");
     await badge("grader").waitFor();
-    await t.until(async () => (await t.named("b")).decimalValue?.text === "0.5", "grader i objektet");
+    await t.until(
+      async () => (await t.named("b")).decimalValue?.text === "0.5",
+      "grader i objektet",
+    );
 
     await t.app("2D");
     await badge("grader").waitFor();

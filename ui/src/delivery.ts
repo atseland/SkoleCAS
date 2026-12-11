@@ -39,13 +39,18 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 let sending: Promise<void> | undefined;
 
 /** Toppteksten som vises: utkastet, ellers den motoren sist bekreftet, ellers den fra visningen. */
-export const shownHeader = (saved: DeliveryHeader): DeliveryHeader => draft() ?? confirmed() ?? saved;
+export const shownHeader = (saved: DeliveryHeader): DeliveryHeader =>
+  draft() ?? confirmed() ?? saved;
 
 /**
  * Eleven har skrevet i et felt i toppteksten; `saved` er den visningen sist ga. Under et bytte av
  * oppgave eller dokument stenges feltene (`leavingDocument`), og det som likevel kommer, tas ikke imot.
  */
-export function writeHeader(saved: DeliveryHeader, field: keyof DeliveryHeader, text: string): boolean {
+export function writeHeader(
+  saved: DeliveryHeader,
+  field: keyof DeliveryHeader,
+  text: string,
+): boolean {
   if (leavingDocument()) return false;
   checkBeforeClosing();
   setDraft({ ...shownHeader(saved), [field]: text });
@@ -95,7 +100,10 @@ onNewDocument(() => {
  * Besvarelsen som skrives ut nå. Sidene monteres utenfor appen (`DeliveryPrint`), og `ready` kalles
  * når de er delt i sider.
  */
-export const [printing, setPrinting] = createSignal<{ view: DeliveryView; ready: (pages: number) => void }>();
+export const [printing, setPrinting] = createSignal<{
+  view: DeliveryView;
+  ready: (pages: number) => void;
+}>();
 
 let exporting = false;
 
@@ -116,7 +124,10 @@ export async function exportPdf(): Promise<void> {
     document.head.append(page);
     document.documentElement.classList.add("delivery-printing");
     try {
-      const { done } = await call<{ done: boolean }>("export_pdf", { revision: view.revision, pages });
+      const { done } = await call<{ done: boolean }>("export_pdf", {
+        revision: view.revision,
+        pages,
+      });
       if (done) inform(() => t("delivery.exported"));
     } finally {
       page.remove();

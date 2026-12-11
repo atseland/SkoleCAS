@@ -121,62 +121,64 @@ function Values(props: { only?: number }) {
           </For>
         </fieldset>
       </Show>
-        <div class="table-interval">
-          <For each={FIELDS}>
-            {(field) => (
-              <label>
-                {t(field.label)}
-                <input
-                  type="text"
-                  inputmode="decimal"
-                  class="field"
-                  value={tableInterval()[field.key]}
-                  onInput={(e) =>
-                    setTableInterval({ ...tableInterval(), [field.key]: e.currentTarget.value })
-                  }
-                />
-              </label>
-            )}
-          </For>
-        </div>
-        <Show when={problem()}>
-          <p class="error" role="alert">
-            {problem()}
-          </p>
-        </Show>
-        <Show when={table()}>
-          {(data) => (
-            <div class="table-scroll" tabindex="0">
-              <table class="value-table" aria-label={t("panel.table")}>
-                <thead>
-                  <tr>
-                    <th scope="col">x</th>
-                    <For keyed={false} each={data().columns}>
-                      {(f) => (
-                        <th scope="col" class="mat" style={{ color: `var(${f().color})` }}>
-                          {`${f().name}(${f().variable})`}
-                        </th>
-                      )}
-                    </For>
-                  </tr>
-                </thead>
-                <tbody>
-                  <For keyed={false} each={data().rows}>
-                    {(row) => (
-                      <tr>
-                        <th scope="row">{row().x}</th>
-                        <For keyed={false} each={row().values}>{(value) => <td>{value()}</td>}</For>
-                      </tr>
+      <div class="table-interval">
+        <For each={FIELDS}>
+          {(field) => (
+            <label>
+              {t(field.label)}
+              <input
+                type="text"
+                inputmode="decimal"
+                class="field"
+                value={tableInterval()[field.key]}
+                onInput={(e) =>
+                  setTableInterval({ ...tableInterval(), [field.key]: e.currentTarget.value })
+                }
+              />
+            </label>
+          )}
+        </For>
+      </div>
+      <Show when={problem()}>
+        <p class="error" role="alert">
+          {problem()}
+        </p>
+      </Show>
+      <Show when={table()}>
+        {(data) => (
+          <div class="table-scroll" tabindex="0">
+            <table class="value-table" aria-label={t("panel.table")}>
+              <thead>
+                <tr>
+                  <th scope="col">x</th>
+                  <For keyed={false} each={data().columns}>
+                    {(f) => (
+                      <th scope="col" class="mat" style={{ color: `var(${f().color})` }}>
+                        {`${f().name}(${f().variable})`}
+                      </th>
                     )}
                   </For>
-                </tbody>
-              </table>
-              <Show when={data().truncated}>
-                <p class="hint">{t("table.truncated", { count: data().rows.length })}</p>
-              </Show>
-            </div>
-          )}
-        </Show>
+                </tr>
+              </thead>
+              <tbody>
+                <For keyed={false} each={data().rows}>
+                  {(row) => (
+                    <tr>
+                      <th scope="row">{row().x}</th>
+                      <For keyed={false} each={row().values}>
+                        {(value) => <td>{value()}</td>}
+                      </For>
+                    </tr>
+                  )}
+                </For>
+              </tbody>
+            </table>
+            <Show when={data().truncated}>
+              <p class="hint">{t("table.truncated", { count: data().rows.length })}</p>
+            </Show>
+          </div>
+        )}
+      </Show>
     </Show>
   );
 }

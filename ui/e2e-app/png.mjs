@@ -18,7 +18,9 @@ export function decodePng(buffer) {
       height = body.readUInt32BE(4);
       const [depth, color, , , interlace] = body.subarray(8, 13);
       if (depth !== 8 || interlace !== 0 || (color !== 2 && color !== 6)) {
-        throw new Error(`PNG-formatet støttes ikke (dybde ${depth}, farge ${color}, linjeflett ${interlace})`);
+        throw new Error(
+          `PNG-formatet støttes ikke (dybde ${depth}, farge ${color}, linjeflett ${interlace})`,
+        );
       }
       channels = color === 6 ? 4 : 3;
     } else if (type === "IDAT") idat.push(body);

@@ -122,7 +122,9 @@ export default function AboutDialog(props: { onClose: () => void }) {
               <>
                 <h4>{t(group.title)}</h4>
                 <For each={group.parts}>
-                  {(part) => <LicenseText summary={`${part.name}: ${part.license}`} text={part.text} />}
+                  {(part) => (
+                    <LicenseText summary={`${part.name}: ${part.license}`} text={part.text} />
+                  )}
                 </For>
               </>
             )}

@@ -163,7 +163,10 @@ export default function SheetPanel() {
     setMenu({ x: rect.left + view.offsets()[p.col] + 16, y: rect.top + (p.row + 1) * ROW_H });
   }
 
-  const { keys, editorKeys } = sheetKeyboard(view, cell, dom, { toggleBold, openMenu: menuAtActive });
+  const { keys, editorKeys } = sheetKeyboard(view, cell, dom, {
+    toggleBold,
+    openMenu: menuAtActive,
+  });
 
   // Navneboksen.
 
@@ -248,7 +251,9 @@ export default function SheetPanel() {
             const current = cell.editing();
             if (current) editorKeys(event, current);
           }}
-          onBlur={(event) => !leftWithWindow(event) && event.relatedTarget !== dom.sink && cell.commit()}
+          onBlur={(event) =>
+            !leftWithWindow(event) && event.relatedTarget !== dom.sink && cell.commit()
+          }
           spellcheck="false"
           autocomplete="off"
         />
@@ -286,7 +291,9 @@ export default function SheetPanel() {
         )}
       </Show>
       <Show when={statsRequest()} keyed>
-        {(request) => <SheetStatsDialog request={request} onClose={() => setStatsRequest(undefined)} />}
+        {(request) => (
+          <SheetStatsDialog request={request} onClose={() => setStatsRequest(undefined)} />
+        )}
       </Show>
     </div>
   );

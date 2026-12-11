@@ -40,7 +40,10 @@ export default function AxisNames(props: {
     if (text === shown) return;
     const key = axis === "x" ? "xLabel" : "yLabel";
     const settings = docSettings();
-    await applySettings({ ...settings, [props.view]: { ...settings[props.view], [key]: text } }).catch(fail);
+    await applySettings({
+      ...settings,
+      [props.view]: { ...settings[props.view], [key]: text },
+    }).catch(fail);
   }
 
   function start(axis: Axis, shown: string) {
@@ -80,7 +83,11 @@ export default function AxisNames(props: {
                 };
                 const label = () => t(axis === "x" ? "prefs.xLabel" : "prefs.yLabel");
                 return (
-                  <div class={["axis-name", { editing: editing() === axis }]} data-axis={axis} style={style()}>
+                  <div
+                    class={["axis-name", { editing: editing() === axis }]}
+                    data-axis={axis}
+                    style={style()}
+                  >
                     <Show
                       when={editing() === axis}
                       fallback={

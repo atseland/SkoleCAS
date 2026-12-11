@@ -29,7 +29,9 @@ describe("3D", () => {
 
   const BOX = { min: [-5, -5, -5], max: [5, 5, 5] };
   const scene = (quality = "fine") => t.rpc("scene3", { view: BOX, quality });
-  const floats = (text) => [...new Float32Array(new Uint8Array(Buffer.from(text, "base64")).buffer)];
+  const floats = (text) => [
+    ...new Float32Array(new Uint8Array(Buffer.from(text, "base64")).buffer),
+  ];
   const vertices = (mesh) => {
     const all = floats(mesh.positions);
     return Array.from({ length: all.length / 3 }, (_, i) => all.slice(3 * i, 3 * i + 3));
@@ -152,7 +154,11 @@ describe("3D", () => {
     await view("Ovenfra");
     await pick("Plan gjennom 3 punkter");
     await t.page.getByRole("status").getByText("Velg tre punkter.").waitFor();
-    for (const at of [[-3, -2], [3, -2], [0, 3]]) {
+    for (const at of [
+      [-3, -2],
+      [3, -2],
+      [0, 3],
+    ]) {
       await tap(await ground(...at));
     }
     await t.until(async () => (await t.objects()).length === 4, "planet");
@@ -265,7 +271,13 @@ describe("3D", () => {
   it("bygger en pyramide med verktøyet og måler volumet", async () => {
     await view("Ovenfra");
     await pick("Pyramide");
-    for (const at of [[-2, -2], [2, -2], [2, 2], [-2, 2], [-2, -2]]) {
+    for (const at of [
+      [-2, -2],
+      [2, -2],
+      [2, 2],
+      [-2, 2],
+      [-2, -2],
+    ]) {
       await tap(await ground(...at));
     }
     const dialog = t.page.getByRole("dialog");
@@ -390,7 +402,9 @@ describe("3D", () => {
       [surface.width, surface.height] = [picture.width, picture.height];
       const ctx = surface.getContext("2d");
       ctx.drawImage(picture, 0, 0);
-      const pixels = new Uint32Array(ctx.getImageData(0, 0, surface.width, surface.height).data.buffer);
+      const pixels = new Uint32Array(
+        ctx.getImageData(0, 0, surface.width, surface.height).data.buffer,
+      );
       return new Set(pixels).size;
     }, image);
     assert.ok(colors > 200, `bare ${colors} farger`);

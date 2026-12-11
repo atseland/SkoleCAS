@@ -22,7 +22,8 @@ import { ariaBool } from "../aria";
 
 export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; index: number }) {
   const ctx = props.ctx;
-  const { current, reference, changed, show, run, enterMode, text, setDraft, setActive, keys } = ctx;
+  const { current, reference, changed, show, run, enterMode, text, setDraft, setActive, keys } =
+    ctx;
   const { reading, setReading, flip, interpret, check, remove, focusRow } = ctx;
   const slot = props.slot;
   const row = props.index + 1;
@@ -46,12 +47,15 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
   return (
     <li
       ref={(el) => el.addEventListener("click", markClick, true)}
-      class={["cas-row casrad", {
-        selected: current() === row,
-        "er-aktiv": current() === row,
-        marked: !!object() && marked().has(object()!.id),
-        "cas-merke": !!subtask(),
-      }]}
+      class={[
+        "cas-row casrad",
+        {
+          selected: current() === row,
+          "er-aktiv": current() === row,
+          marked: !!object() && marked().has(object()!.id),
+          "cas-merke": !!subtask(),
+        },
+      ]}
     >
       <div class="cas-left">
         <button
@@ -82,7 +86,9 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
             title={t("cas.show")}
             onPointerDown={(e) => e.preventDefault()}
             onMouseDown={(e) => e.preventDefault()}
-            onKeyDown={(event) => createSlidersKey(event, failure(), () => void show(row, true, true))}
+            onKeyDown={(event) =>
+              createSlidersKey(event, failure(), () => void show(row, true, true))
+            }
             onClick={() => void show(row, !slot().shown)}
           >
             <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
@@ -161,93 +167,103 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
         </Show>
         <Show when={subtask()}>
           {/* Samme bokstav står alt over i loggen: radene under hører også til den. */}
-          <Show when={slot().note}>{(note) => <Note class="hint cas-subtask-again" note={note()} />}</Show>
+          <Show when={slot().note}>
+            {(note) => <Note class="hint cas-subtask-again" note={note()} />}
+          </Show>
         </Show>
         <Show when={!changed(row) && slot() && !subtask()}>
           <Show when={!slot().figure || slot().result.length > 0}>
-          <div class="svar">
-            {/* Et likningssett vises med klamme, én likning per linje. */}
-            <Show when={slot().inputDisplay}>
-              {(latex) => (
-                <div class="cas-input-set">
-                  <Formula latex={latex()} text={slot().input} />
-                </div>
-              )}
-            </Show>
-            <Show when={slot().result.length > 0}>
-              <Clip>
-                <output class="mat">
-                  <ResultLines lines={rowLines(slot())} />
-                </output>
-              </Clip>
-            </Show>
-            {/* Hvordan inntastingen ble tolket; står i DOM-rekkefølge etter svaret. En figurrad
+            <div class="svar">
+              {/* Et likningssett vises med klamme, én likning per linje. */}
+              <Show when={slot().inputDisplay}>
+                {(latex) => (
+                  <div class="cas-input-set">
+                    <Formula latex={latex()} text={slot().input} />
+                  </div>
+                )}
+              </Show>
+              <Show when={slot().result.length > 0}>
+                <Clip>
+                  <output class="mat">
+                    <ResultLines lines={rowLines(slot())} />
+                  </output>
+                </Clip>
+              </Show>
+              {/* Hvordan inntastingen ble tolket; står i DOM-rekkefølge etter svaret. En figurrad
                 svarer med likningen sin og er verken definisjon eller likning. */}
-            <Show when={!slot().figure}>
-            <Show
-              when={slot().interpretation}
-              fallback={
-                <Show when={slot().defines || slot().equation}>
-                  <span class={["cas-tag", { definisjon: !!slot().defines }]}>
-                    {slot().defines ? t("cas.tag.definition") : t("cas.tag.equation")}
-                  </span>
-                </Show>
-              }
-            >
-              {(found) => (
+              <Show when={!slot().figure}>
                 <Show
-                  when={found().reading !== "ask"}
-                  fallback={<span class="cas-tag uklart">{t("cas.tag.unclear")}</span>}
+                  when={slot().interpretation}
+                  fallback={
+                    <Show when={slot().defines || slot().equation}>
+                      <span class={["cas-tag", { definisjon: !!slot().defines }]}>
+                        {slot().defines ? t("cas.tag.definition") : t("cas.tag.equation")}
+                      </span>
+                    </Show>
+                  }
                 >
-                  <button
-                    type="button"
-                    class={["cas-tag cas-tag-valg", { definisjon: found().reading === "definition" }]}
-                    aria-haspopup="menu"
-                    aria-expanded={ariaBool(reading()?.row === row)}
-                    aria-label={t("cas.tag.change", {
-                      tag: t(
-                        found().reading === "definition"
-                          ? "cas.tag.definition"
-                          : "cas.tag.equation",
-                      ),
-                    })}
-                    onPointerDown={(e) => e.preventDefault()}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={(e) => {
-                      const box = e.currentTarget.getBoundingClientRect();
-                      setReading({ x: box.left, y: box.bottom + 4, row, opener: e.currentTarget });
-                    }}
-                  >
-                    {found().reading === "definition"
-                      ? t("cas.tag.definition")
-                      : t("cas.tag.equation")}
-                    <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="m6 9 6 6 6-6" />
-                    </svg>
-                  </button>
+                  {(found) => (
+                    <Show
+                      when={found().reading !== "ask"}
+                      fallback={<span class="cas-tag uklart">{t("cas.tag.unclear")}</span>}
+                    >
+                      <button
+                        type="button"
+                        class={[
+                          "cas-tag cas-tag-valg",
+                          { definisjon: found().reading === "definition" },
+                        ]}
+                        aria-haspopup="menu"
+                        aria-expanded={ariaBool(reading()?.row === row)}
+                        aria-label={t("cas.tag.change", {
+                          tag: t(
+                            found().reading === "definition"
+                              ? "cas.tag.definition"
+                              : "cas.tag.equation",
+                          ),
+                        })}
+                        onPointerDown={(e) => e.preventDefault()}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={(e) => {
+                          const box = e.currentTarget.getBoundingClientRect();
+                          setReading({
+                            x: box.left,
+                            y: box.bottom + 4,
+                            row,
+                            opener: e.currentTarget,
+                          });
+                        }}
+                      >
+                        {found().reading === "definition"
+                          ? t("cas.tag.definition")
+                          : t("cas.tag.equation")}
+                        <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
+                          <path d="m6 9 6 6 6-6" />
+                        </svg>
+                      </button>
+                    </Show>
+                  )}
                 </Show>
-              )}
-            </Show>
-            </Show>
-            {/* Bytter svaret i denne raden mellom eksakt form og desimalform. */}
-            <Show when={slot().alternate}>
-              <button
-                type="button"
-                class="ikonknapp cas-flip"
-                aria-label={t("cas.flip", { row })}
-                title={t("cas.flip", { row })}
-                onPointerDown={(e) => e.preventDefault()}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => void flip(row)}
-              >
-                <svg class="ik cas-flip-ik" viewBox="0 0 44 18" aria-hidden="true">
-                  <path d="M10 4.5C8.5 2 2 2 2 5.5S10 8.5 10 12.5 3.5 17 1.5 14" />
-                  <path d="M15 7h14M15 11h14M17.5 4.5 14.5 9l3 4.5M26.5 4.5l3 4.5-3 4.5" />
-                  <path d="M32 1.5v15h4a7.5 7.5 0 0 0 0-15z" />
-                </svg>
-              </button>
-            </Show>
-          </div>
+              </Show>
+              {/* Bytter svaret i denne raden mellom eksakt form og desimalform. */}
+              <Show when={slot().alternate}>
+                <button
+                  type="button"
+                  class="ikonknapp cas-flip"
+                  aria-label={t("cas.flip", { row })}
+                  title={t("cas.flip", { row })}
+                  onPointerDown={(e) => e.preventDefault()}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => void flip(row)}
+                >
+                  <svg class="ik cas-flip-ik" viewBox="0 0 44 18" aria-hidden="true">
+                    <path d="M10 4.5C8.5 2 2 2 2 5.5S10 8.5 10 12.5 3.5 17 1.5 14" />
+                    <path d="M15 7h14M15 11h14M17.5 4.5 14.5 9l3 4.5M26.5 4.5l3 4.5-3 4.5" />
+                    <path d="M32 1.5v15h4a7.5 7.5 0 0 0 0-15z" />
+                  </svg>
+                </button>
+              </Show>
+            </div>
           </Show>
           <Show when={slot().interpretation?.reading === "ask"}>
             <div

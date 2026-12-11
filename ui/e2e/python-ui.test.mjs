@@ -27,7 +27,10 @@ test("Kjør blir til Stopp mens programmet går; Tøm er aria-disabled uten utsk
   assert.equal(await phase(), "ready");
   assert.equal(await runButton().getAttribute("aria-disabled"), "false");
   assert.equal(await stopButton().count(), 0);
-  assert.equal(await app.page.getByRole("button", { name: "Tøm", exact: true }).getAttribute("aria-disabled"), "true");
+  assert.equal(
+    await app.page.getByRole("button", { name: "Tøm", exact: true }).getAttribute("aria-disabled"),
+    "true",
+  );
   await app.setCode('print("start")\nwhile True:\n    pass');
   await app.run();
   await app.output().getByText("start").waitFor();
@@ -51,20 +54,29 @@ test("resultatfeltet er ikke en live region; skjermleseren får en dosert kanal"
   assert.equal(await app.output().getAttribute("aria-live"), null);
   assert.equal(await app.output().getAttribute("role"), "region");
   await runCode('print("en")\nprint("to")');
-  await app.spoken().filter({ hasText: /Ferdig\. 2 linjer\./ }).waitFor();
+  await app
+    .spoken()
+    .filter({ hasText: /Ferdig\. 2 linjer\./ })
+    .waitFor();
 });
 
 test("mye utskrift oppsummeres for skjermleseren", async () => {
   await app.setCode('for i in range(50):\n    print("linje", i)\nimport time\ntime.sleep(1)');
   await app.run();
-  await app.spoken().filter({ hasText: /50 nye linjer\. Siste: linje 49/ }).waitFor();
+  await app
+    .spoken()
+    .filter({ hasText: /50 nye linjer\. Siste: linje 49/ })
+    .waitFor();
   await app.finished();
 });
 
 test("feil leses som varsel, og Gå til linje flytter markøren dit", async () => {
   await runCode("radius = 2\nprint(3.14 * raduis**2)");
   assert.equal(await phase(), "error");
-  await app.alerted().filter({ hasText: /Feil på linje 2\. Python kjenner ikke navnet «raduis»/ }).waitFor();
+  await app
+    .alerted()
+    .filter({ hasText: /Feil på linje 2\. Python kjenner ikke navnet «raduis»/ })
+    .waitFor();
   const text = await app.output().innerText();
   assert.match(text, /Mente du radius\?/);
   await app.page.getByRole("button", { name: "Gå til linje 2" }).click();
@@ -73,7 +85,9 @@ test("feil leses som varsel, og Gå til linje flytter markøren dit", async () =
 });
 
 test("vanlige feil får norsk forklaring; ukjente bare Pythons melding", async () => {
-  await runCode('alder = input("Alder? ") if False else "15"\nprint("Om ett år: " + int(alder) + 1)');
+  await runCode(
+    'alder = input("Alder? ") if False else "15"\nprint("Om ett år: " + int(alder) + 1)',
+  );
   assert.match(await app.output().innerText(), /Tekst og tall kan ikke legges sammen/);
   await runCode("print(1/0)");
   assert.match(await app.output().innerText(), /Deling med null/);
@@ -101,7 +115,9 @@ test("tastatur: Ctrl/⌘+Enter kjører, Ctrl/⌘+. stopper", async () => {
   await app.page.keyboard.press("ControlOrMeta+Enter");
   await app.output().getByText("start").waitFor();
   await app.page.keyboard.press("ControlOrMeta+Period");
-  await panel().and(app.page.locator(`[data-runs="${runs + 1}"]`)).waitFor();
+  await panel()
+    .and(app.page.locator(`[data-runs="${runs + 1}"]`))
+    .waitFor();
   assert.equal(await phase(), "stopped");
 });
 
@@ -109,13 +125,22 @@ test("tastatur: F6 går mellom editor, kjørestripe og resultat; Alt+F8 til feil
   await runCode("x = 1\ny = x +\nprint(y)");
   await app.page.locator(".cm-content").click();
   await app.page.keyboard.press("F6");
-  assert.equal(await app.page.evaluate(() => document.activeElement?.classList.contains("python-run")), true);
+  assert.equal(
+    await app.page.evaluate(() => document.activeElement?.classList.contains("python-run")),
+    true,
+  );
   await app.page.keyboard.press("F6");
-  assert.equal(await app.page.evaluate(() => document.activeElement?.classList.contains("python-console")), true);
+  assert.equal(
+    await app.page.evaluate(() => document.activeElement?.classList.contains("python-console")),
+    true,
+  );
   await app.page.keyboard.press("F6");
   assert.ok(await app.page.locator(".cm-content").evaluate((el) => el === document.activeElement));
   await app.page.keyboard.press("Shift+F6");
-  assert.equal(await app.page.evaluate(() => document.activeElement?.classList.contains("python-console")), true);
+  assert.equal(
+    await app.page.evaluate(() => document.activeElement?.classList.contains("python-console")),
+    true,
+  );
   await app.page.keyboard.press("Alt+F8");
   assert.equal(await app.page.locator(".cm-activeLine").innerText(), "y = x +");
 });
@@ -128,7 +153,10 @@ test("Escape og deretter Tab flytter fokus ut av editoren; ellers gir Tab innryk
   assert.equal(await app.page.locator(".cm-line").nth(1).innerText(), "    print(1)");
   await app.page.keyboard.press("Escape");
   await app.page.keyboard.press("Tab");
-  assert.equal(await app.page.locator(".cm-content").evaluate((el) => el === document.activeElement), false);
+  assert.equal(
+    await app.page.locator(".cm-content").evaluate((el) => el === document.activeElement),
+    false,
+  );
 });
 
 test("navneforslag kommer etter en pause; Enter gir ny linje, Tab velger", async () => {
@@ -171,12 +199,22 @@ test("navneforslag foreslår aldri kodemaler", async () => {
   const list = app.page.locator(".cm-tooltip-autocomplete");
   await list.waitFor();
   const options = await list.locator("li").allInnerTexts();
-  assert.ok(options.every((o) => !o.includes("in ") && !o.includes(":")), options.join(" | "));
+  assert.ok(
+    options.every((o) => !o.includes("in ") && !o.includes(":")),
+    options.join(" | "),
+  );
 });
 
 test("skriftstørrelsen i kode og resultat følger den globale tekststørrelsen", async () => {
-  const size = (sel) => app.page.locator(sel).first().evaluate((el) => getComputedStyle(el).fontSize);
-  assert.equal(await panel().evaluate((el) => getComputedStyle(el).getPropertyValue("--code-size").trim()), "17px");
+  const size = (sel) =>
+    app.page
+      .locator(sel)
+      .first()
+      .evaluate((el) => getComputedStyle(el).fontSize);
+  assert.equal(
+    await panel().evaluate((el) => getComputedStyle(el).getPropertyValue("--code-size").trim()),
+    "17px",
+  );
   assert.equal(await size(".cm-content"), "17px");
   assert.equal(await size(".python-console"), "17px");
 });

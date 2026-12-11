@@ -53,14 +53,17 @@ async function report(result: ToolResult) {
   else if (result.status === "pending") {
     const hint = toolHint(tool());
     if (result.selected.length === 0) announce(`${t("a11y.pending")} ${hint}`);
-    else await announceObjects(`${t("a11y.pending")} ${hint} ${t("a11y.selected")}`, result.selected);
+    else
+      await announceObjects(`${t("a11y.pending")} ${hint} ${t("a11y.selected")}`, result.selected);
   }
 }
 
 /** Gi verktøyet et objekt valgt fra objektlisten, som om det ble klikket på. */
 export function pickObject(id: number, viewport: Viewport) {
   const [active, from] = [tool(), app()];
-  void enqueue(async () => apply(await a11yApi.toolPick<ToolResult>(from, active, id, viewport))).catch(fail);
+  void enqueue(async () =>
+    apply(await a11yApi.toolPick<ToolResult>(from, active, id, viewport)),
+  ).catch(fail);
 }
 
 /** Verktøykommandoene sendes i rekkefølge, også når de kommer tett. */

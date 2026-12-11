@@ -55,7 +55,9 @@ export default function PythonSplitter(props: {
       aria-valuemax={SPLIT_MAX}
       aria-valuenow={props.value}
       aria-valuetext={
-        props.full ? t("python.splitterFull") : t("python.splitterValue", { code: props.value, output: 100 - props.value })
+        props.full
+          ? t("python.splitterFull")
+          : t("python.splitterValue", { code: props.value, output: 100 - props.value })
       }
       title={t("python.splitterHint")}
       onKeyDown={onKeyDown}

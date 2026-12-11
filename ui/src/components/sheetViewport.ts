@@ -46,7 +46,12 @@ export const moved = (p: Pos, dc: number, dr: number): Pos => ({
 export type SheetViewport = ReturnType<typeof sheetViewport>;
 
 export function sheetViewport(dom: SheetDom) {
-  const [view, setView] = createSignal<SheetView>({ cells: [], usedRows: 0, usedCols: 0, widths: [] });
+  const [view, setView] = createSignal<SheetView>({
+    cells: [],
+    usedRows: 0,
+    usedCols: 0,
+    widths: [],
+  });
   const [scroll, setScroll] = createSignal({ ...scrollMemory });
   const [size, setSize] = createSignal({ width: 600, height: 400 });
   /** Bredden mens en kolonnekant dras. */
@@ -159,7 +164,8 @@ export function sheetViewport(dom: SheetDom) {
       sheetApi
         .view(row, 1, col, 1)
         .then((v) => {
-          if (name === cellName(selection().active)) setKnown({ name, input: v.cells[0]?.input ?? "" });
+          if (name === cellName(selection().active))
+            setKnown({ name, input: v.cells[0]?.input ?? "" });
         })
         .catch(fail);
     },

@@ -38,7 +38,15 @@ export const answerApi = {
     bounds: Bounds | null = null,
     fitted = false,
     task?: number,
-  ) => call<Figure>("answer_figure", { letter, widthPx, heightPx, bounds, fitted, ...(task ? { task } : {}) }),
+  ) =>
+    call<Figure>("answer_figure", {
+      letter,
+      widthPx,
+      heightPx,
+      bounds,
+      fitted,
+      ...(task ? { task } : {}),
+    }),
   setFigure: (letter: string | null, bounds: Bounds | null, task?: number) =>
     call<Record<string, never>>("answer_set_figure", { letter, bounds, ...(task ? { task } : {}) }),
 };
@@ -128,7 +136,11 @@ async function send(id: string): Promise<void> {
   const sending = (async () => {
     // Oppgaven festes i kallet: er en annen valgt når det kommer fram, avviser motoren det heller
     // enn å skrive svaret i feil oppgave.
-    const list = await call<TaskList>("answer_set", { letter: draft.letter, text, task: draft.task });
+    const list = await call<TaskList>("answer_set", {
+      letter: draft.letter,
+      text,
+      task: draft.task,
+    });
     setTaskList(list);
   })();
   draft.sending = sending;
@@ -162,7 +174,10 @@ export async function flushAnswers(): Promise<void> {
  * fortsatt gjelder: bare til noe nytt er skrevet for bokstaven, ellers ville angringen skrevet over
  * det nye.
  */
-export async function deleteAnswer(letter: string, text: string): Promise<(() => boolean) | undefined> {
+export async function deleteAnswer(
+  letter: string,
+  text: string,
+): Promise<(() => boolean) | undefined> {
   if (!writeAnswer(letter, "")) return undefined;
   const id = key(taskList().active, letter);
   try {

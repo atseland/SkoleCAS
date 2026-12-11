@@ -32,7 +32,15 @@ try {
   await t.type("A = (1, 2)");
 
   // Innstillinger.
-  if (["Innstillinger", "InnstillingerRegning", "InnstillingerGrafikk", "InnstillingerPython", "InnstillingerLesing"].some(want)) {
+  if (
+    [
+      "Innstillinger",
+      "InnstillingerRegning",
+      "InnstillingerGrafikk",
+      "InnstillingerPython",
+      "InnstillingerLesing",
+    ].some(want)
+  ) {
     await t.menu("Innstillinger …");
     const box = t.dialog("Innstillinger");
     await box.waitFor();
@@ -74,13 +82,25 @@ try {
   // Matematisk tastatur i CAS (bildet heter fortsatt TastaturGraf) og Kalkulator.
   if (want("TastaturGraf") || want("TastaturKalkulator")) {
     await t.show("CAS");
-    await t.page.getByRole("button", { name: /Matematisk tastatur/ }).first().click();
+    await t.page
+      .getByRole("button", { name: /Matematisk tastatur/ })
+      .first()
+      .click();
     await shot("TastaturGraf");
-    await t.page.getByRole("button", { name: /Matematisk tastatur/ }).first().click();
+    await t.page
+      .getByRole("button", { name: /Matematisk tastatur/ })
+      .first()
+      .click();
     await t.app("Kalkulator");
-    await t.page.getByRole("button", { name: /Matematisk tastatur/ }).first().click();
+    await t.page
+      .getByRole("button", { name: /Matematisk tastatur/ })
+      .first()
+      .click();
     await shot("TastaturKalkulator");
-    await t.page.getByRole("button", { name: /Matematisk tastatur/ }).first().click();
+    await t.page
+      .getByRole("button", { name: /Matematisk tastatur/ })
+      .first()
+      .click();
   }
 
   // Arkiv-menyen.

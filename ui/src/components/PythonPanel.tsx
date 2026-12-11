@@ -111,8 +111,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       if (next === "running") {
         setQueued(false);
         setPhase("running");
-      }
-      else if (next === "waiting") setWaitingFor(output.lastLine());
+      } else if (next === "waiting") setWaitingFor(output.lastLine());
       else if (next === "starting" && !queued()) setPhase("preparing");
       else if (next === "ready" && phase() === "preparing" && !queued()) setPhase("ready");
       else if (next === "failed") setPhase("failed");
@@ -132,12 +131,25 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     },
     figure(png, width, height, description, data, layout, origin) {
       const n = ++figures;
-      output.push({ kind: "figure", url: URL.createObjectURL(png), png, width, height, n, alt: figureText(n, description), data, layout, description, ...origin });
+      output.push({
+        kind: "figure",
+        url: URL.createObjectURL(png),
+        png,
+        width,
+        height,
+        n,
+        alt: figureText(n, description),
+        data,
+        layout,
+        description,
+        ...origin,
+      });
     },
     loading(waiting) {
       setLoading(waiting.length > 0 ? waiting : null);
       // Skjermleseren får det samme som statuslinjen viser.
-      if (waiting.length > 0) announcer.say(t("python.phase.loading", { packages: waiting.join(", ") }));
+      if (waiting.length > 0)
+        announcer.say(t("python.phase.loading", { packages: waiting.join(", ") }));
     },
     packages: setPackages,
   });
@@ -170,7 +182,8 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   const busy = () => queued() || phase() === "running" || phase() === "waiting";
 
   /** Tilstanden chipet viser: venter programmet på et svar, er det egen tilstand. */
-  const shownPhase = (): Phase => (queued() ? "preparing" : waitingFor() !== null ? "waiting" : phase());
+  const shownPhase = (): Phase =>
+    queued() ? "preparing" : waitingFor() !== null ? "waiting" : phase();
 
   function status() {
     if (waitingFor() !== null) return t("python.phase.waiting");
@@ -180,7 +193,9 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       case "running": {
         const packages = loading();
         if (packages) return t("python.phase.loading", { packages: packages.join(", ") });
-        return elapsed() >= SHOW_TIME_S ? t("python.phase.runningFor", { seconds: elapsed() }) : t("python.phase.running");
+        return elapsed() >= SHOW_TIME_S
+          ? t("python.phase.runningFor", { seconds: elapsed() })
+          : t("python.phase.running");
       }
       case "done":
         return t("python.phase.doneIn", { seconds: seconds(finishedIn()) });
@@ -189,7 +204,9 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
         return line ? t("python.phase.errorAt", { line }) : t("python.phase.error");
       }
       case "stopped":
-        return stoppedAt() ? t("python.phase.stoppedAt", { line: stoppedAt()! }) : t("python.phase.stopped");
+        return stoppedAt()
+          ? t("python.phase.stoppedAt", { line: stoppedAt()! })
+          : t("python.phase.stopped");
       default:
         return t(`python.phase.${phase()}`);
     }
@@ -234,7 +251,13 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       output.push({ kind: "error", error: result.error, source });
       setErrorAt(
         line
-          ? { line, word: result.error.kind === "NameError" || result.error.kind === "UnboundLocalError" ? result.error.name : null }
+          ? {
+              line,
+              word:
+                result.error.kind === "NameError" || result.error.kind === "UnboundLocalError"
+                  ? result.error.name
+                  : null,
+            }
           : null,
       );
       setPhase("error");
@@ -250,7 +273,10 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     }
     output.flush();
     // Fokus som sto i svarfeltet (eller ble liggende i resultatet etter svaret), går tilbake til koden.
-    if (answered && (document.activeElement === consoleBox || document.activeElement === document.body))
+    if (
+      answered &&
+      (document.activeElement === consoleBox || document.activeElement === document.body)
+    )
       editor.focus();
     answered = false;
     setRuns((n) => n + 1);
@@ -259,8 +285,12 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   function summary() {
     if (lines === 0 && figures === 0) return t("python.say.nothing");
     const parts = [];
-    if (lines > 0) parts.push(lines === 1 ? t("python.say.oneLine") : t("python.say.manyLines", { n: lines }));
-    if (figures > 0) parts.push(figures === 1 ? t("python.say.oneFigure") : t("python.say.manyFigures", { n: figures }));
+    if (lines > 0)
+      parts.push(lines === 1 ? t("python.say.oneLine") : t("python.say.manyLines", { n: lines }));
+    if (figures > 0)
+      parts.push(
+        figures === 1 ? t("python.say.oneFigure") : t("python.say.manyFigures", { n: figures }),
+      );
     return parts.join(", ");
   }
 
@@ -333,7 +363,12 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   const shownDocument = createMemo<EditorDocument>(
     () => {
       if (!loaded()) return undefined as unknown as EditorDocument;
-      return { key: "", text: mainCode, python: true, label: `${t("python.editor")}, ${fileName()}` };
+      return {
+        key: "",
+        text: mainCode,
+        python: true,
+        label: `${t("python.editor")}, ${fileName()}`,
+      };
     },
     { equals: (a, b) => a?.key === b?.key && a?.label === b?.label },
   );
@@ -359,12 +394,20 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   /** «Kopier som bilde», med kjøring først når koden er endret siden sist. */
   function copySheet() {
     if (busy() || !ranOnce()) return;
-    const image = (stale() ? run() : Promise.resolve()).then(() => sheetImage(output.chunks(), seconds));
+    const image = (stale() ? run() : Promise.resolve()).then(() =>
+      sheetImage(output.chunks(), seconds),
+    );
     // Bildet går rett inn i utklippstavla mens klikket fortsatt gjelder; tegningen skjer etterpå.
     void copyImage(image).then(async (ok) => {
       const blob = ok ? null : await image.catch(() => null);
       if (blob) void saveFile(`${baseName(fileName())}-${t("python.sheetFile")}.png`, blob);
-      announcer.say(ok ? t("python.say.copiedSheet") : blob ? t("python.say.savedInstead") : t("python.say.copyFailed"));
+      announcer.say(
+        ok
+          ? t("python.say.copiedSheet")
+          : blob
+            ? t("python.say.savedInstead")
+            : t("python.say.copyFailed"),
+      );
     });
   }
 
@@ -450,7 +493,8 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   props.ref?.({ open: openProgram, save: exportShown });
 
   // «{esc} og så {tab} går ut av editoren»: tastene settes inn som egne elementer.
-  const leaveHint = () => t("python.leaveHint", { esc: "\u0001", tab: "\u0002" }).split(/[\u0001\u0002]/);
+  const leaveHint = () =>
+    t("python.leaveHint", { esc: "\u0001", tab: "\u0002" }).split(/[\u0001\u0002]/);
   const showSplit = () => settings.layout() !== "stacked";
 
   return (
@@ -477,7 +521,11 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
             <span class="statuschip feil">{t("python.file.rejected")}</span>
           </Show>
           <span class="python-file-state visually-hidden">
-            {rejected() ? t("python.file.rejected") : saved() ? t("python.file.saved") : t("python.file.backup")}
+            {rejected()
+              ? t("python.file.rejected")
+              : saved()
+                ? t("python.file.saved")
+                : t("python.file.backup")}
           </span>
           <PythonViewMenu />
           <PythonFileMenu
@@ -537,7 +585,9 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
             phase={shownPhase()}
             file={fileName()}
             status={status()}
-            hint={phase() === "running" && elapsed() >= LONG_RUN_S ? t("python.phase.longRun") : null}
+            hint={
+              phase() === "running" && elapsed() >= LONG_RUN_S ? t("python.phase.longRun") : null
+            }
             canRun={!busy() && phase() !== "failed"}
             canStop={busy()}
             canClear={!busy() && output.chunks().length > 0}
@@ -563,11 +613,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       </div>
       <Show when={sending()}>
         {(figure) => (
-          <PythonSendDialog
-            n={figure().n}
-            data={figure().data}
-            onClose={() => setSending(null)}
-          />
+          <PythonSendDialog n={figure().n} data={figure().data} onClose={() => setSending(null)} />
         )}
       </Show>
       <div class="visually-hidden" aria-live="polite">

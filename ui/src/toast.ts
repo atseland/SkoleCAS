@@ -25,7 +25,9 @@ export { notices };
 
 /** Vis en feil til den lukkes. Flere står under hverandre; den samme vises bare én gang. */
 export const warnUser = (text: Wording) =>
-  setNotices((all) => (all.some((n) => n() === text()) ? all : [...all, text].slice(-MOST_NOTICES)));
+  setNotices((all) =>
+    all.some((n) => n() === text()) ? all : [...all, text].slice(-MOST_NOTICES),
+  );
 
 export const dismissNotice = (text: Wording) => setNotices((all) => all.filter((n) => n !== text));
 

@@ -1,7 +1,15 @@
 // Tilstanden og handlingene i CAS-flaten: utkast, aktiv rad, feil, menyer og utregning. Komponentene
 // (CasLog, CasRow, CasComposer, CasNextSteps) leser og kaller bare gjennom `CasCtx`. Alt regnes ut i
 // Rust; her styres bare hva som vises og sendes.
-import { createEffect, createRoot, createSignal, onCleanup, untrack, type Accessor, type Setter } from "solid-js";
+import {
+  createEffect,
+  createRoot,
+  createSignal,
+  onCleanup,
+  untrack,
+  type Accessor,
+  type Setter,
+} from "solid-js";
 import { api, type CasMode, type CasRow, type Interpretation, type SurfaceKind } from "../api";
 import { documentEpoch, onNewDocument, onSurfaceChange } from "../documentScope";
 import { setApp } from "../layout";
@@ -42,7 +50,11 @@ type Drafts = Record<number, string>;
 const [allDrafts, setAllDrafts] = createSignal<Record<string, Drafts>>({});
 const draftKey = (task: number, on: SurfaceKind) => `${task}:${on}`;
 const draftsOf = (task: number, on: SurfaceKind): Drafts => allDrafts()[draftKey(task, on)] ?? {};
-function updateDrafts(task: number, on: SurfaceKind, update: Drafts | ((all: Drafts) => Drafts)): Drafts {
+function updateDrafts(
+  task: number,
+  on: SurfaceKind,
+  update: Drafts | ((all: Drafts) => Drafts),
+): Drafts {
   const key = draftKey(task, on);
   let next: Drafts = {};
   // Endringen bygger på forrige setters verdi, også når to kommer i samme løp (i Solid 2 gir
@@ -315,7 +327,8 @@ export function createCasController(): CasCtx {
       evaluating++;
       const result = await change(onHome(() => api.casAddSubtask())).finally(() => evaluating--);
       if (!result || born !== documentEpoch()) return;
-      if (result.status === "error") return void (onScreen() && inform(() => errorText(result), "error"));
+      if (result.status === "error")
+        return void (onScreen() && inform(() => errorText(result), "error"));
       // Lytteren på radene venter mens en utregning pågår, så flyttingen gjøres her (review F4).
       // Utkastene og køen hører til panelets flate, også når en annen flate vises nå.
       const shift: RowShift = { at: result.row.row - 1, delta: 1 };
@@ -365,17 +378,26 @@ export function createCasController(): CasCtx {
    * `composed`: raden var feltet nederst da den ble sendt inn (når en annen flate vises nå, er
    * `count()` ikke denne flatens).
    */
-  async function evaluate(row: number, source: string, mode: CasMode, advance: boolean, composed: boolean) {
+  async function evaluate(
+    row: number,
+    source: string,
+    mode: CasMode,
+    advance: boolean,
+    composed: boolean,
+  ) {
     const born = documentEpoch();
     const fromComposer = onScreen() ? row === count() + 1 : composed;
     evaluating++;
-    const result = await change(onHome(() => api.casEval(row, source, mode))).finally(() => evaluating--);
+    const result = await change(onHome(() => api.casEval(row, source, mode))).finally(
+      () => evaluating--,
+    );
     if (!result || born !== documentEpoch()) return undefined;
     const here = onScreen();
     // Har brukeren gått videre i mellomtiden, blir markøren stående.
     const stayed = here && current() === row;
     // Raden slik den står nå: utkastet, ellers den lagrede (som svaret er, når flaten ikke vises).
-    const now = () => drafts()[row] ?? (result.status === "ok" ? (savedInput(row) ?? result.row.input) : undefined);
+    const now = () =>
+      drafts()[row] ?? (result.status === "ok" ? (savedInput(row) ?? result.row.input) : undefined);
     if (result.status === "error") {
       setDraft(row, source);
       if (here) setError({ ...result, source, row });
@@ -423,7 +445,13 @@ export function createCasController(): CasCtx {
       newSubtask();
       return;
     }
-    if (createSlidersKey(event, error()?.row === row ? error() : undefined, () => void show(row, true, true))) {
+    if (
+      createSlidersKey(
+        event,
+        error()?.row === row ? error() : undefined,
+        () => void show(row, true, true),
+      )
+    ) {
       return;
     }
     const asking = askingSliders(row);
@@ -588,7 +616,8 @@ export function createCasController(): CasCtx {
 
   function fillComposer(value: string) {
     const row = count() + 1;
-    const field = () => list?.parentElement?.querySelector<HTMLInputElement>(`[data-cas-row="${row}"]`);
+    const field = () =>
+      list?.parentElement?.querySelector<HTMLInputElement>(`[data-cas-row="${row}"]`);
     if (text(row).trim() === "") {
       setDraft(row, value);
       focusRow(row);

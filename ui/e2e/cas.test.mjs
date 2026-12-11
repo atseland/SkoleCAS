@@ -19,11 +19,15 @@ describe("CAS og kalkulator i nettleseren", () => {
   const field = (row) => t.casField(row);
   const line = (row) => t.casLine(row);
   /** «Neste steg»-knappene under raden som er valgt, eller under inntastingen når den har tekst. */
-  const mode = (name) => t.page.getByRole("group", { name: /^Neste steg/ }).getByRole("button", { name, exact: true });
+  const mode = (name) =>
+    t.page.getByRole("group", { name: /^Neste steg/ }).getByRole("button", { name, exact: true });
   /** Et valg under «Flere». */
   const more = async (name) => {
     await mode("Flere").click();
-    await t.page.getByRole("menu", { name: "Flere" }).getByRole("menuitem", { name, exact: true }).click();
+    await t.page
+      .getByRole("menu", { name: "Flere" })
+      .getByRole("menuitem", { name, exact: true })
+      .click();
   };
   const expect = (wanted, what) =>
     t.until(async () => JSON.stringify(await outputs()) === JSON.stringify(wanted), what);
@@ -86,7 +90,9 @@ describe("CAS og kalkulator i nettleseren", () => {
     // a er definert i rad 1: ingen spørsmål, raden er nektet med lenke til rad 1 og en knapp som
     // sjekker i stedet (R-a, Q10, brukerens valg 2026-12-09; Q13, brukerens valg 2026-12-09).
     await enter(3, "a = 5");
-    await line(3).getByText(/^a er definert i rad 1\./).waitFor();
+    await line(3)
+      .getByText(/^a er definert i rad 1\./)
+      .waitFor();
     await line(3).getByRole("button", { name: "Gå til rad 1" }).waitFor();
     assert.equal(await ask(3).count(), 0, "ingen valg når navnet er definert over");
     assert.equal(await line(3).locator("output").count(), 0, "den nektede raden gir ikke svar");
@@ -101,7 +107,10 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.equal((await line(1).locator(".cas-tag").innerText()).trim(), "Uklart");
     assert.equal((await rows())[0].interpretation?.reading, "ask");
     await ask(1).getByRole("button", { name: "Definer a = 3", exact: true }).click();
-    await t.until(async () => (await rows())[0].interpretation?.reading === "definition", "a er definert");
+    await t.until(
+      async () => (await rows())[0].interpretation?.reading === "definition",
+      "a er definert",
+    );
     assert.equal(await ask(1).count(), 0, "spørsmålet er besvart");
     await expect(["a = 3", "4", "false"], "valget endrer ikke svarene");
 
@@ -111,7 +120,9 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.equal(await line(4).getByText("usann").count(), 0, "uklar rad viser ikke «usann»");
     await ask(4).getByRole("button", { name: "Likning i x", exact: true }).click();
     await t.until(async () => (await rows())[3].interpretation?.reading === "equation", "likning");
-    await line(4).getByRole("button", { name: /^Likning/ }).click();
+    await line(4)
+      .getByRole("button", { name: /^Likning/ })
+      .click();
     await t.page.getByRole("menuitemradio", { name: "Definisjon", exact: true }).click();
     await t.until(async () => (await rows())[3].interpretation?.reading === "definition", "valget");
     assert.equal(await ask(4).count(), 0, "spørsmålet er besvart");
@@ -136,11 +147,19 @@ describe("CAS og kalkulator i nettleseren", () => {
     await line(2).locator("output").getByText("usann").first().waitFor();
     assert.equal((await rows())[1].inputDisplay, "a ≟ 3");
     await line(2).locator(".cas-input-set math").waitFor();
-    assert.equal(await line(2).locator(".cas-tag").count(), 0, "en avgjort sjekk har ikke lappen «Likning»");
+    assert.equal(
+      await line(2).locator(".cas-tag").count(),
+      0,
+      "en avgjort sjekk har ikke lappen «Likning»",
+    );
     await enter(3, "1/3 + 1/4 = 7/12");
-    await line(3).getByText(/^= definerer et navn eller løser en likning/).waitFor();
+    await line(3)
+      .getByText(/^= definerer et navn eller løser en likning/)
+      .waitFor();
     assert.equal(await line(3).locator("output").count(), 0, "den nektede raden gir ikke svar");
-    await line(3).getByRole("button", { name: "Sjekk i stedet om 1/3 + 1/4 = 7/12", exact: true }).click();
+    await line(3)
+      .getByRole("button", { name: "Sjekk i stedet om 1/3 + 1/4 = 7/12", exact: true })
+      .click();
     await line(3).locator("output").getByText("sann").first().waitFor();
     assert.equal((await rows())[2].input, "1/3 + 1/4 == 7/12");
     assert.equal((await rows())[2].boolean, true);
@@ -154,7 +173,10 @@ describe("CAS og kalkulator i nettleseren", () => {
     await enter(1, "a = 3");
     await enter(2, "a + 1");
     // Raden spør først (Q11); eleven velger Definer, og lappen kan så byttes.
-    await line(1).getByRole("group", { name: "Mente du:" }).getByRole("button", { name: "Definer a = 3", exact: true }).click();
+    await line(1)
+      .getByRole("group", { name: "Mente du:" })
+      .getByRole("button", { name: "Definer a = 3", exact: true })
+      .click();
     await expect(["a = 3", "4"], "før byttet");
     const tag = line(1).getByRole("button", { name: /^Definisjon/ });
     assert.equal(await tag.getAttribute("aria-haspopup"), "menu");
@@ -167,7 +189,9 @@ describe("CAS og kalkulator i nettleseren", () => {
     await t.until(async () => (await rows())[0].interpretation?.reading === "equation", "byttet");
     assert.equal((await line(1).locator(".cas-tag").innerText()).trim(), "Likning");
     await expect(["a == 3", "a + 1"], "a er ikke lenger definert");
-    await line(1).getByRole("button", { name: /^Likning/ }).click();
+    await line(1)
+      .getByRole("button", { name: /^Likning/ })
+      .click();
     await t.page.getByRole("menuitemradio", { name: "Definisjon", exact: true }).click();
     await expect(["a = 3", "4"], "tilbake til definisjon");
   });
@@ -202,14 +226,18 @@ describe("CAS og kalkulator i nettleseren", () => {
     await mode("Integrer").waitFor();
     // Neste steg fører svaret på rad 4 videre i en ny rad.
     await mode("Integrer").click();
-    await line(5).getByText(/antiderivert/).waitFor();
+    await line(5)
+      .getByText(/antiderivert/)
+      .waitFor();
   });
 
   it("lager glidere av en CAS-rad bare når knappen i feilen trykkes", async () => {
     await t.app("2D");
     await enter(1, "q(x) := a x^2 + b");
     await expect(["q(x) = a*x^2 + b"], "definisjonen");
-    await line(1).getByRole("button", { name: /Vis i grafikk/ }).click();
+    await line(1)
+      .getByRole("button", { name: /Vis i grafikk/ })
+      .click();
     const button = t.page.locator("#cas-error-1").getByRole("button", { name: "Lag glidere a, b" });
     await button.waitFor();
     assert.equal((await t.objects()).length, 0);
@@ -230,7 +258,13 @@ describe("CAS og kalkulator i nettleseren", () => {
       async () => (await t.objects()).map((o) => o.name).join(",") === "q,a,b",
       "funksjonen og gliderne",
     );
-    await t.until(async () => (await line(1).getByRole("button", { name: /Lag glidere/ }).count()) === 0, "knappen er borte");
+    await t.until(
+      async () =>
+        (await line(1)
+          .getByRole("button", { name: /Lag glidere/ })
+          .count()) === 0,
+      "knappen er borte",
+    );
   });
 
   it("hjelperne for CAS-flaten: glidere fra øyet, og en avvist inntasting", async () => {
@@ -264,7 +298,10 @@ describe("CAS og kalkulator i nettleseren", () => {
     // Én angring tar bort funksjonen og gliderne; boksen følger.
     await t.page.getByRole("button", { name: "Angre" }).click();
     await t.until(async () => (await t.objects()).length === 0, "angringen");
-    await t.until(async () => (await box.getAttribute("aria-pressed")) === "false", "knappen følger angringen");
+    await t.until(
+      async () => (await box.getAttribute("aria-pressed")) === "false",
+      "knappen følger angringen",
+    );
     // Fra avkrysningsboksen: øyet spør med feilkortet, og Skift+Enter svarer der.
     await box.click();
     const alert = t.page.locator("#cas-error-1");
@@ -286,7 +323,9 @@ describe("CAS og kalkulator i nettleseren", () => {
     await enter(2, "Avstand(A, B)");
     const second = (wanted, what) => t.until(async () => (await outputs())[1] === wanted, what);
     await second("2", "avstanden");
-    await line(2).getByText(/^Fra figuren:/).waitFor();
+    await line(2)
+      .getByText(/^Fra figuren:/)
+      .waitFor();
     const marked = async (row) => (await rows())[row - 1].fromFigure?.message;
     assert.equal(await marked(2), "Fra figuren: A, B");
     // Rad 1 eier punktene og merkes ikke.
@@ -297,7 +336,8 @@ describe("CAS og kalkulator i nettleseren", () => {
     // Skjermleseren får merket sammen med svaret.
     await enter(3, "$2 + 1");
     await t.until(
-      async () => /Rad 3: 4.*Fra figuren/.test(await t.page.locator("[data-announcer]").textContent()),
+      async () =>
+        /Rad 3: 4.*Fra figuren/.test(await t.page.locator("[data-announcer]").textContent()),
       "kunngjøringen",
     );
     assert.equal(await marked(3), "Fra figuren: A, B");
@@ -330,7 +370,10 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.equal((await t.objects()).length, 0);
     assert.equal(await eye.getAttribute("aria-pressed"), "false");
     await eye.click();
-    await t.until(async () => (await t.named("p"))?.text === "p(x) = x^2 - 5", "at den vises igjen");
+    await t.until(
+      async () => (await t.named("p"))?.text === "p(x) = x^2 - 5",
+      "at den vises igjen",
+    );
   });
 
   it("lar en derivert funksjon følge glideren", async () => {
@@ -408,7 +451,10 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.equal(await answer(4), "{x = a^2 når a ≥ 0}");
     await input.fill("sqrt(ans)");
     await press("Enter");
-    await t.page.getByRole("alert").getByText(/«ans» gjelder bare med et vilkår/).waitFor();
+    await t.page
+      .getByRole("alert")
+      .getByText(/«ans» gjelder bare med et vilkår/)
+      .waitFor();
 
     // Bare vinkelenheten hører til dokumentet; utregningene lagres ikke.
     assert.equal((await t.rpc("view_state")).settings.angleUnit, "degrees");
@@ -437,7 +483,10 @@ describe("CAS og kalkulator i nettleseren", () => {
   it("viser en delt forskrift med krøllparentes, og f(a) velger biten", async () => {
     await t.app("2D");
     await enter(1, "f(x) := x^2 - 1, x < -1; 1 - x^2, -1 <= x < 1; x^2 - 1, x >= 1");
-    await t.until(async () => (await rows()).length >= 1 && (await rows())[0].status === "ok", "rad 1");
+    await t.until(
+      async () => (await rows()).length >= 1 && (await rows())[0].status === "ok",
+      "rad 1",
+    );
     const shown = line(1).locator("output math");
     await shown.first().waitFor();
     // Tre biter står under hverandre i en tabell med krøllparentes foran.
@@ -450,37 +499,62 @@ describe("CAS og kalkulator i nettleseren", () => {
   it("viser et likningssett med klamme og betingelsen for parameteren", async () => {
     await t.app("2D");
     await enter(1, "Løs(a x + y = 2, x - y = 0; x, y)");
-    await t.until(async () => (await rows()).length >= 1 && (await rows())[0].status === "ok", "rad 1");
+    await t.until(
+      async () => (await rows()).length >= 1 && (await rows())[0].status === "ok",
+      "rad 1",
+    );
     const set = line(1).locator(".cas-input-set math");
     await set.first().waitFor();
     const shown = await set.first().textContent();
     assert.ok(shown.includes("ax+y=2") || shown.includes("a x+y=2"), shown);
     assert.ok((await set.first().locator("mtable").count()) > 0);
-    assert.equal((await outputs())[0], "{{x = 2/(a + 1), y = 2/(a + 1)} når a ≠ -1, {} når a = -1}");
+    assert.equal(
+      (await outputs())[0],
+      "{{x = 2/(a + 1), y = 2/(a + 1)} når a ≠ -1, {} når a = -1}",
+    );
     // Nullraden `0 = 2 − a` gir to tilfeller; den frie ukjente uttrykkes ved den andre.
     await enter(2, "Løs(x + y = 2, x + y = a; x, y)");
-    await t.until(async () => (await rows()).length >= 2 && (await rows())[1].status === "ok", "rad 2");
+    await t.until(
+      async () => (await rows()).length >= 2 && (await rows())[1].status === "ok",
+      "rad 2",
+    );
     assert.equal((await outputs())[1], "{x = 2 - y når a = 2, {} når a ≠ 2}");
     // Én likning med parameter har samme tilfeller; alle x når a = 0.
     await enter(3, "Løs(a x = a; x)");
-    await t.until(async () => (await rows()).length >= 3 && (await rows())[2].status === "ok", "rad 3 (a x = a)");
+    await t.until(
+      async () => (await rows()).length >= 3 && (await rows())[2].status === "ok",
+      "rad 3 (a x = a)",
+    );
     assert.equal((await outputs())[2], "{x = 1 når a ≠ 0, x ∈ ℝ når a = 0}");
     // Flere parametre: det generelle svaret med betingelser, ikke full drøfting.
     await enter(4, "Løs(p V = n R T; T)");
-    await t.until(async () => (await rows()).length >= 4 && (await rows())[3].status === "ok", "rad 4");
+    await t.until(
+      async () => (await rows()).length >= 4 && (await rows())[3].status === "ok",
+      "rad 4",
+    );
     assert.equal((await outputs())[3], "{T = p*V/(n*R) når n ≠ 0 og R ≠ 0}");
     // Felles betingelse står én gang på egen linje under svaret; ulike betingelser blir stående.
     const condition = (row) => line(row).locator(".result-condition annotation");
     assert.equal(await condition(1).count(), 0);
     const below = await condition(4).first().textContent();
     assert.ok(below.includes("gjelder når") && below.includes("n \\neq 0"), below);
-    assert.ok(!(await line(4).locator("output .result-line annotation").first().textContent()).includes("når"));
+    assert.ok(
+      !(await line(4).locator("output .result-line annotation").first().textContent()).includes(
+        "når",
+      ),
+    );
     // En enkelt likning har ingen klamme.
     await enter(5, "Løs(x^2 = 4)");
-    await t.until(async () => (await rows()).length >= 5 && (await rows())[4].status === "ok", "rad 5");
+    await t.until(
+      async () => (await rows()).length >= 5 && (await rows())[4].status === "ok",
+      "rad 5",
+    );
     assert.equal(await line(5).locator(".cas-input-set").count(), 0);
     await enter(6, "Løs(E = 1/2 m v^2; v)");
-    await t.until(async () => (await rows()).length >= 6 && (await rows())[5].status === "ok", "rad 6");
+    await t.until(
+      async () => (await rows()).length >= 6 && (await rows())[5].status === "ok",
+      "rad 6",
+    );
     assert.ok((await condition(6).first().textContent()).includes("m \\neq 0"));
   });
 
@@ -489,7 +563,10 @@ describe("CAS og kalkulator i nettleseren", () => {
     await enter(1, "1/3 + 1/4");
     await expect(["7/12"], "rad 1");
     await t.casMenuItem(1, "Numerisk ≈");
-    await t.until(async () => (await rows()).length === 2 && (await rows())[1].status === "ok", "desimalrad");
+    await t.until(
+      async () => (await rows()).length === 2 && (await rows())[1].status === "ok",
+      "desimalrad",
+    );
     const [first, second] = await rows();
     assert.equal(first.output.text, "7/12");
     assert.equal(first.mode, "exact");
@@ -522,7 +599,10 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.equal(row.result[0].value.text, "x^2 + y^2 = 4");
     await line(1).locator(".svar output").waitFor();
     assert.equal(await line(1).locator(".cas-tag").count(), 0);
-    await line(1).locator(".cas-new-points").getByText(/^Nye punkter:/).waitFor();
+    await line(1)
+      .locator(".cas-new-points")
+      .getByText(/^Nye punkter:/)
+      .waitFor();
 
     await t.page.getByRole("button", { name: "Slett rad 1" }).click();
     await t.until(async () => (await rows()).length === 0, "raden er borte");
@@ -547,7 +627,10 @@ describe("CAS og kalkulator i nettleseren", () => {
     await field(1).focus();
     await more("Eksakt =");
     await t.until(async () => (await rows()).length === 2, "rad 2");
-    await t.until(async () => (await field(3).inputValue()) === "1 +", "utkastet står i inntastingen");
+    await t.until(
+      async () => (await field(3).inputValue()) === "1 +",
+      "utkastet står i inntastingen",
+    );
     assert.equal((await rows())[1].input, "$1");
   });
 
@@ -555,7 +638,9 @@ describe("CAS og kalkulator i nettleseren", () => {
     await t.app("2D");
     // Tre desimaler, så ≈ 11,211 er svaret i desimalform.
     const before = (await t.rpc("view_state")).settings;
-    await t.rpc("set_settings", { settings: { ...before, rounding: { mode: "decimals", digits: 3 } } });
+    await t.rpc("set_settings", {
+      settings: { ...before, rounding: { mode: "decimals", digits: 3 } },
+    });
     for (const text of ["A = (0, 0)", "B = (4, 0)", "C = (2, 3)", "T = Mangekant(A, B, C)"]) {
       await t.rpc("eval_input", { text });
     }
@@ -593,7 +678,12 @@ describe("CAS og kalkulator i nettleseren", () => {
     // Et svar som er likt i begge former har ingen knapp, og et tall uten navn har ikke øye.
     await enter(2, "6");
     await t.until(async () => (await rows()).length === 2, "rad 2");
-    assert.equal(await line(2).getByRole("button", { name: /^Bytt mellom/ }).count(), 0);
+    assert.equal(
+      await line(2)
+        .getByRole("button", { name: /^Bytt mellom/ })
+        .count(),
+      0,
+    );
     assert.equal(await line(2).locator(".cas-eye").count(), 0, "tallsvar har ikke øye");
   });
 });

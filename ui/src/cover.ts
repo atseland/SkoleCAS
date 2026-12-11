@@ -7,7 +7,11 @@ export function useCover(view: () => HTMLElement) {
   const covered: HTMLElement[] = [];
   onSettled(() => {
     // Søsknene på hvert nivå opp til appen.
-    for (let node = view(); node.parentElement && !node.matches(".app"); node = node.parentElement) {
+    for (
+      let node = view();
+      node.parentElement && !node.matches(".app");
+      node = node.parentElement
+    ) {
       for (const other of node.parentElement.children) {
         if (other !== node && other instanceof HTMLElement && !other.inert) covered.push(other);
       }

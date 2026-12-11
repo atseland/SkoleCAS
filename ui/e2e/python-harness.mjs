@@ -74,7 +74,9 @@ export async function start({ isolated = true, ...options } = {}) {
   /** Tom motor, nytt dokument og ny side med Python framme: tom kode, tomme filer, standardvalg. */
   async function fresh() {
     await app.reset({ start: null });
-    await app.rpc("set_app_settings", { settings: { ...(await app.rpc("app_settings")), python: PYTHON_DEFAULTS, largeScreen: false } });
+    await app.rpc("set_app_settings", {
+      settings: { ...(await app.rpc("app_settings")), python: PYTHON_DEFAULTS, largeScreen: false },
+    });
     await app.page.reload();
     await app.idle();
     await app.app("Python");

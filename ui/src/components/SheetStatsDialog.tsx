@@ -26,10 +26,22 @@ function scale(low: number, high: number, from: number, to: number) {
   return (v: number) => from + ((v - a) / (b - a)) * (to - from);
 }
 
-const value = (stats: OneVariable, key: string) => stats.rows.find((r) => r.key === key)?.value ?? "";
+const value = (stats: OneVariable, key: string) =>
+  stats.rows.find((r) => r.key === key)?.value ?? "";
 
 /** Rekkefølgen i designet; Rust leverer radene i beregningsrekkefølge. */
-const ORDER = ["n", "sum", "mean", "median", "min", "max", "q1", "q3", "stdSample", "stdPopulation"];
+const ORDER = [
+  "n",
+  "sum",
+  "mean",
+  "median",
+  "min",
+  "max",
+  "q1",
+  "q3",
+  "stdSample",
+  "stdPopulation",
+];
 const ordered = (stats: OneVariable) =>
   [...stats.rows].sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key));
 
@@ -59,7 +71,13 @@ function Histogram(props: { stats: OneVariable }) {
       <For each={geometry().bars}>
         {(bar) => (
           <>
-            <rect class="stats-bar" x={bar.left} y={142 - bar.height} width={bar.width} height={bar.height} />
+            <rect
+              class="stats-bar"
+              x={bar.left}
+              y={142 - bar.height}
+              width={bar.width}
+              height={bar.height}
+            />
             <Show when={bar.count > 0}>
               <text
                 class="g-tall"
@@ -152,7 +170,12 @@ function Scatter(props: { fit: Regression }) {
       <path class="stats-line" d={geometry().line} />
       <For each={props.fit.points}>
         {([a, b]) => (
-          <circle cx={geometry().x(a)} cy={geometry().y(b)} r="4" style={{ fill: "var(--matte)" }} />
+          <circle
+            cx={geometry().x(a)}
+            cy={geometry().y(b)}
+            r="4"
+            style={{ fill: "var(--matte)" }}
+          />
         )}
       </For>
       <text class="g-tall" x={geometry().x0} y={H - 8} text-anchor="middle">
@@ -231,8 +254,12 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
     if (!stats) return undefined;
     const count = value(stats, "n");
     const single =
-      whole.right === whole.left ? columnName(whole.left) : columns.find((c) => c.range === part())?.name;
-    return single ? t("sheet.stats.subColumn", { count, column: single }) : t("sheet.stats.sub", { count });
+      whole.right === whole.left
+        ? columnName(whole.left)
+        : columns.find((c) => c.range === part())?.name;
+    return single
+      ? t("sheet.stats.subColumn", { count, column: single })
+      : t("sheet.stats.sub", { count });
   };
 
   async function toGraphics() {
@@ -248,7 +275,10 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
   /** Tallene som tekst, én verdi per linje: navn, tabulator, verdi. */
   function numbers(): string {
     const stats = mode() === "one" ? result(one()) : undefined;
-    if (stats) return ordered(stats).map((r) => `${t(`sheet.stat.${r.key}` as Key)}\t${r.value}`).join("\n");
+    if (stats)
+      return ordered(stats)
+        .map((r) => `${t(`sheet.stat.${r.key}` as Key)}\t${r.value}`)
+        .join("\n");
     const fit = result(two());
     return fit ? `${t("sheet.stats.formula")}\t${fit.formula.text}\nR²\t${fit.r2}` : "";
   }
@@ -263,7 +293,11 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
   };
 
   return (
-    <Dialog title={t("sheet.stats.title", { range })} subtitle={subtitle()} onCancel={props.onClose}>
+    <Dialog
+      title={t("sheet.stats.title", { range })}
+      subtitle={subtitle()}
+      onCancel={props.onClose}
+    >
       <div class="stats">
         <button
           type="button"
@@ -278,7 +312,11 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
         </button>
         <div class="stats-top">
           <div class="segment" role="group" aria-label={t("sheet.stats.kind")}>
-            <button type="button" aria-pressed={ariaBool(mode() === "one")} onClick={() => setMode("one")}>
+            <button
+              type="button"
+              aria-pressed={ariaBool(mode() === "one")}
+              onClick={() => setMode("one")}
+            >
               {t("sheet.stats.one")}
             </button>
             <button
@@ -300,7 +338,11 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
         <Show when={mode() === "one" && columns.length > 0}>
           <label class="stats-pick">
             {t("sheet.stats.data")}
-            <select class="felt liten-felt tekst" value={part()} onChange={(e) => setPart(e.currentTarget.value)}>
+            <select
+              class="felt liten-felt tekst"
+              value={part()}
+              onChange={(e) => setPart(e.currentTarget.value)}
+            >
               <option value={range} selected={part() === range}>
                 {t("sheet.stats.all")}
               </option>
@@ -398,7 +440,11 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
               {t("sheet.stats.toGraphics")}
             </button>
           </Show>
-          <button type="button" class={mode() === "two" ? "tekstknapp kant" : "tekstknapp primar"} onClick={props.onClose}>
+          <button
+            type="button"
+            class={mode() === "two" ? "tekstknapp kant" : "tekstknapp primar"}
+            onClick={props.onClose}
+          >
             {t("common.close")}
           </button>
         </div>

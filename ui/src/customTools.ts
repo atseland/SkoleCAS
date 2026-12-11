@@ -51,7 +51,9 @@ export function usableTools(from: Shelves = shelves()): CustomTool[] {
 }
 
 const named = (id: string, from?: Shelves) =>
-  id.startsWith(PREFIX) ? usableTools(from).find((x) => x.name === id.slice(PREFIX.length)) : undefined;
+  id.startsWith(PREFIX)
+    ? usableTools(from).find((x) => x.name === id.slice(PREFIX.length))
+    : undefined;
 
 export const toolTitle = (id: string) =>
   id.startsWith(PREFIX) ? id.slice(PREFIX.length) : t(`tool.${id}` as Key);
@@ -60,7 +62,9 @@ export function toolHint(id: string): string {
   if (!id.startsWith(PREFIX)) return t(`hint.${id}` as Key);
   const found = named(id);
   if (!found) return "";
-  const inputs = found.inputs.map((i) => `${i.name} (${t(`tools.kind.${kindKey(i.kind)}` as Key)})`);
+  const inputs = found.inputs.map(
+    (i) => `${i.name} (${t(`tools.kind.${kindKey(i.kind)}` as Key)})`,
+  );
   return t("tools.hint", { inputs: inputs.join(", ") });
 }
 

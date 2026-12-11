@@ -16,7 +16,8 @@ export const colors = () => (theme() === "system" ? (systemDark() ? "dark" : "li
 
 /** Roten har alltid data-theme="light" eller "dark"; «som systemet» løses her med matchMedia. */
 export function applyTheme(value: Theme = theme()) {
-  document.documentElement.dataset.theme = value === "system" ? (dark.matches ? "dark" : "light") : value;
+  document.documentElement.dataset.theme =
+    value === "system" ? (dark.matches ? "dark" : "light") : value;
 }
 
 applyTheme();

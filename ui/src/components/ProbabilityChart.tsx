@@ -45,7 +45,10 @@ function frame(chart: Chart, cumulative: boolean, width: number, height: number)
 /** Delestrekene fra Rust, tynnet ut når lerretet er for smalt til alle merkene. */
 function spaced(ticks: Tick[], place: (v: number) => number, gap: number) {
   if (ticks.length < 2) return ticks;
-  const every = Math.max(1, Math.ceil(gap / Math.abs(place(ticks[1].value) - place(ticks[0].value))));
+  const every = Math.max(
+    1,
+    Math.ceil(gap / Math.abs(place(ticks[1].value) - place(ticks[0].value))),
+  );
   return ticks.filter((_, i) => i % every === 0);
 }
 
@@ -126,7 +129,9 @@ function draw(
     // Stolpene er opptil 44 piksler brede, med luft imellom.
     const width = Math.max(1, Math.min(44, slot > 6 ? slot - Math.max(2, slot * 0.2) : slot));
     // Verdiene over stolpene vises bare når den lengste får plass uten å treffe naboen.
-    const widest = Math.max(...chart.bars.map((b) => ctx.measureText(props.cumulative ? b.cText : b.pText).width));
+    const widest = Math.max(
+      ...chart.bars.map((b) => ctx.measureText(props.cumulative ? b.cText : b.pText).width),
+    );
     const labelled = slot >= widest + 6;
     const raised: number[] = [];
     for (const bar of chart.bars) {
@@ -140,7 +145,12 @@ function draw(
         ctx.lineWidth = 1.5;
         const radius = Math.min(4, width / 2, height);
         ctx.beginPath();
-        ctx.roundRect(left + 0.75, base - height + 0.75, width - 1.5, height - 0.75, [radius, radius, 0, 0]);
+        ctx.roundRect(left + 0.75, base - height + 0.75, width - 1.5, height - 0.75, [
+          radius,
+          radius,
+          0,
+          0,
+        ]);
         ctx.fill();
         ctx.stroke();
       }
@@ -174,7 +184,10 @@ function draw(
       ctx.lineCap = "butt";
       ctx.font = `19px ${color("--font-matte")}`;
       const text = ctx.measureText(props.label);
-      const middle = Math.min(Math.max((from + to) / 2, MARGIN.left + text.width / 2 + 8), right - text.width / 2 - 8);
+      const middle = Math.min(
+        Math.max((from + to) / 2, MARGIN.left + text.width / 2 + 8),
+        right - text.width / 2 - 8,
+      );
       ctx.fillStyle = color("--flate");
       ctx.fillRect(middle - text.width / 2 - 8, y - 32, text.width + 16, 26);
       ctx.fillStyle = color("--blekk");

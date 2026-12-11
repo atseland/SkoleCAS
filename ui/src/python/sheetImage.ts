@@ -47,13 +47,34 @@ export async function sheetImage(chunks: Chunk[], seconds: (s: number) => string
   await document.fonts.load(BOLD).catch(() => undefined);
   const measure = document.createElement("canvas").getContext("2d")!;
   measure.font = FONT;
-  const columns = Math.max(20, Math.floor((WIDTH - 2 * PAD - MARK) / measure.measureText("M").width));
+  const columns = Math.max(
+    20,
+    Math.floor((WIDTH - 2 * PAD - MARK) / measure.measureText("M").width),
+  );
   const textWidth = WIDTH - 2 * PAD - MARK;
 
   const ops: Op[] = [];
-  const lines = (text: string, color: string, mark?: string, markColor?: string, bold?: boolean) => {
-    const rows = text.replace(/\n$/, "").split("\n").flatMap((l) => wrap(l, columns));
-    rows.forEach((row, i) => ops.push({ kind: "text", text: row, color, bold, mark: i === 0 ? mark : undefined, markColor }));
+  const lines = (
+    text: string,
+    color: string,
+    mark?: string,
+    markColor?: string,
+    bold?: boolean,
+  ) => {
+    const rows = text
+      .replace(/\n$/, "")
+      .split("\n")
+      .flatMap((l) => wrap(l, columns));
+    rows.forEach((row, i) =>
+      ops.push({
+        kind: "text",
+        text: row,
+        color,
+        bold,
+        mark: i === 0 ? mark : undefined,
+        markColor,
+      }),
+    );
   };
 
   for (const chunk of chunks) {
@@ -71,7 +92,13 @@ export async function sheetImage(chunks: Chunk[], seconds: (s: number) => string
         const bitmap = await createImageBitmap(chunk.png);
         const width = Math.min(chunk.width, textWidth);
         ops.push({ kind: "gap", height: GAP / 2 });
-        ops.push({ kind: "image", bitmap, width, height: (chunk.height * width) / chunk.width, mark: "▣" });
+        ops.push({
+          kind: "image",
+          bitmap,
+          width,
+          height: (chunk.height * width) / chunk.width,
+          mark: "▣",
+        });
         lines(t("python.figure", { n: chunk.n }), COLORS.muted);
         ops.push({ kind: "gap", height: GAP / 2 });
         break;
@@ -80,7 +107,13 @@ export async function sheetImage(chunks: Chunk[], seconds: (s: number) => string
         const bitmap = await createImageBitmap(await chunk.scene.png());
         const width = Math.min(bitmap.width / 2, textWidth);
         ops.push({ kind: "gap", height: GAP / 2 });
-        ops.push({ kind: "image", bitmap, width, height: (bitmap.height * width) / bitmap.width, mark: "▣" });
+        ops.push({
+          kind: "image",
+          bitmap,
+          width,
+          height: (bitmap.height * width) / bitmap.width,
+          mark: "▣",
+        });
         lines(t("python.figure", { n: chunk.n }), COLORS.muted);
         ops.push({ kind: "gap", height: GAP / 2 });
         break;
@@ -115,7 +148,9 @@ export async function sheetImage(chunks: Chunk[], seconds: (s: number) => string
         break;
       case "file":
         lines(
-          chunk.changed ? t("python.files.changed", { name: chunk.name }) : t("python.files.created", { name: chunk.name }),
+          chunk.changed
+            ? t("python.files.changed", { name: chunk.name })
+            : t("python.files.created", { name: chunk.name }),
           COLORS.muted,
           "▤",
           COLORS.muted,
@@ -179,7 +214,9 @@ export async function sheetImage(chunks: Chunk[], seconds: (s: number) => string
     }
     y += opHeight(op);
   }
-  return new Promise((done, fail) => canvas.toBlob((b) => (b ? done(b) : fail(new Error("toBlob"))), "image/png"));
+  return new Promise((done, fail) =>
+    canvas.toBlob((b) => (b ? done(b) : fail(new Error("toBlob"))), "image/png"),
+  );
 }
 
 function opHeight(op: Op): number {

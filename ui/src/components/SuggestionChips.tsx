@@ -33,7 +33,8 @@ export default function SuggestionChips(props: {
     if (total > width) {
       let used = more.offsetWidth;
       count = 0;
-      while (count < all.length && used + gap + widths[count] <= width) used += gap + widths[count++];
+      while (count < all.length && used + gap + widths[count] <= width)
+        used += gap + widths[count++];
     }
     all.forEach((chip, index) => (chip.hidden = index >= count));
     more.hidden = count === all.length;

@@ -88,7 +88,11 @@ export default function AnswerPanel() {
             <div class="answer-orphan" role="note">
               <b>{t("answers.orphan", { letter: orphan.letter })}</b>: «{orphan.text}»{" "}
               {t("answers.orphanText", { letter: orphan.letter })}{" "}
-              <button type="button" class="chip" onClick={() => void removeOrphan(orphan.letter, orphan.text)}>
+              <button
+                type="button"
+                class="chip"
+                onClick={() => void removeOrphan(orphan.letter, orphan.text)}
+              >
                 {t("answers.delete")}
               </button>
             </div>
@@ -107,7 +111,10 @@ async function removeOrphan(letter: string, text: string) {
   const unchanged = await deleteAnswer(letter, text);
   if (!unchanged) return;
   inform(() => t("answers.deleted", { letter }), "info", {
-    action: { label: () => t("answers.undo"), run: () => void (unchanged() && writeAnswer(letter, text)) },
+    action: {
+      label: () => t("answers.undo"),
+      run: () => void (unchanged() && writeAnswer(letter, text)),
+    },
     valid: unchanged,
   });
 }
@@ -128,7 +135,9 @@ function Section(props: { section: AnswerSection }) {
         <div class="answer-rows">
           {/* Etter plass (flate og radnummer; radene har ingen annen fast id): ●/○ som trykkes,
               står, så fokus blir på knappen. */}
-          <For keyed={false} each={props.section.rows}>{(row) => <Row row={row()} />}</For>
+          <For keyed={false} each={props.section.rows}>
+            {(row) => <Row row={row()} />}
+          </For>
         </div>
         <Show when={props.section.figure}>
           <FigureBox letter={letter()} />
@@ -171,7 +180,9 @@ function Row(props: { row: AnswerRow }) {
         type="button"
         class="answer-toggle"
         aria-pressed={ariaBool(props.row.included)}
-        aria-label={t(props.row.included ? "answers.exclude" : "answers.include", { row: row().row })}
+        aria-label={t(props.row.included ? "answers.exclude" : "answers.include", {
+          row: row().row,
+        })}
         title={t(props.row.included ? "answers.exclude" : "answers.include", { row: row().row })}
         onClick={() => void include(props.row.surface, row().row, row().input, !props.row.included)}
       >
@@ -197,7 +208,11 @@ function AnswerField(props: { letter: string; saved: string }) {
         onInput={(event) => writeAnswer(props.letter, event.currentTarget.value)}
       />
       <Show when={failure()}>
-        {(reason) => <p class="answer-error" role="alert">{String(reason())}</p>}
+        {(reason) => (
+          <p class="answer-error" role="alert">
+            {String(reason())}
+          </p>
+        )}
       </Show>
     </>
   );
@@ -221,10 +236,13 @@ function FigureBox(props: { letter: string | null }) {
     },
   );
   onCleanup(() => void ++asked);
-  const name = () => (props.letter ? t("answers.figure", { letter: props.letter }) : t("answers.figureFirst"));
+  const name = () =>
+    props.letter ? t("answers.figure", { letter: props.letter }) : t("answers.figureFirst");
   return (
     <div class="answer-figure">
-      <Show when={svg()}>{(source) => <img src={svgUrl(source())} alt={name()} width={FIGURE_W} height={FIGURE_H} />}</Show>
+      <Show when={svg()}>
+        {(source) => <img src={svgUrl(source())} alt={name()} width={FIGURE_W} height={FIGURE_H} />}
+      </Show>
       <button type="button" title={t("answers.adjustHint")} onClick={() => setAdjusting(true)}>
         {t("answers.adjust")}
       </button>

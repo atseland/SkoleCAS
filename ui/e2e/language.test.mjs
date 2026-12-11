@@ -56,7 +56,10 @@ describe("Språkbytte", () => {
     // Formelen slik den er satt: KaTeX tegner «å» som a med ring, så kilden leses.
     const source = t.page.locator(".cas-row").first().locator("output annotation");
     const shown = (word) =>
-      source.filter({ hasText: `\\text{${word} }` }).first().waitFor({ state: "attached" });
+      source
+        .filter({ hasText: `\\text{${word} }` })
+        .first()
+        .waitFor({ state: "attached" });
     await shown("gjelder når");
 
     await language("en");

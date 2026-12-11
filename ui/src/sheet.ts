@@ -19,7 +19,17 @@ import type {
   Model,
   Regression,
 } from "./generated/dto";
-export type { CellDto, Pos, Selection, SheetView, SheetReply, StatsReply, OneVariable, Model, Regression };
+export type {
+  CellDto,
+  Pos,
+  Selection,
+  SheetView,
+  SheetReply,
+  StatsReply,
+  OneVariable,
+  Model,
+  Regression,
+};
 import { MODELS } from "./generated/dto";
 import { serial } from "./queue";
 import { createWording } from "./wording";

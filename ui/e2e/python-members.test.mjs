@@ -9,7 +9,8 @@ after(() => app?.stop());
 
 const list = () => app.page.locator(".cm-tooltip-autocomplete");
 const options = () => list().locator("li").allInnerTexts();
-const lines = async () => (await app.page.locator(".cm-line").allInnerTexts()).map((l) => l.trimEnd());
+const lines = async () =>
+  (await app.page.locator(".cm-line").allInnerTexts()).map((l) => l.trimEnd());
 
 /** Ny kode, markøren til slutt. */
 async function begin(code) {
@@ -26,7 +27,11 @@ async function type(text) {
 /** Ingen liste etter pausen (200 ms) og litt til. */
 async function noList() {
   await app.page.waitForTimeout(600);
-  assert.equal(await list().count(), 0, (await list().count()) ? (await options()).join(" | ") : "");
+  assert.equal(
+    await list().count(),
+    0,
+    (await list().count()) ? (await options()).join(" | ") : "",
+  );
 }
 
 test("import numpy as np: np.lin foreslår linspace først; Tab setter inn navnet uten parenteser", async () => {
@@ -45,7 +50,11 @@ test("forslagene kommer også rett etter punktumet, og alle er navn fra oppslage
   await type("np.");
   await list().waitFor();
   const found = await options();
-  for (const name of found) assert.ok(["arange", "array", "cos", "exp", "linspace", "log"].includes(name), found.join(" | "));
+  for (const name of found)
+    assert.ok(
+      ["arange", "array", "cos", "exp", "linspace", "log"].includes(name),
+      found.join(" | "),
+    );
 });
 
 test("matplotlib.pyplot as plt: plt.xl foreslår xlabel", async () => {

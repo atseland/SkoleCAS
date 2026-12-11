@@ -96,7 +96,9 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     const target = await cell("B3").boundingBox();
     await t.page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
     await t.page.mouse.down();
-    await t.page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 4 });
+    await t.page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, {
+      steps: 4,
+    });
     await t.page.mouse.up();
     await expect("B1:B3", "10\n20\n30");
     assert.equal(await copy("B3", true), "=A3*10");
@@ -189,7 +191,10 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
 
     await goTo("A1:A3");
     await menu("A2", "Lag liste");
-    await t.until(async () => (await t.named("liste2"))?.decimalValue?.text === "{1, 2, 3}", "tallisten");
+    await t.until(
+      async () => (await t.named("liste2"))?.decimalValue?.text === "{1, 2, 3}",
+      "tallisten",
+    );
   });
 
   it("finner R² = 1 for eksakte data og kopierer modellen til grafikken", async () => {
@@ -199,11 +204,18 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await menu("A1", "Statistikk og regresjon");
     const dialog = t.page.getByRole("dialog");
     await dialog.getByText("R² = 1", { exact: true }).waitFor();
-    assert.equal(await dialog.locator("[data-formula]").getAttribute("data-formula"), "y = 2*x + 1");
+    assert.equal(
+      await dialog.locator("[data-formula]").getAttribute("data-formula"),
+      "y = 2*x + 1",
+    );
     // Én variabel fra en regresjon viser y-kolonnen for seg.
     await dialog.getByRole("button", { name: "Én variabel" }).click();
     await t.until(
-      async () => (await dialog.locator('[data-stat="mean"] dd').textContent().catch(() => "")) === "4",
+      async () =>
+        (await dialog
+          .locator('[data-stat="mean"] dd')
+          .textContent()
+          .catch(() => "")) === "4",
       "gjennomsnittet av y",
     );
     await dialog.getByRole("button", { name: "Regresjon", exact: true }).click();
@@ -214,9 +226,14 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await dialog.waitFor({ state: "detached" });
     await t.idle();
     const objects = await t.objects();
-    assert.deepEqual(objects.map((o) => o.kind), ["list", "function"]);
+    assert.deepEqual(
+      objects.map((o) => o.kind),
+      ["list", "function"],
+    );
     assert.equal((await points(objects[0].id)).length, 4);
-    assert.ok((await t.drawList()).some((i) => i.type === "polyline" && i.object === objects[1].id));
+    assert.ok(
+      (await t.drawList()).some((i) => i.type === "polyline" && i.object === objects[1].id),
+    );
     // Angreknappen ved grafikken; kvitteringen har sin egen.
     await t.page.locator("header").getByRole("button", { name: "Angre" }).click();
     await t.until(async () => (await t.objects()).length === 0, "ett angresteg");
@@ -295,7 +312,9 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await t.page.mouse.move(grip.x + grip.width / 2 + 40, grip.y + grip.height / 2, { steps: 4 });
     await t.page.mouse.up();
     await t.until(async () => (await cell("B1").boundingBox()).x === before.x + 40, "bredden");
-    assert.deepEqual((await t.rpc("sheet_view", { row: 0, rows: 1, col: 0, cols: 1 })).widths, [[0, 126]]);
+    assert.deepEqual((await t.rpc("sheet_view", { row: 0, rows: 1, col: 0, cols: 1 })).widths, [
+      [0, 126],
+    ]);
   });
 
   it("holder rutenettet virtuelt og flytter utsnittet til cellen", async () => {
@@ -338,9 +357,11 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await panel("Verditabell");
     const table = t.page.getByRole("table", { name: "Verditabell" });
     const rows = () =>
-      table.locator("tbody tr").evaluateAll((all) =>
-        all.map((row) => [...row.children].map((c) => c.textContent).join(" ")),
-      );
+      table
+        .locator("tbody tr")
+        .evaluateAll((all) =>
+          all.map((row) => [...row.children].map((c) => c.textContent).join(" ")),
+        );
     const expectRows = (wanted, what) =>
       t.until(async () => JSON.stringify(await rows()) === JSON.stringify(wanted), what);
     await t.page.getByRole("textbox", { name: "Start" }).fill("-2");

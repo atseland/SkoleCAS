@@ -24,7 +24,7 @@ export interface Serial {
 /** En oppgave som feiler, stopper ikke køen. */
 export function serial(): Serial {
   let tail: Promise<void> = Promise.resolve();
-  const run = <T,>(task: () => T | Promise<T>): Promise<T> => {
+  const run = <T>(task: () => T | Promise<T>): Promise<T> => {
     const within = capture();
     const done = tail.then(() => within(task));
     tail = done.then(ignore, ignore);

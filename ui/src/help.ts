@@ -42,7 +42,10 @@ export async function openHelp(input?: HTMLInputElement) {
   let topic: string | undefined;
   if (input) {
     try {
-      const found = await helpApi.commandAt(input.value, input.selectionStart ?? input.value.length);
+      const found = await helpApi.commandAt(
+        input.value,
+        input.selectionStart ?? input.value.length,
+      );
       topic = found?.name;
     } catch (reason) {
       fail(reason);

@@ -61,8 +61,7 @@ export function ExamEndDialog(props: { onClose: () => void }) {
   );
 }
 
-const when = (ms: number) =>
-  new Date(ms).toLocaleString(language() === "en" ? "en-GB" : "nb-NO");
+const when = (ms: number) => new Date(ms).toLocaleString(language() === "en" ? "en-GB" : "nb-NO");
 
 export const duration = (ms: number) => {
   const seconds = Math.max(0, Math.floor(ms / 1000));

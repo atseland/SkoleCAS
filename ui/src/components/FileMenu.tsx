@@ -43,7 +43,6 @@ export function MenuButton() {
 }
 
 export default function FileMenu() {
-
   const command = (id: MenuAction | AppDialog, label: Key, keys?: ShortcutId): MenuItem => ({
     label: t(label),
     run: () => fileCommand(id),
@@ -83,7 +82,10 @@ export default function FileMenu() {
           {
             // Samme overskrift og valg som nederst i verktøypanelet.
             heading: t("tools.custom"),
-            items: [command("toolCreate", "tools.menu.create"), command("toolManage", "tools.menu.manage")],
+            items: [
+              command("toolCreate", "tools.menu.create"),
+              command("toolManage", "tools.menu.manage"),
+            ],
           },
         ]
       : []),

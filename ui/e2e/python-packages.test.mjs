@@ -26,7 +26,10 @@ async function slowScipy() {
 
 test("numpy, matplotlib og scipy lastes i bakgrunnen uten at noen trykker Kjør", async () => {
   await app.page.waitForFunction(
-    () => ["numpy", "matplotlib", "scipy"].every((p) => document.querySelector(".python-panel")?.dataset.packages?.split(",").includes(p)),
+    () =>
+      ["numpy", "matplotlib", "scipy"].every((p) =>
+        document.querySelector(".python-panel")?.dataset.packages?.split(",").includes(p),
+      ),
     null,
     { timeout: 120_000 },
   );
@@ -35,9 +38,13 @@ test("numpy, matplotlib og scipy lastes i bakgrunnen uten at noen trykker Kjør"
 
 test("Kjør før pakken er lastet viser «Laster scipy …» og gir så riktig resultat", async () => {
   await slowScipy();
-  await app.setCode("from scipy.stats import linregress\nprint(round(linregress([1, 2, 3], [2, 4, 6]).slope, 3))");
+  await app.setCode(
+    "from scipy.stats import linregress\nprint(round(linregress([1, 2, 3], [2, 4, 6]).slope, 3))",
+  );
   await app.run();
-  await status().filter({ hasText: /Laster .*scipy/ }).waitFor({ timeout: 10_000 });
+  await status()
+    .filter({ hasText: /Laster .*scipy/ })
+    .waitFor({ timeout: 10_000 });
   await app.finished();
   assert.match(await app.output().innerText(), /2\.0/);
   assert.ok((await packages()).includes("scipy"));
@@ -48,7 +55,9 @@ test("Stopp mens kjøringen venter på en pakke", async () => {
   await slowScipy();
   await app.setCode('import scipy\nprint("skal ikke vises")');
   await app.run();
-  await status().filter({ hasText: /Laster .*scipy/ }).waitFor({ timeout: 10_000 });
+  await status()
+    .filter({ hasText: /Laster .*scipy/ })
+    .waitFor({ timeout: 10_000 });
   const before = Date.now();
   await app.page.getByRole("button", { name: "Stopp", exact: true }).click();
   await app.finished();

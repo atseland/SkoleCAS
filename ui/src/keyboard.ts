@@ -20,7 +20,8 @@ export function watchFocus() {
     const input = mathInput(event.target);
     if (!input) return;
     target = input;
-    if (keyboardChoice() === "open" || (keyboardChoice() === "auto" && touched)) setKeyboardOpen(true);
+    if (keyboardChoice() === "open" || (keyboardChoice() === "auto" && touched))
+      setKeyboardOpen(true);
   };
   // Et felt som alt har fokus, får ikke et nytt `focusin` når det berøres.
   const tapped = (event: MouseEvent) => {

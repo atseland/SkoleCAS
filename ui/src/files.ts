@@ -38,26 +38,29 @@ export async function save(saveAs = false): Promise<boolean> {
 
 /** Kjør `action` nå, eller etter spørsmålet hvis noe ville gått tapt. */
 export function replacing(action: () => Promise<unknown>) {
-  const run = () => whileLeaving(async () => {
-    // Hvor markøren stod, før arbeidsflaten eventuelt bygges på nytt.
-    const working = document.activeElement?.closest(".content") != null;
-    pauseAll();
-    holdView();
-    try {
-      await action();
-      setTool("move");
-    } catch (reason) {
-      logError(reason);
-      warnUser(() => t("open.failed", { reason: String(reason) }));
-    }
-    await followTasks();
-    await loadView();
-    await refresh();
-    if (working && document.activeElement === document.body) {
-      document.querySelector<HTMLElement>(".content :is(input[data-complete], .sheet-editor, canvas)")?.focus();
-    }
-    await showAppNotices();
-  });
+  const run = () =>
+    whileLeaving(async () => {
+      // Hvor markøren stod, før arbeidsflaten eventuelt bygges på nytt.
+      const working = document.activeElement?.closest(".content") != null;
+      pauseAll();
+      holdView();
+      try {
+        await action();
+        setTool("move");
+      } catch (reason) {
+        logError(reason);
+        warnUser(() => t("open.failed", { reason: String(reason) }));
+      }
+      await followTasks();
+      await loadView();
+      await refresh();
+      if (working && document.activeElement === document.body) {
+        document
+          .querySelector<HTMLElement>(".content :is(input[data-complete], .sheet-editor, canvas)")
+          ?.focus();
+      }
+      await showAppNotices();
+    });
   // Det halvskrevne sendes først, så spørsmålet om lagring gjelder det også. Avvises det (f.eks.
   // Python-filer over grensen), byttes ikke dokumentet: utkastet ville gått tapt. Eleven får feilen
   // og må rette den, eller fjerne det som er for stort, først.

@@ -27,7 +27,9 @@ const tab = () => t.page.keyboard.press(TAB);
 const focused = () =>
   t.page.evaluate(() => {
     const e = document.activeElement;
-    return e?.getAttribute("aria-valuetext") ?? e?.getAttribute("aria-label") ?? e?.textContent?.trim();
+    return (
+      e?.getAttribute("aria-valuetext") ?? e?.getAttribute("aria-label") ?? e?.textContent?.trim()
+    );
   });
 const focusIs = (pattern, what) => t.until(async () => pattern.test((await focused()) ?? ""), what);
 const position = async (name) => (await t.named(name)).text;
@@ -112,7 +114,10 @@ function keyboardTests() {
     await announced(/Venter på mer.*Punkt A/);
     await press("ArrowDown");
     await press("Enter");
-    await t.until(async () => (await t.objects()).some((o) => o.kind === "segment"), "linjestykket");
+    await t.until(
+      async () => (await t.objects()).some((o) => o.kind === "segment"),
+      "linjestykket",
+    );
     await announced(/Laget: Linjestykke .* fra A til B/);
 
     await t.tool("Punkt");
@@ -185,10 +190,19 @@ function keyboardTests() {
           // Fokuset kan vises på elementet selv eller på merkingen det styrer (regnearket).
           const shown = (n) => {
             const s = getComputedStyle(n);
-            return (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 2) || n.matches(".sheet-editor, .splitter") || (n.matches(".inntasting input") && parseFloat(getComputedStyle(n.parentElement).outlineWidth) >= 2);
+            return (
+              (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 2) ||
+              n.matches(".sheet-editor, .splitter") ||
+              (n.matches(".inntasting input") &&
+                parseFloat(getComputedStyle(n.parentElement).outlineWidth) >= 2)
+            );
           };
           const box = e.getBoundingClientRect();
-          return { id: e.dataset.visited, ok: shown(e) && box.width > 1 && box.height > 1, html: e.outerHTML.slice(0, 120) };
+          return {
+            id: e.dataset.visited,
+            ok: shown(e) && box.width > 1 && box.height > 1,
+            html: e.outerHTML.slice(0, 120),
+          };
         });
         if (!found) continue;
         assert.ok(found.ok, `usynlig fokus: ${found.html}`);
@@ -209,7 +223,10 @@ function keyboardTests() {
     // CAS leser opp raden med svaret («Rad 1: …»), ikke «Lagt til» som Utforsk.
     await announced(/Rad 1: f av x er lik/);
     const description = t.page.locator("#graphics-description");
-    await t.until(async () => /Grafikkfeltet viser x fra .* 1 objekt/.test(await description.textContent()), "oppsummeringen");
+    await t.until(
+      async () => /Grafikkfeltet viser x fra .* 1 objekt/.test(await description.textContent()),
+      "oppsummeringen",
+    );
     // Rad 1 er funksjonen; regnestykket står på rad 2.
     const field = t.page.getByRole("combobox", { name: "CAS-inntasting for rad 2" });
     await field.fill("sqrt(8)");
@@ -259,7 +276,14 @@ function visualTests() {
         await t.emulateMedia({ colorScheme: theme, contrast: more ? "more" : "no-preference" });
         const objects = [1, 2, 3, 4, 5, 6].map((n) => `obj-${n}`);
         const other = ["ink", "muted", "axis", "axis-label", "geo-ink", "geo-dependent", "focus"];
-        const found = await tokens([...objects, ...other, "surface", "panel", "accent-soft", "bar"]);
+        const found = await tokens([
+          ...objects,
+          ...other,
+          "surface",
+          "panel",
+          "accent-soft",
+          "bar",
+        ]);
         // Objektfargene bærer også etiketter, så de skal holde kravet til tekst.
         for (const name of [...objects, "ink", "muted", "axis-label", "geo-ink", "geo-dependent"]) {
           for (const back of ["surface", "panel"]) {
@@ -309,13 +333,26 @@ function visualTests() {
           if (box.width <= 1 || box.height <= 1) continue;
           if (getComputedStyle(e).visibility === "hidden") continue;
           if (box.width < 23.5 || box.height < 23.5) {
-            found.push(`${e.outerHTML.slice(0, 90)} ${box.width.toFixed(0)}×${box.height.toFixed(0)}`);
+            found.push(
+              `${e.outerHTML.slice(0, 90)} ${box.width.toFixed(0)}×${box.height.toFixed(0)}`,
+            );
           }
         }
         return found;
       });
     const wrong = [];
-    for (const name of ["CAS med figur", "Verktøy", "3D", "CAS", "Sannsynlighet", "Kalkulator", "Regneark", "Verditabell", "Dialog innstillinger", "Dialog egenskaper"]) {
+    for (const name of [
+      "CAS med figur",
+      "Verktøy",
+      "3D",
+      "CAS",
+      "Sannsynlighet",
+      "Kalkulator",
+      "Regneark",
+      "Verditabell",
+      "Dialog innstillinger",
+      "Dialog egenskaper",
+    ]) {
       await t.reset();
       const keep = recorded.sizes;
       await SCENARIOS[name](`mål: ${name}`);
@@ -325,7 +362,10 @@ function visualTests() {
     assert.deepEqual(wrong, []);
   });
 
-  for (const [width, height] of [[640, 400], [320, 640]]) {
+  for (const [width, height] of [
+    [640, 400],
+    [320, 640],
+  ]) {
     it(`taper ikke innhold ved ${width} × ${height} (forstørret visning)`, async () => {
       await t.page.setViewportSize({ width, height });
       await seed(["f(x) = x^2 - 3", "A = (1, 2)"]);
@@ -339,12 +379,18 @@ function visualTests() {
         for (let i = 0; i < (await panels.count()); i++) {
           await panels.nth(i).scrollIntoViewIfNeeded();
           const box = await panels.nth(i).boundingBox();
-          assert.ok(box.height >= 300 && box.x >= -1 && box.x + box.width <= width + 1, `${name}: panel ${i}`);
+          assert.ok(
+            box.height >= 300 && box.x >= -1 && box.x + box.width <= width + 1,
+            `${name}: panel ${i}`,
+          );
         }
       }
       await t.menu("Innstillinger …");
       const box = await t.dialog("Innstillinger").boundingBox();
-      assert.ok(box.x >= 0 && box.x + box.width <= width && box.height <= height, "dialogen får plass");
+      assert.ok(
+        box.x >= 0 && box.x + box.width <= width && box.height <= height,
+        "dialogen får plass",
+      );
     });
   }
 
@@ -357,7 +403,10 @@ function visualTests() {
       await t.menu("Innstillinger …");
       const box = t.dialog("Innstillinger");
       await box.getByRole("tab", { name: "Lesing og syn" }).click();
-      return { box, toggle: box.getByRole("switch", { name: "Skill objekter med mønster og form" }) };
+      return {
+        box,
+        toggle: box.getByRole("switch", { name: "Skill objekter med mønster og form" }),
+      };
     };
     let { box, toggle } = await choice();
     assert.equal(await toggle.getAttribute("aria-checked"), "true");
@@ -373,9 +422,9 @@ function visualTests() {
 
   it("gir to funksjoner og to punkter ulike merker ved øyet, og ingen med valget av", async () => {
     const badges = () =>
-      t.page.locator(".cas-row .pattern-badge").evaluateAll((all) =>
-        all.map((b) => `${b.dataset.patternDash}|${b.dataset.patternShape}`),
-      );
+      t.page
+        .locator(".cas-row .pattern-badge")
+        .evaluateAll((all) => all.map((b) => `${b.dataset.patternDash}|${b.dataset.patternShape}`));
     await t.type("f(x) = x");
     await t.type("g(x) = x + 1");
     await t.type("A = (1, 2)");
@@ -412,7 +461,10 @@ function visualTests() {
     }
     const allowed = Math.floor((Date.now() - started) / 1000) + 2;
     await t.page.getByRole("button", { name: "Stopp animasjon av a" }).click();
-    assert.ok(new Set(values).size <= allowed, `${new Set(values).size} verdier, ventet ≤ ${allowed}`);
+    assert.ok(
+      new Set(values).size <= allowed,
+      `${new Set(values).size} verdier, ventet ≤ ${allowed}`,
+    );
     await t.emulateMedia({ reducedMotion: "no-preference" });
   });
 }

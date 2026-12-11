@@ -193,14 +193,17 @@ export function onHost<T>(event: "close-requested" | "menu", handler: (payload: 
     return () => window.removeEventListener(`skolecas:${event}`, forward);
   }
   // Uten abonnementet kommer f.eks. aldri spørsmålet ved lukking; det må brukeren få vite.
-  const stop = listen<T>(event, (e) => handler(e.payload)).catch((reason) => void hostFailed(reason));
+  const stop = listen<T>(event, (e) => handler(e.payload)).catch(
+    (reason) => void hostFailed(reason),
+  );
   return () => void stop.then((unlisten) => unlisten?.());
 }
 
 /** Skriv en feil til skallets logg (stderr). I nettleseren finnes ingen. */
 export function logError(reason: unknown) {
   if (!inApp) return;
-  const text = reason instanceof Error ? `${reason.message}\n${reason.stack ?? ""}` : String(reason);
+  const text =
+    reason instanceof Error ? `${reason.message}\n${reason.stack ?? ""}` : String(reason);
   void invoke("log_frontend_error", { text }).catch(() => undefined);
 }
 
@@ -212,7 +215,8 @@ export function setZoom(factor: number) {
 
 /** Åpne en lenke fra Om-visningen i nettleseren. Skallet åpner bare adressene i NOTICE, og ingen
  * under eksamen. Utenfor appen er lenken en vanlig lenke, så dette kalles bare i appen. */
-export const openNoticeLink = (url: string): Promise<void> => invoke<void>("open_notice_link", { url });
+export const openNoticeLink = (url: string): Promise<void> =>
+  invoke<void>("open_notice_link", { url });
 
 /** Vis systemets utskriftsdialog. */
 export const printPage = (): Promise<void> =>

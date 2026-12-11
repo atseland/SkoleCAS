@@ -16,7 +16,8 @@ const { cleanupWdioSession, startWdioSession } = await import("@wdio/tauri-servi
 const here = path.dirname(fileURLToPath(import.meta.url));
 const WINDOWS = process.platform === "win32";
 export const BINARY =
-  process.env.E2E_APP_BIN || path.resolve(here, `../../target/debug/skolecas-app-e2e${WINDOWS ? ".exe" : ""}`);
+  process.env.E2E_APP_BIN ||
+  path.resolve(here, `../../target/debug/skolecas-app-e2e${WINDOWS ? ".exe" : ""}`);
 /** Tasten som markerer alt i et felt sammen med «a». */
 export const MOD = process.platform === "darwin" ? "Meta" : "Control";
 export const SHOTS = path.resolve(here, "skjermbilder");
@@ -40,10 +41,14 @@ function freePort() {
  */
 function listenerPid(port, marker) {
   if (WINDOWS) return windowsListenerPid(port);
-  const pids = execFileSync("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"], { encoding: "utf8" })
+  const pids = execFileSync("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"], {
+    encoding: "utf8",
+  })
     .split("\n")
     .filter(Boolean);
-  const ours = pids.length === 1 && execFileSync("ps", ["eww", "-p", pids[0]], { encoding: "utf8" }).includes(marker);
+  const ours =
+    pids.length === 1 &&
+    execFileSync("ps", ["eww", "-p", pids[0]], { encoding: "utf8" }).includes(marker);
   return ours ? Number(pids[0]) : null;
 }
 
@@ -63,8 +68,12 @@ function windowsListenerPid(port) {
   );
   if (pids.size !== 1) return null;
   const [pid] = pids;
-  const image = execFileSync("tasklist", ["/FI", `PID eq ${pid}`, "/FO", "CSV", "/NH"], { encoding: "utf8" });
-  return image.toLowerCase().startsWith(`"${path.basename(BINARY).toLowerCase()}"`) ? Number(pid) : null;
+  const image = execFileSync("tasklist", ["/FI", `PID eq ${pid}`, "/FO", "CSV", "/NH"], {
+    encoding: "utf8",
+  });
+  return image.toLowerCase().startsWith(`"${path.basename(BINARY).toLowerCase()}"`)
+    ? Number(pid)
+    : null;
 }
 
 /** Sletter datamappa; på Windows kan filer i den være låst et øyeblikk etter at appen er stoppet. */
@@ -85,9 +94,12 @@ function guardLifetime(dir) {
   const release = () => {
     try {
       if (WINDOWS) {
-        for (const pid of known) execFileSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" });
+        for (const pid of known)
+          execFileSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" });
       } else {
-        for (const line of execFileSync("ps", ["-A", "-ww", "-E", "-o", "pid=,command="], { encoding: "utf8" }).split("\n")) {
+        for (const line of execFileSync("ps", ["-A", "-ww", "-E", "-o", "pid=,command="], {
+          encoding: "utf8",
+        }).split("\n")) {
           const pid = Number(line.trim().split(/\s+/)[0]);
           if (pid && pid !== process.pid && line.includes(dir)) process.kill(pid, "SIGKILL");
         }
@@ -162,6 +174,8 @@ export async function startApp({ startTimeout = 60_000 } = {}) {
 export async function assertWebviewVisible(browser) {
   const state = await browser.execute(() => document.visibilityState);
   if (state !== "visible") {
-    throw new Error(`webviewen er ${state}: skjermen er låst eller sover, så WebGL tegner ikke. Lås opp Macen og kjør på nytt.`);
+    throw new Error(
+      `webviewen er ${state}: skjermen er låst eller sover, så WebGL tegner ikke. Lås opp Macen og kjør på nytt.`,
+    );
   }
 }

@@ -24,11 +24,13 @@ describe("Besvarelsen", () => {
     await panel().waitFor();
     await t.idle();
   };
-  const field = (letter) => panel().getByRole("textbox", { name: `Svar på ${letter})`, exact: true });
+  const field = (letter) =>
+    panel().getByRole("textbox", { name: `Svar på ${letter})`, exact: true });
   const tabs = () => t.page.getByRole("tablist", { name: "Oppgave", exact: true });
   const tab = (name) => tabs().getByRole("tab", { name, exact: true });
   const dots = (name) => tab(name).locator(".task-missing").count();
-  const focused = () => t.page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? null);
+  const focused = () =>
+    t.page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? null);
 
   /**
    * Hold igjen svarene til motoren (`answer_set`) til `release` kalles. `arrived` venter på det
@@ -49,7 +51,9 @@ describe("Besvarelsen", () => {
     const arrived = () =>
       Promise.race([
         first,
-        new Promise((_, failed) => setTimeout(() => failed(new Error("svaret kom aldri")), 30_000).unref()),
+        new Promise((_, failed) =>
+          setTimeout(() => failed(new Error("svaret kom aldri")), 30_000).unref(),
+        ),
       ]);
     return { release, arrived };
   }
@@ -60,7 +64,10 @@ describe("Besvarelsen", () => {
     await field("a").click();
     await t.page.keyboard.type("Summen");
     // Lenger enn pausen før sending; panelet henter besvarelsen på nytt etterpå.
-    await t.until(async () => (await t.rpc("answer_view")).sections[0]?.answer === "Summen", "sendt");
+    await t.until(
+      async () => (await t.rpc("answer_view")).sections[0]?.answer === "Summen",
+      "sendt",
+    );
     await t.idle();
     await t.page.keyboard.type(" er 5.");
     assert.equal(await field("a").inputValue(), "Summen er 5.");
@@ -104,7 +111,11 @@ describe("Besvarelsen", () => {
     await t.page.getByRole("button", { name: "Ny oppgave", exact: true }).click();
     await held.arrived();
     // Byttet venter på svaret; feltet tar ikke imot mer så lenge.
-    assert.equal(await field("a").evaluate((el) => el.readOnly), true, "feltet er stengt under byttet");
+    assert.equal(
+      await field("a").evaluate((el) => el.readOnly),
+      true,
+      "feltet er stengt under byttet",
+    );
     await field("a").focus();
     await t.page.keyboard.type(" og mer");
     const shown = await field("a").inputValue();
@@ -137,7 +148,10 @@ describe("Besvarelsen", () => {
   // etter må likevel gi en ny verdi, ellers henter panelet ikke på nytt.
   it("panelet følger endringen rett etter at et punkt er dratt", async () => {
     await t.casTypeAll("a)", "A := (1, 1)");
-    await t.until(async () => (await t.casRows()).find((r) => r.defines === "A")?.shown, "punktet vises");
+    await t.until(
+      async () => (await t.casRows()).find((r) => r.defines === "A")?.shown,
+      "punktet vises",
+    );
     await openPanel();
     await field("a").waitFor();
     await t.drag([1, 1], [2, 2]);
@@ -172,7 +186,10 @@ describe("Besvarelsen", () => {
     await openPanel();
     await field("a").fill("To.");
     await t.idle();
-    await t.until(async () => (await t.rpc("answer_view")).sections[0]?.answer === "To.", "svaret i motoren");
+    await t.until(
+      async () => (await t.rpc("answer_view")).sections[0]?.answer === "To.",
+      "svaret i motoren",
+    );
     // Merket slettes i motoren; neste rad henter det nye bildet.
     await t.rpc("cas_delete", { row: 1 });
     await t.casType("2 + 2");
@@ -183,7 +200,10 @@ describe("Besvarelsen", () => {
     await t.until(async () => (await orphan.count()) === 0, "svaret er slettet");
     await t.page.locator(".toast-action", { hasText: "Angre" }).click();
     await t.idle();
-    await t.until(async () => (await t.rpc("answer_view")).orphans.length === 1, "svaret tilbake i motoren");
+    await t.until(
+      async () => (await t.rpc("answer_view")).orphans.length === 1,
+      "svaret tilbake i motoren",
+    );
     await orphan.waitFor();
   });
 
@@ -192,7 +212,10 @@ describe("Besvarelsen", () => {
     await openPanel();
     await field("a").fill("Gammelt");
     await t.idle();
-    await t.until(async () => (await t.rpc("answer_view")).sections[0]?.answer === "Gammelt", "svaret i motoren");
+    await t.until(
+      async () => (await t.rpc("answer_view")).sections[0]?.answer === "Gammelt",
+      "svaret i motoren",
+    );
     await t.rpc("cas_delete", { row: 1 });
     await t.casType("2 + 2");
     const orphan = panel().locator(".answer-orphan");
@@ -202,7 +225,8 @@ describe("Besvarelsen", () => {
     // Merket kommer tilbake, og eleven skriver et nytt svar før beskjeden er borte.
     await t.casType("a)");
     await field("a").fill("Nytt");
-    const answerA = async () => (await t.rpc("answer_view")).sections.find((s) => s.letter === "a")?.answer;
+    const answerA = async () =>
+      (await t.rpc("answer_view")).sections.find((s) => s.letter === "a")?.answer;
     await t.until(async () => (await answerA()) === "Nytt", "det nye svaret i motoren");
     // Beskjeden ville ellers stått i over 10 s; tilbudet er trukket med en gang.
     assert.equal(await undo.count(), 0, "tilbudet er trukket");
@@ -222,7 +246,10 @@ describe("Besvarelsen", () => {
     await t.idle();
     assert.notEqual(await focused(), "Svar på c)", "markøren står ikke i c-feltet");
     const view = await t.rpc("answer_view");
-    assert.deepEqual(view.orphans.map((o) => [o.letter, o.text]), [["a", "Svar"]]);
+    assert.deepEqual(
+      view.orphans.map((o) => [o.letter, o.text]),
+      [["a", "Svar"]],
+    );
     assert.equal(view.sections.find((s) => s.letter === "c")?.answer, "");
   });
 
@@ -230,7 +257,8 @@ describe("Besvarelsen", () => {
     await t.casTypeAll("1 + 1", "1/0");
     await openPanel();
     const toggles = panel().locator(".answer-toggle");
-    const pressed = async () => Promise.all([0, 1].map((i) => toggles.nth(i).getAttribute("aria-pressed")));
+    const pressed = async () =>
+      Promise.all([0, 1].map((i) => toggles.nth(i).getAttribute("aria-pressed")));
     const pressedAre = (wanted, what) =>
       t.until(async () => JSON.stringify(await pressed()) === JSON.stringify(wanted), what);
     // Regelen: rader med feil er ute, resten inne.
@@ -252,7 +280,11 @@ describe("Besvarelsen", () => {
     await t.casField(1).fill("3 + 3");
     await t.casField(1).press("Enter");
     const first = panel().locator(".answer-row").first();
-    await t.until(async () => /3\s*\+\s*3/.test(await first.innerText()) && (await first.innerText()).includes("6"), "rad 1 skrevet om");
+    await t.until(
+      async () =>
+        /3\s*\+\s*3/.test(await first.innerText()) && (await first.innerText()).includes("6"),
+      "rad 1 skrevet om",
+    );
   });
 
   it("figuren vises for deloppgaven, og utsnittet kan justeres og lagres", async () => {

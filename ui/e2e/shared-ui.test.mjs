@@ -54,14 +54,21 @@ function rules(path) {
 }
 
 describe("Felles byggeklosser (FE-14)", () => {
-  const only = (pattern, ...allowed) => assert.deepEqual(holding(pattern), allowed.sort(), String(pattern));
+  const only = (pattern, ...allowed) =>
+    assert.deepEqual(holding(pattern), allowed.sort(), String(pattern));
 
   it("spør nettleseren om skrift, oppløsning og bilder av lerreter ett sted", () => {
     only(/devicePixelRatio/, "src/canvas.ts");
     // Autoforslaget måler hele skriften i et inntastingsfelt; det er noe annet.
     only(/getComputedStyle\([^)]*\)\.fontFamily/, "src/canvas.ts");
     // Python-panelet lagrer og kopierer sine egne bilder (turtle, resultatark) og er ikke grafikken.
-    only(/\.toDataURL\(|\.toBlob\(|new ClipboardItem/, "src/canvas.ts", "src/python/sheetImage.ts", "src/python/store.ts", "src/python/turtleScene.ts");
+    only(
+      /\.toDataURL\(|\.toBlob\(|new ClipboardItem/,
+      "src/canvas.ts",
+      "src/python/sheetImage.ts",
+      "src/python/store.ts",
+      "src/python/turtleScene.ts",
+    );
     only(/data:image\/svg\+xml/, "src/canvas.ts");
     only(/width: 900, height: 600/, "src/canvas.ts");
   });
@@ -74,11 +81,25 @@ describe("Felles byggeklosser (FE-14)", () => {
   it("har ikon, navn og veiledning til hvert verktøy i verktøylistene", () => {
     const layout = read("src/layout.ts");
     const icons = read("src/components/Icon.tsx");
-    const texts = Object.fromEntries(["nb", "nn", "en"].map((l) => [l, JSON.parse(read(`src/i18n/${l}.json`))]));
-    const apps = layout.slice(layout.indexOf("export const PRESETS"), layout.indexOf("const presets ="));
-    const [flat, space] = [apps.slice(0, apps.indexOf("threeD:")), apps.slice(apps.indexOf("threeD:"))];
-    const tools = (text) => [...text.matchAll(/tools: \[([^\]]*)\]/g)].flatMap((m) => [...m[1].matchAll(/"(\w+)"/g)].map((n) => n[1]));
-    for (const [ids, hint] of [[tools(flat).concat("move"), "hint."], [tools(space), "space.hint."]]) {
+    const texts = Object.fromEntries(
+      ["nb", "nn", "en"].map((l) => [l, JSON.parse(read(`src/i18n/${l}.json`))]),
+    );
+    const apps = layout.slice(
+      layout.indexOf("export const PRESETS"),
+      layout.indexOf("const presets ="),
+    );
+    const [flat, space] = [
+      apps.slice(0, apps.indexOf("threeD:")),
+      apps.slice(apps.indexOf("threeD:")),
+    ];
+    const tools = (text) =>
+      [...text.matchAll(/tools: \[([^\]]*)\]/g)].flatMap((m) =>
+        [...m[1].matchAll(/"(\w+)"/g)].map((n) => n[1]),
+      );
+    for (const [ids, hint] of [
+      [tools(flat).concat("move"), "hint."],
+      [tools(space), "space.hint."],
+    ]) {
       assert.ok(ids.length > 5);
       for (const id of ids) {
         assert.match(icons, new RegExp(`^  ${id}: `, "m"), `ikon for ${id}`);
@@ -121,9 +142,14 @@ describe("Konstanter og CSS med én kilde (FE-15)", () => {
         Object.fromEntries(
           found
             .filter((r) => wanted(r.within) && r.selector.startsWith(root))
-            .flatMap((r) => [...r.declarations].map(([k, v]) => [`${r.selector.slice(root.length)} ${k}`, v])),
+            .flatMap((r) =>
+              [...r.declarations].map(([k, v]) => [`${r.selector.slice(root.length)} ${k}`, v]),
+            ),
         );
-      const system = under(':root:not([data-theme="light"])', (within) => within === "@media (prefers-color-scheme: dark)");
+      const system = under(
+        ':root:not([data-theme="light"])',
+        (within) => within === "@media (prefers-color-scheme: dark)",
+      );
       const chosen = under(':root[data-theme="dark"]', (within) => within === "");
       assert.deepEqual(chosen, system, path);
     }
@@ -134,14 +160,18 @@ describe("Konstanter og CSS med én kilde (FE-15)", () => {
     const light = new Map(
       ["src/design/tokens.css", ...sheets].flatMap((path) =>
         rules(path)
-          .filter((r) => r.within === "" && (r.selector === ":root" || r.selector === '[data-theme="light"]'))
+          .filter(
+            (r) =>
+              r.within === "" && (r.selector === ":root" || r.selector === '[data-theme="light"]'),
+          )
           .flatMap((r) => [...r.declarations]),
       ),
     );
     // Stilarkene peker på designets tokens (var(--flate)); bildefilene vil ha den ferdige verdien.
     const resolved = (name) => {
       let value = light.get(name);
-      for (let i = 0; i < 5 && /^var\((--[\w-]+)\)$/.test(value ?? ""); i++) value = light.get(value.slice(4, -1));
+      for (let i = 0; i < 5 && /^var\((--[\w-]+)\)$/.test(value ?? ""); i++)
+        value = light.get(value.slice(4, -1));
       return value;
     };
     const svg = read("../crates/skolecas-api/src/svg.rs");
@@ -154,9 +184,15 @@ describe("Konstanter og CSS med én kilde (FE-15)", () => {
   it("skriver ikke temafargene inn i koden", () => {
     // Krasjskjermen vises uten stilark, logoen har sin egen hvite strek, og en egen bakgrunn er
     // en verdi i dokumentet. «Kopier som bilde» fra Python tegnes alltid lyst, uansett tema.
-    const allowed = ["src/crash.ts", "src/components/Icon.tsx", "src/components/SettingsPreferences.tsx", "src/python/sheetImage.ts",
+    const allowed = [
+      "src/crash.ts",
+      "src/components/Icon.tsx",
+      "src/components/SettingsPreferences.tsx",
+      "src/python/sheetImage.ts",
       // Python-figurene har en fast, fargeblindtrygg palett og en lys ramme uansett tema.
-      "src/python/readableFigure.ts", "src/components/PythonFigure.tsx"];
+      "src/python/readableFigure.ts",
+      "src/components/PythonFigure.tsx",
+    ];
     assert.deepEqual(
       holding(/["'`]#(?:[0-9a-fA-F]{3}){1,2}["'`;]/).filter((p) => !allowed.includes(p)),
       [],
@@ -167,12 +203,16 @@ describe("Konstanter og CSS med én kilde (FE-15)", () => {
   it("har skrift og plass til merkene i 3D ett sted, for visningen og bildet av den", () => {
     for (const { selector, declarations } of rules("src/styles/space.css")) {
       if (!/\.space-(label|point)$/.test(selector)) continue;
-      for (const property of ["margin", "font-size", "font-weight"]) assert.ok(!declarations.has(property), `${selector} { ${property} }`);
+      for (const property of ["margin", "font-size", "font-weight"])
+        assert.ok(!declarations.has(property), `${selector} { ${property} }`);
     }
   });
 
   it("har ingen merker igjen etter parallellarbeidet", () => {
     assert.deepEqual(holding(/\/\* *(dynamics|custom tools) *\*\/|fiksbølge/), []);
-    assert.deepEqual(sheets.filter((p) => /fiksbølge/.test(read(p))), []);
+    assert.deepEqual(
+      sheets.filter((p) => /fiksbølge/.test(read(p))),
+      [],
+    );
   });
 });

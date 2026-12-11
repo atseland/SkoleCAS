@@ -72,11 +72,7 @@ export default function SettingsPrint(props: { onClose: () => void }) {
       }}
     >
       <div class="print-actions">
-        <button
-          type="button"
-          class="primary"
-          onClick={() => void printPage().catch(fail)}
-        >
+        <button type="button" class="primary" onClick={() => void printPage().catch(fail)}>
           {t("print.print")}
         </button>
         <button type="button" onClick={props.onClose}>
@@ -85,12 +81,8 @@ export default function SettingsPrint(props: { onClose: () => void }) {
       </div>
       <article>
         <h1>{documentState().name ?? t("document.untitled")}</h1>
-        <Show when={image()}>
-          {(src) => <img src={src()} alt={t("panel.graphics")} />}
-        </Show>
-        <Show when={picture()}>
-          {(src) => <img src={src()} alt={t("panel.graphics3d")} />}
-        </Show>
+        <Show when={image()}>{(src) => <img src={src()} alt={t("panel.graphics")} />}</Show>
+        <Show when={picture()}>{(src) => <img src={src()} alt={t("panel.graphics3d")} />}</Show>
         <Show when={listed().length > 0}>
           <h2>{t("algebra.list")}</h2>
           <ul>
@@ -116,17 +108,12 @@ export default function SettingsPrint(props: { onClose: () => void }) {
                     /* Et deloppgavemerke er en overskrift, som i CAS-loggen; nummeret beholdes. */
                     <li class="print-subtask">
                       <h3>{row.subtask})</h3>
-                      <Show when={row.note}>
-                        {(note) => <Note note={note()} />}
-                      </Show>
+                      <Show when={row.note}>{(note) => <Note note={note()} />}</Show>
                     </li>
                   }
                 >
                   <li>
-                    <Show
-                      when={row.inputLatex}
-                      fallback={<code>{row.input}</code>}
-                    >
+                    <Show when={row.inputLatex} fallback={<code>{row.input}</code>}>
                       <Formula latex={row.inputLatex} text={row.input} />
                     </Show>
                     <ResultLines lines={rowLines(row)} space="\\quad " />
@@ -135,13 +122,9 @@ export default function SettingsPrint(props: { onClose: () => void }) {
                     </Show>
                     {/* Punktene raden laget uten egen rad, som under raden på skjermen. */}
                     <Show when={row.newPoints}>
-                      {(points) => (
-                        <Note class="cas-new-points" note={points()} />
-                      )}
+                      {(points) => <Note class="cas-new-points" note={points()} />}
                     </Show>
-                    <Show when={row.note}>
-                      {(note) => <Note note={note()} />}
-                    </Show>
+                    <Show when={row.note}>{(note) => <Note note={note()} />}</Show>
                   </li>
                 </Show>
               )}

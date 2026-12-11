@@ -9,7 +9,14 @@ import type { ViewId } from "../api";
 import { APPS, type AppId } from "../layout";
 import type { PythonFigures, PythonSettings } from "../generated/dto";
 import { language, LANGUAGES, setLanguage, t, type Key, type Language } from "../i18n";
-import { appSettings, applySettings, docSettings, fontSize, saveAppSettings, setFontSize } from "../prefs";
+import {
+  appSettings,
+  applySettings,
+  docSettings,
+  fontSize,
+  saveAppSettings,
+  setFontSize,
+} from "../prefs";
 import type { DocSettings, GraphicsSettings } from "../prefsApi";
 import { arrowNav } from "../focus";
 import { fail } from "../state";
@@ -54,7 +61,12 @@ export function Choice<T extends string | number>(props: {
   );
 }
 
-export function Check(props: { label: string; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
+export function Check(props: {
+  label: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (on: boolean) => void;
+}) {
   return (
     <label class="avkryss check-row">
       <input
@@ -84,7 +96,12 @@ function Radios<T extends string>(props: {
       <For each={props.values}>
         {(value) => (
           <label class="avkryss">
-            <input type="radio" name={name} checked={props.value === value} onChange={() => props.onChange(value)} />
+            <input
+              type="radio"
+              name={name}
+              checked={props.value === value}
+              onChange={() => props.onChange(value)}
+            />
             {props.label(value)}
           </label>
         )}
@@ -140,7 +157,8 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
     verbosity: app?.python.verbosity,
   });
 
-  const standard = () => draft.rounding.mode === "significantFigures" && draft.rounding.digits === 10;
+  const standard = () =>
+    draft.rounding.mode === "significantFigures" && draft.rounding.digits === 10;
   const [rounding, setRounding] = createSignal(standard() ? "standard" : draft.rounding.mode);
 
   const graphics = () => draft[view()];
@@ -181,7 +199,8 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
     }
   }
 
-  const toggleApp = (id: AppId, on: boolean) => setHidden(on ? hidden().filter((h) => h !== id) : [...hidden(), id]);
+  const toggleApp = (id: AppId, on: boolean) =>
+    setHidden(on ? hidden().filter((h) => h !== id) : [...hidden(), id]);
   /** Minst ett arbeidsområde må være synlig. */
   const shown = () => APPS.filter((id) => !hidden().includes(id));
 
@@ -217,11 +236,15 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
       <Choice<string>
         label={t("prefs.rounding")}
         value={rounding()}
-        options={["standard", "decimals", "significantFigures"].map((v) => [v, t(`prefs.rounding.${v}` as Key)])}
+        options={["standard", "decimals", "significantFigures"].map((v) => [
+          v,
+          t(`prefs.rounding.${v}` as Key),
+        ])}
         onChange={(v) => {
           setRounding(v);
           if (v === "decimals") setDraft((d) => void (d.rounding = { mode: v, digits: 2 }));
-          if (v === "significantFigures") setDraft((d) => void (d.rounding = { mode: v, digits: 3 }));
+          if (v === "significantFigures")
+            setDraft((d) => void (d.rounding = { mode: v, digits: 3 }));
         }}
       />
       <Show when={rounding() !== "standard"}>
@@ -250,14 +273,20 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
       <Choice
         label={t("prefs.angle")}
         value={draft.angleUnit}
-        options={(["standard", "degrees", "radians"] as const).map((v) => [v, t(`prefs.angle.${v}`)])}
+        options={(["standard", "degrees", "radians"] as const).map((v) => [
+          v,
+          t(`prefs.angle.${v}`),
+        ])}
         onChange={(v) => setDraft((d) => void (d.angleUnit = v))}
       />
       <p class="hjelp">{t("prefs.angle.note")}</p>
       <Choice
         label={t("prefs.labeling")}
         value={draft.labeling}
-        options={(["automatic", "pointsOnly", "off"] as const).map((v) => [v, t(`prefs.labeling.${v}`)])}
+        options={(["automatic", "pointsOnly", "off"] as const).map((v) => [
+          v,
+          t(`prefs.labeling.${v}`),
+        ])}
         onChange={(v) => setDraft((d) => void (d.labeling = v))}
       />
     </>
@@ -275,7 +304,11 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
         onChange={setView}
       />
       <div class="inn-gruppe">
-        <Check label={t("prefs.axes")} checked={graphics().axesVisible} onChange={(v) => set("axesVisible", v)} />
+        <Check
+          label={t("prefs.axes")}
+          checked={graphics().axesVisible}
+          onChange={(v) => set("axesVisible", v)}
+        />
         <Check
           label={t("prefs.numbers")}
           checked={graphics().numbersVisible}
@@ -285,7 +318,10 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
       <Choice<string>
         label={t("prefs.grid")}
         value={graphics().gridVisible ? graphics().gridType : "none"}
-        options={["none", "major", "majorAndMinor", "polar"].map((v) => [v, t(`prefs.grid.${v}` as Key)])}
+        options={["none", "major", "majorAndMinor", "polar"].map((v) => [
+          v,
+          t(`prefs.grid.${v}` as Key),
+        ])}
         onChange={(v) => {
           set("gridVisible", v !== "none");
           if (v !== "none") set("gridType", v as GraphicsSettings["gridType"]);
@@ -296,12 +332,22 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
           {(key) => (
             <label class="field-row">
               <span>{t(`prefs.${key}`)}</span>
-              <input type="text" maxlength={40} placeholder={key === "xLabel" ? "x" : "y"} value={graphics()[key]} onInput={(e) => set(key, e.currentTarget.value)} />
+              <input
+                type="text"
+                maxlength={40}
+                placeholder={key === "xLabel" ? "x" : "y"}
+                value={graphics()[key]}
+                onInput={(e) => set(key, e.currentTarget.value)}
+              />
             </label>
           )}
         </For>
       </div>
-      <Check label={t("prefs.lockRatio")} checked={graphics().lockRatio} onChange={(v) => set("lockRatio", v)} />
+      <Check
+        label={t("prefs.lockRatio")}
+        checked={graphics().lockRatio}
+        onChange={(v) => set("lockRatio", v)}
+      />
       <Show when={!graphics().lockRatio}>
         <label class="field-row">
           <span>{t("prefs.ratio")}</span>
@@ -316,7 +362,11 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
       <Show when={graphics().background !== ""}>
         <label class="field-row">
           <span>{t("prefs.background")}</span>
-          <input type="color" value={graphics().background} onInput={(e) => set("background", e.currentTarget.value)} />
+          <input
+            type="color"
+            value={graphics().background}
+            onInput={(e) => set("background", e.currentTarget.value)}
+          />
         </label>
       </Show>
     </>
@@ -401,9 +451,24 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
         onChange={setChosenFont}
       />
       <div class="inn-gruppe">
-        <Switch label="view.dyslexia" help="view.dyslexiaHelp" checked={dyslexia()} onChange={setDyslexia} />
-        <Switch label="view.largeScreen" help="view.largeScreenHelp" checked={largeScreen()} onChange={setLargeScreen} />
-        <Switch label="a11y.patterns" help="a11y.patternsHelp" checked={chosenPatterns()} onChange={setChosenPatterns} />
+        <Switch
+          label="view.dyslexia"
+          help="view.dyslexiaHelp"
+          checked={dyslexia()}
+          onChange={setDyslexia}
+        />
+        <Switch
+          label="view.largeScreen"
+          help="view.largeScreenHelp"
+          checked={largeScreen()}
+          onChange={setLargeScreen}
+        />
+        <Switch
+          label="a11y.patterns"
+          help="a11y.patternsHelp"
+          checked={chosenPatterns()}
+          onChange={setChosenPatterns}
+        />
       </div>
     </>
   );
@@ -417,7 +482,13 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
   };
 
   return (
-    <Dialog title={t("prefs.title")} size="ramme" class="innstillinger" closeLabel={t("prefs.close")} onCancel={cancel}>
+    <Dialog
+      title={t("prefs.title")}
+      size="ramme"
+      class="innstillinger"
+      closeLabel={t("prefs.close")}
+      onCancel={cancel}
+    >
       <form onSubmit={apply}>
         <div class="inn-kropp">
           <nav aria-label={t("prefs.title")}>
@@ -440,13 +511,22 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
               </For>
             </div>
           </nav>
-          <div class="inn-innhold" role="tabpanel" id={`${prefix}-panel`} aria-labelledby={`${prefix}-tab-${tab()}`}>
+          <div
+            class="inn-innhold"
+            role="tabpanel"
+            id={`${prefix}-panel`}
+            aria-labelledby={`${prefix}-tab-${tab()}`}
+          >
             <For each={[tab()]}>{(id) => content[id]()}</For>
           </div>
         </div>
         <div class="dialogfot">
           <label class="avkryss venstre">
-            <input type="checkbox" checked={asDefault()} onChange={(e) => setAsDefault(e.currentTarget.checked)} />
+            <input
+              type="checkbox"
+              checked={asDefault()}
+              onChange={(e) => setAsDefault(e.currentTarget.checked)}
+            />
             {t("prefs.asDefault")}
           </label>
           <button type="button" onClick={cancel}>

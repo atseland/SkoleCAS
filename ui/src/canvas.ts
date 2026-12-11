@@ -41,7 +41,8 @@ export function fitCanvas(canvas: HTMLCanvasElement, width: number, height: numb
 }
 
 /** SVG-teksten som adresse et bilde kan lastes fra. */
-export const svgUrl = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+export const svgUrl = (svg: string) =>
+  `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 
 /** Lerretet som adressen til en PNG-fil. */
 export const pngUrl = (canvas: HTMLCanvasElement) => canvas.toDataURL("image/png");

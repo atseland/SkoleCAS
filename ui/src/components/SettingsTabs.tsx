@@ -15,7 +15,12 @@ export default function SettingsTabs(props: { label: string; tabs: Tab[]; class?
   const [current, setCurrent] = createSignal(props.tabs[0].id);
   return (
     <>
-      <div class={`dialog-tabs ${props.class ?? ""}`} role="tablist" aria-label={props.label} onKeyDown={arrowNav}>
+      <div
+        class={`dialog-tabs ${props.class ?? ""}`}
+        role="tablist"
+        aria-label={props.label}
+        onKeyDown={arrowNav}
+      >
         <For each={props.tabs}>
           {(tab) => (
             <button
@@ -34,7 +39,12 @@ export default function SettingsTabs(props: { label: string; tabs: Tab[]; class?
       <For each={props.tabs}>
         {(tab) => (
           <Show when={current() === tab.id}>
-            <div class="dialog-tab" role="tabpanel" id={`${prefix}-panel-${tab.id}`} aria-labelledby={`${prefix}-tab-${tab.id}`}>
+            <div
+              class="dialog-tab"
+              role="tabpanel"
+              id={`${prefix}-panel-${tab.id}`}
+              aria-labelledby={`${prefix}-tab-${tab.id}`}
+            >
               {tab.content()}
             </div>
           </Show>

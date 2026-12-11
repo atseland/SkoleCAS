@@ -6,18 +6,23 @@ import { t } from "../i18n";
 import { FigureActions, type ImageSource } from "./PythonFigureActions";
 import { TurtlePlayer, type TurtleScene } from "../python/turtleScene";
 
-const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+const reducedMotion = () =>
+  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 export function turtleText(n: number, scene: TurtleScene): string {
   const s = scene.summary();
   const parts: string[] = [];
-  if (s.lines) parts.push(s.lines === 1 ? t("python.turtle.line") : t("python.turtle.lines", { n: s.lines }));
-  if (s.fills) parts.push(s.fills === 1 ? t("python.turtle.fill") : t("python.turtle.fills", { n: s.fills }));
-  if (s.dots) parts.push(s.dots === 1 ? t("python.turtle.dot") : t("python.turtle.dots", { n: s.dots }));
+  if (s.lines)
+    parts.push(s.lines === 1 ? t("python.turtle.line") : t("python.turtle.lines", { n: s.lines }));
+  if (s.fills)
+    parts.push(s.fills === 1 ? t("python.turtle.fill") : t("python.turtle.fills", { n: s.fills }));
+  if (s.dots)
+    parts.push(s.dots === 1 ? t("python.turtle.dot") : t("python.turtle.dots", { n: s.dots }));
   const list = new Intl.ListFormat(document.documentElement.lang || "nb", { type: "conjunction" });
   let text = `${t("python.figure", { n })}: ${t("python.turtle.drawing")}`;
   text += parts.length ? ` ${t("python.turtle.with", { parts: list.format(parts) })}.` : ".";
-  if (s.texts.length) text += ` ${t("python.turtle.texts", { texts: list.format(s.texts.slice(0, 5).map((x) => `«${x}»`)) })}.`;
+  if (s.texts.length)
+    text += ` ${t("python.turtle.texts", { texts: list.format(s.texts.slice(0, 5).map((x) => `«${x}»`)) })}.`;
   return text;
 }
 
@@ -50,7 +55,12 @@ export default function PythonTurtle(props: {
         <span class="liten dempet">{t("python.figure.madeTurtle")}</span>
       </div>
       <canvas ref={canvas} role="img" aria-label={label()} />
-      <FigureActions n={props.n} png={() => props.scene.png()} onCopy={props.onCopy} onSave={props.onSave}>
+      <FigureActions
+        n={props.n}
+        png={() => props.scene.png()}
+        onCopy={props.onCopy}
+        onSave={props.onSave}
+      >
         <Show when={!done()}>
           <button type="button" class="tekstknapp" onClick={() => player?.skip()}>
             {t("python.turtle.skip")}

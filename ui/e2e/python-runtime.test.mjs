@@ -9,7 +9,9 @@ after(() => app?.stop());
 
 /** Utskriften med den tekniske feilmeldingen åpnet (den ligger bak «Vis feilmeldingen fra Python»). */
 async function fullText() {
-  await app.output().evaluate((el) => el.querySelectorAll("details").forEach((d) => (d.open = true)));
+  await app
+    .output()
+    .evaluate((el) => el.querySelectorAll("details").forEach((d) => (d.open = true)));
   return app.output().innerText();
 }
 
@@ -54,7 +56,10 @@ test("Stopp avbryter en uendelig løkke uten å starte Python på nytt", async (
   await app.page.getByRole("button", { name: "Stopp", exact: true }).click();
   await app.finished();
   assert.match(await app.output().innerText(), /Stoppet av deg på linje [45]/);
-  assert.match(await runCode('import sys\nprint("merke", getattr(sys, "_skolepy_merke", None))'), /merke 123/);
+  assert.match(
+    await runCode('import sys\nprint("merke", getattr(sys, "_skolepy_merke", None))'),
+    /merke 123/,
+  );
 });
 
 test("Stopp mens programmet venter på input()", async () => {
@@ -69,7 +74,7 @@ test("Stopp mens programmet venter på input()", async () => {
 });
 
 test("feil viser linjen i elevens kode", async () => {
-  const text = await runCode('a = 1\nb = 2\nprint(c)');
+  const text = await runCode("a = 1\nb = 2\nprint(c)");
   assert.match(text, /Python kjenner ikke navnet «c»/);
   assert.match(text, /Gå til linje 3/);
   assert.match(text, /NameError: name 'c' is not defined/);
@@ -98,9 +103,13 @@ test("matplotlib gir ett bilde per show(), mellom utskriftene", async () => {
   );
   const images = app.output().locator(".python-figure img");
   assert.equal(await images.count(), 2);
-  const order = await app.output().evaluate((el) =>
-    [...el.querySelectorAll(".python-el, .python-figure")].map((c) => (c.tagName === "FIGURE" ? "FIG" : c.textContent.trim())),
-  );
+  const order = await app
+    .output()
+    .evaluate((el) =>
+      [...el.querySelectorAll(".python-el, .python-figure")].map((c) =>
+        c.tagName === "FIGURE" ? "FIG" : c.textContent.trim(),
+      ),
+    );
   assert.deepEqual(order.slice(0, 4), ["før", "FIG", "mellom", "FIG"]);
   const loaded = await images.first().evaluate((img) => img.complete && img.naturalWidth > 0);
   assert.ok(loaded);
@@ -113,7 +122,9 @@ test("pakker som ikke er med, gir en vanlig ModuleNotFoundError", async () => {
 });
 
 test("feil som først kommer når figuren tegnes, gir et vanlig feilkort", async () => {
-  await app.setCode('import matplotlib.pyplot as plt\nplt.plot([1, 2], [1, 2])\nplt.title("$x^$")\nprint("før")');
+  await app.setCode(
+    'import matplotlib.pyplot as plt\nplt.plot([1, 2], [1, 2])\nplt.title("$x^$")\nprint("før")',
+  );
   await app.run();
   await app.finished();
   assert.equal(await app.page.locator(".python-panel").getAttribute("data-phase"), "error");
@@ -124,7 +135,9 @@ test("feil som først kommer når figuren tegnes, gir et vanlig feilkort", async
 });
 
 test("savefig gir ingen advarsler eleven ikke kan gjøre noe med", async () => {
-  await app.setCode('import matplotlib.pyplot as plt\nplt.plot([1, 2], [1, 2])\nplt.title("Graf")\nplt.savefig("g.png")\nprint("ok")');
+  await app.setCode(
+    'import matplotlib.pyplot as plt\nplt.plot([1, 2], [1, 2])\nplt.title("Graf")\nplt.savefig("g.png")\nprint("ok")',
+  );
   await app.run();
   await app.finished();
   const text = await app.output().innerText();

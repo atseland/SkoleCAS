@@ -11,12 +11,7 @@ const SECTIONS = ["distributions", "tests"] as const;
 export default function ProbabilitySwitch() {
   return (
     <div class="panelhode probability-switch">
-      <div
-        class="segment"
-        role="group"
-        aria-label={t("probability.sections")}
-        onKeyDown={arrowNav}
-      >
+      <div class="segment" role="group" aria-label={t("probability.sections")} onKeyDown={arrowNav}>
         <For each={SECTIONS}>
           {(id) => (
             <button

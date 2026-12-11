@@ -22,7 +22,9 @@ test("input() gir en feilmelding i stedet for å henge", async () => {
   await app.setCode('input("Svar: ")');
   await app.run();
   await app.finished();
-  await app.output().evaluate((el) => el.querySelectorAll("details").forEach((d) => (d.open = true)));
+  await app
+    .output()
+    .evaluate((el) => el.querySelectorAll("details").forEach((d) => (d.open = true)));
   const text = await app.output().innerText();
   assert.match(text, /Programmet kan ikke spørre om svar her/);
   assert.match(text, /RuntimeError: input\(\) is not available/);

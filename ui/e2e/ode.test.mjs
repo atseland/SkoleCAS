@@ -6,7 +6,6 @@ import { start } from "./harness.mjs";
 
 let t;
 
-
 describe("Differensiallikninger og matriser", () => {
   before(async () => (t = await start()), { timeout: 600_000 });
   after(() => t?.stop());

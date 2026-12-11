@@ -56,7 +56,10 @@ export const PRESETS: Record<AppId, Preset> = {
       { title: "group.shapes", tools: ["polygon", "regularPolygon"] },
       { title: "group.circles", tools: ["circle", "circleRadius", "circle3", "compass"] },
       { title: "group.arcs", tools: ["semicircle", "arc", "arc3", "sector", "sector3"] },
-      { title: "group.triangle", tools: ["median", "centroid", "circumcenter", "incenter", "incircle"] },
+      {
+        title: "group.triangle",
+        tools: ["median", "centroid", "circumcenter", "incenter", "incircle"],
+      },
       { title: "group.locus", tools: ["locus"] },
       { title: "group.conics", tools: ["ellipse", "hyperbola", "parabola", "conic5"] },
       { title: "group.measure", tools: ["angle", "distance", "area", "slope"] },
@@ -128,7 +131,11 @@ export const sizedPanel = (): PanelId | undefined => {
 };
 export const defaultWidth = (): number | undefined => {
   const p = sizedPanel();
-  return p === undefined ? undefined : inProtocol() && p === drillHost() ? PROTOCOL_WIDTH : WIDTHS[app()]![p];
+  return p === undefined
+    ? undefined
+    : inProtocol() && p === drillHost()
+      ? PROTOCOL_WIDTH
+      : WIDTHS[app()]![p];
 };
 export const widthOf = (panel: PanelId): number | undefined => {
   if (inProtocol() && panel === drillHost()) return protocolWidth();
@@ -152,8 +159,7 @@ export function setPanelWidth(px: number | undefined) {
 
 export const graphicsHideable = () => HIDEABLE_GRAPHICS.includes(app());
 export const graphicsShown = () => panels().some((p) => p.startsWith("graphics"));
-export const toggleGraphics = () =>
-  setHiddenGraphics((all) => ({ ...all, [app()]: !all[app()] }));
+export const toggleGraphics = () => setHiddenGraphics((all) => ({ ...all, [app()]: !all[app()] }));
 
 /** Flaten motoren arbeider på for en delapp: 3D-fanen er rommet, alle andre er planet. */
 export const surfaceOf = (on: AppId): SurfaceKind => (on === "threeD" ? "space" : "plane");
@@ -232,11 +238,18 @@ export function showPanel(panel: PanelId) {
 export const layoutState = () => ({
   app: app(),
   perspective: false,
-  panels: panels().map((id) => ({ id, size: (id === PRESETS[app()].panels[0] && custom()[app()]) || 1 })),
+  panels: panels().map((id) => ({
+    id,
+    size: (id === PRESETS[app()].panels[0] && custom()[app()]) || 1,
+  })),
 });
 
 /** Eldre filer kan ha perspektiver og andre paneler; her brukes bare delappen og om grafikken vises. */
-export function restoreLayout(state: { app: string; perspective: boolean; panels: { id: string; size: number }[] }) {
+export function restoreLayout(state: {
+  app: string;
+  perspective: boolean;
+  panels: { id: string; size: number }[];
+}) {
   const next = APPS.find((a) => a === state.app);
   // Utforsk (`algebra`) i en eldre 3D-fil er CAS-loggen nå, og beholder bredden eleven ga den.
   const panelsOf = state.panels.map((p) => (p.id === "algebra" ? { ...p, id: "cas" } : p));
@@ -248,7 +261,11 @@ export function restoreLayout(state: { app: string; perspective: boolean; panels
   // Bredden gjelder bare det første panelet; størrelse 1 (eldre filer) betyr standardbredden.
   setCustom({});
   const wide = panelsOf.find((p) => p.id === PRESETS[next].panels[0])?.size;
-  if (wide !== undefined && WIDTHS[next]?.[PRESETS[next].panels[0]] !== undefined && wide >= PANEL_MIN) {
+  if (
+    wide !== undefined &&
+    WIDTHS[next]?.[PRESETS[next].panels[0]] !== undefined &&
+    wide >= PANEL_MIN
+  ) {
     setCustom({ [next]: clampWidth(wide) });
   }
   // En eldre fil med bare ukjente paneler (f.eks. «tools») gir delappen, og grafikken vises.

@@ -32,7 +32,10 @@ function loadRuff() {
         import("@astral-sh/ruff-wasm-web/ruff_wasm_bg.wasm?url"),
       ]);
       await ruff.default({ module_or_path: wasm.default });
-      return new ruff.Workspace({ "line-length": 1000, lint: { select: RULES } }, ruff.PositionEncoding.Utf16);
+      return new ruff.Workspace(
+        { "line-length": 1000, lint: { select: RULES } },
+        ruff.PositionEncoding.Utf16,
+      );
     } catch (error) {
       // Uten Ruff virker alt annet som før; feilen kommer når koden kjøres.
       console.warn("Ruff kunne ikke lastes:", error);
@@ -69,10 +72,13 @@ function explain(d: RuffDiagnostic): string {
       break;
     case "invalid-syntax":
       if (/^Expected `:`/.test(d.message)) title = t("python.err.colon");
-      else if (/^Expected `[)\]}]`|unexpected EOF/i.test(d.message)) title = t("python.err.unclosed");
-      else if (/missing closing quote|unterminated string/i.test(d.message)) title = t("python.err.string");
+      else if (/^Expected `[)\]}]`|unexpected EOF/i.test(d.message))
+        title = t("python.err.unclosed");
+      else if (/missing closing quote|unterminated string/i.test(d.message))
+        title = t("python.err.string");
       else if (/^Unexpected indentation/i.test(d.message)) title = t("python.err.indentUnexpected");
-      else if (/^Expected an indented block/i.test(d.message)) title = t("python.err.indentExpected");
+      else if (/^Expected an indented block/i.test(d.message))
+        title = t("python.err.indentExpected");
       else title = t("python.lint.syntax");
       break;
   }
@@ -95,7 +101,8 @@ async function check(view: EditorView): Promise<readonly Diagnostic[]> {
     let from = position(state, d.start_location);
     let to = position(state, d.end_location);
     // Feil som strekker seg til linjen under (for eksempel «mangler kolon»), hører til linjen de begynner på.
-    if (state.doc.lineAt(to).number !== state.doc.lineAt(from).number) to = state.doc.lineAt(from).to;
+    if (state.doc.lineAt(to).number !== state.doc.lineAt(from).number)
+      to = state.doc.lineAt(from).to;
     if (to === from) {
       if (from > state.doc.lineAt(from).from) from -= 1;
       else to = Math.min(from + 1, state.doc.lineAt(from).to);
@@ -122,7 +129,9 @@ function nextNote(announce: (text: string) => void): Command {
       selection: EditorSelection.cursor(next.from),
       effects: EditorView.scrollIntoView(next.from, { y: "center" }),
     });
-    announce(t("python.lint.at", { line: view.state.doc.lineAt(next.from).number, message: next.message }));
+    announce(
+      t("python.lint.at", { line: view.state.doc.lineAt(next.from).number, message: next.message }),
+    );
     return true;
   };
 }

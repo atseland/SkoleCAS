@@ -58,13 +58,17 @@ describe("Layout og navigasjon", () => {
   it("har en topplinje uten overlapp i smale og brede vinduer, på alle språk", async () => {
     // Et langt filnavn er det trangeste tilfellet.
     await t.rpc("eval_input", { text: "a = 1" });
-    await t.rpc("test_set_dialog_path", { name: "en ganske lang oppgave om andregradsfunksjoner.skcas" });
+    await t.rpc("test_set_dialog_path", {
+      name: "en ganske lang oppgave om andregradsfunksjoner.skcas",
+    });
     await t.page.keyboard.press("Control+s");
     await t.until(async () => /andregrads/.test(await t.page.title()), "lagringen");
     for (const language of ["nb", "nn", "en"]) {
       await size(1440, 900);
       await t.language(language);
-      for (const width of [720, 761, 800, 900, 1000, 1024, 1100, 1139, 1140, 1200, 1239, 1240, 1280, 1440]) {
+      for (const width of [
+        720, 761, 800, 900, 1000, 1024, 1100, 1139, 1140, 1200, 1239, 1240, 1280, 1440,
+      ]) {
         await size(width, width < 1000 ? 600 : 800);
         assert.deepEqual(await topbarProblems(), [], `${language}, ${width} px`);
       }
@@ -78,20 +82,38 @@ describe("Layout og navigasjon", () => {
     assert.deepEqual(await topbarProblems(), [], "720 × 600");
     const oneLine = () =>
       t.until(
-        () => t.page.locator(".topbar").evaluate((e) => e.getBoundingClientRect().height / (Number(document.documentElement.style.zoom) || 1) < 70),
+        () =>
+          t.page
+            .locator(".topbar")
+            .evaluate(
+              (e) =>
+                e.getBoundingClientRect().height /
+                  (Number(document.documentElement.style.zoom) || 1) <
+                70,
+            ),
         "ett linjes toppfelt",
       );
     const view = async (largeScreen, fontSize) => {
-      await t.rpc("set_app_settings", { settings: { ...(await t.rpc("app_settings")), largeScreen, fontSize } });
+      await t.rpc("set_app_settings", {
+        settings: { ...(await t.rpc("app_settings")), largeScreen, fontSize },
+      });
       await t.reload();
     };
     // Normal, Storskjerm (zoom 1,29: layoutbredde 1120 og 996) og Storskjerm + Stor tekst (zoom 1,57: 917 og 815).
-    for (const [largeScreen, fontSize, widths] of [[false, 14, [1440, 1280]], [true, 14, [1440, 1280]], [true, 18, [1440, 1280]]]) {
+    for (const [largeScreen, fontSize, widths] of [
+      [false, 14, [1440, 1280]],
+      [true, 14, [1440, 1280]],
+      [true, 18, [1440, 1280]],
+    ]) {
       await view(largeScreen, fontSize);
       for (const width of widths) {
         await size(width, 800);
         await oneLine();
-        assert.deepEqual(await topbarProblems(), [], `${width}, Storskjerm ${largeScreen}, tekst ${fontSize}`);
+        assert.deepEqual(
+          await topbarProblems(),
+          [],
+          `${width}, Storskjerm ${largeScreen}, tekst ${fontSize}`,
+        );
         assert.equal(await t.tabs().getByRole("tab").count(), 6, "alle faner er der");
       }
     }
@@ -103,7 +125,10 @@ describe("Layout og navigasjon", () => {
   });
 
   it("viser hjelpepillen for valgt verktøy i grafikkfeltet", async () => {
-    for (const [width, height] of [[800, 600], [1280, 800]]) {
+    for (const [width, height] of [
+      [800, 600],
+      [1280, 800],
+    ]) {
       await size(width, height);
       await t.show("Verktøy");
       // Området for opplesing står klart før verktøyet velges.
@@ -118,7 +143,10 @@ describe("Layout og navigasjon", () => {
       await guide.getByText("Klikk hjørnene og avslutt på det første.").waitFor();
       // Under 900 px står kortene under hverandre og siden ruller.
       await guide.scrollIntoViewIfNeeded();
-      const [box, field] = [await guide.boundingBox(), await t.page.locator(".graphics").boundingBox()];
+      const [box, field] = [
+        await guide.boundingBox(),
+        await t.page.locator(".graphics").boundingBox(),
+      ];
       assert.ok(
         box.x >= field.x && box.y >= field.y && box.x + box.width <= field.x + field.width + 0.5,
         `veiledningen stikker ut av grafikkfeltet: ${JSON.stringify({ box, field })}`,
@@ -149,7 +177,8 @@ describe("Layout og navigasjon", () => {
     await t.click(0, 0);
     await region.getByText("A er valgt. Velg ett punkt til.").waitFor();
     assert.equal(await t.page.getByText("Klikk to punkter.").count(), 0);
-    if (process.env.PILL_SHOT) await t.page.locator(".graphics").screenshot({ path: process.env.PILL_SHOT });
+    if (process.env.PILL_SHOT)
+      await t.page.locator(".graphics").screenshot({ path: process.env.PILL_SHOT });
     await t.click(3, 2);
     await t.page.locator(".tool-guide-picked").waitFor({ state: "detached" });
     // Verktøyet er ferdig og venter på et nytt par: instruksen er tilbake.
@@ -191,8 +220,14 @@ describe("Layout og navigasjon", () => {
     const chosen = await surface();
     // Pillen er et overlegg: figuren beholder størrelsen, og pillen holder seg inni kortet.
     assert.deepEqual([chosen.width, chosen.height], [whole.width, whole.height]);
-    const [pill, card] = [await guide.boundingBox(), await t.page.locator(".graphics").boundingBox()];
-    assert.ok(pill.x >= card.x && pill.x + pill.width <= card.x + card.width + 0.5, JSON.stringify({ pill, card }));
+    const [pill, card] = [
+      await guide.boundingBox(),
+      await t.page.locator(".graphics").boundingBox(),
+    ];
+    assert.ok(
+      pill.x >= card.x && pill.x + pill.width <= card.x + card.width + 0.5,
+      JSON.stringify({ pill, card }),
+    );
     await t.click(-2, -1);
     await t.click(2, -1);
     await guide.getByText("2 valgt").waitFor();
@@ -202,11 +237,19 @@ describe("Layout og navigasjon", () => {
     for (const language of ["nb", "nn", "en"]) {
       await t.language(language);
       await t.idle();
-      for (const [width, height] of [[800, 600], [800, 800], [1000, 700], [720, 480]]) {
+      for (const [width, height] of [
+        [800, 600],
+        [800, 800],
+        [1000, 700],
+        [720, 480],
+      ]) {
         await size(width, height);
         const canvas = await surface();
         assert.ok(canvas.width > 200 && canvas.height > 150, `${language}, ${width} × ${height}`);
-        const [box, field] = [await guide.boundingBox(), await t.page.locator(".graphics").boundingBox()];
+        const [box, field] = [
+          await guide.boundingBox(),
+          await t.page.locator(".graphics").boundingBox(),
+        ];
         assert.ok(box.x >= field.x - 0.5 && box.x + box.width <= field.x + field.width + 0.5);
         assert.ok(await guide.getByRole("button").isVisible());
       }
@@ -221,7 +264,11 @@ describe("Layout og navigasjon", () => {
       return points.length === 3 && points;
     }, "mangekanten");
     const found = corners.map(coordinates);
-    for (const [i, [x, y]] of [[-2, -1], [2, -1], [0, 2]].entries()) {
+    for (const [i, [x, y]] of [
+      [-2, -1],
+      [2, -1],
+      [0, 2],
+    ].entries()) {
       near(found[i][0], x, 0.05);
       near(found[i][1], y, 0.05);
     }
@@ -288,7 +335,11 @@ describe("Layout og navigasjon", () => {
     await t.page.keyboard.press("Escape");
     await t.idle();
     assert.equal(await keyboard().count(), 0, "tastaturet er lukket");
-    assert.equal(await input().evaluate((el) => el === document.activeElement), true, "fokus tilbake i feltet");
+    assert.equal(
+      await input().evaluate((el) => el === document.activeElement),
+      true,
+      "fokus tilbake i feltet",
+    );
   });
 
   it("viser beskjeder over innholdet uten å flytte det, og lar dem forsvinne", async () => {
@@ -335,12 +386,17 @@ describe("Layout og navigasjon", () => {
       ["Romfigurer", ["Kule"]],
       ["Målinger", ["Volum"]],
     ]) {
-      const section = all.locator("section", { has: t.page.getByRole("heading", { name: group, exact: true }) });
+      const section = all.locator("section", {
+        has: t.page.getByRole("heading", { name: group, exact: true }),
+      });
       for (const name of names) await section.getByRole("button", { name, exact: true }).waitFor();
     }
     await t.press(all.getByRole("button", { name: "Lukk" }));
     await t.tool("Kule");
-    await t.page.locator(".space .tool-guide").getByText("Velg sentrum og et punkt på kula.").waitFor();
+    await t.page
+      .locator(".space .tool-guide")
+      .getByText("Velg sentrum og et punkt på kula.")
+      .waitFor();
     await t.page.getByRole("button", { name: "Startvisning", exact: true }).waitFor();
   });
 
@@ -392,7 +448,10 @@ describe("Layout og navigasjon", () => {
     assert.ok(menuBox.x + menuBox.width > buttonBox.x, "menyen står under knappen til høyre");
     await t.page.keyboard.press("Escape");
     await items.waitFor({ state: "detached" });
-    assert.equal(await t.page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Meny");
+    assert.equal(
+      await t.page.evaluate(() => document.activeElement?.getAttribute("aria-label")),
+      "Meny",
+    );
   });
 
   it("grupperer arkivmenyen, viser hurtigtaster og skiller nylige filer", async () => {
@@ -403,7 +462,10 @@ describe("Layout og navigasjon", () => {
     await t.press(t.page.getByRole("button", { name: /^Arkiv:/ }));
     const items = t.page.getByRole("menu", { name: "Arkiv" });
     assert.ok((await items.getByRole("separator").count()) >= 3); // «Egne verktøy» er koblet ut (CUSTOM_TOOLS_ENABLED)
-    await items.getByRole("group", { name: "Nylige filer" }).getByRole("menuitem", { name: "Åpne «oppg1»" }).waitFor();
+    await items
+      .getByRole("group", { name: "Nylige filer" })
+      .getByRole("menuitem", { name: "Åpne «oppg1»" })
+      .waitFor();
     const save = items.getByRole("menuitem", { name: "Lagre", exact: true });
     assert.match(await save.getAttribute("aria-keyshortcuts"), /^(Meta|Control)\+S$/);
     assert.match(await save.innerText(), /S$/);
@@ -441,14 +503,18 @@ describe("Layout og navigasjon", () => {
     assert.equal(await t.page.getByRole("table").count(), 0);
     assert.equal(await t.page.getByRole("textbox", { name: "Start" }).count(), 0);
     await t.press(t.page.getByRole("button", { name: "Skriv en funksjon" }));
-    await t.until(() => input().evaluate((e) => e === document.activeElement), "fokus i CAS-inntastingen");
+    await t.until(
+      () => input().evaluate((e) => e === document.activeElement),
+      "fokus i CAS-inntastingen",
+    );
   });
 
   describe("justerbar panelbredde", () => {
     const splitter = () => t.page.getByRole("separator", { name: "Bredden på panelet" });
     const now = async () => Number(await splitter().getAttribute("aria-valuenow"));
     // CAS-panelet er standard (580 piksler); Utforsk i Graf var 440.
-    const panelWidth = () => t.page.locator(".panel-cas").evaluate((e) => Math.round(e.getBoundingClientRect().width));
+    const panelWidth = () =>
+      t.page.locator(".panel-cas").evaluate((e) => Math.round(e.getBoundingClientRect().width));
 
     it("har standardbredde og kan flyttes med tastatur, dra og dobbeltklikk", async () => {
       await size(1440, 900);
@@ -485,7 +551,8 @@ describe("Layout og navigasjon", () => {
       await t.page.keyboard.press("ArrowRight");
       assert.equal(await now(), 620);
       await t.until(
-        async () => (await t.rpc("view_state")).layout?.panels.some((p) => p.id === "cas" && p.size === 620),
+        async () =>
+          (await t.rpc("view_state")).layout?.panels.some((p) => p.id === "cas" && p.size === 620),
         "at bredden er lagret i dokumentet",
       );
       await t.reload();

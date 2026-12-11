@@ -46,7 +46,10 @@ const PATHS = {
   ellipse: ["M3 12c0-3.3 4-6 9-6s9 2.7 9 6-4 6-9 6-9-2.7-9-6z", "M8 12h.01M16 12h.01"],
   hyperbola: ["M4 4c6 5 6 11 0 16", "M20 4c-6 5-6 11 0 16", "M5 12h.01M19 12h.01"],
   parabola: ["M5 3c2 17 12 17 14 0", "M3 21h18", "M12 10h.01"],
-  conic5: ["M4 15c-1.5-4 2-9 8-10s9 2 9 6-5 8-10 8-6-2-7-4z", "M6.5 8h.01M15 5.5h.01M21 11h.01M12 19h.01M4 15h.01"],
+  conic5: [
+    "M4 15c-1.5-4 2-9 8-10s9 2 9 6-5 8-10 8-6-2-7-4z",
+    "M6.5 8h.01M15 5.5h.01M21 11h.01M12 19h.01M4 15h.01",
+  ],
   angle: ["M4 19h16M4 19 15 6M10 19a6 6 0 0 0-1.8-4.3"],
   distance: ["M4 17L18 7", "M3 13l4 6M15 3l4 6"],
   area: ["M4 19V7l9-3 7 8-3 7z", "M8 15l6-6M11 17l6-6"],
@@ -87,7 +90,8 @@ export const iconOr = (name: string, fallback: IconName): IconName =>
   Object.hasOwn(PATHS, name) ? (name as IconName) : fallback;
 
 /** Banen til et ikon som én tekst, for menyer (`MenuItem.icon`). */
-export const iconPath = (name: string): string => (PATHS[name as IconName] ?? PATHS.point).join(" ");
+export const iconPath = (name: string): string =>
+  (PATHS[name as IconName] ?? PATHS.point).join(" ");
 
 /** Ikonet i designsystemets stil (`.ik`: strek i `currentColor`), for knapper og rader. */
 export function ToolIcon(props: { name: string }) {
@@ -109,8 +113,23 @@ export default function Icon(props: { name: string }) {
 export function Logo() {
   return (
     <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
-      <rect x="0.5" y="0.5" width="31" height="31" rx="9" fill="#0d2044" stroke="#44b6ad" stroke-opacity="0.35" />
-      <path d="M7 22c3.5 0 4.5-11 9-11s5.5 11 9 11" fill="none" stroke="#44b6ad" stroke-width="2.6" stroke-linecap="round" />
+      <rect
+        x="0.5"
+        y="0.5"
+        width="31"
+        height="31"
+        rx="9"
+        fill="#0d2044"
+        stroke="#44b6ad"
+        stroke-opacity="0.35"
+      />
+      <path
+        d="M7 22c3.5 0 4.5-11 9-11s5.5 11 9 11"
+        fill="none"
+        stroke="#44b6ad"
+        stroke-width="2.6"
+        stroke-linecap="round"
+      />
       <circle cx="16" cy="11" r="2.6" fill="#f1b555" />
     </svg>
   );

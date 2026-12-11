@@ -1,7 +1,14 @@
 // Delt tilstand. Innholdet eies av Rust; her ligger en kopi og valgene for visningen.
 import { createEffect, createRoot, createSignal, untrack } from "solid-js";
 import { reducedMotion } from "./a11y";
-import { api, type CasRow, type DocumentState, type ObjectDto, type Slider, type SweepPhase } from "./api";
+import {
+  api,
+  type CasRow,
+  type DocumentState,
+  type ObjectDto,
+  type Slider,
+  type SweepPhase,
+} from "./api";
 import { enterDocument, enterSurface, onNewDocument, onSurfaceChange } from "./documentScope";
 import { t } from "./i18n";
 import {
@@ -38,7 +45,11 @@ onSurfaceSource(() => untrack(() => documentState().surface));
 /** Øker hver gang innholdet kan ha endret seg. */
 const [revision, setRevision] = createSignal(0);
 /** Oppgavene i dokumentet, til fanene. Kommer med øyeblikksbildet og svarene på `task_*`. */
-const [taskList, setTaskListSignal] = createSignal<TaskList>({ tasks: [], active: 0, restorable: null });
+const [taskList, setTaskListSignal] = createSignal<TaskList>({
+  tasks: [],
+  active: 0,
+  restorable: null,
+});
 /**
  * Den valgte oppgaven, satt sammen med `taskList`. Kall som sendes rett etter et bytte, i samme
  * synkrone løp, skal ha den nye; i Solid 2 viser signalet den først når oppdateringene er kjørt.

@@ -1,5 +1,15 @@
 // Kortene for det aktive arbeidsområdet: fast bredde for panelene, og grafikken tar resten.
-import { createEffect, createSignal, For, lazy, Match, onSettled, Show, Loading, Switch } from "solid-js";
+import {
+  createEffect,
+  createSignal,
+  For,
+  lazy,
+  Match,
+  onSettled,
+  Show,
+  Loading,
+  Switch,
+} from "solid-js";
 import { t } from "../i18n";
 import { ANALYSIS_ICONS } from "../objectActions";
 import { keyboardOpen } from "../keyboard";
@@ -113,7 +123,8 @@ function Header(props: { panel: PanelId }) {
           ? {
               label: t("panel.cas"),
               // Regresjon lukkes først når tabellen er skrevet (`closeRegression`).
-              onClick: () => (opened() === "regression" ? void closeRegression() : setDrill(undefined)),
+              onClick: () =>
+                opened() === "regression" ? void closeRegression() : setDrill(undefined),
             }
           : undefined
       }
@@ -125,12 +136,22 @@ function Header(props: { panel: PanelId }) {
       <Show when={!opened() && cas()}>
         {/* Verditabellen regnes ut i planet (`table_*`), så den hører til 2D. */}
         <Show when={documentState().surface === "plane"}>
-          <button type="button" class="tekstknapp" aria-pressed="false" onClick={() => setDrill("table")}>
+          <button
+            type="button"
+            class="tekstknapp"
+            aria-pressed="false"
+            onClick={() => setDrill("table")}
+          >
             <Glyph d={ICON.table} />
             {t("panel.table")}
           </button>
           {/* Regresjon tegner i grafikken i planet. */}
-          <button type="button" class="tekstknapp" aria-pressed="false" onClick={() => openRegression()}>
+          <button
+            type="button"
+            class="tekstknapp"
+            aria-pressed="false"
+            onClick={() => openRegression()}
+          >
             <Glyph d={ICON.regression} />
             {t("panel.regression")}
           </button>
@@ -205,7 +226,9 @@ export default function Workspace() {
             </Show>
             {/* Uten grafikk (Kalkulator, skjult grafikk) er tastaturet dokket nederst i det siste panelet,
                 så feltet og tastene over det rykker opp i stedet for å bli dekket. */}
-            <Show when={keyboardOpen() && !graphicsShown() && panel === panels()[panels().length - 1]}>
+            <Show
+              when={keyboardOpen() && !graphicsShown() && panel === panels()[panels().length - 1]}
+            >
               <MathKeyboard docked />
             </Show>
           </section>

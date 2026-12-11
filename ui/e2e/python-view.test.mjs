@@ -17,8 +17,10 @@ after(() => app?.stop());
 
 const panel = () => app.page.locator(".python-panel");
 const button = (name) => app.page.getByRole("button", { name, exact: true });
-const viewButton = () => app.page.locator(".workspace").getByRole("button", { name: "Valg for Python" });
-const codeSize = () => panel().evaluate((el) => getComputedStyle(el).getPropertyValue("--code-size").trim());
+const viewButton = () =>
+  app.page.locator(".workspace").getByRole("button", { name: "Valg for Python" });
+const codeSize = () =>
+  panel().evaluate((el) => getComputedStyle(el).getPropertyValue("--code-size").trim());
 
 async function runCode(code) {
   await app.setCode(code);
@@ -65,9 +67,14 @@ test("plott får alt-tekst fra backenden: type, tittel, forklaring og akser", as
       "plt.show()",
     ].join("\n"),
   );
-  const alts = await app.page.locator(".python-figure img").evaluateAll((imgs) => imgs.map((i) => i.alt));
+  const alts = await app.page
+    .locator(".python-figure img")
+    .evaluateAll((imgs) => imgs.map((i) => i.alt));
   assert.equal(alts.length, 2);
-  assert.match(alts[0], /^Figur 1: «To funksjoner»\. Diagram med 2 kurver\. Forklaring: «f» og «g»\./);
+  assert.match(
+    alts[0],
+    /^Figur 1: «To funksjoner»\. Diagram med 2 kurver\. Forklaring: «f» og «g»\./,
+  );
   assert.match(alts[0], /x-aksen \(«x»\) går fra −2 til 2, y-aksen fra/);
   assert.match(alts[1], /^Figur 2: Diagram med 3 søyler\./);
 });
@@ -92,43 +99,68 @@ test("Kopier som bilde i programmenyen; Kjør og kopier når koden er endret", a
   await menu().click();
   assert.equal(await item("Kopier som bilde").getAttribute("aria-disabled"), "true");
   await app.page.keyboard.press("Escape");
-  await runCode('print("første")\nimport matplotlib.pyplot as plt\nplt.plot([1, 2], [2, 1])\nplt.show()');
+  await runCode(
+    'print("første")\nimport matplotlib.pyplot as plt\nplt.plot([1, 2], [2, 1])\nplt.show()',
+  );
   const runs = Number(await panel().getAttribute("data-runs"));
   await menu().click();
   await item("Kopier som bilde").click();
-  await app.spoken().filter({ hasText: /kopiert som bilde|lagret som fil/ }).waitFor();
+  await app
+    .spoken()
+    .filter({ hasText: /kopiert som bilde|lagret som fil/ })
+    .waitFor();
   if (chromium) {
     const image = await clipboardImage();
     assert.ok(image && image.width === 1520 && image.height > 400, JSON.stringify(image));
   }
-  assert.equal(Number(await panel().getAttribute("data-runs")), runs, "kopiering kjører ikke koden på nytt");
+  assert.equal(
+    Number(await panel().getAttribute("data-runs")),
+    runs,
+    "kopiering kjører ikke koden på nytt",
+  );
 
   await app.page.locator(".cm-content").click();
   await app.page.keyboard.press("ControlOrMeta+End");
   await app.page.keyboard.type("\nprint('andre')");
   await menu().click();
   await item("Kjør og kopier").click();
-  await panel().and(app.page.locator(`[data-runs="${runs + 1}"]`)).waitFor();
+  await panel()
+    .and(app.page.locator(`[data-runs="${runs + 1}"]`))
+    .waitFor();
   await app.output().getByText("andre").waitFor();
-  await app.spoken().filter({ hasText: /kopiert som bilde|lagret som fil/ }).waitFor();
+  await app
+    .spoken()
+    .filter({ hasText: /kopiert som bilde|lagret som fil/ })
+    .waitFor();
 });
 
 test("Storskjerm (global) gir tykk markør og linjebryting, men ingen egen kodestørrelse", async () => {
   assert.equal(await codeSize(), "17px");
   assert.equal(await app.page.locator(".cm-editor .cm-lineWrapping").count(), 0);
-  await app.rpc("set_app_settings", { settings: { ...(await app.rpc("app_settings")), largeScreen: true } });
+  await app.rpc("set_app_settings", {
+    settings: { ...(await app.rpc("app_settings")), largeScreen: true },
+  });
   await app.page.reload();
   await app.idle();
   await app.app("Python");
   await app.ready();
-  assert.equal(await codeSize(), "17px", "forstørringen kommer fra den globale zoomen, ikke fra Python");
+  assert.equal(
+    await codeSize(),
+    "17px",
+    "forstørringen kommer fra den globale zoomen, ikke fra Python",
+  );
   assert.equal(await app.page.locator(".cm-editor .cm-lineWrapping").count(), 1);
 });
 
 test("Visning lukkes med Escape, og fokus går tilbake til knappen", async () => {
   await viewButton().click();
   assert.equal(await viewButton().getAttribute("aria-expanded"), "true");
-  assert.ok(await app.page.locator(".python-view-panel input").first().evaluate((el) => el === document.activeElement));
+  assert.ok(
+    await app.page
+      .locator(".python-view-panel input")
+      .first()
+      .evaluate((el) => el === document.activeElement),
+  );
   await app.page.keyboard.press("Escape");
   assert.equal(await viewButton().getAttribute("aria-expanded"), "false");
   assert.ok(await viewButton().evaluate((el) => el === document.activeElement));
@@ -159,7 +191,8 @@ test("Visning: over hverandre, uten skillelinje", async () => {
 
 test("skillelinjen flyttes med piltaster, Home/End og Enter", async () => {
   const separator = app.page.getByRole("separator", { name: "Bredden på editoren" });
-  const codeWidth = () => app.page.locator(".python-code-card").evaluate((el) => el.getBoundingClientRect().width);
+  const codeWidth = () =>
+    app.page.locator(".python-code-card").evaluate((el) => el.getBoundingClientRect().width);
   const before = await codeWidth();
   await separator.focus();
   await app.page.keyboard.press("ArrowRight");
@@ -192,7 +225,10 @@ test("sanntidssjekk: bare reelle feil, etter en pause, aldri på linjen markøre
   // F8 går til merknaden og leser den opp.
   await app.page.keyboard.press("F8");
   assert.equal(await app.page.locator(".cm-activeLine").innerText(), "print(raduis)");
-  await app.spoken().filter({ hasText: /Linje 2: Python kjenner ikke navnet «raduis»/ }).waitFor();
+  await app
+    .spoken()
+    .filter({ hasText: /Linje 2: Python kjenner ikke navnet «raduis»/ })
+    .waitFor();
   // Nå står markøren på linje 2: merknaden der skjules, og linjen eleven forlot, får sin.
   await mark.filter({ hasText: "hoyde" }).waitFor();
   assert.equal(await mark.count(), 1);
@@ -202,7 +238,9 @@ test("sanntidssjekk: bare reelle feil, etter en pause, aldri på linjen markøre
 });
 
 test("ved input() viser en knapp at programmet venter, også når eleven har rullet opp", async () => {
-  await app.setCode('for i in range(80):\n    print("linje", i)\nsvar = input("Hva nå? ")\nprint("Du svarte", svar)');
+  await app.setCode(
+    'for i in range(80):\n    print("linje", i)\nsvar = input("Hva nå? ")\nprint("Du svarte", svar)',
+  );
   await app.run();
   await app.answerField().waitFor();
   await app.output().evaluate((el) => {

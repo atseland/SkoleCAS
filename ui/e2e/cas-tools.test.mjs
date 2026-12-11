@@ -24,13 +24,22 @@ describe("verktøyene i CAS-flaten", () => {
   const allTools = () => t.page.getByRole("dialog", { name: "Alle verktøy", exact: true });
   const rows = () => t.casRows();
   /** Kjerneknappen `name` er valgt i kolonnen. */
-  const chosen = (name) => t.until(async () => (await button(name).getAttribute("aria-pressed")) === "true", name);
+  const chosen = (name) =>
+    t.until(async () => (await button(name).getAttribute("aria-pressed")) === "true", name);
 
   it("«Alle verktøy» har Geometris og Grafs verktøy, og et festet verktøy står i kolonnen", async () => {
     await button("Alle verktøy").click();
     const dialog = allTools();
     await dialog.waitFor();
-    for (const name of ["Punkt på objekt", "Skjæringspunkt", "Glider", "Tekst", "Linje", "Midtpunkt", "Avstand"]) {
+    for (const name of [
+      "Punkt på objekt",
+      "Skjæringspunkt",
+      "Glider",
+      "Tekst",
+      "Linje",
+      "Midtpunkt",
+      "Avstand",
+    ]) {
       assert.equal(await dialog.getByRole("button", { name, exact: true }).count(), 1, name);
     }
     await dialog.getByRole("button", { name: "Fest Linje i kolonnen", exact: true }).click();
@@ -66,7 +75,9 @@ describe("verktøyene i CAS-flaten", () => {
     await button("Linjestykke").click();
     const again = t.page.getByRole("menu", { name: "Linjestykke" });
     assert.equal(
-      await again.getByRole("menuitemradio", { name: "Linjestykke med lengde" }).getAttribute("aria-checked"),
+      await again
+        .getByRole("menuitemradio", { name: "Linjestykke med lengde" })
+        .getAttribute("aria-checked"),
       "true",
     );
     await t.page.keyboard.press("Escape");
@@ -82,7 +93,11 @@ describe("verktøyene i CAS-flaten", () => {
     await t.casField(1).focus();
     await t.page.keyboard.press("3");
     assert.equal(await t.casField(1).inputValue(), "3");
-    assert.equal(await button("Punkt").getAttribute("aria-pressed"), "true", "verktøyet er uendret");
+    assert.equal(
+      await button("Punkt").getAttribute("aria-pressed"),
+      "true",
+      "verktøyet er uendret",
+    );
     assert.equal(await button("Linjestykke").getAttribute("aria-pressed"), "false");
   });
 

@@ -61,7 +61,9 @@ export default function DeliveryPreview() {
                 value={header()[field]}
                 disabled={!view()}
                 readonly={leavingDocument()}
-                onInput={(event) => view() && writeHeader(view()!.header, field, event.currentTarget.value)}
+                onInput={(event) =>
+                  view() && writeHeader(view()!.header, field, event.currentTarget.value)
+                }
               />
             </label>
           )}

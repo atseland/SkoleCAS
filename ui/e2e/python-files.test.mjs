@@ -75,7 +75,10 @@ test("en fil som ikke er tekst, gir en melding fra Rust og endrer ikke programme
   await app.rpc("test_set_dialog_path", { name: "binær.py" });
   await programMenu().click();
   await page().getByRole("menuitem", { name: "Åpne .py …" }).click();
-  await app.alerted().filter({ hasText: /binær\.py/ }).waitFor();
+  await app
+    .alerted()
+    .filter({ hasText: /binær\.py/ })
+    .waitFor();
   assert.equal(await code(), "");
 });
 

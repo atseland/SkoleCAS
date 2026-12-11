@@ -26,7 +26,9 @@ describe("Elev- og lærerflyt", () => {
       const result = await window.axe.run(document, {
         runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
       });
-      return result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
+      return result.violations.map(
+        (v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`,
+      );
     });
   };
   const focused = (locator) => locator.evaluate((e) => e === document.activeElement);
@@ -58,18 +60,34 @@ describe("Elev- og lærerflyt", () => {
         return values.every((v) => v > low && v < high) && span > (high - low) / 5;
       };
       return (
-        axis(rows.map((r) => r[0]), view.xmin, view.xmax) &&
-        axis(rows.map((r) => r[1]), view.ymin, view.ymax)
+        axis(
+          rows.map((r) => r[0]),
+          view.xmin,
+          view.xmax,
+        ) &&
+        axis(
+          rows.map((r) => r[1]),
+          view.ymin,
+          view.ymax,
+        )
       );
     }, "utsnittet rundt dataene");
 
   it("zoomer til dataene, navngir punktene og kvitterer med angre", async () => {
     await size(900, 600);
-    const rows = [[20, 31], [22, 36], [25, 41], [29, 50]];
+    const rows = [
+      [20, 31],
+      [22, 36],
+      [25, 41],
+      [29, 50],
+    ];
     await copyRegression(rows);
     await toast().getByText("Punktene (data1) og modellen f er kopiert til grafikken.").waitFor();
     await surrounds(rows);
-    assert.deepEqual((await t.objects()).map((o) => o.name), ["data1", "f"]);
+    assert.deepEqual(
+      (await t.objects()).map((o) => o.name),
+      ["data1", "f"],
+    );
     assert.deepEqual(await violations(), []);
     await t.press(toast().getByRole("button", { name: "Angre" }));
     await t.until(async () => (await t.objects()).length === 0, "angringen");
@@ -82,7 +100,11 @@ describe("Elev- og lærerflyt", () => {
   });
 
   it("gir aksene ulik målestokk når dataene krever det, og setter dem tilbake", async () => {
-    const rows = [[2000, 120000], [2010, 152000], [2020, 192000]];
+    const rows = [
+      [2000, 120000],
+      [2010, 152000],
+      [2020, 192000],
+    ];
     await copyRegression(rows);
     await toast().getByText("Aksene har fått ulik målestokk").waitFor();
     await surrounds(rows);
@@ -109,7 +131,10 @@ describe("Elev- og lærerflyt", () => {
     await enter(2, "Løs(x^2 + 1 = 0)");
     await rows.nth(1).locator("output").waitFor();
     assert.equal(await rows.nth(1).getByText("Ingen reelle løsninger").count(), 0);
-    await t.page.locator(".cas-keys").getByText("«Løs» løser en likning").waitFor({ state: "attached" });
+    await t.page
+      .locator(".cas-keys")
+      .getByText("«Løs» løser en likning")
+      .waitFor({ state: "attached" });
     assert.deepEqual(await violations(), []);
     // Utforsk forklarte den tomme mengden under raden; CAS-raden gjør det ikke (sjekket over).
 
@@ -169,7 +194,10 @@ describe("Elev- og lærerflyt", () => {
     await check(t.page.locator(".calc-note"));
     // Setningen rundt formelen følger språket.
     await t.language("en");
-    await t.page.locator(".calc-note").getByText("Complex solutions (CSolve):", { exact: false }).waitFor();
+    await t.page
+      .locator(".calc-note")
+      .getByText("Complex solutions (CSolve):", { exact: false })
+      .waitFor();
     await t.page.locator(".calc-note math").waitFor();
     assert.deepEqual(await violations(), []);
   });
@@ -182,7 +210,10 @@ describe("Elev- og lærerflyt", () => {
       t.page
         .getByRole("group", { name: "Neste steg for rad 2", exact: true })
         .getByRole("button", { name: "Flere", exact: true });
-    for (const [width, height] of [[800, 600], [1280, 800]]) {
+    for (const [width, height] of [
+      [800, 600],
+      [1280, 800],
+    ]) {
       await size(width, height);
       await t.casField(2).focus();
       const analyze = flere();
@@ -221,7 +252,9 @@ describe("Elev- og lærerflyt", () => {
     const inPanel = await all.locator(".alle-verktoy-egne button").allInnerTexts();
     await t.press(all.getByRole("button", { name: "Lukk" }));
     await t.press(t.page.getByRole("button", { name: /^(Arkiv|File):/ }));
-    const group = t.page.getByRole("menu", { name: "Arkiv" }).getByRole("group", { name: "Egne verktøy" });
+    const group = t.page
+      .getByRole("menu", { name: "Arkiv" })
+      .getByRole("group", { name: "Egne verktøy" });
     assert.deepEqual(await group.getByRole("menuitem").allInnerTexts(), inPanel);
     await t.page.keyboard.press("Escape");
   });
@@ -243,7 +276,10 @@ describe("Elev- og lærerflyt", () => {
     await t.menu("Skriv ut …");
     const view = t.dialog("Utskrift");
     // Punktene settes som formler, så teksten sjekkes bare i starten.
-    await view.locator(".cas-new-points").getByText(/^Nye punkter:/).waitFor();
+    await view
+      .locator(".cas-new-points")
+      .getByText(/^Nye punkter:/)
+      .waitFor();
     // Sirkelen og punktene A og B eies av raden, så objektlisten er tom og står ikke.
     assert.equal(await view.getByRole("heading", { name: "Objekter", exact: true }).count(), 0);
     await t.press(view.getByRole("button", { name: "Lukk" }));
@@ -254,7 +290,10 @@ describe("Elev- og lærerflyt", () => {
     await size(1440, 900);
     await t.show("Verktøy");
     for (const name of ["Linjestykke", "Mangekant"]) {
-      const label = t.page.locator(".verktoykolonne").getByRole("button", { name, exact: true }).locator(".navn");
+      const label = t.page
+        .locator(".verktoykolonne")
+        .getByRole("button", { name, exact: true })
+        .locator(".navn");
       const lines = await label.evaluate((span) => {
         const range = document.createRange();
         range.selectNodeContents(span);
@@ -262,7 +301,11 @@ describe("Elev- og lærerflyt", () => {
       });
       // Systemskriften på Linux (DejaVu Sans) er bredere enn på macOS og Windows; der deles
       // navnet med bindestrek (se `.verktoykolonne .stripeknapp` i geometri.css), som er den tiltenkte reserveløsningen.
-      assert.equal(lines, process.platform === "linux" ? Math.min(lines, 2) : 1, `${name} står på én linje`);
+      assert.equal(
+        lines,
+        process.platform === "linux" ? Math.min(lines, 2) : 1,
+        `${name} står på én linje`,
+      );
     }
 
     await size(800, 600);

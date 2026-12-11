@@ -50,7 +50,10 @@ const UNKNOWN = 30;
 const STARTUP = 3;
 
 const list = process.argv.includes("--list");
-const [index, count] = process.argv.slice(2).filter((a) => a !== "--list").map(Number);
+const [index, count] = process.argv
+  .slice(2)
+  .filter((a) => a !== "--list")
+  .map(Number);
 if (!(count >= 1 && index >= 1 && index <= count)) {
   console.error("bruk: node e2e/shard.mjs <nr> <antall>, f.eks. 2 3");
   process.exit(2);

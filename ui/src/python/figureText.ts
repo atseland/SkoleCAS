@@ -4,8 +4,10 @@ import { type Key, language, t } from "../i18n";
 import type { FigureDescription } from "./runner";
 
 const locale = () => (language() === "en" ? "en-GB" : language() === "nn" ? "nn-NO" : "nb-NO");
-const num = (n: number) => new Intl.NumberFormat(locale(), { maximumSignificantDigits: 3 }).format(n);
-const list = (items: string[]) => new Intl.ListFormat(locale(), { type: "conjunction" }).format(items);
+const num = (n: number) =>
+  new Intl.NumberFormat(locale(), { maximumSignificantDigits: 3 }).format(n);
+const list = (items: string[]) =>
+  new Intl.ListFormat(locale(), { type: "conjunction" }).format(items);
 const quoted = (text: string) => (language() === "en" ? `“${text}”` : `«${text}»`);
 
 const COUNTS: [keyof FigureDescription["axes"][number], Key, Key][] = [
@@ -23,12 +25,17 @@ function axesText(ax: FigureDescription["axes"][number]): string {
     const n = ax[field] as number;
     return n === 1 ? t(one) : t(many, { n });
   });
-  sentences.push(parts.length ? t("python.alt.with", { parts: list(parts) }) : t("python.alt.empty"));
-  if (ax.labels.length) sentences.push(t("python.alt.legend", { labels: list(ax.labels.map(quoted)) }));
+  sentences.push(
+    parts.length ? t("python.alt.with", { parts: list(parts) }) : t("python.alt.empty"),
+  );
+  if (ax.labels.length)
+    sentences.push(t("python.alt.legend", { labels: list(ax.labels.map(quoted)) }));
   if (ax.wedges === 0) {
     const axis = (key: Key, label: string | null, [from, to]: [number, number]) =>
       t(key, { label: label ? ` (${quoted(label)})` : "", from: num(from), to: num(to) });
-    sentences.push(`${axis("python.alt.xaxis", ax.xlabel, ax.xlim)}, ${axis("python.alt.yaxis", ax.ylabel, ax.ylim)}`);
+    sentences.push(
+      `${axis("python.alt.xaxis", ax.xlabel, ax.xlim)}, ${axis("python.alt.yaxis", ax.ylabel, ax.ylim)}`,
+    );
   }
   return sentences.map((s) => (/[.!?]$/.test(s) ? s : `${s}.`)).join(" ");
 }
@@ -39,7 +46,8 @@ export function figureText(n: number, description: FigureDescription | null): st
   const title = description.title ? ` ${quoted(description.title)}.` : "";
   if (description.axes.length === 1) return `${head}:${title} ${axesText(description.axes[0])}`;
   const parts = description.axes.map(
-    (ax, i) => `${t("python.alt.part", { i: i + 1, count: description.axes.length })}: ${axesText(ax)}`,
+    (ax, i) =>
+      `${t("python.alt.part", { i: i + 1, count: description.axes.length })}: ${axesText(ax)}`,
   );
   return `${head}:${title} ${parts.join(" ")}`;
 }

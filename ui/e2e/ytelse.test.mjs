@@ -130,8 +130,7 @@ describe("ytelse: bevegelser i nettleseren", () => {
     await t.idle();
     const sent = record();
     // Grensesnittet blir ikke ledig så lenge animasjonen går, så det ventes på kallene.
-    const next = (command) =>
-      t.page.waitForRequest((r) => r.postDataJSON?.()?.command === command);
+    const next = (command) => t.page.waitForRequest((r) => r.postDataJSON?.()?.command === command);
     await t.page.getByRole("button", { name: "Start animasjon av a" }).click();
     for (let frame = 0; frame < 3; frame++) await next("sweep_slider");
     // Knappen velger raden sin, og det spørres om forslag til den én gang.

@@ -17,8 +17,10 @@ export default function CasNextSteps(props: {
   object?: number;
 }) {
   const ctx = props.ctx;
-  const label = (mode: CasMode) => (props.saved && mode === "solve" ? t("cas.next.solve") : ctx.modeLabel(mode));
-  const go = (mode: CasMode) => (props.saved ? ctx.next(props.row, mode) : ctx.run(props.row, mode, false));
+  const label = (mode: CasMode) =>
+    props.saved && mode === "solve" ? t("cas.next.solve") : ctx.modeLabel(mode);
+  const go = (mode: CasMode) =>
+    props.saved ? ctx.next(props.row, mode) : ctx.run(props.row, mode, false);
   return (
     <div
       class="nestesteg"

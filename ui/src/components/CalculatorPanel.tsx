@@ -127,7 +127,9 @@ export default function CalculatorPanel() {
             }`,
         );
         const { note } = result.answer;
-        announce([(await Promise.all(said)).join(", "), ...(note ? [errorText(note)] : [])].join(". "));
+        announce(
+          [(await Promise.all(said)).join(", "), ...(note ? [errorText(note)] : [])].join(". "),
+        );
       }
     } catch (reason) {
       fail(reason);
@@ -213,13 +215,74 @@ export default function CalculatorPanel() {
     });
 
   const FUNCTIONS: Tast[] = [
-    { face: <><i>x</i><sup>2</sup></>, name: "key.square", text: "^2" },
-    { face: <><i>x</i><sup><i>y</i></sup></>, name: "key.power", text: "^" },
-    { face: <>√<i>x</i></>, name: "key.sqrt", text: "sqrt()", back: 1 },
-    { face: <><sup><i>n</i></sup>√<i>x</i></>, name: "ckey.root", text: "^(1/)", back: 1 },
-    { face: <>|<i>x</i>|</>, name: "key.abs", text: "abs()", back: 1 },
+    {
+      face: (
+        <>
+          <i>x</i>
+          <sup>2</sup>
+        </>
+      ),
+      name: "key.square",
+      text: "^2",
+    },
+    {
+      face: (
+        <>
+          <i>x</i>
+          <sup>
+            <i>y</i>
+          </sup>
+        </>
+      ),
+      name: "key.power",
+      text: "^",
+    },
+    {
+      face: (
+        <>
+          √<i>x</i>
+        </>
+      ),
+      name: "key.sqrt",
+      text: "sqrt()",
+      back: 1,
+    },
+    {
+      face: (
+        <>
+          <sup>
+            <i>n</i>
+          </sup>
+          √<i>x</i>
+        </>
+      ),
+      name: "ckey.root",
+      text: "^(1/)",
+      back: 1,
+    },
+    {
+      face: (
+        <>
+          |<i>x</i>|
+        </>
+      ),
+      name: "key.abs",
+      text: "abs()",
+      back: 1,
+    },
     { face: frac("1", x()), name: "ckey.inverse", text: "1/()", back: 1 },
-    { face: <>×10<sup><i>n</i></sup></>, name: "ckey.times10", text: "*10^" },
+    {
+      face: (
+        <>
+          ×10
+          <sup>
+            <i>n</i>
+          </sup>
+        </>
+      ),
+      name: "ckey.times10",
+      text: "*10^",
+    },
     { face: "%", name: "ckey.percent", text: "%", look: "mono" },
     { face: "°", name: "ckey.degree", text: "°" },
     { face: "π", name: "ckey.pi", text: "π" },
@@ -231,9 +294,29 @@ export default function CalculatorPanel() {
     { face: inverse("tan"), name: "ckey.atan", text: "atan()", back: 1 },
     call("ln"),
     call("log"),
-    { face: <><i>e</i><sup><i>x</i></sup></>, name: "ckey.exp", text: "e^()", back: 1 },
+    {
+      face: (
+        <>
+          <i>e</i>
+          <sup>
+            <i>x</i>
+          </sup>
+        </>
+      ),
+      name: "ckey.exp",
+      text: "e^()",
+      back: 1,
+    },
     { face: <i>e</i>, name: "ckey.e", text: "e" },
-    { face: <><i>n</i>!</>, name: "calc.factorial", text: "!" },
+    {
+      face: (
+        <>
+          <i>n</i>!
+        </>
+      ),
+      name: "calc.factorial",
+      text: "!",
+    },
     { face: "nCr", name: "ckey.nCr", text: "nCr(, )", back: 3, look: "mono" },
     { face: "nPr", name: "ckey.nPr", text: "nPr(, )", back: 3, look: "mono" },
     { face: "ans", name: "calc.answer", text: "ans", look: "mono" },
@@ -244,7 +327,10 @@ export default function CalculatorPanel() {
     {
       face: (
         <>
-          <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" /></svg>{" "}{t("calc.previous")}
+          <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" />
+          </svg>{" "}
+          {t("calc.previous")}
         </>
       ),
       name: "calc.previousName",
@@ -417,7 +503,12 @@ export default function CalculatorPanel() {
           onPointerDown={(e) => e.preventDefault()}
           onMouseDown={(e) => e.preventDefault()}
         >
-          <div class="kalk-funksjoner" role="group" aria-label={t("calc.functions")} data-group="functions">
+          <div
+            class="kalk-funksjoner"
+            role="group"
+            aria-label={t("calc.functions")}
+            data-group="functions"
+          >
             <For each={FUNCTIONS}>{(tast, i) => key(`f${i()}`, tast)}</For>
           </div>
           <Show when={numberKeys()}>
@@ -460,7 +551,12 @@ export default function CalculatorPanel() {
             spellcheck="false"
           />
           <KeyboardToggle />
-          <button type="submit" class="sendknapp" aria-label={t("calc.runKey")} title={t("calc.runKey")}>
+          <button
+            type="submit"
+            class="sendknapp"
+            aria-label={t("calc.runKey")}
+            title={t("calc.runKey")}
+          >
             <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />
             </svg>

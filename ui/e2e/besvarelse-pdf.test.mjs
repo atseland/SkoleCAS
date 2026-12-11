@@ -24,7 +24,10 @@ describe("PDF-forhåndsvisningen", () => {
     await t.idle();
   };
   const pageTexts = () => pages().evaluateAll((all) => all.map((page) => page.innerText));
-  const tab = (name) => t.page.getByRole("tablist", { name: "Oppgave", exact: true }).getByRole("tab", { name, exact: true });
+  const tab = (name) =>
+    t.page
+      .getByRole("tablist", { name: "Oppgave", exact: true })
+      .getByRole("tab", { name, exact: true });
   const headerField = (name) => t.page.getByRole("textbox", { name, exact: true });
 
   /** Oppgave 1: a) med svar og en rad som er ute (○), b) uten svar. Oppgave 2: bare a). */
@@ -33,7 +36,10 @@ describe("PDF-forhåndsvisningen", () => {
     await t.rpc("cas_include", { row: 3, input: "x^2 = 4", included: false });
     await t.rpc("answer_set", { letter: "a", text: "Summen er 5." });
     await t.page.getByRole("button", { name: "Ny oppgave", exact: true }).click();
-    await t.until(async () => (await tab("Oppgave 2").getAttribute("aria-selected")) === "true", "oppgave 2");
+    await t.until(
+      async () => (await tab("Oppgave 2").getAttribute("aria-selected")) === "true",
+      "oppgave 2",
+    );
     await t.casTypeAll("a)", "1 + 1");
     await t.idle();
   }
@@ -62,8 +68,14 @@ describe("PDF-forhåndsvisningen", () => {
     await headerField("Fag").fill("Matematikk 1T");
     await headerField("Dato").fill("10.12.2026");
     // Sidene viser det med en gang, før motoren har det.
-    const metas = () => pages().locator(".d-meta").evaluateAll((all) => all.map((m) => m.innerText.replace(/\s+/g, " ")));
-    await t.until(async () => (await metas()).every((m) => /Kandidat 1234 · Matematikk 1T/.test(m)), "toppteksten");
+    const metas = () =>
+      pages()
+        .locator(".d-meta")
+        .evaluateAll((all) => all.map((m) => m.innerText.replace(/\s+/g, " ")));
+    await t.until(
+      async () => (await metas()).every((m) => /Kandidat 1234 · Matematikk 1T/.test(m)),
+      "toppteksten",
+    );
     await t.until(async () => (await t.rpc("delivery_view")).header.date === "10.12.2026", "sendt");
     assert.deepEqual((await t.rpc("delivery_view")).header, {
       candidate: "1234",
@@ -103,7 +115,8 @@ describe("PDF-forhåndsvisningen", () => {
     const widest = Array.from({ length: 90 }, (_, i) => `y_${i + 1}`).join(" + ");
     const rows = ["a)", "A := (1, 2)", `${wide} + ${wide}`, widest];
     for (let i = 1; i <= 40; i++) rows.push(`${i} + ${i}`);
-    for (const [i, text] of rows.entries()) await t.rpc("cas_eval", { row: i + 1, text, mode: "exact" });
+    for (const [i, text] of rows.entries())
+      await t.rpc("cas_eval", { row: i + 1, text, mode: "exact" });
     await t.rpc("answer_set", { letter: "a", text: "Ord ".repeat(1500).trim() });
     await preview();
     const layout = await pages().evaluateAll((all) =>
@@ -115,7 +128,9 @@ describe("PDF-forhåndsvisningen", () => {
           return r.right > box.right + 1 || r.bottom > box.bottom + 1;
         }).length;
         // Klippet inne i raden: innholdet er bredere enn raden.
-        const clipped = [...body.querySelectorAll(".d-row")].filter((e) => e.scrollWidth > e.clientWidth + 1).length;
+        const clipped = [...body.querySelectorAll(".d-row")].filter(
+          (e) => e.scrollWidth > e.clientWidth + 1,
+        ).length;
         return {
           overflow: body.scrollHeight > body.clientHeight + 1,
           outside,
@@ -132,7 +147,11 @@ describe("PDF-forhåndsvisningen", () => {
       assert.equal(page.clipped, 0, `side ${n + 1} har en rad som er klippet`);
     }
     assert.equal(layout[0].stacked, 1, "figuren står under de brede radene");
-    assert.equal(layout.reduce((sum, page) => sum + page.rows, 0), 43, "alle radene er med, ingen to ganger");
+    assert.equal(
+      layout.reduce((sum, page) => sum + page.rows, 0),
+      43,
+      "alle radene er med, ingen to ganger",
+    );
   });
 
   it("«Skriv ut …» viser merket som overskrift og beholder nummereringen", async () => {
@@ -152,7 +171,8 @@ describe("PDF-forhåndsvisningen", () => {
     await preview();
     // Visningen henger etter: den har ennå den gamle (tomme) toppteksten.
     await t.page.route("**/rpc", async (route) => {
-      if (JSON.parse(route.request().postData()).command !== "delivery_view") return route.fallback();
+      if (JSON.parse(route.request().postData()).command !== "delivery_view")
+        return route.fallback();
       const response = await route.fetch();
       const reply = await response.json();
       reply.ok.header = { candidate: "", subject: "", date: "" };
@@ -160,10 +180,16 @@ describe("PDF-forhåndsvisningen", () => {
     });
     try {
       await headerField("Kandidatnummer").fill("1234");
-      await t.until(async () => (await t.rpc("delivery_view")).header.candidate === "1234", "kandidaten sendt");
+      await t.until(
+        async () => (await t.rpc("delivery_view")).header.candidate === "1234",
+        "kandidaten sendt",
+      );
       await t.idle();
       await headerField("Fag").fill("R1");
-      await t.until(async () => (await t.rpc("delivery_view")).header.subject === "R1", "faget sendt");
+      await t.until(
+        async () => (await t.rpc("delivery_view")).header.subject === "R1",
+        "faget sendt",
+      );
       assert.equal((await t.rpc("delivery_view")).header.candidate, "1234", "kandidaten står");
       assert.equal(await headerField("Kandidatnummer").inputValue(), "1234");
     } finally {
@@ -180,7 +206,8 @@ describe("PDF-forhåndsvisningen", () => {
     let release;
     const held = new Promise((resolve) => (release = resolve));
     await t.page.route("**/rpc", async (route) => {
-      if (JSON.parse(route.request().postData()).command !== "new_document") return route.fallback();
+      if (JSON.parse(route.request().postData()).command !== "new_document")
+        return route.fallback();
       await held;
       await route.fallback();
     });
@@ -211,7 +238,11 @@ describe("PDF-forhåndsvisningen", () => {
     await t.page.keyboard.press("2");
     await t.idle();
     assert.equal((await t.rpc("cas_rows")).length, before, "ingenting er angret");
-    assert.equal(await t.page.locator(".body > .content").getAttribute("inert"), "", "arbeidet tar ikke imot noe");
+    assert.equal(
+      await t.page.locator(".body > .content").getAttribute("inert"),
+      "",
+      "arbeidet tar ikke imot noe",
+    );
     // I «Arbeid» virker angringen som før.
     await t.page.getByRole("button", { name: "Arbeid", exact: true }).click();
     await t.page.locator("body").press("Control+z");
@@ -227,10 +258,16 @@ describe("PDF-forhåndsvisningen", () => {
     assert.equal(broken.status, "error");
     await preview();
     await t.page.getByRole("checkbox", { name: "Legg ved CAS-loggen" }).check();
-    await t.until(async () => (await pageTexts()).some((text) => /Vedlegg: CAS-logg/.test(text)), "vedlegget");
+    await t.until(
+      async () => (await pageTexts()).some((text) => /Vedlegg: CAS-logg/.test(text)),
+      "vedlegget",
+    );
     const appendix = (await pageTexts()).find((text) => /Vedlegg: CAS-logg/.test(text));
     assert.match(appendix, /Nye punkter:/);
-    assert.ok(appendix.includes(broken.error.message), `feilmeldingen «${broken.error.message}» står i vedlegget`);
+    assert.ok(
+      appendix.includes(broken.error.message),
+      `feilmeldingen «${broken.error.message}» står i vedlegget`,
+    );
     assert.equal(await pages().locator("button").count(), 0, "ingen knapper på sidene");
   });
 });

@@ -57,7 +57,8 @@ export function sheetKeyboard(
     const lastCol = view.lastCol();
     const lastRow = view.lastRow();
     /** Gå til `to`, eller utvid merkingen dit med skifttasten. */
-    const go = (to: { col: number; row: number }) => cell.select(event.shiftKey ? s.active : to, to);
+    const go = (to: { col: number; row: number }) =>
+      cell.select(event.shiftKey ? s.active : to, to);
     const from = event.shiftKey ? s.end : s.active;
     if (arrow && event.altKey && arrow[0]) {
       // Kolonnebredden uten pekeren.
@@ -96,7 +97,10 @@ export function sheetKeyboard(
   function fillDown() {
     const b = bounds(selection());
     if (b.bottom <= b.top) return;
-    const source = rangeName({ active: { col: b.left, row: b.top }, end: { col: b.right, row: b.top } });
+    const source = rangeName({
+      active: { col: b.left, row: b.top },
+      end: { col: b.right, row: b.top },
+    });
     void edit(() => sheetApi.fill(source, true, b.bottom - b.top));
   }
 

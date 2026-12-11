@@ -45,7 +45,8 @@ function inTurn<T>(job: () => Promise<T>): Promise<T> {
  * Kjør `action`, som kan bytte oppgaven som vises. Det halvskrevne sendes først; avvises det (f.eks.
  * et Python-program over grensen), byttes det ikke, for da ville utkastet gått tapt.
  */
-const switching = (action: () => Promise<TaskList>) => inTurn(() => whileLeaving(() => switchNow(action)));
+const switching = (action: () => Promise<TaskList>) =>
+  inTurn(() => whileLeaving(() => switchNow(action)));
 
 /** Selve byttet; kalles bare når det er dets tur i `inTurn`. */
 async function switchNow(action: () => Promise<TaskList>): Promise<boolean> {

@@ -15,7 +15,11 @@ interface Format<T> {
 
 /** Valget `key` (lagret som `skolecas.<key>`). Lagringen kan være stengt, så alt tåler at den
  * svikter; da gjelder valget bare denne økten. */
-function remembered<T>(key: string, fallback: T, format: Format<T>): [Accessor<T>, (next: T) => void] {
+function remembered<T>(
+  key: string,
+  fallback: T,
+  format: Format<T>,
+): [Accessor<T>, (next: T) => void] {
   let initial = fallback;
   try {
     const text = localStorage.getItem(`skolecas.${key}`);
@@ -50,7 +54,9 @@ const texts: Format<string[]> = {
   read: (text) => {
     try {
       const list: unknown = JSON.parse(text);
-      return Array.isArray(list) ? list.filter((v): v is string => typeof v === "string") : undefined;
+      return Array.isArray(list)
+        ? list.filter((v): v is string => typeof v === "string")
+        : undefined;
     } catch {
       return undefined;
     }
@@ -58,7 +64,11 @@ const texts: Format<string[]> = {
   write: JSON.stringify,
 };
 
-export const [language, rememberLanguage] = remembered<Language>("language", "nb", oneOf(LANGUAGES));
+export const [language, rememberLanguage] = remembered<Language>(
+  "language",
+  "nb",
+  oneOf(LANGUAGES),
+);
 
 export const [theme, rememberTheme] = remembered<Theme>("theme", "system", oneOf(THEMES));
 
@@ -89,4 +99,8 @@ export const [pinnedTools, setPinnedTools] = remembered<string[]>("tools.pinned"
 export const [recentTools, setRecentTools] = remembered<string[]>("tools.recent", [], texts);
 
 /** Varianten som sist ble valgt for hvert kjerneverktøy med flere varianter. */
-export const [chosenVariants, setChosenVariants] = remembered<string[]>("tools.variants", [], texts);
+export const [chosenVariants, setChosenVariants] = remembered<string[]>(
+  "tools.variants",
+  [],
+  texts,
+);

@@ -32,7 +32,13 @@ const shot = async (name) => {
 };
 async function settings(change) {
   await t.rpc("set_app_settings", {
-    settings: { ...(await t.rpc("app_settings")), python: PYTHON_DEFAULTS, largeScreen: false, pythonFigures: "asPython", ...change },
+    settings: {
+      ...(await t.rpc("app_settings")),
+      python: PYTHON_DEFAULTS,
+      largeScreen: false,
+      pythonFigures: "asPython",
+      ...change,
+    },
   });
   await t.page.reload();
   await t.idle();

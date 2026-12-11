@@ -90,7 +90,8 @@ function CreateDialog(props: { onClose: () => void }) {
     setInputs(next);
   }
 
-  const canNext = () => (step() === 1 ? outputs().length > 0 : step() === 2 ? inputs().length > 0 : false);
+  const canNext = () =>
+    step() === 1 ? outputs().length > 0 : step() === 2 ? inputs().length > 0 : false;
 
   async function create(event: Event) {
     event.preventDefault();
@@ -131,7 +132,10 @@ function CreateDialog(props: { onClose: () => void }) {
         <ol class="tool-steps" aria-label={t("tools.steps")}>
           <For each={STEPS}>
             {(label, at) => (
-              <li aria-current={step() === at() + 1 ? "step" : undefined} class={{ ferdig: step() > at() + 1 }}>
+              <li
+                aria-current={step() === at() + 1 ? "step" : undefined}
+                class={{ ferdig: step() > at() + 1 }}
+              >
                 <span class="tool-step-merke">
                   {step() > at() + 1 ? (
                     <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
@@ -173,7 +177,8 @@ function CreateDialog(props: { onClose: () => void }) {
                   <li>
                     <span class="mono dempet">{at() + 1}.</span>
                     <span class="tool-order-navn">
-                      <i class="mat">{candidate(id)?.name}</i> <span class="liten dempet">{kindName(candidate(id)?.kind ?? "")}</span>
+                      <i class="mat">{candidate(id)?.name}</i>{" "}
+                      <span class="liten dempet">{kindName(candidate(id)?.kind ?? "")}</span>
                     </span>
                     <button
                       type="button"
@@ -232,7 +237,12 @@ function CreateDialog(props: { onClose: () => void }) {
             </label>
             <label class="field-row">
               <span>{t("tools.help")}</span>
-              <textarea rows={2} maxlength={500} value={help()} onInput={(e) => setHelp(e.currentTarget.value)} />
+              <textarea
+                rows={2}
+                maxlength={500}
+                value={help()}
+                onInput={(e) => setHelp(e.currentTarget.value)}
+              />
             </label>
             <IconChoice value={icon()} onChange={setIcon} />
             <Show when={!shelves().libraryHidden}>
@@ -323,7 +333,9 @@ function ToolRow(props: {
           type="button"
           aria-label={label("tools.up")}
           disabled={props.first}
-          onClick={() => void props.run(() => changeTools(customToolsApi.move(props.scope, own(), -1)))}
+          onClick={() =>
+            void props.run(() => changeTools(customToolsApi.move(props.scope, own(), -1)))
+          }
         >
           ↑
         </button>
@@ -331,7 +343,9 @@ function ToolRow(props: {
           type="button"
           aria-label={label("tools.down")}
           disabled={props.last}
-          onClick={() => void props.run(() => changeTools(customToolsApi.move(props.scope, own(), 1)))}
+          onClick={() =>
+            void props.run(() => changeTools(customToolsApi.move(props.scope, own(), 1)))
+          }
         >
           ↓
         </button>
@@ -339,9 +353,13 @@ function ToolRow(props: {
           <button
             type="button"
             aria-label={label(
-              props.scope === "document" ? "tools.copyToLibrary.named" : "tools.copyToDocument.named",
+              props.scope === "document"
+                ? "tools.copyToLibrary.named"
+                : "tools.copyToDocument.named",
             )}
-            onClick={() => void props.run(() => changeTools(customToolsApi.copy(props.scope, own())))}
+            onClick={() =>
+              void props.run(() => changeTools(customToolsApi.copy(props.scope, own())))
+            }
           >
             {t(props.scope === "document" ? "tools.copyToLibrary" : "tools.copyToDocument")}
           </button>
@@ -350,7 +368,9 @@ function ToolRow(props: {
           type="button"
           aria-label={label("tools.export.named")}
           onClick={() =>
-            void props.run(async () => void (await customToolsApi.exportTools(props.scope, [own()])))
+            void props.run(
+              async () => void (await customToolsApi.exportTools(props.scope, [own()])),
+            )
           }
         >
           {t("tools.export")}
@@ -358,7 +378,9 @@ function ToolRow(props: {
         <button
           type="button"
           aria-label={label("tools.delete.named")}
-          onClick={() => void props.run(() => changeTools(customToolsApi.remove(props.scope, own())))}
+          onClick={() =>
+            void props.run(() => changeTools(customToolsApi.remove(props.scope, own())))
+          }
         >
           {t("tools.delete")}
         </button>
@@ -367,11 +389,22 @@ function ToolRow(props: {
         <form class="wide-form" onSubmit={(e) => void save(e)}>
           <label class="field-row">
             <span>{t("tools.name")}</span>
-            <input type="text" required maxlength={40} value={name()} onInput={(e) => setName(e.currentTarget.value)} />
+            <input
+              type="text"
+              required
+              maxlength={40}
+              value={name()}
+              onInput={(e) => setName(e.currentTarget.value)}
+            />
           </label>
           <label class="field-row">
             <span>{t("tools.help")}</span>
-            <textarea rows={2} maxlength={500} value={help()} onInput={(e) => setHelp(e.currentTarget.value)} />
+            <textarea
+              rows={2}
+              maxlength={500}
+              value={help()}
+              onInput={(e) => setHelp(e.currentTarget.value)}
+            />
           </label>
           <IconChoice value={icon()} onChange={setIcon} />
           <div class="actions">
@@ -467,7 +500,10 @@ function ManageDialog(props: { onClose: () => void }) {
     <Dialog title={t("tools.manage.title")} onCancel={props.onClose}>
       <div class="wide-form">
         <Section scope="document" />
-        <Show when={!shelves().libraryHidden} fallback={<p class="hint">{t("tools.examHidden")}</p>}>
+        <Show
+          when={!shelves().libraryHidden}
+          fallback={<p class="hint">{t("tools.examHidden")}</p>}
+        >
           <Section scope="library" />
         </Show>
         <Show when={status()}>

@@ -70,7 +70,11 @@ describe("Klyp med to fingre", () => {
     await t.app("3D");
     await t.page.locator(".space[data-quality]").waitFor();
     const read = (name) => t.page.locator(".space").getAttribute(`data-${name}`).then(Number);
-    const [half, azimuth, elevation] = [await read("half"), await read("azimuth"), await read("elevation")];
+    const [half, azimuth, elevation] = [
+      await read("half"),
+      await read("azimuth"),
+      await read("elevation"),
+    ];
     await pinch(".space canvas");
     near(await read("half"), half / 2, 2e-3);
     near(await read("azimuth"), azimuth);

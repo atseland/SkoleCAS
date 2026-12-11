@@ -7,12 +7,14 @@ export default function Clip(props: { children: JSX.Element }) {
   const [more, setMore] = createSignal(false);
   onSettled(() => {
     const scroller = box.firstElementChild as HTMLElement;
-    const check = () => setMore(scroller.scrollWidth - scroller.clientWidth - scroller.scrollLeft > 1);
+    const check = () =>
+      setMore(scroller.scrollWidth - scroller.clientWidth - scroller.scrollLeft > 1);
     // Formlene får sin bredde når skriften er hentet, og byttes når verdien endres.
     const sizes = new ResizeObserver(check);
     const watch = () => {
       sizes.disconnect();
-      for (const element of [scroller, ...scroller.querySelectorAll(".math")]) sizes.observe(element);
+      for (const element of [scroller, ...scroller.querySelectorAll(".math")])
+        sizes.observe(element);
       check();
     };
     const content = new MutationObserver(watch);

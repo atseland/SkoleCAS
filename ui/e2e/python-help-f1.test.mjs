@@ -30,24 +30,38 @@ describe("F1 i Python-editoren", () => {
     const names = await dialog().locator(".help-list button").allInnerTexts();
     assert.ok(names.includes("math.sqrt") && names.includes("np.sqrt"), names.join());
     // Ingen CAS-treff som «Kvadratrot».
-    assert.ok(names.every((n) => /sqrt/.test(n)), names.join());
+    assert.ok(
+      names.every((n) => /sqrt/.test(n)),
+      names.join(),
+    );
     await dialog().getByRole("button", { name: "math.sqrt" }).click();
     await dialog().locator("pre.help-code").first().waitFor();
     const block = await dialog().locator("pre.help-code").first().innerText();
     assert.match(block, /\n/);
     assert.match(block, /math\.sqrt/);
-    const whitespace = await dialog().locator("pre.help-code").first().evaluate((e) => getComputedStyle(e).whiteSpace);
+    const whitespace = await dialog()
+      .locator("pre.help-code")
+      .first()
+      .evaluate((e) => getComputedStyle(e).whiteSpace);
     assert.equal(whitespace, "pre");
   });
 
   test("«Sett inn» legger eksempelet i editoren, ikke i inntastingsfeltet", async () => {
-    await dialog().getByRole("button", { name: /^Sett inn/ }).first().click();
+    await dialog()
+      .getByRole("button", { name: /^Sett inn/ })
+      .first()
+      .click();
     await dialog().waitFor({ state: "detached" });
-    await app.page.waitForFunction(() => document.querySelector(".cm-content").innerText.includes("import math"));
+    await app.page.waitForFunction(() =>
+      document.querySelector(".cm-content").innerText.includes("import math"),
+    );
     const text = await code();
     assert.match(text, /x = 4/);
     assert.match(text, /import math/);
-    assert.equal(await app.page.locator('.cm-content:focus, .cm-content :focus').count() > 0, true);
+    assert.equal(
+      (await app.page.locator(".cm-content:focus, .cm-content :focus").count()) > 0,
+      true,
+    );
     assert.equal(await app.page.getByRole("combobox", { name: "Inntasting" }).count(), 0);
   });
 
@@ -90,7 +104,11 @@ describe("eksamen: innlimingssperre i Python-editoren", { skip: EXAM_SKIP }, () 
     app.page.locator(".cm-content").evaluate((field, text) => {
       const data = new DataTransfer();
       data.setData("text/plain", text);
-      const event = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
+      const event = new ClipboardEvent("paste", {
+        clipboardData: data,
+        bubbles: true,
+        cancelable: true,
+      });
       field.dispatchEvent(event);
       return event.defaultPrevented;
     }, text);
@@ -108,7 +126,11 @@ describe("eksamen: innlimingssperre i Python-editoren", { skip: EXAM_SKIP }, () 
     // Kopiering inne i editoren (CodeMirror fyller utklippstavlen selv).
     await app.page.locator(".cm-content").evaluate((field) => {
       field.dispatchEvent(
-        new ClipboardEvent("copy", { clipboardData: new DataTransfer(), bubbles: true, cancelable: true }),
+        new ClipboardEvent("copy", {
+          clipboardData: new DataTransfer(),
+          bubbles: true,
+          cancelable: true,
+        }),
       );
     });
     await app.page.keyboard.press("End");

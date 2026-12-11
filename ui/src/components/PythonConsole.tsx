@@ -13,7 +13,9 @@ import PythonTurtle from "./PythonTurtle";
 
 /** Sekunder med én desimal og riktig desimaltegn for språket. */
 export const seconds = (s: number) =>
-  new Intl.NumberFormat(language() === "en" ? "en-GB" : "nb-NO", { maximumFractionDigits: 1 }).format(s);
+  new Intl.NumberFormat(language() === "en" ? "en-GB" : "nb-NO", {
+    maximumFractionDigits: 1,
+  }).format(s);
 
 export default function PythonConsole(props: {
   chunks: Chunk[];
@@ -111,9 +113,7 @@ export default function PythonConsole(props: {
                 {(c) => <div class={`python-el python-${c().kind}`}>{c().text}</div>}
               </Match>
               <Match when={chunk.kind === "answer" && chunk}>
-                {(c) => (
-                  <div class="python-el python-answer">{c().text}</div>
-                )}
+                {(c) => <div class="python-el python-answer">{c().text}</div>}
               </Match>
               <Match when={chunk.kind === "figure" && chunk}>
                 {(c) => (
@@ -127,14 +127,25 @@ export default function PythonConsole(props: {
               </Match>
               <Match when={chunk.kind === "turtle" && chunk}>
                 {(c) => (
-                  <PythonTurtle scene={c().scene} n={c().n} onCopy={props.onCopyFigure} onSave={props.onSaveFigure} />
+                  <PythonTurtle
+                    scene={c().scene}
+                    n={c().n}
+                    onCopy={props.onCopyFigure}
+                    onSave={props.onSaveFigure}
+                  />
                 )}
               </Match>
               <Match when={chunk.kind === "file" && chunk}>
                 {(c) => (
                   <p class="python-el python-file-el">
-                    {c().changed ? t("python.files.changed", { name: c().name }) : t("python.files.created", { name: c().name })}{" "}
-                    <button type="button" class="lenkeknapp" onClick={() => props.onDownload(c().name, c().bytes)}>
+                    {c().changed
+                      ? t("python.files.changed", { name: c().name })
+                      : t("python.files.created", { name: c().name })}{" "}
+                    <button
+                      type="button"
+                      class="lenkeknapp"
+                      onClick={() => props.onDownload(c().name, c().bytes)}
+                    >
                       {t("python.files.download")}
                       <span class="visually-hidden"> {c().name}</span>
                     </button>
@@ -202,7 +213,10 @@ export default function PythonConsole(props: {
       <Show when={!following() && (missed() || props.waitingFor !== null)}>
         <button
           type="button"
-          class={["tekstknapp kant python-to-end", { "python-to-answer": props.waitingFor !== null }]}
+          class={[
+            "tekstknapp kant python-to-end",
+            { "python-to-answer": props.waitingFor !== null },
+          ]}
           onClick={toEnd}
         >
           {props.waitingFor !== null ? t("python.toAnswer") : t("python.toEnd")}

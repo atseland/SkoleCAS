@@ -16,8 +16,12 @@ export default function ProbabilityTable(props: { chart: Chart | undefined }) {
         <thead>
           <tr>
             <th scope="col">x</th>
-            <th scope="col" class="tall">P(X = x)</th>
-            <th scope="col" class="tall">P(X ≤ x)</th>
+            <th scope="col" class="tall">
+              P(X = x)
+            </th>
+            <th scope="col" class="tall">
+              P(X ≤ x)
+            </th>
           </tr>
         </thead>
         <tbody>

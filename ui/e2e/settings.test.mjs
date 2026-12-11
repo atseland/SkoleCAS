@@ -18,7 +18,6 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
 
   const value = async (name) => (await t.named(name)).decimalValue?.text;
 
-
   /** Endre innstillinger gjennom dialogen. */
   async function settings(tab, change) {
     await t.menu("Innstillinger …");
@@ -38,7 +37,6 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     assert.ok(row > 0, `ingen CAS-rad definerer ${name}`);
     return t.casProperties(row);
   }
-
 
   it("avrunder verdiene som vises, og Svar som: Desimal settes i dialogen", async () => {
     await t.type("a = 2/3");
@@ -84,13 +82,17 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     const hide = async (names, shown) => {
       await t.menu("Innstillinger …");
       const box = t.dialog("Innstillinger");
-      for (const name of names) await box.getByRole("checkbox", { name, exact: true })[shown ? "check" : "uncheck"]();
+      for (const name of names)
+        await box.getByRole("checkbox", { name, exact: true })[shown ? "check" : "uncheck"]();
       await box.getByRole("button", { name: "Bruk", exact: true }).click();
       await t.closed(box);
     };
     await hide(["Regneark", "Python"], false);
     try {
-      await t.tabs().getByRole("tab", { name: "Regneark", exact: true }).waitFor({ state: "detached" });
+      await t
+        .tabs()
+        .getByRole("tab", { name: "Regneark", exact: true })
+        .waitFor({ state: "detached" });
       assert.deepEqual((await t.rpc("app_settings")).hiddenApps.sort(), ["python", "sheet"]);
       // Alle unntatt ett er av; den siste kan ikke slås av.
       await t.menu("Innstillinger …");
@@ -146,7 +148,10 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await box.getByRole("button", { name: "Bruk", exact: true }).click();
     await t.closed(box);
     try {
-      await t.tabs().getByRole("tab", { name: "Regneark", exact: true }).waitFor({ state: "detached" });
+      await t
+        .tabs()
+        .getByRole("tab", { name: "Regneark", exact: true })
+        .waitFor({ state: "detached" });
       const active = await t.tabs().getByRole("tab", { selected: true }).innerText();
       assert.notEqual(active.trim(), "Regneark");
     } finally {
@@ -186,10 +191,17 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
 
   // Solid 2-grunnlaget S2: et språk som bare er husket i nettleseren, sendes til motoren ved oppstart.
   it("sender et språk som bare er husket i nettleseren, til motoren ved oppstart", async () => {
-    assert.equal((await t.rpc("app_settings")).language ?? null, null, "motoren kjenner ikke noe språk");
+    assert.equal(
+      (await t.rpc("app_settings")).language ?? null,
+      null,
+      "motoren kjenner ikke noe språk",
+    );
     await t.page.evaluate(() => localStorage.setItem("skolecas.language", "nn"));
     await t.reload();
-    await t.until(async () => (await t.rpc("app_settings")).language === "nn", "språket lagret i motoren");
+    await t.until(
+      async () => (await t.rpc("app_settings")).language === "nn",
+      "språket lagret i motoren",
+    );
     assert.equal(await t.page.evaluate(() => document.documentElement.lang), "nn");
   });
 
@@ -213,7 +225,10 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await large.click();
     await box.getByRole("button", { name: "Bruk", exact: true }).click();
     await t.closed(box);
-    await t.until(async () => JSON.stringify(await attributes()) === "[true,false]", "storskjerm av");
+    await t.until(
+      async () => JSON.stringify(await attributes()) === "[true,false]",
+      "storskjerm av",
+    );
     assert.equal((await t.rpc("app_settings")).largeScreen, false);
   });
 
@@ -380,7 +395,10 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
       await t.idle();
       assert.equal(await xBox().innerText(), "x");
       assert.equal(await yBox().innerText(), "y");
-      assert.equal(await xBox().getAttribute("aria-label"), "Navn på x-aksen: x. Trykk Enter for å endre");
+      assert.equal(
+        await xBox().getAttribute("aria-label"),
+        "Navn på x-aksen: x. Trykk Enter for å endre",
+      );
       assert.equal(await t.rpc("document_state").then((d) => d.dirty), false);
 
       // Enter starter redigeringen, og Enter lagrer. Fokus går tilbake til boksen.
@@ -394,7 +412,10 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
       await t.until(async () => (await labels())[0] === "tid (s)", "navnet lagres i dokumentet");
       assert.equal(await xBox().innerText(), "tid (s)");
       assert.equal(await t.rpc("document_state").then((d) => d.dirty), true);
-      assert.ok(await xBox().evaluate((el) => el === document.activeElement), "fokus tilbake på boksen");
+      assert.ok(
+        await xBox().evaluate((el) => el === document.activeElement),
+        "fokus tilbake på boksen",
+      );
 
       // Escape avbryter, og et uendret navn lager ikke en endring.
       await t.page.keyboard.press("Enter");
@@ -422,8 +443,14 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
       await t.menu("Innstillinger …");
       const box = t.dialog("Innstillinger");
       await box.getByRole("tab", { name: "Grafikk" }).click();
-      assert.equal(await box.getByRole("textbox", { name: "Navn på y-aksen" }).inputValue(), "høyde");
-      assert.equal(await box.getByRole("textbox", { name: "Navn på x-aksen" }).getAttribute("placeholder"), "x");
+      assert.equal(
+        await box.getByRole("textbox", { name: "Navn på y-aksen" }).inputValue(),
+        "høyde",
+      );
+      assert.equal(
+        await box.getByRole("textbox", { name: "Navn på x-aksen" }).getAttribute("placeholder"),
+        "x",
+      );
     });
 
     it("tar bare imot pekeren med Flytt, så de andre verktøyene klikker gjennom", async () => {
@@ -498,7 +525,8 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     t.page.on("request", record);
 
     await t.menu("Start eksamensmodus …");
-    await t.dialog("Starte eksamensmodus?")
+    await t
+      .dialog("Starte eksamensmodus?")
       .getByRole("button", { name: "Start eksamensmodus" })
       .click();
     const banner = t.page.getByRole("region", { name: "Eksamensmodus" });
@@ -526,7 +554,10 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await t.until(async () => (await t.rpc("exam_status")).focusLosses === 1, "tapt fokus");
     await t.page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await banner.getByText("Fokus tapt: 1").waitFor();
-    await t.page.getByRole("alert").getByText(/mistet fokus/).waitFor();
+    await t.page
+      .getByRole("alert")
+      .getByText(/mistet fokus/)
+      .waitFor();
 
     // Bare tekst kopiert inne i appen kan limes inn.
     const paste = (text) =>
@@ -560,7 +591,8 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await banner.waitFor();
 
     await banner.getByRole("button", { name: "Avslutt eksamensmodus" }).click();
-    await t.dialog("Avslutte eksamensmodus?")
+    await t
+      .dialog("Avslutte eksamensmodus?")
       .getByRole("button", { name: "Avslutt eksamensmodus" })
       .click();
     const done = t.dialog("Eksamensmodus er avsluttet");
@@ -604,8 +636,16 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await license.locator("summary").click();
     assert.match(await license.locator("pre").innerText(), /Apache License\s+Version 2\.0/);
     const parts = await box.locator("details summary").allInnerTexts();
-    for (const part of ["Ubuntu Light: Ubuntu Font Licence 1.0", "Pyodide", "Ruff", "Atkinson Hyperlegible Mono"]) {
-      assert.ok(parts.some((p) => p.startsWith(part)), `${part} i ${parts}`);
+    for (const part of [
+      "Ubuntu Light: Ubuntu Font Licence 1.0",
+      "Pyodide",
+      "Ruff",
+      "Atkinson Hyperlegible Mono",
+    ]) {
+      assert.ok(
+        parts.some((p) => p.startsWith(part)),
+        `${part} i ${parts}`,
+      );
     }
     // Skriftene (3) og Python-delene (6), pluss Apache-lisensen.
     assert.equal(parts.length, 10);

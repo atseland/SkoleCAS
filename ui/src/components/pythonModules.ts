@@ -15,7 +15,12 @@ type Kind = "function" | "class" | "module" | "constant";
 const members = data as Record<string, Partial<Record<Kind, string[]>>>;
 
 /** CodeMirrors navn på typene (blir klassen på forslaget). */
-const TYPES: Record<Kind, string> = { function: "function", class: "class", module: "namespace", constant: "constant" };
+const TYPES: Record<Kind, string> = {
+  function: "function",
+  class: "class",
+  module: "namespace",
+  constant: "constant",
+};
 
 /** Boost for navn fra oppslaget. CodeMirror trekker 100–1100 for dårligere treff, så dette ordner bare like gode treff. */
 const COMMON = 50;
@@ -26,7 +31,8 @@ const common = (() => {
   for (const group of help.groups) {
     if (!("import" in group) || !group.import) continue;
     const tree = pythonLanguage.parser.parse(group.import);
-    for (const [alias, module] of importsIn(tree, (from, to) => group.import!.slice(from, to))) imports.set(alias, module);
+    for (const [alias, module] of importsIn(tree, (from, to) => group.import!.slice(from, to)))
+      imports.set(alias, module);
   }
   const names = new Set<string>();
   for (const entry of help.entries) {
@@ -50,13 +56,18 @@ export function membersOf(module: string): Completion[] | null {
   for (const [kind, names] of Object.entries(members[module] ?? {}) as [Kind, string[]][]) {
     for (const label of names) {
       seen.add(label);
-      options.push({ label, type: TYPES[kind], boost: common.has(`${module}.${label}`) ? COMMON : 0 });
+      options.push({
+        label,
+        type: TYPES[kind],
+        boost: common.has(`${module}.${label}`) ? COMMON : 0,
+      });
     }
   }
   // Undermoduler med egne lister: `scipy.` gir stats, optimize og integrate selv om scipy ikke har en liste.
   for (const name of Object.keys(members)) {
     const label = name.startsWith(module + ".") ? name.slice(module.length + 1) : "";
-    if (label && !label.includes(".") && !seen.has(label)) options.push({ label, type: "namespace" });
+    if (label && !label.includes(".") && !seen.has(label))
+      options.push({ label, type: "namespace" });
   }
   const result = options.length ? options : null;
   cache.set(module, result);

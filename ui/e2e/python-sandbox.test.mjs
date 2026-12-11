@@ -81,7 +81,11 @@ test("elevkode når ikke nettet eller varig lagring, og lagrene er tomme etterp�
   const report = await sandboxReport();
   const lines = report.split("\n");
   assert.ok(lines.includes("DONE"), report);
-  assert.deepEqual(lines.filter((l) => l.startsWith("FAIL")), [], report);
+  assert.deepEqual(
+    lines.filter((l) => l.startsWith("FAIL")),
+    [],
+    report,
+  );
   assert.ok(lines.filter((l) => l.startsWith("PASS")).length >= 15, report);
   assert.deepEqual(hits, [], "noe nådde det andre opphavet");
   // Etterpå ligger det ingenting i nettleserens lagre.
@@ -97,12 +101,16 @@ test("elevkode når ikke nettet eller varig lagring, og lagrene er tomme etterp�
 test("pakker fra appen lastes fortsatt etter at sperra er på", async () => {
   const out = await runProgram("import numpy as np\nprint(int(np.arange(5).sum()))");
   assert.match(out, /10/);
-  const scipy = await runProgram("from scipy.stats import linregress\nprint(round(linregress([1, 2, 3], [2, 4, 6]).slope, 3))");
+  const scipy = await runProgram(
+    "from scipy.stats import linregress\nprint(round(linregress([1, 2, 3], [2, 4, 6]).slope, 3))",
+  );
   assert.match(scipy, /2\.0/);
   assert.deepEqual(hits, []);
 });
 
-test("det eleven la igjen før eksamen kan ikke leses tilbake i eksamen", { skip: EXAM_SKIP }, async () => {
+test("det eleven la igjen før eksamen kan ikke leses tilbake i eksamen", {
+  skip: EXAM_SKIP,
+}, async () => {
   // Før eksamen: tilstand i workeren på alle måter elevkode kan nå.
   await runProgram(
     [
@@ -124,14 +132,19 @@ test("det eleven la igjen før eksamen kan ikke leses tilbake i eksamen", { skip
   await app.menu("Start eksamensmodus …");
   const start = app.dialog("Starte eksamensmodus?");
   // Testen limer inn programmene sine.
-  await start.getByRole("checkbox", { name: "Sperr innliming av tekst fra andre programmer" }).uncheck();
+  await start
+    .getByRole("checkbox", { name: "Sperr innliming av tekst fra andre programmer" })
+    .uncheck();
   await start.getByRole("button", { name: "Start eksamensmodus" }).click();
   await app.page.getByRole("region", { name: "Eksamensmodus" }).waitFor();
   await app.idle();
   await app.app("Python");
   await app.ready();
   const found = await stored();
-  assert.deepEqual([found.databases, found.caches, found.opfs, found.local, found.session], [[], [], [], [], []]);
+  assert.deepEqual(
+    [found.databases, found.caches, found.opfs, found.local, found.session],
+    [[], [], [], [], []],
+  );
   const out = await runProgram(
     [
       "import builtins, js, os",

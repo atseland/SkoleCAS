@@ -11,7 +11,9 @@ export default function CasLog(props: { ctx: CasCtx }) {
     <>
       <ol ref={props.ctx.setList} class="cas-rows liste" aria-label={t("cas.rows")}>
         {/* Index, ikke For: feltene beholder fokus når radene endres. */}
-        <For keyed={false} each={casRows()}>{(slot, index) => <CasRow ctx={props.ctx} slot={slot} index={index} />}</For>
+        <For keyed={false} each={casRows()}>
+          {(slot, index) => <CasRow ctx={props.ctx} slot={slot} index={index} />}
+        </For>
       </ol>
       <p id="cas-keys" class="cas-keys visually-hidden">
         {t("cas.keys")} · {t("cas.keys.solve")}

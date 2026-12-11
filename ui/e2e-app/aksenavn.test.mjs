@@ -27,7 +27,12 @@ async function shotOfGraphics(name) {
   });
   const png = decodePng(Buffer.from(await b.takeScreenshot(), "base64"));
   const scale = png.width / rect.wide;
-  const box = { x: Math.round(rect.x * scale), y: Math.round(rect.y * scale), w: Math.round(rect.w * scale), h: Math.round(rect.h * scale) };
+  const box = {
+    x: Math.round(rect.x * scale),
+    y: Math.round(rect.y * scale),
+    w: Math.round(rect.w * scale),
+    h: Math.round(rect.h * scale),
+  };
   writeFileSync(file, cropToPng(png, box));
   console.log(`skjermbilde: ${file}`);
   return file;
@@ -54,7 +59,10 @@ describe("aksenavn i grafikken i den ekte appen (WKWebView)", () => {
     assert.equal(await (await xBox()).getText(), "x");
     assert.equal(await (await yBox()).getText(), "y");
     // Boksene har tilgjengelig navn og er minst 24 × 24 piksler.
-    assert.equal(await (await xBox()).getAttribute("aria-label"), "Navn på x-aksen: x. Trykk Enter for å endre");
+    assert.equal(
+      await (await xBox()).getAttribute("aria-label"),
+      "Navn på x-aksen: x. Trykk Enter for å endre",
+    );
     const size = await b.execute(() => {
       const r = document.querySelector('.axis-name[data-axis="y"] button').getBoundingClientRect();
       return [r.width, r.height];
@@ -71,7 +79,11 @@ describe("aksenavn i grafikken i den ekte appen (WKWebView)", () => {
 
     await b.keys("Enter");
     await until("navnet står i boksen", async () => (await (await xBox()).getText()) === "tid (s)");
-    assert.equal(await focused(), "BUTTON:Navn på x-aksen: tid (s). Trykk Enter for å endre", "fokus tilbake på boksen");
+    assert.equal(
+      await focused(),
+      "BUTTON:Navn på x-aksen: tid (s). Trykk Enter for å endre",
+      "fokus tilbake på boksen",
+    );
     await shotOfGraphics("aksenavn-3-lagret");
   });
 
@@ -84,7 +96,10 @@ describe("aksenavn i grafikken i den ekte appen (WKWebView)", () => {
     await (await xField()).waitForDisplayed();
     await b.keys("z");
     await b.keys("Escape");
-    await until("redigeringen er avbrutt", async () => (await b.$$(".axis-name input")).length === 0);
+    await until(
+      "redigeringen er avbrutt",
+      async () => (await b.$$(".axis-name input")).length === 0,
+    );
     assert.equal(await (await xBox()).getText(), "x");
   });
 });

@@ -18,10 +18,7 @@ const MAX_WIDTH = 800;
 /** Etter disse tegnene i en formel setter et klikk inn en cellereferanse. */
 const WANTS_REFERENCE = /[=+\-*/^(;,<>:]\s*$/;
 
-type Drag =
-  | { type: "select" }
-  | { type: "reference"; base: string; from: Pos }
-  | { type: "fill" };
+type Drag = { type: "select" } | { type: "reference"; base: string; from: Pos } | { type: "fill" };
 
 export type SheetPointer = ReturnType<typeof sheetPointer>;
 
@@ -126,7 +123,11 @@ export function sheetPointer(
     cell.commit();
     const lastCol = view.lastCol();
     const lastRow = view.lastRow();
-    const from = extend ? selection().active : rows ? { col: 0, row: index } : { col: index, row: 0 };
+    const from = extend
+      ? selection().active
+      : rows
+        ? { col: 0, row: index }
+        : { col: index, row: 0 };
     setSelection({
       active: from,
       end: rows ? { col: lastCol, row: index } : { col: index, row: lastRow },
@@ -150,7 +151,9 @@ export function sheetPointer(
       handle.removeEventListener("lostpointercapture", done);
       const next = view.resizing();
       if (!next) return;
-      void edit(() => sheetApi.columnWidth(col, next.width)).then(() => view.setResizing(undefined));
+      void edit(() => sheetApi.columnWidth(col, next.width)).then(() =>
+        view.setResizing(undefined),
+      );
     };
     handle.addEventListener("pointermove", move);
     handle.addEventListener("lostpointercapture", done);

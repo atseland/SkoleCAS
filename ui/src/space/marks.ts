@@ -17,11 +17,35 @@ export interface Mark {
 
 export const MARKS = {
   /** Tallene på aksene. */
-  tick: { size: 14, weight: 400, italic: false, face: "mono", dx: -4, dy: 8, className: "g-lapp g-tall-h" },
+  tick: {
+    size: 14,
+    weight: 400,
+    italic: false,
+    face: "mono",
+    dx: -4,
+    dy: 8,
+    className: "g-lapp g-tall-h",
+  },
   /** Aksenavn og navn på objekter (f, k, K). */
-  name: { size: 24, weight: 400, italic: true, face: "matte", dx: 8, dy: -26, className: "g-lapp g-navn-h" },
+  name: {
+    size: 24,
+    weight: 400,
+    italic: true,
+    face: "matte",
+    dx: 8,
+    dy: -26,
+    className: "g-lapp g-navn-h",
+  },
   /** Navn på punkter. */
-  point: { size: 21, weight: 400, italic: true, face: "matte", dx: 8, dy: -30, className: "g-lapp g-punkt-h" },
+  point: {
+    size: 21,
+    weight: 400,
+    italic: true,
+    face: "matte",
+    dx: 8,
+    dy: -30,
+    className: "g-lapp g-punkt-h",
+  },
 } as const satisfies Record<string, Mark>;
 
 /** Merket til en tekst: tall på aksene, ellers navn. */

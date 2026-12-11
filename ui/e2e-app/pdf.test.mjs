@@ -38,7 +38,8 @@ const engine = (command, args = {}) =>
   );
 
 /** Neste fil-dialog svarer `file` (testkroken `e2e_next_path`, bare i debug-bygget). */
-const nextPath = (file) => b.execute((path) => window.__TAURI_INTERNALS__.invoke("e2e_next_path", { path }), file);
+const nextPath = (file) =>
+  b.execute((path) => window.__TAURI_INTERNALS__.invoke("e2e_next_path", { path }), file);
 
 /**
  * En filkommando i skallet: `{ ok }` eller `{ refused }` (feilen som JSON). Ikke `error`: et svar
@@ -56,7 +57,8 @@ const file = (command, args = {}) =>
     args,
   );
 
-const tab = (name) => b.$(`//nav[@aria-label="Oppgaver"]//*[@role="tab"][normalize-space()="${name}"]`);
+const tab = (name) =>
+  b.$(`//nav[@aria-label="Oppgaver"]//*[@role="tab"][normalize-space()="${name}"]`);
 const button = (name) => b.$(`//button[normalize-space()="${name}"]`);
 
 /** Raden `text` sist i CAS i oppgaven som er valgt. */
@@ -82,20 +84,32 @@ describe("besvarelsen som PDF i den ekte appen", () => {
   });
 
   it("«Eksporter PDF …» gir A4-sider med topptekst, svar og vedlegg, uten bilder og uten knapper", async () => {
-    await until("Oppgave 1", async () => (await (await tab("Oppgave 1")).getAttribute("aria-selected")) === "true");
+    await until(
+      "Oppgave 1",
+      async () => (await (await tab("Oppgave 1")).getAttribute("aria-selected")) === "true",
+    );
     for (const text of ["a)", "2 + 3", "A := (1, 2)", "b)", "x^2 = 4"]) await row(text);
     await engine("answer_set", { letter: "a", text: "Summen er fem, skrevet med æøå." });
     await (await b.$('button[aria-label="Ny oppgave"]')).click();
-    await until("Oppgave 2", async () => (await (await tab("Oppgave 2")).getAttribute("aria-selected")) === "true");
+    await until(
+      "Oppgave 2",
+      async () => (await (await tab("Oppgave 2")).getAttribute("aria-selected")) === "true",
+    );
     for (const text of ["a)", "1 + 1"]) await row(text);
-    await engine("delivery_set_header", { candidate: "1234", subject: "Matematikk 1T", date: "10.12.2026" });
+    await engine("delivery_set_header", {
+      candidate: "1234",
+      subject: "Matematikk 1T",
+      date: "10.12.2026",
+    });
     await engine("delivery_set_log", { attached: true });
 
     const target = path.join(out, "besvarelse.pdf");
     await nextPath(target);
     await (await button("Eksporter PDF …")).click();
     await until("PDF-fila", async () => existsSync(target) && statSync(target).size > 0);
-    await until("kvitteringen", async () => (await b.$("body").getText()).includes("PDF-en er lagret"));
+    await until("kvitteringen", async () =>
+      (await b.$("body").getText()).includes("PDF-en er lagret"),
+    );
     // Til å se på etterpå, som skjermbildene.
     mkdirSync(SHOTS, { recursive: true });
     copyFileSync(target, path.join(SHOTS, "besvarelse.pdf"));
@@ -113,7 +127,10 @@ describe("besvarelsen som PDF i den ekte appen", () => {
     // aksetekstene og punktnavnet som egne tekstbiter. I CAS-radene kommer ikke variablene ut som
     // tekst på macOS (`A` leses som `!`, docs/gjenstar.md), så en «A» for seg er figurens.
     for (const label of ["x", "y", "A"]) {
-      assert.ok(pages[0].items.includes(label), `figuren til a): «${label}» i ${JSON.stringify(pages[0].items)}`);
+      assert.ok(
+        pages[0].items.includes(label),
+        `figuren til a): «${label}» i ${JSON.stringify(pages[0].items)}`,
+      );
     }
     assert.ok(
       pages[0].items.some((item) => /^[-−]2$/.test(item)),
@@ -143,7 +160,11 @@ describe("besvarelsen som PDF i den ekte appen", () => {
     await engine("task_select", { id: tasks[1].id });
     assert.deepEqual(await inputs(), ["a)", "1 + 1"]);
     const view = await engine("delivery_view");
-    assert.deepEqual(view.header, { candidate: "1234", subject: "Matematikk 1T", date: "10.12.2026" });
+    assert.deepEqual(view.header, {
+      candidate: "1234",
+      subject: "Matematikk 1T",
+      date: "10.12.2026",
+    });
     assert.equal(view.casLogAttached, true);
   });
 

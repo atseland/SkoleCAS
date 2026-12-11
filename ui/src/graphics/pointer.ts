@@ -53,7 +53,11 @@ export function graphicsPointers(options: {
   );
 
   const position = (event: MouseEvent) => localPoint(options.canvas(), event);
-  const shown = (): Shown => ({ list: options.list(), camera: options.camera(), size: options.size() });
+  const shown = (): Shown => ({
+    list: options.list(),
+    camera: options.camera(),
+    size: options.size(),
+  });
   const world = (at: Vec2) => toWorld(options.camera(), options.size(), at);
   const units = () => 1 / options.camera().scale;
 

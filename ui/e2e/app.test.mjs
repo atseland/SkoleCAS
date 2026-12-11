@@ -86,7 +86,9 @@ describe("SkoleCAS i nettleseren", () => {
 
   // WebKit på macOS hopper over knapper med Tab som standard (som Safari); der er hurtigtasten
   // veien til glidere, og her sjekkes bare at knappen kan nås der Tab tar knapper.
-  it("når knappen på raden med Tab fra raden, og lager glidere med Enter", { skip: BROWSER === "webkit" }, async () => {
+  it("når knappen på raden med Tab fra raden, og lager glidere med Enter", {
+    skip: BROWSER === "webkit",
+  }, async () => {
     const field = t.field();
     await field.fill("f(x) = a x^2 + b");
     await t.idle();
@@ -124,7 +126,10 @@ describe("SkoleCAS i nettleseren", () => {
     await t.show("Verktøy");
     const label = await t.typeWithSliders("g(x) = c x + d");
     assert.equal(label, "Lag glidere c, d");
-    assert.deepEqual((await t.objects()).map((o) => o.name), ["g", "c", "d"]);
+    assert.deepEqual(
+      (await t.objects()).map((o) => o.name),
+      ["g", "c", "d"],
+    );
   });
 
   // En redigert rad som trenger glidere, lagres og spør med «Lag glider»; objektet står til eleven
@@ -138,7 +143,10 @@ describe("SkoleCAS i nettleseren", () => {
     await edit.press("Enter");
     const button = makeSliders(1, "Lag glider a");
     await button.waitFor();
-    assert.deepEqual((await t.objects()).map((o) => o.text), ["f(x) = x^2"]);
+    assert.deepEqual(
+      (await t.objects()).map((o) => o.text),
+      ["f(x) = x^2"],
+    );
     await button.click();
     await t.until(
       async () => (await t.objects()).map((o) => o.text).join("|") === "f(x) = a*x^2|a = 1",
@@ -154,21 +162,33 @@ describe("SkoleCAS i nettleseren", () => {
     // Uten en rad som spør, er Skift+Enter vanlig Enter.
     await edit.press("Shift+Enter");
     await t.casLine(1).getByText("eller trykk Skift+Enter i feltet").waitFor();
-    assert.deepEqual((await t.objects()).map((o) => o.text), ["f(x) = x^2"]);
+    assert.deepEqual(
+      (await t.objects()).map((o) => o.text),
+      ["f(x) = x^2"],
+    );
     await edit.press("Shift+Enter");
     await t.until(
-      async () => (await t.objects()).map((o) => o.text).join("|") === "f(x) = a*x^2 + b|a = 1|b = 1",
+      async () =>
+        (await t.objects()).map((o) => o.text).join("|") === "f(x) = a*x^2 + b|a = 1|b = 1",
       "redefinisjonen med gliderne",
     );
     // Ett angresteg tar tilbake redefinisjonen og fjerner gliderne.
     await t.rpc("undo");
-    assert.deepEqual((await t.objects()).map((o) => o.text), ["f(x) = x^2"]);
+    assert.deepEqual(
+      (await t.objects()).map((o) => o.text),
+      ["f(x) = x^2"],
+    );
   });
 
   it("bygger en trekant med verktøyene", async () => {
     await t.show("Verktøy");
     await t.tool("Mangekant");
-    for (const [x, y] of [[0, 0], [3, 0], [0, 2]]) await t.click(x, y);
+    for (const [x, y] of [
+      [0, 0],
+      [3, 0],
+      [0, 2],
+    ])
+      await t.click(x, y);
     assert.equal((await t.objects()).length, 0, "klikkene venter");
     // Gummistrikken følger pekeren: nær førstepunktet vises mangekanten som vil bli laget.
     const near = await t.screen(0.02, 0.02);
@@ -183,7 +203,15 @@ describe("SkoleCAS i nettleseren", () => {
     await t.click(0, 0);
     await t.until(async () => (await t.objects()).length === 7, "trekanten");
     const kinds = (await t.objects()).map((o) => o.kind);
-    assert.deepEqual(kinds, ["point", "point", "point", "polygon", "segment", "segment", "segment"]);
+    assert.deepEqual(kinds, [
+      "point",
+      "point",
+      "point",
+      "polygon",
+      "segment",
+      "segment",
+      "segment",
+    ]);
     assert.equal((await t.named("trekant1")).decimalValue.text, "3");
 
     // Escape avbryter et påbegynt verktøy; neste Escape går tilbake til «Flytt».
@@ -258,7 +286,13 @@ describe("SkoleCAS i nettleseren", () => {
   it("lagrer, lukker og åpner et dokument uten å miste noe", async () => {
     await t.show("Verktøy");
     await t.tool("Mangekant");
-    for (const [x, y] of [[0, 0], [3, 0], [0, 2], [0, 0]]) await t.click(x, y);
+    for (const [x, y] of [
+      [0, 0],
+      [3, 0],
+      [0, 2],
+      [0, 0],
+    ])
+      await t.click(x, y);
     await t.until(async () => (await t.objects()).length === 7, "trekanten");
     await t.show("CAS");
     // Uten glidere: en udefinert a står uregnet i CAS og blir ikke noe objekt før «Lag glidere» (S1).
@@ -286,7 +320,10 @@ describe("SkoleCAS i nettleseren", () => {
     await t.until(async () => (await t.objects()).length === before.length, "åpningen");
     assert.deepEqual(await summary(), before);
     assert.equal((await t.casRows()).length, rows);
-    await t.page.locator(".cas-row").nth(rows - 1).waitFor();
+    await t.page
+      .locator(".cas-row")
+      .nth(rows - 1)
+      .waitFor();
 
     // Nylig brukte filer kan åpnes fra menyen, med spørsmål når noe ville gått tapt.
     await t.type("q = 7");
@@ -334,13 +371,18 @@ describe("SkoleCAS i nettleseren", () => {
   describe("startdelapp", () => {
     const apps = () => t.tabs().getByRole("tab");
     const current = async () =>
-      (await apps().evaluateAll((all) => all.find((b) => b.ariaSelected === "true")?.textContent)) ?? "";
+      (await apps().evaluateAll(
+        (all) => all.find((b) => b.ariaSelected === "true")?.textContent,
+      )) ?? "";
     const newDocument = async () => {
       const before = (await t.rpc("document_state")).generation;
       await t.page.keyboard.press("Control+n");
       const discard = t.page.getByRole("dialog").getByRole("button", { name: "Ikke lagre" });
       if (await discard.count()) await discard.click();
-      await t.until(async () => (await t.rpc("document_state")).generation !== before, "nytt dokument");
+      await t.until(
+        async () => (await t.rpc("document_state")).generation !== before,
+        "nytt dokument",
+      );
     };
 
     it("starter i 2D, med 2D først i fanene", async () => {

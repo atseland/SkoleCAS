@@ -29,7 +29,14 @@ export interface ReadableSeries {
   marks: [number, number][];
   name: string;
   /** Punktsett: alle punktene som én bane, med matplotlibs form og størrelse. */
-  scatter: { ds: string[]; filled: boolean; glyph: string; alpha: number; edge: boolean; edgeWidth: number } | null;
+  scatter: {
+    ds: string[];
+    filled: boolean;
+    glyph: string;
+    alpha: number;
+    edge: boolean;
+    edgeWidth: number;
+  } | null;
 }
 
 export interface PieceText {
@@ -80,7 +87,13 @@ export interface ReadableFigure {
   bars: { x: number; y: number; w: number; h: number; fill: Fill }[];
   wedges: { d: string; fill: Fill }[];
   texts: { x: number; y: number; text: string; anchor: "start" | "middle" | "end"; dy: number }[];
-  legend: { x: number; y: number; w: number; h: number; rows: { y: number; name: string; glyph: LegendGlyph }[] } | null;
+  legend: {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    rows: { y: number; name: string; glyph: LegendGlyph }[];
+  } | null;
 }
 
 /** Seriefargene: de to første er `py-lettlest-1` og `py-lettlest-2` (tokens); resten er fargeblindtrygge.
@@ -114,12 +127,17 @@ const textWidth = (text: string, size: number) => text.length * size * 0.62;
 
 /** Tekst fra matplotlib med eksponenter («$\mathdefault{10^{-2}}$») som deler med og uten hevet skrift. */
 export function pieces(text: string): PieceText[] {
-  const plain = text.replace(/\$/g, "").replace(/\\mathdefault/g, "").replace(/\\times/g, "×").replace(/\\,/g, " ");
+  const plain = text
+    .replace(/\$/g, "")
+    .replace(/\\mathdefault/g, "")
+    .replace(/\\times/g, "×")
+    .replace(/\\,/g, " ");
   const out: PieceText[] = [];
   const re = /\^\{([^{}]*)\}/g;
   let last = 0;
   for (let m = re.exec(plain); m; m = re.exec(plain)) {
-    if (m.index > last) out.push({ t: plain.slice(last, m.index).replace(/[{}]/g, ""), sup: false });
+    if (m.index > last)
+      out.push({ t: plain.slice(last, m.index).replace(/[{}]/g, ""), sup: false });
     out.push({ t: minus(m[1]), sup: true });
     last = m.index + m[0].length;
   }
@@ -145,7 +163,12 @@ function scaleOf(kind: string, lo: number, hi: number): ((v: number) => number) 
 const fmt = (n: number) => n.toFixed(1);
 
 /** Banen til ett markørpunkt (matplotlib-bane, y opp) skalert til `size` piksler og flyttet til (cx, cy). */
-function markerPath(marker: { vertices: [number, number][]; codes: number[] | null }, cx: number, cy: number, size: number): string {
+function markerPath(
+  marker: { vertices: [number, number][]; codes: number[] | null },
+  cx: number,
+  cy: number,
+  size: number,
+): string {
   const v = marker.vertices;
   const pt = (i: number) => `${fmt(cx + v[i][0] * size)} ${fmt(cy - v[i][1] * size)}`;
   const codes = marker.codes ?? v.map((_, i) => (i === 0 ? 1 : 2));
@@ -185,13 +208,20 @@ export function readableFigure(layout: FigureLayout | null): ReadableFigure | nu
   if (!xs) return null;
   const ys = layout.axes.map((a) => scaleOf(a.yscale, a.ylim[0], a.ylim[1]));
   if (ys.some((s) => !s)) return null;
-  const totalPoints = layout.axes.reduce((sum, a) => sum + a.scatters.reduce((s, c) => s + c.points.length, 0), 0);
+  const totalPoints = layout.axes.reduce(
+    (sum, a) => sum + a.scatters.reduce((s, c) => s + c.points.length, 0),
+    0,
+  );
   if (totalPoints > MAX_POINTS) return null;
   const sets = layout.axes.flatMap((a) => a.scatters);
   // Fargekart og ulike farger eller størrelser per punkt kan ikke vises med én farge uten å miste data.
   if (sets.some((set) => !set.uniform)) return null;
   // Gjennomsiktige punkter må være egne elementer for å legge seg oppå hverandre som i matplotlib.
-  if (sets.filter((set) => set.alpha < 1).reduce((sum, set) => sum + set.points.length, 0) > MAX_ALPHA_POINTS) return null;
+  if (
+    sets.filter((set) => set.alpha < 1).reduce((sum, set) => sum + set.points.length, 0) >
+    MAX_ALPHA_POINTS
+  )
+    return null;
 
   const k = w / 640;
   const [bx0, by0, bx1, by1] = first.box;
@@ -199,7 +229,10 @@ export function readableFigure(layout: FigureLayout | null): ReadableFigure | nu
   if (!(box.w > 0) || !(box.h > 0)) return null;
   const sx = (x: number) => box.x + xs(x) * box.w;
   const syOf = (a: number) => (y: number) => box.y + box.h - ys[a]!(y) * box.h;
-  const clampPx = (v: number) => (Number.isNaN(v) ? -4 * Math.max(w, h) : Math.max(-4 * Math.max(w, h), Math.min(5 * Math.max(w, h), v)));
+  const clampPx = (v: number) =>
+    Number.isNaN(v)
+      ? -4 * Math.max(w, h)
+      : Math.max(-4 * Math.max(w, h), Math.min(5 * Math.max(w, h), v));
 
   const series: ReadableSeries[] = [];
   const bars: ReadableFigure["bars"] = [];
@@ -237,7 +270,8 @@ export function readableFigure(layout: FigureLayout | null): ReadableFigure | nu
       // Hver serie begynner på sin egen plass, så merkene på to kurver ikke havner oppå hverandre.
       for (let j = (i * Math.floor(step / 2)) % step; j < real.length; j += step) {
         const [x, y] = real[j];
-        if (x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h) marks.push([x, y]);
+        if (x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h)
+          marks.push([x, y]);
       }
       const s = baseSeries(i, line.name ?? "");
       s.paths = paths;
@@ -257,7 +291,13 @@ export function readableFigure(layout: FigureLayout | null): ReadableFigure | nu
         const py = sy(y);
         if (Number.isNaN(px) || Number.isNaN(py)) continue;
         allPoints.push([px, py]);
-        if (px < box.x - 20 || px > box.x + box.w + 20 || py < box.y - 20 || py > box.y + box.h + 20) continue;
+        if (
+          px < box.x - 20 ||
+          px > box.x + box.w + 20 ||
+          py < box.y - 20 ||
+          py > box.y + box.h + 20
+        )
+          continue;
         parts.push(markerPath(set.marker, px, py, Math.sqrt(area) * pxPerPoint));
       }
       s.scatter = {
@@ -274,13 +314,22 @@ export function readableFigure(layout: FigureLayout | null): ReadableFigure | nu
     }
     ax.bars.forEach((container) => {
       const i = index++;
-      const fill: Fill = { color: COLORS[i % COLORS.length].color, pattern: i === 0 ? null : (i - 1) % PATTERN_COUNT };
+      const fill: Fill = {
+        color: COLORS[i % COLORS.length].color,
+        pattern: i === 0 ? null : (i - 1) % PATTERN_COUNT,
+      };
       for (const [x, y, rw, rh] of container.rects) {
         const x0 = clampPx(sx(x));
         const x1 = clampPx(sx(x + rw));
         const y0 = clampPx(sy(y));
         const y1 = clampPx(sy(y + rh));
-        bars.push({ x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0), fill });
+        bars.push({
+          x: Math.min(x0, x1),
+          y: Math.min(y0, y1),
+          w: Math.abs(x1 - x0),
+          h: Math.abs(y1 - y0),
+          fill,
+        });
       }
       candidates.push({ name: container.name, glyph: { kind: "fill", fill }, used: false });
     });
@@ -301,7 +350,10 @@ export function readableFigure(layout: FigureLayout | null): ReadableFigure | nu
     const sy = syOf(a);
     const ticks = ticksOf(ax.yticks, ax.yminor, sy);
     const side: "left" | "right" = ax.yright ? "right" : "left";
-    const widest = Math.max(0, ...ticks.filter((t) => !t.minor).map((t) => pieceWidth(t.label, 18 * k)));
+    const widest = Math.max(
+      0,
+      ...ticks.filter((t) => !t.minor).map((t) => pieceWidth(t.label, 18 * k)),
+    );
     const own = layout.twin ? axisSeries[a][0] : undefined;
     const gap = 8 * k + widest + 14 * k;
     const titleX = side === "left" ? box.x - gap : box.x + box.w + gap + 10 * k;
@@ -318,21 +370,41 @@ export function readableFigure(layout: FigureLayout | null): ReadableFigure | nu
 
   // Større tekst tar mer plass enn matplotlib regnet med; da utvides lerretet utenfor figuren i stedet for
   // å flytte noe.
-  const leftNeed = Math.max(0, ...yAxes.filter((a) => a.side === "left").map((a) => 16 * k - (a.title ? a.titleX : box.x - 8 * k - 40 * k)));
-  const rightNeed = Math.max(0, ...yAxes.filter((a) => a.side === "right").map((a) => (a.title ? a.titleX : box.x + box.w + 8 * k + 40 * k) + 16 * k - w));
+  const leftNeed = Math.max(
+    0,
+    ...yAxes
+      .filter((a) => a.side === "left")
+      .map((a) => 16 * k - (a.title ? a.titleX : box.x - 8 * k - 40 * k)),
+  );
+  const rightNeed = Math.max(
+    0,
+    ...yAxes
+      .filter((a) => a.side === "right")
+      .map((a) => (a.title ? a.titleX : box.x + box.w + 8 * k + 40 * k) + 16 * k - w),
+  );
   const xlabelY = Math.max(h - 6 * k, box.y + box.h + 46 * k);
-  const view = { x: -leftNeed, y: 0, w: w + leftNeed + rightNeed, h: Math.max(h, first.xlabel ? xlabelY + 6 * k : h) };
+  const view = {
+    x: -leftNeed,
+    y: 0,
+    w: w + leftNeed + rightNeed,
+    h: Math.max(h, first.xlabel ? xlabelY + 6 * k : h),
+  };
 
   // Rutenettet.
   const gridParts: string[] = [];
-  if (first.xgrid) for (const t of xTicks) if (!t.minor) gridParts.push(`M${fmt(t.at)} ${fmt(box.y)}v${fmt(box.h)}`);
+  if (first.xgrid)
+    for (const t of xTicks)
+      if (!t.minor) gridParts.push(`M${fmt(t.at)} ${fmt(box.y)}v${fmt(box.h)}`);
   layout.axes.forEach((ax, a) => {
     if (ax.ygrid && (a === 0 || !layout.axes[0].ygrid))
-      for (const t of yAxes[a].ticks) if (!t.minor) gridParts.push(`M${fmt(box.x)} ${fmt(t.at)}h${fmt(box.w)}`);
+      for (const t of yAxes[a].ticks)
+        if (!t.minor) gridParts.push(`M${fmt(box.x)} ${fmt(t.at)}h${fmt(box.w)}`);
   });
 
   const spines = { left: false, right: false, top: false, bottom: false };
-  for (const ax of layout.axes) for (const side of ["left", "right", "top", "bottom"] as const) spines[side] ||= ax.spines[side];
+  for (const ax of layout.axes)
+    for (const side of ["left", "right", "top", "bottom"] as const)
+      spines[side] ||= ax.spines[side];
 
   const legend = buildLegend(layout, candidates, series.length === 0, allPoints, box, k);
 
@@ -373,7 +445,11 @@ function baseSeries(i: number, name: string): ReadableSeries {
   };
 }
 
-function ticksOf(major: LayoutTick[], minor: LayoutTick[], at: (v: number) => number): ReadableTick[] {
+function ticksOf(
+  major: LayoutTick[],
+  minor: LayoutTick[],
+  at: (v: number) => number,
+): ReadableTick[] {
   const make = (list: LayoutTick[], isMinor: boolean) =>
     list
       .map(([v, text]) => ({ at: at(v), label: pieces(text), minor: isMinor }))
@@ -382,19 +458,25 @@ function ticksOf(major: LayoutTick[], minor: LayoutTick[], at: (v: number) => nu
 }
 
 /** Banen til en kakebit (eller en ring, når `width` er satt) i figurens piksler. */
-function wedgePath(wedge: LayoutAxes["wedges"][number], sx: (x: number) => number, sy: (y: number) => number): string {
+function wedgePath(
+  wedge: LayoutAxes["wedges"][number],
+  sx: (x: number) => number,
+  sy: (y: number) => number,
+): string {
   const [cx, cy] = wedge.center;
   const point = (r: number, deg: number) => {
     const a = (deg * Math.PI) / 180;
     return `${fmt(sx(cx + r * Math.cos(a)))} ${fmt(sy(cy + r * Math.sin(a)))}`;
   };
-  const radii = (r: number) => `${fmt(Math.abs(sx(cx + r) - sx(cx)))} ${fmt(Math.abs(sy(cy + r) - sy(cy)))}`;
+  const radii = (r: number) =>
+    `${fmt(Math.abs(sx(cx + r) - sx(cx)))} ${fmt(Math.abs(sy(cy + r) - sy(cy)))}`;
   const span = wedge.theta2 - wedge.theta1;
   const outer = wedge.r;
   const inner = wedge.width !== null && wedge.width < wedge.r ? wedge.r - wedge.width : 0;
   const arc = (r: number, from: number, to: number, sweep: 0 | 1) => {
     const full = Math.abs(to - from) >= 359.99;
-    if (full) return `A${radii(r)} 0 1 ${sweep} ${point(r, (from + to) / 2)}A${radii(r)} 0 1 ${sweep} ${point(r, to)}`;
+    if (full)
+      return `A${radii(r)} 0 1 ${sweep} ${point(r, (from + to) / 2)}A${radii(r)} 0 1 ${sweep} ${point(r, to)}`;
     return `A${radii(r)} 0 ${Math.abs(to - from) > 180 ? 1 : 0} ${sweep} ${point(r, to)}`;
   };
   // Mot klokka i dataene er sweep 0 på skjermen, der y peker ned.
@@ -414,11 +496,17 @@ function buildLegend(
   box: { x: number; y: number; w: number; h: number },
   k: number,
 ): ReadableFigure["legend"] {
-  const legends = [...layout.axes.map((a) => a.legend).filter((l): l is NonNullable<typeof l> => l !== null), ...layout.legends];
+  const legends = [
+    ...layout.axes.map((a) => a.legend).filter((l): l is NonNullable<typeof l> => l !== null),
+    ...layout.legends,
+  ];
   if (legends.length === 0) return null;
   const labels = [...new Set(legends.flatMap((l) => l.labels))];
   const wedgeFills: Fill[] = layout.axes.flatMap((a) =>
-    a.wedges.map((_, i) => ({ color: COLORS[i % COLORS.length].color, pattern: i % PATTERN_COUNT })),
+    a.wedges.map((_, i) => ({
+      color: COLORS[i % COLORS.length].color,
+      pattern: i % PATTERN_COUNT,
+    })),
   );
   const entries: { name: string; glyph: LegendGlyph }[] = [];
   if (wedgeFills.length > 0) {
@@ -427,7 +515,9 @@ function buildLegend(
     });
   } else {
     for (const name of labels) {
-      const item = candidates.find((c) => !c.used && c.name === name) ?? candidates.find((c) => !c.used && !c.name);
+      const item =
+        candidates.find((c) => !c.used && c.name === name) ??
+        candidates.find((c) => !c.used && !c.name);
       if (!item) continue;
       item.used = true;
       if (item.glyph.kind === "series") item.glyph.series.name ||= name;
@@ -445,7 +535,10 @@ function buildLegend(
     const [x0, y0, x1, y1] = legends[0].box;
     const x = (x0 + x1) / 2 < layout.width / 2 ? x0 : x1 - lw;
     const y = (y0 + y1) / 2 < layout.height / 2 ? y0 : y1 - lh;
-    at = { x: Math.max(2 * k, Math.min(layout.width - lw - 2 * k, x)), y: Math.max(2 * k, Math.min(layout.height - lh - 2 * k, y)) };
+    at = {
+      x: Math.max(2 * k, Math.min(layout.width - lw - 2 * k, x)),
+      y: Math.max(2 * k, Math.min(layout.height - lh - 2 * k, y)),
+    };
   } else {
     // Hjørnet med færrest punkter, omtrent som `loc="best"`.
     const corners = [
@@ -455,7 +548,10 @@ function buildLegend(
       { x: box.x + box.w - lw - 7 * k, y: box.y + box.h - lh - 7 * k },
     ];
     const hits = (c: { x: number; y: number }) =>
-      points.reduce((sum, [x, y]) => sum + (x >= c.x && x <= c.x + lw && y >= c.y && y <= c.y + lh ? 1 : 0), 0);
+      points.reduce(
+        (sum, [x, y]) => sum + (x >= c.x && x <= c.x + lw && y >= c.y && y <= c.y + lh ? 1 : 0),
+        0,
+      );
     at = corners.reduce((a, b) => (hits(b) < hits(a) ? b : a));
   }
   return {
@@ -463,6 +559,10 @@ function buildLegend(
     y: at.y,
     w: lw,
     h: lh,
-    rows: entries.map((e, i) => ({ y: at.y + 5 * k + row * i + row / 2, name: e.name, glyph: e.glyph })),
+    rows: entries.map((e, i) => ({
+      y: at.y + 5 * k + row * i + row / 2,
+      name: e.name,
+      glyph: e.glyph,
+    })),
   };
 }

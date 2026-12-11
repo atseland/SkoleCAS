@@ -78,7 +78,8 @@ export async function snapshot3d(scale: number, transparent: boolean): Promise<H
         // Linjen på skjermen har en piksel luft over bokstavene.
         paint.fillText(text, at.x + mark.dx, at.y + mark.dy + 1);
       };
-      for (const label of renderer.labels) write(label.text, label.pos, label.style.color, markOf(label.style.color));
+      for (const label of renderer.labels)
+        write(label.text, label.pos, label.style.color, markOf(label.style.color));
       for (const p of renderer.points) write(p.label ?? "", p.pos, p.style.color, MARKS.point);
     });
   } finally {

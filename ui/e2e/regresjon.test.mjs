@@ -22,7 +22,8 @@ describe("regresjon i CAS", () => {
 
   const header = () => t.page.locator("#panel-cas .panelhode");
   const panel = () => t.page.locator(".regression-panel");
-  const cell = (axis, row) => panel().getByRole("textbox", { name: `${axis} i rad ${row}`, exact: true });
+  const cell = (axis, row) =>
+    panel().getByRole("textbox", { name: `${axis} i rad ${row}`, exact: true });
   const model = (kind) => panel().locator(`[data-model="${kind}"]`);
   const inputs = async () => (await t.casRows()).map((r) => r.input);
 
@@ -57,10 +58,16 @@ describe("regresjon i CAS", () => {
     // Punktene tegnes, og måledata kan ikke dras (Q7).
     const points = await t.drawn("data");
     assert.ok(points.length >= 4, JSON.stringify(points));
-    assert.ok(points.every((p) => !p.draggable), "punktene kan dras");
+    assert.ok(
+      points.every((p) => !p.draggable),
+      "punktene kan dras",
+    );
 
     // Modellene står med R², med punktum som motorens tall ellers, og y = k/x passer.
-    await t.until(async () => /R² = 0\.99/.test(await model("linear").innerText()) || undefined, "R² for lineær");
+    await t.until(
+      async () => /R² = 0\.99/.test(await model("linear").innerText()) || undefined,
+      "R² for lineær",
+    );
     assert.match(await model("proportional").innerText(), /gjennom origo/);
     await model("linear").getByRole("radio").check();
     await panel().getByRole("button", { name: "Bruk modellen", exact: true }).click();
@@ -78,11 +85,17 @@ describe("regresjon i CAS", () => {
     // Inngang B: «Regresjon …» under dataraden åpner visningen med dataene.
     await t.casLine(1).click();
     await t.casLine(1).getByRole("button", { name: "Regresjon …", exact: true }).click();
-    await t.until(async () => (await cell("y", 2).inputValue()) === "4.1" || undefined, "dataene i tabellen");
+    await t.until(
+      async () => (await cell("y", 2).inputValue()) === "4.1" || undefined,
+      "dataene i tabellen",
+    );
     await cell("y", 2).fill("5");
     await cell("y", 2).press("Enter");
     await rowWith("data := {(1, 2), (2, 5), (3, 5.9), (4, 8.2)}");
-    await t.until(async () => ((await answer()) !== first ? true : undefined), "f(10) følger dataene");
+    await t.until(
+      async () => ((await answer()) !== first ? true : undefined),
+      "f(10) følger dataene",
+    );
   });
 
   it("to kolonner kan limes inn, og «+ Nytt» gir data_2", async () => {
@@ -91,17 +104,25 @@ describe("regresjon i CAS", () => {
     await t.page.evaluate(() => {
       const data = new DataTransfer();
       data.setData("text/plain", "0\t1,5\n1\t3\n2\t6\n3\t12\n");
-      document.activeElement.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+      document.activeElement.dispatchEvent(
+        new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
+      );
     });
     await rowWith("data := {(0, 1.5), (1, 3), (2, 6), (3, 12)}");
     // Kommaet fra regnearket er gjort om til punktum, og eleven får vite det.
     assert.equal(await cell("y", 1).inputValue(), "1.5");
     await t.until(
-      async () => /Desimalkomma er gjort om til punktum i 1 tall/.test(await t.page.locator("body").innerText()) || undefined,
+      async () =>
+        /Desimalkomma er gjort om til punktum i 1 tall/.test(
+          await t.page.locator("body").innerText(),
+        ) || undefined,
       "beskjed om komma",
     );
     // Eksponentiell passer eksakt; omvendt proporsjonal står som utilgjengelig med grunnen.
-    await t.until(async () => /R² = 1\.0000/.test(await model("exponential").innerText()) || undefined, "R²");
+    await t.until(
+      async () => /R² = 1\.0000/.test(await model("exponential").innerText()) || undefined,
+      "R²",
+    );
     assert.equal(await model("inverseProportional").getByRole("radio").isDisabled(), true);
     assert.match(await model("inverseProportional").innerText(), /ingen x-verdi kan være 0/);
 
@@ -117,9 +138,15 @@ describe("regresjon i CAS", () => {
     // Bytte datasett i listen rører ingen av dem.
     const choice = panel().getByRole("combobox", { name: "Datasett", exact: true });
     await choice.selectOption({ label: "data" });
-    await t.until(async () => (await cell("y", 4).inputValue()) === "12" || undefined, "data i tabellen");
+    await t.until(
+      async () => (await cell("y", 4).inputValue()) === "12" || undefined,
+      "data i tabellen",
+    );
     await choice.selectOption({ label: "data_2" });
-    await t.until(async () => (await cell("x", 1).inputValue()) === "5" || undefined, "data_2 i tabellen");
+    await t.until(
+      async () => (await cell("x", 1).inputValue()) === "5" || undefined,
+      "data_2 i tabellen",
+    );
     await t.idle();
     assert.deepEqual(await inputs(), [first, "data_2 := {(5, 5)}"]);
   });
@@ -129,7 +156,9 @@ describe("regresjon i CAS", () => {
     t.page.evaluate((text) => {
       const data = new DataTransfer();
       data.setData("text/plain", text);
-      document.activeElement.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+      document.activeElement.dispatchEvent(
+        new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
+      );
     }, text);
 
   it("et utklipp gjelder som det står: tom y er tom, og en tvetydig linje gjettes ikke", async () => {
@@ -142,7 +171,10 @@ describe("regresjon i CAS", () => {
     // Mellomrom som tusenskille: tre deler, så ingenting limes inn.
     await cell("x", 1).click();
     await pasteText("1 234,5 6,7\n3 9\n");
-    await t.until(async () => /Linje 1 i utklippet/.test(await panel().innerText()) || undefined, "melding");
+    await t.until(
+      async () => /Linje 1 i utklippet/.test(await panel().innerText()) || undefined,
+      "melding",
+    );
     assert.equal(await cell("x", 1).inputValue(), "1");
     // To kolonner med tom y: punktet får ikke beholde den gamle y-en.
     await pasteText("5\t\n");
@@ -154,7 +186,10 @@ describe("regresjon i CAS", () => {
   it("et tall skrevet med komma gir forklaringen og blir ikke en rad", async () => {
     await open();
     await typePoints([["1", "2,5"]]);
-    await t.until(async () => /Bruk punktum som desimaltegn: 2\.5/.test(await panel().innerText()) || undefined, "melding");
+    await t.until(
+      async () => /Bruk punktum som desimaltegn: 2\.5/.test(await panel().innerText()) || undefined,
+      "melding",
+    );
     await t.idle();
     assert.deepEqual(await inputs(), []);
     await cell("y", 1).fill("2.5");
@@ -221,7 +256,10 @@ describe("regresjon i CAS", () => {
     assert.equal(disabled, true, "Bruk venter på svaret");
     await t.until(async () => (await apply.isEnabled()) || undefined, "Bruk er klar igjen");
     // Grad 7 passer ikke tre punkter: grunnen står, og R² for grad 2 er borte.
-    await t.until(async () => (await model("polynomial").getByRole("radio").isDisabled()) || undefined, "grad 7");
+    await t.until(
+      async () => (await model("polynomial").getByRole("radio").isDisabled()) || undefined,
+      "grad 7",
+    );
     assert.doesNotMatch(await model("polynomial").innerText(), /R²/);
   });
 
@@ -234,7 +272,10 @@ describe("regresjon i CAS", () => {
     await t.page.keyboard.press("Tab");
     await t.page.keyboard.type("abc");
     await t.page.getByRole("button", { name: "Ny oppgave", exact: true }).click();
-    await t.until(async () => (await panel().locator(".error").count()) > 0 || undefined, "feilen ved tabellen");
+    await t.until(
+      async () => (await panel().locator(".error").count()) > 0 || undefined,
+      "feilen ved tabellen",
+    );
     await t.idle();
     const tabs = t.page.getByRole("tablist", { name: "Oppgave", exact: true }).getByRole("tab");
     assert.equal(await tabs.count(), 1, "ingen ny oppgave");
@@ -272,12 +313,21 @@ describe("regresjon i CAS", () => {
     await t.page.keyboard.press("Tab");
     await t.page.keyboard.type("3");
     await t.page.getByRole("button", { name: "Ny oppgave", exact: true }).click();
-    const tab = (name) => t.page.getByRole("tablist", { name: "Oppgave", exact: true }).getByRole("tab", { name, exact: true });
-    await t.until(async () => (await tab("Oppgave 2").getAttribute("aria-selected")) === "true" || undefined, "oppgave 2");
+    const tab = (name) =>
+      t.page
+        .getByRole("tablist", { name: "Oppgave", exact: true })
+        .getByRole("tab", { name, exact: true });
+    await t.until(
+      async () => (await tab("Oppgave 2").getAttribute("aria-selected")) === "true" || undefined,
+      "oppgave 2",
+    );
     await t.idle();
     assert.deepEqual(await inputs(), [], "oppgave 2 er tom");
     await tab("Oppgave 1").click();
-    await t.until(async () => (await tab("Oppgave 1").getAttribute("aria-selected")) === "true" || undefined, "oppgave 1");
+    await t.until(
+      async () => (await tab("Oppgave 1").getAttribute("aria-selected")) === "true" || undefined,
+      "oppgave 1",
+    );
     await rowWith("data := {(1, 1), (2, 2), (3, 3)}");
     // Besvarelsen og PDF-en bygger på de samme radene.
     const view = JSON.stringify(await t.rpc("delivery_view"));

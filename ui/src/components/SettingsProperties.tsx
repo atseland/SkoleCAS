@@ -1,7 +1,16 @@
 // Egenskapene til ett eller flere objekter, i dialogen «Egenskaper» («Ferdig», Escape lukker).
 // Endringene gjelder med en gang. Bare feltene brukeren endrer, sendes, så forskjeller mellom
 // objektene ellers beholdes.
-import { createDeferred, createSignal, createStore, For, onCleanup, onSettled, Show, snapshot } from "solid-js";
+import {
+  createDeferred,
+  createSignal,
+  createStore,
+  For,
+  onCleanup,
+  onSettled,
+  Show,
+  snapshot,
+} from "solid-js";
 import { api, type ObjectPatch } from "../api";
 import { errorText, t, type Key } from "../i18n";
 import { prefsApi, type ObjectProps } from "../prefsApi";
@@ -16,7 +25,6 @@ import { colors } from "../theme";
 import SettingsTabs from "./SettingsTabs";
 import { serial } from "../queue";
 import { onPendingEdits } from "../documentScope";
-
 
 /** Hvor en glider som slås på, legges: øverst til venstre i det synlige utsnittet. */
 function sliderPlace(taken: number): [number, number] {
@@ -42,34 +50,39 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
   /** Løses til `true` når alt er godtatt av motoren (eller ikke var noe å sende). */
   function commit(): Promise<boolean> {
     // Dialogen hører til flaten den ble åpnet på; en lagring ved lukking (etter et flatebytte) skal dit.
-    return onSurface(home, () => saves(async () => {
-      const patch: Record<string, unknown> = {};
-      const sent = [...changed];
-      for (const key of sent) patch[key] = snapshot(values)[key];
-      changed.clear();
-      const ids = props.found.map((p) => p.id);
-      if (patch.sliderShown) {
-        const taken = objects().filter((o) => o.slider).findIndex((o) => o.id === first.id);
-        patch.sliderAt = sliderPlace(Math.max(0, taken));
-      }
-      // Området finnes bare å endre for ett objekt.
-      const r = range();
-      const sendRange = r && rangeChanged;
-      if (r && sendRange) Object.assign(patch, { sliderMin: r.min, sliderMax: r.max, sliderStep: r.step });
-      rangeChanged = false;
-      if (Object.keys(patch).length === 0) return true;
-      const result = await change(api.updateObjects(ids, patch as ObjectPatch));
-      if (!result) return true;
-      if (result.status === "error") {
-        // Utkastet beholdes og sendes på nytt ved neste forsøk.
-        for (const key of sent) changed.add(key);
-        if (sendRange) rangeChanged = true;
-        setProblem(errorText(result));
-        return false;
-      }
-      setProblem(undefined);
-      return true;
-    }).catch((reason) => (fail(reason), false)));
+    return onSurface(home, () =>
+      saves(async () => {
+        const patch: Record<string, unknown> = {};
+        const sent = [...changed];
+        for (const key of sent) patch[key] = snapshot(values)[key];
+        changed.clear();
+        const ids = props.found.map((p) => p.id);
+        if (patch.sliderShown) {
+          const taken = objects()
+            .filter((o) => o.slider)
+            .findIndex((o) => o.id === first.id);
+          patch.sliderAt = sliderPlace(Math.max(0, taken));
+        }
+        // Området finnes bare å endre for ett objekt.
+        const r = range();
+        const sendRange = r && rangeChanged;
+        if (r && sendRange)
+          Object.assign(patch, { sliderMin: r.min, sliderMax: r.max, sliderStep: r.step });
+        rangeChanged = false;
+        if (Object.keys(patch).length === 0) return true;
+        const result = await change(api.updateObjects(ids, patch as ObjectPatch));
+        if (!result) return true;
+        if (result.status === "error") {
+          // Utkastet beholdes og sendes på nytt ved neste forsøk.
+          for (const key of sent) changed.add(key);
+          if (sendRange) rangeChanged = true;
+          setProblem(errorText(result));
+          return false;
+        }
+        setProblem(undefined);
+        return true;
+      }).catch((reason) => (fail(reason), false)),
+    );
   }
   // Ctrl/⌘+S og bytte av dokument venter på det som er skrevet i feltene her. Avvises det, kastes
   // feilen, så lagringen stopper (som for Python-filer); feilen står også i dialogen.
@@ -97,7 +110,9 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
   let form!: HTMLFormElement;
   const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   onSettled(() => {
-    form.querySelector<HTMLElement>("button, input, select, textarea")?.focus({ preventScroll: true });
+    form
+      .querySelector<HTMLElement>("button, input, select, textarea")
+      ?.focus({ preventScroll: true });
   });
   const beforeObject = before?.getAttribute("data-a11y-object");
   onCleanup(() => {
@@ -116,8 +131,11 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
     });
   });
 
-
-  const text = (key: "name" | "definition" | "caption" | "condition", label: Key, placeholder = "") => (
+  const text = (
+    key: "name" | "definition" | "caption" | "condition",
+    label: Key,
+    placeholder = "",
+  ) => (
     <label class="field-row">
       <span>{t(label)}</span>
       <input
@@ -134,7 +152,13 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
     </label>
   );
 
-  const number = (key: "lineWidth" | "pointSize" | "fillOpacity", label: Key, min: number, max: number, step: number) => (
+  const number = (
+    key: "lineWidth" | "pointSize" | "fillOpacity",
+    label: Key,
+    min: number,
+    max: number,
+    step: number,
+  ) => (
     <label class="field-row">
       <span>{t(label)}</span>
       <input
@@ -156,9 +180,17 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
         {text("definition", "props.definition")}
       </Show>
       {text("caption", "props.caption")}
-      <Check label={t("props.visible")} checked={values.visible} onChange={(v) => set("visible", v)} />
+      <Check
+        label={t("props.visible")}
+        checked={values.visible}
+        onChange={(v) => set("visible", v)}
+      />
       <Check label={t("props.trace")} checked={values.trace} onChange={(v) => set("trace", v)} />
-      <Check label={t("props.showLabel")} checked={values.labelVisible} onChange={(v) => set("labelVisible", v)} />
+      <Check
+        label={t("props.showLabel")}
+        checked={values.labelVisible}
+        onChange={(v) => set("labelVisible", v)}
+      />
       <Choice
         label={t("props.labelContent")}
         value={values.labelContent}
@@ -172,7 +204,11 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
         }}
       />
       <Show when={props.found.every((p) => p.hasSlider)}>
-        <Check label={t("props.sliderShown")} checked={values.sliderShown} onChange={(v) => set("sliderShown", v)} />
+        <Check
+          label={t("props.sliderShown")}
+          checked={values.sliderShown}
+          onChange={(v) => set("sliderShown", v)}
+        />
         <Show when={single && slider()}>
           {(found) => (
             <div class="slider-range">
@@ -255,7 +291,11 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
         {(i) => (
           <label class="field-row">
             <span>
-              {t(colorMode() === "hue" ? "props.hue" : (["props.red", "props.green", "props.blue"] as const)[i])}
+              {t(
+                colorMode() === "hue"
+                  ? "props.hue"
+                  : (["props.red", "props.green", "props.blue"] as const)[i],
+              )}
             </span>
             <input
               type="text"
@@ -264,7 +304,11 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
               autocomplete="off"
               spellcheck="false"
               onInput={(e) =>
-                set("colorRule", values.colorRule.map((v, at) => (at === i ? e.currentTarget.value : v)), false)
+                set(
+                  "colorRule",
+                  values.colorRule.map((v, at) => (at === i ? e.currentTarget.value : v)),
+                  false,
+                )
               }
               onChange={() => void commit()}
             />
@@ -322,7 +366,11 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
         />
       </label>
       <Check label={t("props.fixed")} checked={values.fixed} onChange={(v) => set("fixed", v)} />
-      <Check label={t("props.selectable")} checked={values.selectable} onChange={(v) => set("selectable", v)} />
+      <Check
+        label={t("props.selectable")}
+        checked={values.selectable}
+        onChange={(v) => set("selectable", v)}
+      />
     </>
   );
 

@@ -18,7 +18,8 @@ describe("CAS-radene eier objektene sine", () => {
   const outputs = async () => (await t.casRows()).map((r) => r.output?.text);
   const expect = (wanted, what) =>
     t.until(async () => JSON.stringify(await outputs()) === JSON.stringify(wanted), what);
-  const functions = async () => (await t.objects()).filter((o) => o.kind === "function").map((o) => o.name);
+  const functions = async () =>
+    (await t.objects()).filter((o) => o.kind === "function").map((o) => o.name);
 
   it("viser glideren under raden som definerer den, og glideren styrer objektet", async () => {
     const row = await t.casType("a := 2");
@@ -50,7 +51,13 @@ describe("CAS-radene eier objektene sine", () => {
     await t.until(async () => (await t.casRows())[row - 1]?.shown, "funksjonen vises");
     // Rader uten objekt har ingen egenskaper.
     const plain = await t.casType("1 + 1");
-    assert.equal(await t.casLine(plain).getByRole("button", { name: /^Egenskaper/ }).count(), 0);
+    assert.equal(
+      await t
+        .casLine(plain)
+        .getByRole("button", { name: /^Egenskaper/ })
+        .count(),
+      0,
+    );
     const box = await t.casProperties(row);
     assert.match(await box.getAttribute("aria-label"), /^Egenskaper for f/);
     await box.getByRole("tab", { name: "Utseende" }).click();
@@ -76,7 +83,10 @@ describe("CAS-radene eier objektene sine", () => {
     await t.closed(dialog);
     await t.until(async () => (await functions()).includes("p"), "det nye navnet");
     // Raden skrives om med det nye navnet (0R R4).
-    await t.until(async () => (await t.casRows())[row - 1]?.input.startsWith("p(x)"), "raden får navnet");
+    await t.until(
+      async () => (await t.casRows())[row - 1]?.input.startsWith("p(x)"),
+      "raden får navnet",
+    );
   });
 
   it("finner topp- og bunnpunkt fra radens meny", async () => {
@@ -115,7 +125,10 @@ describe("CAS-radene eier objektene sine", () => {
   it("en figurrad har egenskaper og en meny med bare objektvalgene", async () => {
     const row = await t.casConstruct("Sirkel", [0, 0], [2, 0]);
     await t.until(async () => (await t.casRows())[row - 1]?.shown, "sirkelen vises");
-    await t.casLine(row).getByRole("button", { name: `Egenskaper for rad ${row}` }).waitFor();
+    await t
+      .casLine(row)
+      .getByRole("button", { name: `Egenskaper for rad ${row}` })
+      .waitFor();
     const menu = await t.casMenu(row);
     const items = await menu.getByRole("menuitem").allTextContents();
     assert.ok(items.includes("Egenskaper …"), items.join(", "));
@@ -128,7 +141,10 @@ describe("CAS-radene eier objektene sine", () => {
 
   it("raden fra glider-verktøyet viser glideren", async () => {
     const row = await t.casConstruct("Glider", [-3, -3]);
-    await t.casLine(row).getByRole("slider", { name: /^Glider / }).waitFor();
+    await t
+      .casLine(row)
+      .getByRole("slider", { name: /^Glider / })
+      .waitFor();
   });
 
   /** Verdien grafen til `name` har i `x`, fra objektet (verditabellen), ikke fra raden. */
@@ -179,7 +195,10 @@ describe("CAS-radene eier objektene sine", () => {
   it("setter gliderradene over raden som spurte, og angre tar dem bort", async () => {
     await t.casTypeWithSliders("g(x) := m x + 1");
     const rows = await t.casRows();
-    assert.deepEqual(rows.map((r) => r.defines), ["m", "g"]);
+    assert.deepEqual(
+      rows.map((r) => r.defines),
+      ["m", "g"],
+    );
     assert.ok(!rows[1].error, "definisjonen ser glideren");
     const row = await t.casType("g(2)");
     const slider = t.casLine(1).getByRole("slider", { name: "Glider m" });
@@ -201,7 +220,10 @@ describe("CAS-radene eier objektene sine", () => {
     assert.equal(line.definedIn, 1);
     assert.ok(!line.interpretation, "ingen «Definer»-valg");
     assert.equal(line.output?.text, "x = 2");
-    await t.casLine(row).getByText(/f er definert i rad 1/).waitFor();
+    await t
+      .casLine(row)
+      .getByText(/f er definert i rad 1/)
+      .waitFor();
   });
 
   // R3: en kule og et plan svarer med likningen, som en sirkel.

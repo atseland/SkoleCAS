@@ -72,10 +72,13 @@ function close() {
 function schedule(input: HTMLInputElement, reason: Reason) {
   forget();
   const done = (delayed = track());
-  timer = window.setTimeout(() => {
-    void request(input, reason);
-    done();
-  }, reason === "ask" ? 0 : PAUSE_MS);
+  timer = window.setTimeout(
+    () => {
+      void request(input, reason);
+      done();
+    },
+    reason === "ask" ? 0 : PAUSE_MS,
+  );
 }
 
 async function request(input: HTMLInputElement, reason: Reason) {
@@ -164,12 +167,16 @@ function keys(event: KeyboardEvent) {
   const shown = popup();
   // En liste som ikke gjelder teksten slik den står nå, tar ingen taster.
   const current =
-    shown && shown.value === input.value && shown.caret === input.selectionStart ? shown : undefined;
+    shown && shown.value === input.value && shown.caret === input.selectionStart
+      ? shown
+      : undefined;
   if (current && plain) {
     const list = current.completion.suggestions;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       consume();
-      return void setActive((i) => (i + (event.key === "ArrowDown" ? 1 : -1) + list.length) % list.length);
+      return void setActive(
+        (i) => (i + (event.key === "ArrowDown" ? 1 : -1) + list.length) % list.length,
+      );
     }
     if ((event.key === "Enter" || event.key === "Tab") && !event.shiftKey) {
       consume();
@@ -189,7 +196,10 @@ const typed = (event: Event) => {
 };
 
 const moved = (event: Event) => {
-  if (event instanceof KeyboardEvent && !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
+  if (
+    event instanceof KeyboardEvent &&
+    !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)
+  ) {
     return;
   }
   setPopup(undefined);
@@ -314,13 +324,13 @@ export default function CompletionLayer() {
       const before = described;
       described = input;
       const describe = (field: HTMLInputElement, on: boolean) => {
-      const others = (field.getAttribute("aria-describedby") ?? "")
-        .split(" ")
-        .filter((id) => id && id !== "completion-hint");
-      const ids = on ? [...others, "completion-hint"] : others;
-      if (ids.length) field.setAttribute("aria-describedby", ids.join(" "));
-      else field.removeAttribute("aria-describedby");
-    };
+        const others = (field.getAttribute("aria-describedby") ?? "")
+          .split(" ")
+          .filter((id) => id && id !== "completion-hint");
+        const ids = on ? [...others, "completion-hint"] : others;
+        if (ids.length) field.setAttribute("aria-describedby", ids.join(" "));
+        else field.removeAttribute("aria-describedby");
+      };
       if (before && before !== input) describe(before, false);
       if (input) describe(input, true);
     },

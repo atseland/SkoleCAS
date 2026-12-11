@@ -62,7 +62,10 @@ describe("Vindusbytte midt i inntastingen", () => {
       assert.equal(await editor().inputValue(), "12+");
       await t.page.keyboard.type("3");
       await t.page.keyboard.press("Enter");
-      await t.until(async () => (await copy("A1")) === "=12+3" || (await copy("A1")) === "12+3", "innsendt med Enter");
+      await t.until(
+        async () => (await copy("A1")) === "=12+3" || (await copy("A1")) === "12+3",
+        "innsendt med Enter",
+      );
     });
 
     it("formellinjen beholder teksten, og et klikk i appen sender den inn som før", async () => {

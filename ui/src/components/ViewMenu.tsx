@@ -49,7 +49,13 @@ export function Segment<V extends string | number>(props: {
           )}
         </For>
       </div>
-      <Show when={props.help}>{(help) => <p class="hjelp" id={`${id}-h`}>{t(help())}</p>}</Show>
+      <Show when={props.help}>
+        {(help) => (
+          <p class="hjelp" id={`${id}-h`}>
+            {t(help())}
+          </p>
+        )}
+      </Show>
     </div>
   );
 }
@@ -88,7 +94,10 @@ export function Switch(props: {
         <span id={`${id}-l`} style={{ font: "700 17px/1.3 var(--font-tekst)" }}>
           {t(props.label)}
         </span>
-        <span class="tilstand" style={{ font: "400 14px/1 var(--font-mono)", color: "var(--blekk-dempet)" }}>
+        <span
+          class="tilstand"
+          style={{ font: "400 14px/1 var(--font-mono)", color: "var(--blekk-dempet)" }}
+        >
           {props.checked ? t("view.on") : t("view.off")}
         </span>
       </div>
@@ -97,7 +106,10 @@ export function Switch(props: {
       </p>
     </div>
   ) : (
-    <div class="bryterrad" style={{ "border-top": "1px solid var(--linje)", "padding-top": "12px" }}>
+    <div
+      class="bryterrad"
+      style={{ "border-top": "1px solid var(--linje)", "padding-top": "12px" }}
+    >
       <div class="tekst">
         <span id={`${id}-l`} style={{ font: "700 17px/1.3 var(--font-tekst)" }}>
           {t(props.label)}

@@ -21,16 +21,23 @@ const MAX_NAME = 30;
  * forhåndsvisningen; motoren avgjør navnet.
  */
 export function listName(label: string): string | null {
-  const name = [...label.replace(/\$[^$]*\$/g, "").replace(/[^\p{L}\p{N}]/gu, "")].slice(0, MAX_NAME).join("");
+  const name = [...label.replace(/\$[^$]*\$/g, "").replace(/[^\p{L}\p{N}]/gu, "")]
+    .slice(0, MAX_NAME)
+    .join("");
   return /^\p{L}/u.test(name) ? name : null;
 }
 
 /** Antall med tusenskille for språket (12 000). */
 /** Punktene i en serie; `null` er et brudd og telles ikke. */
 const pointCount = (item: { points: unknown[] }) => item.points.filter((p) => p !== null).length;
-const amount = (n: number) => new Intl.NumberFormat(language() === "en" ? "en-GB" : "nb-NO").format(n);
+const amount = (n: number) =>
+  new Intl.NumberFormat(language() === "en" ? "en-GB" : "nb-NO").format(n);
 
-export default function PythonSendDialog(props: { n: number; data: FigureData; onClose: () => void }) {
+export default function PythonSendDialog(props: {
+  n: number;
+  data: FigureData;
+  onClose: () => void;
+}) {
   const series = () => props.data.series;
   const [chosen, setChosen] = createSignal(series().map(() => true));
   const [useView, setUseView] = createSignal(props.data.view !== null);
@@ -38,7 +45,14 @@ export default function PythonSendDialog(props: { n: number; data: FigureData; o
   const [busy, setBusy] = createSignal(false);
 
   /** Punktlistene som fantes fra før, de kan få nye punkter. */
-  const lists = createMemo(() => new Set(objects().filter((o) => o.kind === "list" && o.name).map((o) => o.name!)));
+  const lists = createMemo(
+    () =>
+      new Set(
+        objects()
+          .filter((o) => o.kind === "list" && o.name)
+          .map((o) => o.name!),
+      ),
+  );
   /** Navnene i dialogen: `label=`, ellers `data1`, `data2` … (første ledige, som motoren gjør det). */
   const names = createMemo(() => {
     const taken = new Set(objects().flatMap((o) => (o.name ? [o.name] : [])));
@@ -83,8 +97,12 @@ export default function PythonSendDialog(props: { n: number; data: FigureData; o
     const done = sent;
     inform(() => {
       const parts = [t("python.send.created", { names: done.created.join(", ") })];
-      if (done.updated.length > 0) parts.push(t("python.send.updated", { names: done.updated.join(", ") }));
-      for (const cut of done.thinned) parts.push(t("python.send.thinned", { name: cut.name, from: amount(cut.from), to: amount(cut.to) }));
+      if (done.updated.length > 0)
+        parts.push(t("python.send.updated", { names: done.updated.join(", ") }));
+      for (const cut of done.thinned)
+        parts.push(
+          t("python.send.thinned", { name: cut.name, from: amount(cut.from), to: amount(cut.to) }),
+        );
       return parts.join(" ");
     });
     props.onClose();
@@ -103,12 +121,18 @@ export default function PythonSendDialog(props: { n: number; data: FigureData; o
                     <input
                       type="checkbox"
                       checked={chosen()[i()]}
-                      onChange={(e) => setChosen((all) => all.map((on, k) => (k === i() ? e.currentTarget.checked : on)))}
+                      onChange={(e) =>
+                        setChosen((all) =>
+                          all.map((on, k) => (k === i() ? e.currentTarget.checked : on)),
+                        )
+                      }
                     />
                     <strong>{names()[i()]}</strong>{" "}
                     <span>
                       {item.kind === "line" ? t("python.send.line") : t("python.send.points")},{" "}
-                      {pointCount(item) === 1 ? t("python.send.countOne") : t("python.send.count", { n: amount(pointCount(item)) })}
+                      {pointCount(item) === 1
+                        ? t("python.send.countOne")
+                        : t("python.send.count", { n: amount(pointCount(item)) })}
                     </span>
                     <Show when={updates(i())}>
                       {" "}
@@ -122,7 +146,11 @@ export default function PythonSendDialog(props: { n: number; data: FigureData; o
         </fieldset>
         <Show when={props.data.view}>
           <label>
-            <input type="checkbox" checked={useView()} onChange={(e) => setUseView(e.currentTarget.checked)} />{" "}
+            <input
+              type="checkbox"
+              checked={useView()}
+              onChange={(e) => setUseView(e.currentTarget.checked)}
+            />{" "}
             {t("python.send.view")}
           </label>
         </Show>

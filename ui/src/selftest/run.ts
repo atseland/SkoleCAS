@@ -59,7 +59,8 @@ async function run(code: string) {
   return result;
 }
 
-const numbers = (text: string) => (text.match(/-?\d+(?:[.,]\d+)?(?:e-?\d+)?/gi) ?? []).map((n) => Number(n.replace(",", ".")));
+const numbers = (text: string) =>
+  (text.match(/-?\d+(?:[.,]\d+)?(?:e-?\d+)?/gi) ?? []).map((n) => Number(n.replace(",", ".")));
 /** Verdien motoren viser for objektet (ikke definisjonen). */
 function valueText(o: ObjectDto): string {
   const shown = o.result.at(-1)?.value.text ?? o.decimalValue?.text ?? o.exactValue?.text;
@@ -169,8 +170,14 @@ async function python() {
   for (const [name, code] of [
     ["numpy", "import numpy as np\nprint(int(np.arange(4).sum()))"],
     // contourpy importeres eksplisitt: matplotlib starter uten den, men konturplott trenger den.
-    ["matplotlib", "import contourpy\nimport matplotlib.pyplot as plt\nplt.plot([1, 2], [3, 4])\nplt.show()"],
-    ["scipy", "from scipy.stats import linregress\nprint(round(linregress([1, 2, 3], [2, 4, 6]).slope, 3))"],
+    [
+      "matplotlib",
+      "import contourpy\nimport matplotlib.pyplot as plt\nplt.plot([1, 2], [3, 4])\nplt.show()",
+    ],
+    [
+      "scipy",
+      "from scipy.stats import linregress\nprint(round(linregress([1, 2, 3], [2, 4, 6]).slope, 3))",
+    ],
   ]) {
     await check(`import ${name}`, async () => {
       figures = 0;
@@ -191,7 +198,8 @@ async function python() {
       report = stdout;
     }
     const failed = report.split("\n").filter((line) => line.startsWith("FAIL"));
-    if (!report.includes("DONE") || failed.length > 0) throw new Error(failed.join("; ") || `uferdig: ${report}`);
+    if (!report.includes("DONE") || failed.length > 0)
+      throw new Error(failed.join("; ") || `uferdig: ${report}`);
     return `${report.split("\n").filter((l) => l.startsWith("PASS")).length} forsøk stoppet`;
   });
   await check("Ruff-sjekken laster", async () => {
@@ -200,7 +208,10 @@ async function python() {
       import("@astral-sh/ruff-wasm-web/ruff_wasm_bg.wasm?url"),
     ]);
     await ruff.default({ module_or_path: wasm.default });
-    const workspace = new ruff.Workspace({ lint: { select: ["F821"] } }, ruff.PositionEncoding.Utf16);
+    const workspace = new ruff.Workspace(
+      { lint: { select: ["F821"] } },
+      ruff.PositionEncoding.Utf16,
+    );
     const found = workspace.check("radius = 2\nprint(raduis)") as { code: string }[];
     if (found.length !== 1 || found[0].code !== "F821") throw new Error(JSON.stringify(found));
     return `Ruff ${ruff.Workspace.version()}`;
@@ -222,17 +233,23 @@ async function scenario() {
     if (figures !== 1) throw new Error(`${figures} figurer`);
   });
   let created: string[] = [];
-  await check("(a) python_to_graphics med dataene fra figuren (som «Send til grafikk»)", async () => {
-    const data = figureData as FigureData | null;
-    if (!data) throw new Error("figuren ga ingen data");
-    const shape = data.series.map((s) => `${s.kind}:${s.name}:${s.points.length}`).join(", ");
-    log(`  figurdata: ${shape}; utsnitt ${JSON.stringify(data.view)}`);
-    if (data.series.length !== 2) throw new Error(`forventet linje og punktsett, fikk ${shape}`);
-    const sent = await call<PythonSent>("python_to_graphics", { series: data.series, view: data.view ?? undefined });
-    created = sent.created;
-    if (created.length < 2) throw new Error(JSON.stringify(sent));
-    return `laget ${created.join(", ")}`;
-  });
+  await check(
+    "(a) python_to_graphics med dataene fra figuren (som «Send til grafikk»)",
+    async () => {
+      const data = figureData as FigureData | null;
+      if (!data) throw new Error("figuren ga ingen data");
+      const shape = data.series.map((s) => `${s.kind}:${s.name}:${s.points.length}`).join(", ");
+      log(`  figurdata: ${shape}; utsnitt ${JSON.stringify(data.view)}`);
+      if (data.series.length !== 2) throw new Error(`forventet linje og punktsett, fikk ${shape}`);
+      const sent = await call<PythonSent>("python_to_graphics", {
+        series: data.series,
+        view: data.view ?? undefined,
+      });
+      created = sent.created;
+      if (created.length < 2) throw new Error(JSON.stringify(sent));
+      return `laget ${created.join(", ")}`;
+    },
+  );
   const line = created.find((n) => n.endsWith("Linje")) ?? "målingLinje";
   const list = created.find((n) => !n.endsWith("Linje")) ?? "måling";
   await check("(a) PunktPå på polylinjen ligger på linjestykket", async () => {
@@ -248,11 +265,17 @@ async function scenario() {
     const n = X.length;
     const mx = X.reduce((a, b) => a + b) / n;
     const my = Y.reduce((a, b) => a + b) / n;
-    const slope = X.reduce((s, x, i) => s + (x - mx) * (Y[i] - my), 0) / X.reduce((s, x) => s + (x - mx) ** 2, 0);
+    const slope =
+      X.reduce((s, x, i) => s + (x - mx) * (Y[i] - my), 0) /
+      X.reduce((s, x) => s + (x - mx) ** 2, 0);
     const o = await input(`R = RegLin(${list})`);
     const shown = valueText(o);
     // Svaret er på formen «1.99x + 0.09»; tegnet foran konstantleddet hører til tallet.
-    const [a, b] = shown.replace(/[\s*]+/g, "").match(/(-?[\d.]+)x([+-][\d.]+)?/)?.slice(1) ?? [];
+    const [a, b] =
+      shown
+        .replace(/[\s*]+/g, "")
+        .match(/(-?[\d.]+)x([+-][\d.]+)?/)
+        ?.slice(1) ?? [];
     near(Number(a), slope, 0.01, "stigningstall");
     near(Number(b ?? 0), my - slope * mx, 0.01, "konstantledd");
     return `${shown} (venter ${slope.toFixed(3)}x + ${(my - slope * mx).toFixed(3)})`;
@@ -288,7 +311,7 @@ export async function selftest() {
 }
 
 selftest()
-  .catch((error) => checks.push({ name: "selvtesten krasjet", ok: false, detail: String(error), ms: 0 }))
-  .finally(
-    () => void invoke("selftest_report", { userAgent: navigator.userAgent, checks }),
-  );
+  .catch((error) =>
+    checks.push({ name: "selvtesten krasjet", ok: false, detail: String(error), ms: 0 }),
+  )
+  .finally(() => void invoke("selftest_report", { userAgent: navigator.userAgent, checks }));

@@ -76,7 +76,9 @@ if (TRACE) {
 function traceFile(test) {
   const file = basename(process.argv[1] ?? "e2e", ".test.mjs");
   const browser = BROWSER === "chromium" ? "" : `-${BROWSER}`;
-  const name = `${file}-${test.fullName ?? test.name}`.replace(/[^\p{L}\p{N}._-]+/gu, "-").slice(0, 150);
+  const name = `${file}-${test.fullName ?? test.name}`
+    .replace(/[^\p{L}\p{N}._-]+/gu, "-")
+    .slice(0, 150);
   return join(TRACES, `${name}${browser}.zip`);
 }
 
@@ -355,7 +357,9 @@ export async function start({ args = [] } = {}) {
    * lagret med feilen (en utregning motoren ikke får til, lagres som feilrad).
    */
   const inputError = () =>
-    page.locator('[id^="cas-error-"] .feil-innhold > p:first-child, #panel-cas .cas-row p.error').last();
+    page
+      .locator('[id^="cas-error-"] .feil-innhold > p:first-child, #panel-cas .cas-row p.error')
+      .last();
 
   /**
    * Skriv en inntasting som en ny rad i CAS-loggen og vent til den er godtatt (`casType`, som
@@ -409,7 +413,11 @@ export async function start({ args = [] } = {}) {
     const all = page.getByRole("dialog", { name: "Alle verktøy", exact: true });
     if (!(await all.count())) {
       const opener = page.getByRole("button", { name: "Alle verktøy", exact: true });
-      await press((await opener.count()) ? opener : page.getByRole("button", { name: "Verktøy", exact: true }));
+      await press(
+        (await opener.count())
+          ? opener
+          : page.getByRole("button", { name: "Verktøy", exact: true }),
+      );
     }
     return press(all.getByRole("button", { name, exact: true }).first());
   };
@@ -419,7 +427,10 @@ export async function start({ args = [] } = {}) {
    */
   const analyse = async (name, item) => {
     await idle();
-    const at = await until(async () => (await rowDefining(name)) || undefined, `CAS-raden som definerer ${name}`);
+    const at = await until(
+      async () => (await rowDefining(name)) || undefined,
+      `CAS-raden som definerer ${name}`,
+    );
     return casAnalyse(at, item);
   };
   /**
@@ -448,7 +459,10 @@ export async function start({ args = [] } = {}) {
       if (await header.locator("h2", { hasText: /^Verditabell$/ }).count()) return;
       if (!(await objects()).some((o) => o.kind === "function" && o.name)) {
         await type("f(x) = x");
-        await until(async () => (await objects()).some((o) => o.kind === "function" && o.name), "funksjonen");
+        await until(
+          async () => (await objects()).some((o) => o.kind === "function" && o.name),
+          "funksjonen",
+        );
       }
       await press(header.getByRole("button", { name, exact: true }));
       return header.locator("h2", { hasText: /^Verditabell$/ }).waitFor();
@@ -476,7 +490,8 @@ export async function start({ args = [] } = {}) {
   /** Radene i CAS-loggen, slik motoren har dem. */
   const casRows = () => rpc("cas_rows");
   /** Inntastingsfeltet på rad `row` (også inntastingen nederst). */
-  const casField = (row) => page.getByRole("combobox", { name: `CAS-inntasting for rad ${row}`, exact: true });
+  const casField = (row) =>
+    page.getByRole("combobox", { name: `CAS-inntasting for rad ${row}`, exact: true });
   /** Listepunktet for den lagrede raden `row`. */
   const casLine = (row) => page.locator(".cas-row").nth(row - 1);
   /** Svaret på rad `row` som tekst fra motoren, eller `undefined`. */
@@ -548,7 +563,9 @@ export async function start({ args = [] } = {}) {
   async function casTypeWithSliders(text) {
     const row = await casType(text);
     if (!(await casRows())[row - 1]?.undefinedNames?.length) return undefined;
-    const button = casLine(row).locator(".cas-make-sliders").getByRole("button", { name: /^Lag glider/ });
+    const button = casLine(row)
+      .locator(".cas-make-sliders")
+      .getByRole("button", { name: /^Lag glider/ });
     await button.waitFor();
     const label = await button.textContent();
     await press(button);
@@ -663,7 +680,8 @@ export async function start({ args = [] } = {}) {
         const all = await objects();
         const rows = await casRows();
         const index = rows.findIndex(
-          (r) => r.shown && r.defines && all.some((o) => o.kind === "function" && o.name === r.defines),
+          (r) =>
+            r.shown && r.defines && all.some((o) => o.kind === "function" && o.name === r.defines),
         );
         return index >= 0 ? index + 1 : undefined;
       };
@@ -672,7 +690,8 @@ export async function start({ args = [] } = {}) {
         await casType("f(x) = x");
         row = await until(fn, "funksjonsraden");
       }
-      if (!(await casLine(row).locator(".cas-row-table").count())) await casAnalyse(row, "Verditabell");
+      if (!(await casLine(row).locator(".cas-row-table").count()))
+        await casAnalyse(row, "Verditabell");
       await casLine(row).locator(".cas-row-table").waitFor();
       return casLine(row);
     }
@@ -738,12 +757,18 @@ export async function start({ args = [] } = {}) {
     await page.emulateMedia(change);
     // «Som systemet» løses i appen (theme.ts) når nettleseren melder at fargevalget er endret; vent
     // til roten har fått det nye temaet, så neste lesing ikke ser det gamle.
-    if (change.colorScheme && change.colorScheme !== "no-preference" && page.url().startsWith(url)) {
+    if (
+      change.colorScheme &&
+      change.colorScheme !== "no-preference" &&
+      page.url().startsWith(url)
+    ) {
       await page
         .waitForFunction(
           (scheme) => {
             const chosen = localStorage.getItem("skolecas.theme");
-            return (chosen && chosen !== "system") || document.documentElement.dataset.theme === scheme;
+            return (
+              (chosen && chosen !== "system") || document.documentElement.dataset.theme === scheme
+            );
           },
           change.colorScheme,
           { timeout: 5000 },

@@ -45,14 +45,19 @@ async function type(text) {
 const shownRows = () =>
   b.execute(() =>
     [...document.querySelectorAll(".cas-row")]
-      .map((row, i) => (row.querySelector(".cas-eye")?.getAttribute("aria-pressed") === "true" ? i + 1 : 0))
+      .map((row, i) =>
+        row.querySelector(".cas-eye")?.getAttribute("aria-pressed") === "true" ? i + 1 : 0,
+      )
       .filter(Boolean),
   );
 
 /** Teksten i svaret til rad `n` uten mellomrom. */
 const answer = (n) =>
   b.execute(
-    (i) => (document.querySelectorAll(".cas-row")[i - 1]?.querySelector("output")?.textContent ?? "").replace(/\s/g, ""),
+    (i) =>
+      (
+        document.querySelectorAll(".cas-row")[i - 1]?.querySelector("output")?.textContent ?? ""
+      ).replace(/\s/g, ""),
     n,
   );
 
@@ -78,7 +83,12 @@ async function shotOf(selector, name) {
   }, selector);
   const png = decodePng(Buffer.from(await b.takeScreenshot(), "base64"));
   const scale = png.width / rect.wide;
-  const box = { x: Math.round(rect.x * scale), y: Math.round(rect.y * scale), w: Math.round(rect.w * scale), h: Math.round(rect.h * scale) };
+  const box = {
+    x: Math.round(rect.x * scale),
+    y: Math.round(rect.y * scale),
+    w: Math.round(rect.w * scale),
+    h: Math.round(rect.h * scale),
+  };
   writeFileSync(file, cropToPng(png, box));
   console.log(`skjermbilde: ${file}`);
   return file;
@@ -122,7 +132,11 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
     await sliders.click();
     await until("tre lagrede rader (to glidere og f)", async () => (await savedRows()) === 3);
     await until("rad 1 og 2 har glider", () =>
-      b.execute(() => [...document.querySelectorAll(".cas-row")].slice(0, 2).every((r) => r.querySelector('input[type="range"]'))),
+      b.execute(() =>
+        [...document.querySelectorAll(".cas-row")]
+          .slice(0, 2)
+          .every((r) => r.querySelector('input[type="range"]')),
+      ),
     );
     await shot("A1-etter");
 
@@ -132,7 +146,9 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
     assert.match(all[2], /^f\(x\)\s*=\s*a x\^2 \+ b$/, `rad 3 er f-raden: ${all[2]}`);
     // Gliderne står over f-raden, og f-raden har ikke en egen glider.
     const sliderRows = await b.execute(() =>
-      [...document.querySelectorAll(".cas-row")].map((r) => !!r.querySelector('input[type="range"]')),
+      [...document.querySelectorAll(".cas-row")].map(
+        (r) => !!r.querySelector('input[type="range"]'),
+      ),
     );
     assert.deepEqual(sliderRows.slice(0, 3), [true, true, false]);
     // Raden spør ikke lenger, og f-raden har ikke fått noen feil.
@@ -148,7 +164,9 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
     await type("a = 3");
     const second = await b.$$(".cas-row");
     const row2 = second[1];
-    await until("meldingen «a er definert i rad 1»", async () => /a er definert i rad 1/.test(await row2.getText()));
+    await until("meldingen «a er definert i rad 1»", async () =>
+      /a er definert i rad 1/.test(await row2.getText()),
+    );
     assert.match(await row2.getText(), /bare defineres ett sted/, "forklaringen");
     await shot("A2-nektet");
     const goTo = await row2.$(".cas-go-to");
@@ -163,10 +181,16 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
 
     // Flytt markøren bort fra rad 1, så fokuset kan måles som flyttet.
     await (await field(2)).click();
-    await until("rad 2 har fokus", () => b.execute((s) => document.activeElement?.matches(s), fieldSelector(2)));
+    await until("rad 2 har fokus", () =>
+      b.execute((s) => document.activeElement?.matches(s), fieldSelector(2)),
+    );
     await goTo.click();
-    await until("rad 1 har fokus", () => b.execute((s) => document.activeElement?.matches(s), fieldSelector(1)));
-    const marked = await b.execute(() => [...document.querySelectorAll(".cas-row")].map((r) => r.classList.contains("selected")));
+    await until("rad 1 har fokus", () =>
+      b.execute((s) => document.activeElement?.matches(s), fieldSelector(1)),
+    );
+    const marked = await b.execute(() =>
+      [...document.querySelectorAll(".cas-row")].map((r) => r.classList.contains("selected")),
+    );
     assert.deepEqual(marked.slice(0, 2), [true, false], "rad 1 er markert som aktiv");
     await shot("A2-gaa-til-rad-1");
 
@@ -176,7 +200,10 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
     await until("svaret usann", async () => /usann/i.test(await answer(2)));
     // Raden tegnes på nytt etter omskrivingen, så den slås opp igjen.
     const inRow2 = (selector) =>
-      b.execute((s) => document.querySelectorAll(".cas-row")[1].querySelectorAll(s).length, selector);
+      b.execute(
+        (s) => document.querySelectorAll(".cas-row")[1].querySelectorAll(s).length,
+        selector,
+      );
     assert.equal(await inRow2(".cas-check"), 0, "knappen er borte");
     assert.equal(await inRow2(".cas-go-to"), 0, "ingen lenke til rad 1 for en sjekk");
     assert.equal(await inRow2(".cas-tag"), 0, "en avgjort sjekk har ikke lappen «Likning»");
@@ -185,7 +212,9 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
     // Formelen er MathML (Formula.tsx), og tegnet er ≟ (ett tegn; `\overset{?}{=}` ga ugyldig MathML).
     await until("formelen over svaret", async () => (await inRow2(".cas-input-set math")) === 1);
     const shown = await b.execute(
-      () => document.querySelectorAll(".cas-row")[1].querySelector(".cas-input-set math")?.textContent ?? "",
+      () =>
+        document.querySelectorAll(".cas-row")[1].querySelector(".cas-input-set math")
+          ?.textContent ?? "",
     );
     // textContent tar også med LaTeX-kilden i `<annotation>`, så bare begynnelsen sjekkes.
     assert.match(shown.replace(/\s/g, ""), /^a≟3/, "formelen står med ≟");
@@ -270,7 +299,10 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
     const content = await contentOf(".space canvas", full);
     console.log(`A4 lerret: ${JSON.stringify(content)}`);
     assert.ok(content.colors > 20, `lerretet har ${content.colors} farger`);
-    assert.ok(content.share > 0.01, `bare ${(content.share * 100).toFixed(2)} % av lerretet avviker fra bakgrunnen`);
+    assert.ok(
+      content.share > 0.01,
+      `bare ${(content.share * 100).toFixed(2)} % av lerretet avviker fra bakgrunnen`,
+    );
 
     await (await button("Verktøy")).click();
     const dialog = await b.$(".alle-verktoy");
@@ -278,7 +310,8 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
     const tools = await dialog.$$(".verktoyrad");
     assert.ok(tools.length >= 8, `verktøylista har ${tools.length} rader`);
     const listed = await dialog.getText();
-    for (const name of ["Kule", "Plan"]) assert.match(listed, new RegExp(name), `«${name}» står i verktøylista`);
+    for (const name of ["Kule", "Plan"])
+      assert.match(listed, new RegExp(name), `«${name}» står i verktøylista`);
     await shot("A4-verktoy");
   });
 
@@ -291,7 +324,12 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
 
     const measured = await b.execute(() =>
       [...document.querySelectorAll(".cas-row")]
-        .map((row, i) => ({ row, i: i + 1, badge: row.querySelector(".pattern-badge"), eye: row.querySelector(".cas-eye") }))
+        .map((row, i) => ({
+          row,
+          i: i + 1,
+          badge: row.querySelector(".pattern-badge"),
+          eye: row.querySelector(".cas-eye"),
+        }))
         .filter((m) => m.badge)
         .map(({ i, badge, eye }) => {
           const r = badge.getBoundingClientRect();
@@ -322,12 +360,27 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
     // ikke merket, men øyet ved siden av det er målet; det skal være minst 24×24.
     for (const m of measured) {
       assert.equal(m.ariaHidden, "true");
-      assert.equal(m.insideButton, false, `merket i rad ${m.row} er klikkbart, så 24×24 gjelder: ${m.badge}`);
-      assert.ok(m.eye[0] >= 24 && m.eye[1] >= 24, `øyet i rad ${m.row} er ${m.eye[0]}×${m.eye[1]}, under 24×24 (2.5.8)`);
+      assert.equal(
+        m.insideButton,
+        false,
+        `merket i rad ${m.row} er klikkbart, så 24×24 gjelder: ${m.badge}`,
+      );
+      assert.ok(
+        m.eye[0] >= 24 && m.eye[1] >= 24,
+        `øyet i rad ${m.row} er ${m.eye[0]}×${m.eye[1]}, under 24×24 (2.5.8)`,
+      );
     }
     // To punkter og en kurve har ulike merker (en heltrukken strek og en prikk er ikke det samme).
-    assert.equal(new Set(measured.map((m) => `${m.line ? "strek" : "figur"}|${m.dash}|${m.shape}`)).size, 3, "merkene er ulike");
-    assert.deepEqual(measured.map((m) => m.line), [false, false, true], "punktene har figur, kurven har strek");
+    assert.equal(
+      new Set(measured.map((m) => `${m.line ? "strek" : "figur"}|${m.dash}|${m.shape}`)).size,
+      3,
+      "merkene er ulike",
+    );
+    assert.deepEqual(
+      measured.map((m) => m.line),
+      [false, false, true],
+      "punktene har figur, kurven har strek",
+    );
     await shot("A5-merker");
     await shotOf("ol.cas-rows", "A5-merker-utsnitt");
   });

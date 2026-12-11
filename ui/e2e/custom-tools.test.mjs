@@ -50,7 +50,6 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
     assert.deepEqual(t.errors, [], "feil i konsollen");
   });
 
-
   async function accessible(what) {
     await t.idle();
     const { page } = t;
@@ -79,7 +78,10 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
   }
   /** Linjen står i `x`, så nøyaktig som klikkene den bygger på. */
   const standsAt = (name, x) =>
-    t.until(async () => Math.abs((await verticalAt(name)) - x) < CLICK_ERROR, `${name} ved x = ${x}`);
+    t.until(
+      async () => Math.abs((await verticalAt(name)) - x) < CLICK_ERROR,
+      `${name} ved x = ${x}`,
+    );
 
   const lines = async () => (await t.objects()).filter((o) => o.kind === "line");
 
@@ -107,7 +109,9 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
     await t.closed(box);
   }
 
-  it("lager et verktøy, bruker det på nye punkter og som kommando", { skip: CUSTOM_TOOLS_SKIP }, async () => {
+  it("lager et verktøy, bruker det på nye punkter og som kommando", {
+    skip: CUSTOM_TOOLS_SKIP,
+  }, async () => {
     await createTool({ audit: true });
     await t.show("Verktøy");
     await t.tool("MinNormal");
@@ -141,7 +145,9 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
     assert.equal((await t.objects()).length, count - 1);
   });
 
-  it("beholder verktøyet gjennom lagring, eksport, sletting og import", { skip: CUSTOM_TOOLS_SKIP }, async () => {
+  it("beholder verktøyet gjennom lagring, eksport, sletting og import", {
+    skip: CUSTOM_TOOLS_SKIP,
+  }, async () => {
     await createTool();
     await t.rpc("test_set_dialog_path", { name: "verktoy.skcas" });
     await t.rpc("save", { saveAs: true });
@@ -184,7 +190,9 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
     assert.equal((await t.rpc("customtool_list")).library[0].name, "Speilakse");
   });
 
-  it("gir verktøyet objekter fra objektlisten med tastaturet", { skip: CUSTOM_TOOLS_SKIP }, async () => {
+  it("gir verktøyet objekter fra objektlisten med tastaturet", {
+    skip: CUSTOM_TOOLS_SKIP,
+  }, async () => {
     await createTool();
     await t.type("C = (4, 2)");
     await t.show("Verktøy");
@@ -194,7 +202,9 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
     await t.page.locator(".a11y-navigator.open [data-a11y-object]").first().waitFor();
     const before = (await lines()).length;
     const pick = async (pattern) => {
-      const item = t.page.locator(".a11y-navigator [data-a11y-object]").filter({ hasText: pattern });
+      const item = t.page
+        .locator(".a11y-navigator [data-a11y-object]")
+        .filter({ hasText: pattern });
       await item.first().focus();
       await t.page.keyboard.press("Enter");
     };
@@ -244,9 +254,16 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
   it("fyller inn området til objektet som er valgt når dialogen åpnes", async () => {
     const box = await animation(8);
     const [first] = await t.rpc("anim_objects", { viewport: VIEWPORT });
-    assert.ok(first.from !== 0 || first.to !== 1, "området skiller seg fra feltenes startverdier 0 og 1");
-    const value = async (name) => Number(await box.getByRole("textbox", { name, exact: true }).inputValue());
-    await t.until(async () => (await value("Fra")) === first.from && (await value("Til")) === first.to, "området");
+    assert.ok(
+      first.from !== 0 || first.to !== 1,
+      "området skiller seg fra feltenes startverdier 0 og 1",
+    );
+    const value = async (name) =>
+      Number(await box.getByRole("textbox", { name, exact: true }).inputValue());
+    await t.until(
+      async () => (await value("Fra")) === first.from && (await value("Til")) === first.to,
+      "området",
+    );
   });
 
   // Solid 2-grunnlaget (Codex-review av fase 1): også når eleven bytter objekt, er det området til det
@@ -257,11 +274,17 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
     const objects = await t.rpc("anim_objects", { viewport: VIEWPORT });
     const shownFirst = Number(await box.getByRole("combobox", { name: "Animer" }).inputValue());
     const first = objects.find((o) => o.id === shownFirst);
-    const other = objects.find((o) => o.id !== shownFirst && (o.from !== first.from || o.to !== first.to));
+    const other = objects.find(
+      (o) => o.id !== shownFirst && (o.from !== first.from || o.to !== first.to),
+    );
     assert.ok(other, `et objekt med et annet område enn det første: ${JSON.stringify(objects)}`);
     await box.getByRole("combobox", { name: "Animer" }).selectOption(String(other.id));
-    const value = async (name) => Number(await box.getByRole("textbox", { name, exact: true }).inputValue());
-    await t.until(async () => (await value("Fra")) === other.from && (await value("Til")) === other.to, "området");
+    const value = async (name) =>
+      Number(await box.getByRole("textbox", { name, exact: true }).inputValue());
+    await t.until(
+      async () => (await value("Fra")) === other.from && (await value("Til")) === other.to,
+      "området",
+    );
     const sent = [];
     const listen = (r) => {
       const body = r.postDataJSON?.();

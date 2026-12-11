@@ -234,7 +234,12 @@ export function casRowKeys(ctx: CasCtx, event: KeyboardEvent, row: number): bool
   const command = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey;
   // Ctrl/Cmd+Skift+mellomrom merker eller avmerker raden, som Ctrl/Cmd-klikk. (Ctrl/Cmd+mellomrom
   // er forslagslista i feltet.)
-  if ((event.ctrlKey || event.metaKey) && event.shiftKey && !event.altKey && event.code === "Space") {
+  if (
+    (event.ctrlKey || event.metaKey) &&
+    event.shiftKey &&
+    !event.altKey &&
+    event.code === "Space"
+  ) {
     announce(t(toggleMark(object.id) ? "cas.marked" : "cas.unmarked", { row }));
     return true;
   }

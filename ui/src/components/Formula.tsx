@@ -9,7 +9,26 @@ const MACROS = { "\\vec": "\\overrightarrow{#1}" };
 
 /** Tegnene et fortegn kan stå rett etter: sammenligninger, piler, «eller/og», åpne parenteser og
     skilletegn. Etter alt annet (`)`, `!`, `⌋` …) er minus et regnetegn. */
-const BEFORE_SIGN = new Set(["=", "≈", "≠", "<", ">", "≤", "≥", "→", "⇒", "⇔", "∨", "∧", "(", "[", "{", ",", ";", ":"]);
+const BEFORE_SIGN = new Set([
+  "=",
+  "≈",
+  "≠",
+  "<",
+  ">",
+  "≤",
+  "≥",
+  "→",
+  "⇒",
+  "⇔",
+  "∨",
+  "∧",
+  "(",
+  "[",
+  "{",
+  ",",
+  ";",
+  ":",
+]);
 
 /** KaTeX legger fortegnet i `x ≈ -1.4` flatt etter `≈`, og nettleseren setter det da som
     regnetegn med luft på begge sider. Står minus eller pluss rett etter et av tegnene over, er
@@ -39,10 +58,17 @@ export default function Formula(props: {
     const latex = appSettings()?.dyslexia
       ? props.latex.replaceAll("\\lor", `\\text{ ${t("cas.or")} }`)
       : props.latex;
-    const out = prefixSigns(katex.renderToString(latex, { throwOnError: false, output: "mathml", macros: { ...MACROS } }));
+    const out = prefixSigns(
+      katex.renderToString(latex, { throwOnError: false, output: "mathml", macros: { ...MACROS } }),
+    );
     return label() ? out.replace("<math ", '<math aria-hidden="true" ') : out;
   });
   return (
-    <span class="math" role={label() ? "math" : undefined} aria-label={label()} innerHTML={html()} />
+    <span
+      class="math"
+      role={label() ? "math" : undefined}
+      aria-label={label()}
+      innerHTML={html()}
+    />
   );
 }

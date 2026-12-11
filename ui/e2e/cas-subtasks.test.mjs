@@ -21,7 +21,10 @@ describe("Deloppgavemerker i CAS", () => {
     t.until(async () => JSON.stringify(await inputs()) === JSON.stringify(wanted), what);
   const chip = () => t.page.locator(".cas-new-subtask");
   const chipSays = (letter) =>
-    t.until(async () => (await chip().innerText()).startsWith(`Ny deloppgave ${letter})`), `knappen ${letter})`);
+    t.until(
+      async () => (await chip().innerText()).startsWith(`Ny deloppgave ${letter})`),
+      `knappen ${letter})`,
+    );
   const composer = () => t.page.locator("#cas-ny");
 
   it("et merke er en overskrift uten svar, og samme bokstav to ganger gir en melding", async () => {
@@ -29,19 +32,30 @@ describe("Deloppgavemerker i CAS", () => {
     const rows = await t.casRows();
     assert.deepEqual(
       rows.map((r) => [r.subtask ?? null, r.error ?? null]),
-      [["a", null], [null, null], ["a", null]],
+      [
+        ["a", null],
+        [null, null],
+        ["a", null],
+      ],
     );
     assert.equal(rows[1].output.text, "2", "radene mellom regnes som før");
     for (const row of [1, 3]) {
-      await t.page.locator(".cas-row.cas-merke").nth(row === 1 ? 0 : 1).waitFor();
+      await t.page
+        .locator(".cas-row.cas-merke")
+        .nth(row === 1 ? 0 : 1)
+        .waitFor();
       assert.equal(await t.casEye(row).count(), 0, `rad ${row} har ikke øye`);
       assert.equal(await t.casLine(row).locator(".svar").count(), 0, `rad ${row} har ikke svar`);
     }
     // Radnummeret teller merkene med.
     assert.equal(await t.casLine(3).locator(".nr").innerText(), "3");
-    assert.match(await t.casLine(3).locator(".cas-subtask-again").innerText(), /^a\) står allerede i rad 1\./);
+    assert.match(
+      await t.casLine(3).locator(".cas-subtask-again").innerText(),
+      /^a\) står allerede i rad 1\./,
+    );
     assert.equal(await t.casLine(1).locator(".cas-subtask-again").count(), 0);
-    if (process.env.SHOTS) await t.page.locator(".cas-panel").screenshot({ path: process.env.SHOTS });
+    if (process.env.SHOTS)
+      await t.page.locator(".cas-panel").screenshot({ path: process.env.SHOTS });
   });
 
   it("Enter rett etter Alt+D legger raden under merket, ikke over det", async () => {
@@ -49,7 +63,10 @@ describe("Deloppgavemerker i CAS", () => {
     await composer().fill("x + 2");
     // Begge tastene sendes før motoren svarer på den første.
     await composer().evaluate((field) => {
-      const key = (init) => field.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+      const key = (init) =>
+        field.dispatchEvent(
+          new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }),
+        );
       key({ key: "∂", code: "KeyD", altKey: true });
       key({ key: "Enter", code: "Enter" });
     });
@@ -58,7 +75,13 @@ describe("Deloppgavemerker i CAS", () => {
     await composer().evaluate((field) => {
       for (let i = 0; i < 2; i++) {
         field.dispatchEvent(
-          new KeyboardEvent("keydown", { key: "∂", code: "KeyD", altKey: true, bubbles: true, cancelable: true }),
+          new KeyboardEvent("keydown", {
+            key: "∂",
+            code: "KeyD",
+            altKey: true,
+            bubbles: true,
+            cancelable: true,
+          }),
         );
       }
     });
@@ -75,7 +98,11 @@ describe("Deloppgavemerker i CAS", () => {
     await rowsAre(["x + 1", "a)"], "merket a)");
     await chipSays("b");
     assert.equal(await composer().inputValue(), "2 + 2", "utkastet");
-    assert.equal(await t.page.evaluate(() => document.activeElement?.id), "cas-ny", "markøren i feltet nederst");
+    assert.equal(
+      await t.page.evaluate(() => document.activeElement?.id),
+      "cas-ny",
+      "markøren i feltet nederst",
+    );
     // To raske trykk gir to bokstaver, ikke samme bokstav to ganger.
     await composer().press("Alt+KeyD");
     await composer().press("Alt+KeyD");
@@ -109,7 +136,10 @@ describe("Deloppgavemerker i CAS", () => {
     await t.page.evaluate(() => document.activeElement?.blur?.());
     await t.page.keyboard.press("Control+z");
     await rowsAre([], "angret");
-    await t.until(async () => (await composer().inputValue()) === "2 + 2", "utkastet tilbake på rad 1");
+    await t.until(
+      async () => (await composer().inputValue()) === "2 + 2",
+      "utkastet tilbake på rad 1",
+    );
     await t.page.keyboard.press("Control+y");
     await rowsAre(["a)"], "gjort om");
     await t.until(async () => (await composer().inputValue()) === "2 + 2", "utkastet under merket");

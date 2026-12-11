@@ -21,7 +21,11 @@ describe("CAS-flaten: funn fra reviewen", () => {
     await t.casType("f(x) := a x");
     await t.casType("2 + 2");
     await t.casField(2).fill("2 + 3");
-    await t.casLine(1).locator(".cas-make-sliders").getByRole("button", { name: /^Lag glider/ }).click();
+    await t
+      .casLine(1)
+      .locator(".cas-make-sliders")
+      .getByRole("button", { name: /^Lag glider/ })
+      .click();
     await t.until(async () => (await t.casRows()).length === 3, "gliderraden er satt inn");
     await t.idle();
     await t.casField(3).waitFor();
@@ -63,11 +67,18 @@ describe("CAS-flaten: funn fra reviewen", () => {
     await t.page.keyboard.press("Control+s");
     await t.idle();
     await new Promise((done) => setTimeout(done, 500));
-    assert.equal((await t.page.title()).startsWith("u3"), false, "filen ble lagret med en avvist endring");
+    assert.equal(
+      (await t.page.title()).startsWith("u3"),
+      false,
+      "filen ble lagret med en avvist endring",
+    );
     await box.getByRole("alert").waitFor();
     await box.getByRole("textbox", { name: "Vis bare når" }).fill("");
     await t.page.keyboard.press("Control+s");
-    await t.until(async () => (await t.page.title()).startsWith("u3"), "lagring når endringen er gyldig");
+    await t.until(
+      async () => (await t.page.title()).startsWith("u3"),
+      "lagring når endringen er gyldig",
+    );
     await box.getByRole("button", { name: "Ferdig", exact: true }).click();
   });
 
@@ -77,7 +88,10 @@ describe("CAS-flaten: funn fra reviewen", () => {
     await t.until(async () => (await t.casRows()).every((r) => r.shown), "punktene vises");
     await t.casLine(1).click({ modifiers: ["ControlOrMeta"], position: { x: 12, y: 12 } });
     await t.casLine(2).click({ modifiers: ["ControlOrMeta"] });
-    await t.until(async () => (await t.page.locator(".cas-row.marked").count()) === 2, "to merkede rader");
+    await t.until(
+      async () => (await t.page.locator(".cas-row.marked").count()) === 2,
+      "to merkede rader",
+    );
     await t.casField(1).focus();
     await t.page.getByRole("button", { name: "Slett rad 1" }).click();
     await t.until(async () => (await t.casRows()).length === 1, "A er slettet");
@@ -87,7 +101,8 @@ describe("CAS-flaten: funn fra reviewen", () => {
     await box.getByRole("button", { name: "Ferdig", exact: true }).click();
   });
 
-  const functions = async () => (await t.objects()).filter((o) => o.kind === "function").map((o) => o.name);
+  const functions = async () =>
+    (await t.objects()).filter((o) => o.kind === "function").map((o) => o.name);
 
   // U5: hurtigtastene virker på objektet bare når feltet viser den lagrede teksten.
   it("U5: Ctrl/Cmd+D og F2 gjør ingenting mens raden har et endret utkast", async () => {
@@ -112,7 +127,10 @@ describe("CAS-flaten: funn fra reviewen", () => {
     const composer = t.casField(row + 1);
     await composer.fill("5 + ");
     await t.casMenuItem(row, "Integral …");
-    await t.until(async () => (await composer.inputValue()) === "5 + Integral(f; ", "utkastet med malen");
+    await t.until(
+      async () => (await composer.inputValue()) === "5 + Integral(f; ",
+      "utkastet med malen",
+    );
   });
 
   /** Hold svarene på `suggestions` tilbake til `release()` kalles; `only` velger hvilke id-er. */
@@ -159,7 +177,10 @@ describe("CAS-flaten: funn fra reviewen", () => {
     t.page.locator(".cas-row .pattern-badge").evaluateAll((all) =>
       all.map((b) => ({
         key: `${b.dataset.patternDash}|${b.dataset.patternShape}`,
-        kind: b.querySelector("circle, rect") && !b.querySelector("path[stroke-width='3']") ? "shape" : "line",
+        kind:
+          b.querySelector("circle, rect") && !b.querySelector("path[stroke-width='3']")
+            ? "shape"
+            : "line",
       })),
     );
 
@@ -192,7 +213,11 @@ describe("CAS-flaten: funn fra reviewen", () => {
     await t.idle();
     const marks = await badges();
     assert.equal(marks.length, 3, JSON.stringify(marks));
-    assert.equal(marks[0].key.split("|")[1], "ring", "punktet tegnes som ring, ikke etter rekkefølgen");
+    assert.equal(
+      marks[0].key.split("|")[1],
+      "ring",
+      "punktet tegnes som ring, ikke etter rekkefølgen",
+    );
     assert.equal(marks[1].key.split("|")[0], "2 4", "den eksplisitte stiplingen står i merket");
     assert.equal(marks[2].kind, "line", "en heltrukken kurve er en strek, ikke en prikk");
     assert.equal(marks[2].key.split("|")[0], "solid");
@@ -224,7 +249,11 @@ describe("CAS-flaten: funn fra reviewen", () => {
     const release = await holdSuggestions((args) => args.id === gId);
     const menu = await openMenu(second);
     await menu.getByRole("menuitem", { name: "Integral …" }).waitFor();
-    assert.equal(await menu.getByRole("menuitem", { name: "Nullpunkter" }).count(), 0, "forslagene til f vises under g");
+    assert.equal(
+      await menu.getByRole("menuitem", { name: "Nullpunkter" }).count(),
+      0,
+      "forslagene til f vises under g",
+    );
     release();
     await menu.getByRole("menuitem", { name: "Nullpunkter" }).waitFor();
     await t.page.keyboard.press("Escape");
@@ -250,7 +279,11 @@ describe("CAS-flaten: funn fra reviewen", () => {
   it("U1: utkastet følger raden også når gliderne angres", async () => {
     await t.casType("f(x) := a x");
     await t.casType("2 + 2");
-    await t.casLine(1).locator(".cas-make-sliders").getByRole("button", { name: /^Lag glider/ }).click();
+    await t
+      .casLine(1)
+      .locator(".cas-make-sliders")
+      .getByRole("button", { name: /^Lag glider/ })
+      .click();
     await t.until(async () => (await t.casRows()).length === 3, "gliderraden er satt inn");
     await t.casField(3).fill("2 + 3");
     await t.page.getByRole("button", { name: "Angre", exact: true }).click();

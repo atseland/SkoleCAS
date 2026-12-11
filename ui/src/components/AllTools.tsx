@@ -1,10 +1,27 @@
 // «Alle verktøy»: søk, grupper og en knapp per rad for å feste verktøyet i kolonnen (CAS).
 // Samme vindu åpnes fra «Verktøy» i 3D-kortet, der det ikke finnes noen kolonne å feste i.
-import { createMemo, createSignal, createUniqueId, For, onCleanup, onSettled, Show } from "solid-js";
+import {
+  createMemo,
+  createSignal,
+  createUniqueId,
+  For,
+  onCleanup,
+  onSettled,
+  Show,
+} from "solid-js";
 import { setDialog } from "../commands";
 import { CUSTOM_TOOLS_ENABLED } from "../flags";
 import { loadTools, PREFIX, toolTitle, usableTools } from "../customTools";
-import { groupsOf, hasColumn, iconFor, isPinned, recent, selectTool, setAllToolsOpen, togglePin } from "../geometryTools";
+import {
+  groupsOf,
+  hasColumn,
+  iconFor,
+  isPinned,
+  recent,
+  selectTool,
+  setAllToolsOpen,
+  togglePin,
+} from "../geometryTools";
 import { t } from "../i18n";
 import { ToolIcon } from "./Icon";
 import { ariaBool } from "../aria";
@@ -14,7 +31,9 @@ interface Group {
   tools: string[];
 }
 
-export default function AllTools(props: { /** Under hodet til 3D-kortet i stedet for ved kolonnen. */ fromHeader?: boolean }) {
+export default function AllTools(props: {
+  /** Under hodet til 3D-kortet i stedet for ved kolonnen. */ fromHeader?: boolean;
+}) {
   let dialog!: HTMLDivElement;
   let search!: HTMLInputElement;
   const titleId = createUniqueId();
@@ -28,7 +47,8 @@ export default function AllTools(props: { /** Under hodet til 3D-kortet i stedet
   onCleanup(() => {
     setAllToolsOpen(false);
     // Fokus tilbake dit det var (en knapp i kolonnen eller i korthodet).
-    if (before instanceof HTMLElement && before.isConnected && before !== document.body) before.focus();
+    if (before instanceof HTMLElement && before.isConnected && before !== document.body)
+      before.focus();
   });
 
   const groups = createMemo<Group[]>(() => {
@@ -40,7 +60,10 @@ export default function AllTools(props: { /** Under hodet til 3D-kortet i stedet
       { title: t("tools.custom"), tools: hasColumn() ? own : [] },
     ];
     return all
-      .map((g) => ({ ...g, tools: g.tools.filter((id) => toolTitle(id).toLocaleLowerCase().includes(q)) }))
+      .map((g) => ({
+        ...g,
+        tools: g.tools.filter((id) => toolTitle(id).toLocaleLowerCase().includes(q)),
+      }))
       .filter((g) => g.tools.length > 0);
   });
 
@@ -50,7 +73,12 @@ export default function AllTools(props: { /** Under hodet til 3D-kortet i stedet
   // Esc lukker det åpne vinduet først, også når fokus står på lerretet; ellers ville den avbrutt
   // verktøyet bak. En åpen meny tar Esc selv.
   function escape(event: KeyboardEvent) {
-    if (event.key !== "Escape" || event.isComposing || document.querySelector('[role="menu"], dialog[open]')) return;
+    if (
+      event.key !== "Escape" ||
+      event.isComposing ||
+      document.querySelector('[role="menu"], dialog[open]')
+    )
+      return;
     event.preventDefault();
     event.stopPropagation();
     close();
@@ -81,7 +109,13 @@ export default function AllTools(props: { /** Under hodet til 3D-kortet i stedet
         <div>
           <h2 id={titleId}>{t("tools.all")}</h2>
         </div>
-        <button type="button" class="ikonknapp" aria-label={t("common.close")} title={t("common.close")} onClick={close}>
+        <button
+          type="button"
+          class="ikonknapp"
+          aria-label={t("common.close")}
+          title={t("common.close")}
+          onClick={close}
+        >
           <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M6 6l12 12M18 6 6 18" />
           </svg>
@@ -136,7 +170,9 @@ export default function AllTools(props: { /** Under hodet til 3D-kortet i stedet
                             type="button"
                             class="ikonknapp"
                             aria-pressed={ariaBool(isPinned(id))}
-                            aria-label={t(isPinned(id) ? "tools.unpin" : "tools.pin", { name: toolTitle(id) })}
+                            aria-label={t(isPinned(id) ? "tools.unpin" : "tools.pin", {
+                              name: toolTitle(id),
+                            })}
                             title={t(isPinned(id) ? "tools.pinned" : "tools.pinHere")}
                             onClick={() => togglePin(id)}
                           >
@@ -155,7 +191,14 @@ export default function AllTools(props: { /** Under hodet til 3D-kortet i stedet
         </Show>
         <Show when={CUSTOM_TOOLS_ENABLED && pinnable() && !query()}>
           <div class="alle-verktoy-egne">
-            <For each={[["toolCreate", "tools.menu.create"], ["toolManage", "tools.menu.manage"]] as const}>
+            <For
+              each={
+                [
+                  ["toolCreate", "tools.menu.create"],
+                  ["toolManage", "tools.menu.manage"],
+                ] as const
+              }
+            >
               {([dialogName, label]) => (
                 <button
                   type="button"

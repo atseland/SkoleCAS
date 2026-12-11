@@ -39,7 +39,8 @@ export type Chunk =
 /** Mest tekst som holdes i resultatfeltet. Eldre utskrift fjernes. */
 const MAX_CHARS = 200_000;
 
-const textOf = (c: Chunk) => (c.kind === "stdout" || c.kind === "stderr" || c.kind === "answer" ? c.text : "");
+const textOf = (c: Chunk) =>
+  c.kind === "stdout" || c.kind === "stderr" || c.kind === "answer" ? c.text : "";
 
 export function createConsole() {
   const [chunks, setChunks] = createSignal<Chunk[]>([]);

@@ -48,13 +48,36 @@ describe("Sannsynlighet", () => {
     await open();
     const select = t.page.locator("#probability-distribution");
     const names = {
-      nb: ["Binomisk fordeling", "Hypergeometrisk fordeling", "Poissonfordeling", "Normalfordeling",
-        "Uniform fordeling", "Eksponentialfordeling", "Students t-fordeling", "Kjikvadratfordeling (χ²)"],
-      nn: ["Binomisk fordeling", "Hypergeometrisk fordeling", "Poissonfordeling", "Normalfordeling",
-        "Uniform fordeling", "Eksponentialfordeling", "Students t-fordeling", "Kjikvadratfordeling (χ²)"],
-      en: ["Binomial distribution", "Hypergeometric distribution", "Poisson distribution",
-        "Normal distribution", "Uniform distribution", "Exponential distribution",
-        "Student's t distribution", "Chi-squared distribution (χ²)"],
+      nb: [
+        "Binomisk fordeling",
+        "Hypergeometrisk fordeling",
+        "Poissonfordeling",
+        "Normalfordeling",
+        "Uniform fordeling",
+        "Eksponentialfordeling",
+        "Students t-fordeling",
+        "Kjikvadratfordeling (χ²)",
+      ],
+      nn: [
+        "Binomisk fordeling",
+        "Hypergeometrisk fordeling",
+        "Poissonfordeling",
+        "Normalfordeling",
+        "Uniform fordeling",
+        "Eksponentialfordeling",
+        "Students t-fordeling",
+        "Kjikvadratfordeling (χ²)",
+      ],
+      en: [
+        "Binomial distribution",
+        "Hypergeometric distribution",
+        "Poisson distribution",
+        "Normal distribution",
+        "Uniform distribution",
+        "Exponential distribution",
+        "Student's t distribution",
+        "Chi-squared distribution (χ²)",
+      ],
     };
     for (const [language, expected] of Object.entries(names)) {
       await t.language(language);

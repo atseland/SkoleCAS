@@ -3,7 +3,7 @@
 Les docs/ARCHITECTURE.md først. Backend er Rust (Cargo-workspace i crates/ + src-tauri/); ui/ er kun visning.
 Clean room: ikke kopier kode, tekst, ikoner eller ressurser fra GeoGebra.
 Roller: orkestrator (hovedøkt) fletter worktrees og gjør små endringer (tekst, oppsett, noen få linjer) selv rett på `main`; `implementer` (Sonnet) tar større arbeid i worktrees; `reader` (Haiku) gjør store leseoperasjoner; `advisor` (Fable 5.2, medium) gir råd.
-Sjekk før commit: cargo fmt --all, cargo clippy --workspace --all-targets -- -D warnings, `cargo nextest run -p <crate>` og `cargo test --doc -p <crate>` for de berørte cratene (nextest kjører ikke doc-tester; brukerens valg 2026-12-08), pnpm -C ui build.
+Sjekk før commit: cargo fmt --all, `pnpm -C ui format` (Biome formaterer TS/JS i `ui/`; `pnpm -C ui build` feiler på uformatert kode, brukerens valg 2026-12-11), cargo clippy --workspace --all-targets -- -D warnings, `cargo nextest run -p <crate>` og `cargo test --doc -p <crate>` for de berørte cratene (nextest kjører ikke doc-tester; brukerens valg 2026-12-08), pnpm -C ui build.
 Endres kommandoer eller DTO-er: skriv `ui/src/generated/` på nytt med `UPDATE_TS=1 cargo test -p skolecas-api --test contract` (rediger aldri filene for hånd).
 Endres grensesnittet eller det motoren svarer: kjør e2e-filene som dekker det du endret (se «Tester» under), ikke hele suiten.
 

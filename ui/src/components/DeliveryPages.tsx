@@ -34,7 +34,9 @@ const el = (node: JSX.Element) => node as HTMLElement;
 /** «Kandidat 123 · Matematikk 1T» til venstre i toppteksten; tomme felt utelates. */
 export function headerLeft(header: DeliveryHeader): string {
   const candidate = header.candidate.trim();
-  return [candidate && t("delivery.candidateOnPage", { candidate }), header.subject.trim()].filter(Boolean).join(" · ");
+  return [candidate && t("delivery.candidateOnPage", { candidate }), header.subject.trim()]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 function Row(props: { row: DeliveryRow }) {
@@ -54,7 +56,9 @@ function Row(props: { row: DeliveryRow }) {
           <Formula latex={latex()} text={row().input} />
         </Show>
         <Show when={failed()}>
-          <span class="d-out d-failed">{row().error ? errorText(row().error!) : t("answers.rowError")}</span>
+          <span class="d-out d-failed">
+            {row().error ? errorText(row().error!) : t("answers.rowError")}
+          </span>
         </Show>
         <Show when={!failed() && row().result.length > 0}>
           <span class="d-out">
@@ -96,23 +100,35 @@ const paragraphs = (text: string, extra = ""): Block[] =>
   text
     .replace(/\s+$/, "")
     .split("\n")
-    .map((line) => ({ node: el(<p class={`d-answer ${extra}`}>{line || " "}</p>), split: "words" as const }));
+    .map((line) => ({
+      node: el(<p class={`d-answer ${extra}`}>{line || " "}</p>),
+      split: "words" as const,
+    }));
 
 function taskBlocks(task: DeliveryTask): Block[] {
-  const blocks: Block[] = [{ node: el(<h2 class="d-task">{task.name}</h2>), newPage: true, keep: true }];
+  const blocks: Block[] = [
+    { node: el(<h2 class="d-task">{task.name}</h2>), newPage: true, keep: true },
+  ];
   for (const section of task.sections) {
-    if (section.letter) blocks.push({ node: el(<h3 class="d-letter">{section.letter})</h3>), keep: true });
+    if (section.letter)
+      blocks.push({ node: el(<h3 class="d-letter">{section.letter})</h3>), keep: true });
     if (section.rows.length || section.figure) {
       const rows = section.rows.map((row) => el(<Row row={row} />));
-      const name = section.letter ? t("answers.figure", { letter: section.letter }) : t("answers.figureFirst");
+      const name = section.letter
+        ? t("answers.figure", { letter: section.letter })
+        : t("answers.figureFirst");
       blocks.push({ node: work(rows, section.figure, name), split: "rows" });
     }
     if (!section.letter) continue;
-    if (section.missing) blocks.push({ node: el(<p class="d-answer d-missing">{t("delivery.notAnswered")}</p>) });
+    if (section.missing)
+      blocks.push({ node: el(<p class="d-answer d-missing">{t("delivery.notAnswered")}</p>) });
     else blocks.push(...paragraphs(section.answer ?? ""));
   }
   for (const orphan of task.orphans) {
-    blocks.push({ node: el(<h3 class="d-orphan">{t("answers.orphan", { letter: orphan.letter })}</h3>), keep: true });
+    blocks.push({
+      node: el(<h3 class="d-orphan">{t("answers.orphan", { letter: orphan.letter })}</h3>),
+      keep: true,
+    });
     blocks.push(...paragraphs(orphan.text));
   }
   return blocks;
@@ -120,17 +136,30 @@ function taskBlocks(task: DeliveryTask): Block[] {
 
 /** CAS-loggen som vedlegg (Q8): hele loggen per oppgave, også radene som er ute (○). */
 function logBlocks(view: DeliveryView): Block[] {
-  const blocks: Block[] = [{ node: el(<h2 class="d-task">{t("delivery.appendix")}</h2>), newPage: true, keep: true }];
+  const blocks: Block[] = [
+    { node: el(<h2 class="d-task">{t("delivery.appendix")}</h2>), newPage: true, keep: true },
+  ];
   for (const task of view.tasks) {
     blocks.push({ node: el(<h3 class="d-log-task">{task.name}</h3>), keep: true });
-    for (const row of task.log) blocks.push({ node: el(<div class="d-log"><Row row={row} /></div>) });
+    for (const row of task.log)
+      blocks.push({
+        node: el(
+          <div class="d-log">
+            <Row row={row} />
+          </div>,
+        ),
+      });
   }
   return blocks;
 }
 
 /** Skriftene sidene bruker, lastet: før det er høydene feil. */
 async function fontsLoaded() {
-  const fonts = ['1em "STIX Two Math"', '1em "Atkinson Hyperlegible Next"', 'bold 1em "Atkinson Hyperlegible Next"'];
+  const fonts = [
+    '1em "STIX Two Math"',
+    '1em "Atkinson Hyperlegible Next"',
+    'bold 1em "Atkinson Hyperlegible Next"',
+  ];
   await Promise.all(fonts.map((font) => document.fonts.load(font).catch(() => undefined)));
   await document.fonts.ready;
 }
@@ -143,7 +172,11 @@ const tooWide = (row: HTMLElement) => row.scrollWidth > row.clientWidth + 1;
  */
 function fitWidth(node: HTMLElement) {
   const rows = () => [...node.querySelectorAll<HTMLElement>(".d-row")];
-  if (node.classList.contains("d-work") && node.querySelector(".d-figure") && rows().some(tooWide)) {
+  if (
+    node.classList.contains("d-work") &&
+    node.querySelector(".d-figure") &&
+    rows().some(tooWide)
+  ) {
     node.classList.add("d-stacked");
   }
   for (const row of rows()) {
@@ -157,7 +190,11 @@ function fitWidth(node: HTMLElement) {
 }
 
 /** Del `blocks` på sider i `host`. `page` lager en tom side og gir kroppen innholdet går i. */
-function paginate(host: HTMLElement, blocks: Block[], page: () => { page: HTMLElement; body: HTMLElement }) {
+function paginate(
+  host: HTMLElement,
+  blocks: Block[],
+  page: () => { page: HTMLElement; body: HTMLElement },
+) {
   let body!: HTMLElement;
   const fresh = () => {
     const next = page();
@@ -166,7 +203,8 @@ function paginate(host: HTMLElement, blocks: Block[], page: () => { page: HTMLEl
   };
   const overflows = () => body.scrollHeight > body.clientHeight + 1;
   /** Står det bare overskrifter (eller ingenting) på siden? Da finnes ingen bedre side å flytte til. */
-  const onlyHeadings = () => [...body.children].every((child) => (child as HTMLElement).dataset.keep);
+  const onlyHeadings = () =>
+    [...body.children].every((child) => (child as HTMLElement).dataset.keep);
   /** Til en ny side, med overskriftene nederst på denne. */
   const nextPage = () => {
     const carried: Element[] = [];
@@ -190,7 +228,11 @@ function paginate(host: HTMLElement, blocks: Block[], page: () => { page: HTMLEl
     if (!overflows()) continue;
     // Del blokken: det som får plass, står her, og resten kommer først i køen.
     const rest =
-      block.split === "rows" ? splitRows(block, overflows) : block.split === "words" ? splitWords(block, overflows) : undefined;
+      block.split === "rows"
+        ? splitRows(block, overflows)
+        : block.split === "words"
+          ? splitWords(block, overflows)
+          : undefined;
     if (rest) {
       queue.unshift(rest);
       continue;
@@ -221,7 +263,8 @@ function splitRows(block: Block, overflows: () => boolean): Block | undefined {
   }
   if (moved.length && !overflows()) {
     // Står figuren ved siden av, holdes plassen dens også i fortsettelsen; står den under, ikke.
-    const beside = block.node.querySelector(".d-figure") && !block.node.classList.contains("d-stacked");
+    const beside =
+      block.node.querySelector(".d-figure") && !block.node.classList.contains("d-stacked");
     return { node: work(moved, beside ? "space" : null), split: "rows" };
   }
   rows.append(...moved);
@@ -246,7 +289,10 @@ function splitWords(block: Block, overflows: () => boolean): Block | undefined {
     return undefined;
   }
   block.node.textContent = words.slice(0, low).join(" ");
-  return { node: el(<p class={block.node.className}>{words.slice(low).join(" ")}</p>), split: "words" };
+  return {
+    node: el(<p class={block.node.className}>{words.slice(low).join(" ")}</p>),
+    split: "words",
+  };
 }
 
 /** Krymp `node` til siden ikke lenger flyter over. */
@@ -291,7 +337,10 @@ export default function DeliveryPages(props: {
     const { owner, blocks } = runWithOwner(null, () =>
       createRoot((done) => {
         dispose = done;
-        const blocks = [...view.tasks.flatMap(taskBlocks), ...(view.casLogAttached ? logBlocks(view) : [])];
+        const blocks = [
+          ...view.tasks.flatMap(taskBlocks),
+          ...(view.casLogAttached ? logBlocks(view) : []),
+        ];
         return { owner: getOwner(), blocks };
       }),
     );
@@ -330,4 +379,3 @@ export default function DeliveryPages(props: {
 
   return <div class="d-pages" ref={host} />;
 }
-

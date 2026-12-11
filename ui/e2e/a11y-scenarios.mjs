@@ -50,7 +50,9 @@ async function audit() {
   return page.evaluate(
     async ([values, rules]) => {
       const result = await window.axe.run(document, { runOnly: { type: "tag", values } });
-      const structure = await window.axe.run(document, { runOnly: { type: "rule", values: rules } });
+      const structure = await window.axe.run(document, {
+        runOnly: { type: "rule", values: rules },
+      });
       const brief = (list) =>
         list.map((v) => ({
           id: v.id,
@@ -74,10 +76,17 @@ async function check(name) {
   const result = await audit();
   const count = (list) => list.reduce((sum, v) => sum + v.nodes.length, 0);
   const nodes = count(result.violations);
-  recorded[name] = { rules: result.violations.length, nodes, extra: count(result.structure), ...result };
+  recorded[name] = {
+    rules: result.violations.length,
+    nodes,
+    extra: count(result.structure),
+    ...result,
+  };
   if (RECORD) return;
   assert.deepEqual(
-    [...result.violations, ...result.structure].map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target} (${n.summary})`).join("; ")}`),
+    [...result.violations, ...result.structure].map(
+      (v) => `${v.id}: ${v.nodes.map((n) => `${n.target} (${n.summary})`).join("; ")}`,
+    ),
     [],
     name,
   );
@@ -308,9 +317,18 @@ export const SCENARIOS = {
   },
   "Dialog substituer": async (name) => {
     await t.app("2D");
-    await t.page.getByRole("combobox", { name: /^CAS-inntasting for rad/ }).last().fill("x^2 + 1");
-    await t.page.getByRole("group", { name: /^Neste steg/ }).getByRole("button", { name: "Flere", exact: true }).click();
-    await t.page.getByRole("menu", { name: "Flere" }).getByRole("menuitem", { name: "Substituer", exact: true }).click();
+    await t.page
+      .getByRole("combobox", { name: /^CAS-inntasting for rad/ })
+      .last()
+      .fill("x^2 + 1");
+    await t.page
+      .getByRole("group", { name: /^Neste steg/ })
+      .getByRole("button", { name: "Flere", exact: true })
+      .click();
+    await t.page
+      .getByRole("menu", { name: "Flere" })
+      .getByRole("menuitem", { name: "Substituer", exact: true })
+      .click();
     await t.dialog("Substituer").waitFor();
     await check(name);
   },
@@ -350,7 +368,10 @@ export function suite(body) {
     after(async () => {
       if (RECORD) {
         const file = basename(process.argv[1] ?? "a11y", ".test.mjs");
-        writeFileSync(RECORD.replace(/(\.json)?$/, `.${file}$1`), JSON.stringify(recorded, null, 1));
+        writeFileSync(
+          RECORD.replace(/(\.json)?$/, `.${file}$1`),
+          JSON.stringify(recorded, null, 1),
+        );
       }
       await t?.stop();
     });

@@ -25,8 +25,16 @@ test("en for stor fil: Lagre viser feilen, gir ingen kvittering og beholder utka
   assert.match(await page().locator(".python-file-state").innerText(), /Ikke lagret/);
   await app.rpc("test_set_dialog_path", { name: "py.skcas" });
   await page().keyboard.press("Control+s");
-  await errorToast().filter({ hasText: /Kunne ikke lagre/ }).waitFor();
-  assert.equal(await page().locator(".toast:not(.error-toast)").filter({ hasText: /Lagret «/ }).count(), 0);
+  await errorToast()
+    .filter({ hasText: /Kunne ikke lagre/ })
+    .waitFor();
+  assert.equal(
+    await page()
+      .locator(".toast:not(.error-toast)")
+      .filter({ hasText: /Lagret «/ })
+      .count(),
+    0,
+  );
   assert.notEqual(await page().title(), "py – SkoleCAS");
   // Utkastet er ikke borte, og dokumentet har fortsatt ikke noe program.
   assert.match(await page().locator(".cm-line").first().innerText(), /^# x+/);
@@ -36,7 +44,9 @@ test("en for stor fil: Lagre viser feilen, gir ingen kvittering og beholder utka
 test("«Ny» venter også: dokumentet byttes ikke mens utkastet er avvist", async () => {
   await reject();
   await app.menu("Ny");
-  await errorToast().filter({ hasText: /Kunne ikke åpne/ }).waitFor();
+  await errorToast()
+    .filter({ hasText: /Kunne ikke åpne/ })
+    .waitFor();
   await rejected().waitFor();
   assert.match(await page().locator(".cm-line").first().innerText(), /^# x+/);
 });
@@ -93,7 +103,10 @@ test("lukking: et avvist utkast regnes som ulagret, og «Lagre» lagrer ikke for
   await app.rpc("test_set_dialog_path", { name: "lukk.skcas" });
   await closeVerified();
   await askDialog().getByRole("button", { name: "Lagre …", exact: true }).click();
-  await askDialog().getByRole("alert").filter({ hasText: /Kunne ikke lagre/ }).waitFor();
+  await askDialog()
+    .getByRole("alert")
+    .filter({ hasText: /Kunne ikke lagre/ })
+    .waitFor();
   assert.ok(await askDialog().isVisible());
   assert.notEqual(await page().title(), "lukk – SkoleCAS");
   assert.equal((await app.rpc("python_code")).text, "");
@@ -114,6 +127,8 @@ test("når eleven retter opp, lagres det som vanlig", async () => {
 
 test("ingen feil i konsollen", () => {
   // Avvisningen er en brukerfeil og logges med vilje; alt annet skal være rent.
-  const unexpected = app.errors.filter((e) => !/Python-fil|høyst|for stor|too large/i.test(String(e)));
+  const unexpected = app.errors.filter(
+    (e) => !/Python-fil|høyst|for stor|too large/i.test(String(e)),
+  );
   assert.deepEqual(unexpected, []);
 });

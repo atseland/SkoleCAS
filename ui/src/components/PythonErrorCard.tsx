@@ -19,7 +19,9 @@ export default function PythonErrorCard(props: {
   const fix = () => {
     const found = explanation();
     const { line, name } = props.error;
-    return found?.suggestion && name && line ? { line, wrong: name, right: found.suggestion } : null;
+    return found?.suggestion && name && line
+      ? { line, wrong: name, right: found.suggestion }
+      : null;
   };
 
   return (
@@ -62,7 +64,11 @@ export default function PythonErrorCard(props: {
           </Show>
           <Show when={props.error.line}>
             {(line) => (
-              <button type="button" class="tekstknapp kant" onClick={() => props.onGoTo(line(), props.error.file ?? "")}>
+              <button
+                type="button"
+                class="tekstknapp kant"
+                onClick={() => props.onGoTo(line(), props.error.file ?? "")}
+              >
                 {props.error.file
                   ? t("python.err.gotoIn", { line: line(), file: props.error.file })
                   : t("python.err.goto", { line: line() })}
@@ -78,7 +84,9 @@ export default function PythonErrorCard(props: {
           </svg>
           {t("python.err.showOriginal")}
         </summary>
-        <pre class="mono">{props.error.frames > 1 ? props.error.traceback : props.error.message}</pre>
+        <pre class="mono">
+          {props.error.frames > 1 ? props.error.traceback : props.error.message}
+        </pre>
       </details>
     </section>
   );
@@ -95,6 +103,9 @@ export function errorTitle(error: PyError) {
 export function errorAnnouncement(error: PyError) {
   const found = explain(error);
   const title = found ? t(found.title, found.params) : error.message;
-  if (error.line && error.file) return t("python.say.errorIn", { line: error.line, file: error.file, title });
-  return error.line ? t("python.say.error", { line: error.line, title }) : t("python.say.errorNoLine", { title });
+  if (error.line && error.file)
+    return t("python.say.errorIn", { line: error.line, file: error.file, title });
+  return error.line
+    ? t("python.say.error", { line: error.line, title })
+    : t("python.say.errorNoLine", { title });
 }

@@ -23,7 +23,15 @@ import data from "./pythonHelp.json";
 
 export type Localized<T> = Record<Language, T>;
 
-export type PythonHelpGroup = "basics" | "flow" | "lists" | "math" | "random" | "numpy" | "plot" | "scipy";
+export type PythonHelpGroup =
+  | "basics"
+  | "flow"
+  | "lists"
+  | "math"
+  | "random"
+  | "numpy"
+  | "plot"
+  | "scipy";
 
 /** Slik oppføringene ligger i pythonHelp.json. */
 export interface PythonHelpSource {
@@ -101,5 +109,9 @@ export function pythonHelpEntry(name: string, language: Language): PythonHelp | 
 
 /** Gruppene i rekkefølge, med navn på ett språk. */
 export function pythonHelpGroups(language: Language): PythonHelpGroupInfo[] {
-  return PYTHON_HELP.groups.map((g) => ({ id: g.id, name: g.name[language], import: g.import ?? null }));
+  return PYTHON_HELP.groups.map((g) => ({
+    id: g.id,
+    name: g.name[language],
+    import: g.import ?? null,
+  }));
 }

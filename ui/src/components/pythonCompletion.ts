@@ -29,16 +29,77 @@ export interface CompletionSettings {
 }
 
 const KEYWORDS = [
-  "and", "as", "assert", "break", "class", "continue", "def", "del", "elif", "else", "except",
-  "False", "finally", "for", "from", "global", "if", "import", "in", "is", "lambda", "None",
-  "nonlocal", "not", "or", "pass", "raise", "return", "True", "try", "while", "with", "yield",
+  "and",
+  "as",
+  "assert",
+  "break",
+  "class",
+  "continue",
+  "def",
+  "del",
+  "elif",
+  "else",
+  "except",
+  "False",
+  "finally",
+  "for",
+  "from",
+  "global",
+  "if",
+  "import",
+  "in",
+  "is",
+  "lambda",
+  "None",
+  "nonlocal",
+  "not",
+  "or",
+  "pass",
+  "raise",
+  "return",
+  "True",
+  "try",
+  "while",
+  "with",
+  "yield",
 ];
 
 /** Innebygde funksjoner elever bruker. Unntakstyper og dunder-navn er utelatt for å holde listen kort. */
 const BUILTINS = [
-  "abs", "all", "any", "bool", "chr", "dict", "divmod", "enumerate", "filter", "float", "format",
-  "help", "input", "int", "isinstance", "len", "list", "map", "max", "min", "open", "ord", "pow",
-  "print", "range", "reversed", "round", "set", "sorted", "str", "sum", "tuple", "type", "zip",
+  "abs",
+  "all",
+  "any",
+  "bool",
+  "chr",
+  "dict",
+  "divmod",
+  "enumerate",
+  "filter",
+  "float",
+  "format",
+  "help",
+  "input",
+  "int",
+  "isinstance",
+  "len",
+  "list",
+  "map",
+  "max",
+  "min",
+  "open",
+  "ord",
+  "pow",
+  "print",
+  "range",
+  "reversed",
+  "round",
+  "set",
+  "sorted",
+  "str",
+  "sum",
+  "tuple",
+  "type",
+  "zip",
 ];
 
 /** Bokstaver i Python-navn, også æøå. */
@@ -74,11 +135,17 @@ function source(settings: CompletionSettings) {
     for (let n: typeof node | null = node; n; n = n.parent) if (SKIP_NODES.has(n.name)) return null;
     const before = context.state.sliceDoc(Math.max(0, from - 1), from);
     if (before === ".") return members(context, from);
-    if (!word) return context.explicit ? { from, options: everything(settings), validFor: NAME_CHARS } : null;
+    if (!word)
+      return context.explicit
+        ? { from, options: everything(settings), validFor: NAME_CHARS }
+        : null;
     if (!context.explicit && word.text.length < 2) return null;
     if (/\d/.test(before)) return null; // 2e…
 
-    const local = ((await localCompletionSource(context))?.options ?? []).map((o) => ({ ...o, boost: 2 }));
+    const local = ((await localCompletionSource(context))?.options ?? []).map((o) => ({
+      ...o,
+      boost: 2,
+    }));
     const seen = new Set(local.map((o) => o.label));
     const options = [...local, ...everything(settings).filter((o) => !seen.has(o.label))].filter(
       (o) => o.label !== word.text,
@@ -93,10 +160,13 @@ async function members(context: CompletionContext, from: number): Promise<Comple
   const chain = MEMBER_OF.exec(context.state.sliceDoc(line.from, from));
   if (!chain) return null;
   const [first, ...rest] = chain[1].split(".");
-  const tree = ensureSyntaxTree(context.state, context.state.doc.length, 50) ?? syntaxTree(context.state);
+  const tree =
+    ensureSyntaxTree(context.state, context.state.doc.length, 50) ?? syntaxTree(context.state);
   const module = importsIn(tree, (a, b) => context.state.sliceDoc(a, b)).get(first);
   if (!module) return null;
-  const options = (await (modules ??= import("./pythonModules"))).membersOf([module, ...rest].join("."));
+  const options = (await (modules ??= import("./pythonModules"))).membersOf(
+    [module, ...rest].join("."),
+  );
   return options ? { from, options, validFor: NAME_CHARS } : null;
 }
 
@@ -111,7 +181,9 @@ const escape: Command = (view) => {
   const word = view.state.sliceDoc(0, view.state.selection.main.head).match(NAME);
   closeCompletion(view);
   // Uten ord (rett etter `np.`) gjelder avvisningen fra markøren.
-  view.dispatch({ effects: dismiss.of(view.state.selection.main.head - (word ? word[0].length : 0)) });
+  view.dispatch({
+    effects: dismiss.of(view.state.selection.main.head - (word ? word[0].length : 0)),
+  });
   return true;
 };
 

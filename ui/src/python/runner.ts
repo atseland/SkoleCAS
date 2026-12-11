@@ -15,7 +15,14 @@ import {
 } from "./protocol";
 import { sharedMemory } from "./shared";
 
-export type { FigureData, FigureDescription, FigureLayout, PyError, UserFile, WrittenFile } from "./protocol";
+export type {
+  FigureData,
+  FigureDescription,
+  FigureLayout,
+  PyError,
+  UserFile,
+  WrittenFile,
+} from "./protocol";
 
 export type RunnerState = "starting" | "ready" | "running" | "waiting" | "failed";
 

@@ -137,14 +137,19 @@ export default function A11yNavigator(props: NavigatorProps) {
     });
   }
 
-  function slide(object: number, to: (value: number, min: number, max: number, step: number) => number) {
+  function slide(
+    object: number,
+    to: (value: number, min: number, max: number, step: number) => number,
+  ) {
     chosen = object;
     pause(object);
     enqueue(async (view) => {
       const slider = view.objects.find((o) => o.id === object)?.slider;
       if (!slider) return;
       const next = to(slider.value, slider.min, slider.max, slider.step);
-      await change(api.setSlider(object, Math.min(slider.max, Math.max(slider.min, next)), newGesture()));
+      await change(
+        api.setSlider(object, Math.min(slider.max, Math.max(slider.min, next)), newGesture()),
+      );
     });
   }
 
@@ -216,12 +221,17 @@ export default function A11yNavigator(props: NavigatorProps) {
       onFocusOut={(event) => {
         const next = event.relatedTarget;
         // Et klikk utenfor eller Tab videre lukker listen; en dialog fra verktøyet eller egenskapene gjør det ikke.
-        if (next instanceof Node && !root.contains(next) && !(next as Element).closest?.("dialog, .egenskaper")) {
+        if (
+          next instanceof Node &&
+          !root.contains(next) &&
+          !(next as Element).closest?.("dialog, .egenskaper")
+        ) {
           setOpen(false);
         }
       }}
       onKeyDown={(event) => {
-        if (event.key !== "Escape" || event.defaultPrevented || tool() !== "move" || !open()) return;
+        if (event.key !== "Escape" || event.defaultPrevented || tool() !== "move" || !open())
+          return;
         event.preventDefault();
         setOpen(false);
         root.querySelector<HTMLElement>(".a11y-navigator-toggle")?.focus();
@@ -244,11 +254,23 @@ export default function A11yNavigator(props: NavigatorProps) {
             <form class="a11y-coordinates" onSubmit={submit}>
               <label>
                 x
-                <input type="text" class="field" inputmode="decimal" value={x()} onInput={(e) => setX(e.currentTarget.value)} />
+                <input
+                  type="text"
+                  class="field"
+                  inputmode="decimal"
+                  value={x()}
+                  onInput={(e) => setX(e.currentTarget.value)}
+                />
               </label>
               <label>
                 y
-                <input type="text" class="field" inputmode="decimal" value={y()} onInput={(e) => setY(e.currentTarget.value)} />
+                <input
+                  type="text"
+                  class="field"
+                  inputmode="decimal"
+                  value={y()}
+                  onInput={(e) => setY(e.currentTarget.value)}
+                />
               </label>
               <button type="submit" class="chip">
                 {t("a11y.usePoint")}
@@ -270,7 +292,9 @@ export default function A11yNavigator(props: NavigatorProps) {
                               type="button"
                               data-a11y-object={object}
                               aria-pressed={ariaBool(
-                                tool() === "move" ? props.selected() === object : picked().includes(object)
+                                tool() === "move"
+                                  ? props.selected() === object
+                                  : picked().includes(object),
                               )}
                               onClick={() => choose(o())}
                               onKeyDown={(event) => keys(event, object)}

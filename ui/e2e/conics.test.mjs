@@ -17,7 +17,6 @@ describe("Kjeglesnitt og 3D", () => {
     assert.deepEqual(t.errors, [], "feil i konsollen");
   });
 
-
   /** Polylinjene motoren tegner for objektet. */
   const lines = async (name) => {
     const { id } = await t.named(name);
@@ -78,14 +77,26 @@ describe("Kjeglesnitt og 3D", () => {
   it("lager kjeglesnittet gjennom fem punkter, også med verktøyet", async () => {
     await t.show("Verktøy");
     await t.tool("Ellipse");
-    for (const at of [[-2, 0], [2, 0], [0, 2]]) await t.click(...at);
+    for (const at of [
+      [-2, 0],
+      [2, 0],
+      [0, 2],
+    ])
+      await t.click(...at);
     const made = await t.until(
       async () => (await t.objects()).find((o) => o.kind === "conic"),
       "ellipsen",
     );
     assert.equal(made.conic.subtype, "ellipse");
     await t.tool("Kjeglesnitt gjennom fem punkter");
-    for (const at of [[-5, -3], [-4, -2], [-2, -3], [-3, -4], [-5, -4]]) await t.click(...at);
+    for (const at of [
+      [-5, -3],
+      [-4, -2],
+      [-2, -3],
+      [-3, -4],
+      [-5, -4],
+    ])
+      await t.click(...at);
     await t.until(
       async () => (await t.objects()).filter((o) => o.kind === "conic").length === 2,
       "kjeglesnittet",
@@ -121,7 +132,9 @@ describe("Kjeglesnitt og 3D", () => {
     await t.page.keyboard.press("Control+s");
     await t.until(async () => (await t.page.title()) === "kamera – SkoleCAS", "lagringen");
     const saved = (await t.rpc("view_state")).camera;
-    assert.ok(Math.abs(saved.azimuth - turned[0]) < 1e-3 && Math.abs(saved.half - turned[2]) < 1e-3);
+    assert.ok(
+      Math.abs(saved.azimuth - turned[0]) < 1e-3 && Math.abs(saved.half - turned[2]) < 1e-3,
+    );
 
     await t.menu("Ny");
     await openSpace();
@@ -134,7 +147,13 @@ describe("Kjeglesnitt og 3D", () => {
 
   it("regner ut nøstede kommandoer og vektorer i rommet", async () => {
     await openSpace();
-    await t.typeAll("A = (0, 0, 1)", "B = (1, 0, 1)", "C = (0, 1, 1)", "D = (2, 3, 0)", "E = (2, 3, 4)");
+    await t.typeAll(
+      "A = (0, 0, 1)",
+      "B = (1, 0, 1)",
+      "C = (0, 1, 1)",
+      "D = (2, 3, 0)",
+      "E = (2, 3, 4)",
+    );
     await t.type("S = Skjæring(Plan(A, B, C), Linje(D, E))");
     await t.type("u = Vektor(1, 2, 3)");
 
@@ -151,7 +170,11 @@ describe("Kjeglesnitt og 3D", () => {
     await t.until(async () => (await t.named("Q")).kind === "point3", "punktet");
 
     // Objektlisten i 3D virker fortsatt, og har de nye objektene.
-    const view = await t.rpc("a11y_view", { view: "graphics3d", viewport: VIEWPORT, language: "nb" });
+    const view = await t.rpc("a11y_view", {
+      view: "graphics3d",
+      viewport: VIEWPORT,
+      language: "nb",
+    });
     assert.ok(view.objects.some((o) => o.name === "S" && o.position?.length === 3));
     assert.ok(view.objects.some((o) => o.name === "u"));
   });

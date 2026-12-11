@@ -55,7 +55,8 @@ const cdn = `https://cdn.jsdelivr.net/pyodide/v${version}/full/`;
 function cacheRoot() {
   if (process.env.SKOLECAS_PYODIDE_CACHE) return resolve(process.env.SKOLECAS_PYODIDE_CACHE);
   if (process.env.XDG_CACHE_HOME) return join(process.env.XDG_CACHE_HOME, "skolecas", "pyodide");
-  const base = platform() === "darwin" ? join(homedir(), "Library", "Caches") : join(homedir(), ".cache");
+  const base =
+    platform() === "darwin" ? join(homedir(), "Library", "Caches") : join(homedir(), ".cache");
   return join(base, "skolecas", "pyodide");
 }
 
@@ -109,14 +110,20 @@ function precompile(dir) {
   rmSync(copy, { recursive: true, force: true });
   cpSync(dir, copy, { recursive: true });
   try {
-    execFileSync("uvx", ["--python", "3.14", "--from", BUILD_TOOL, "pyodide", "py-compile", "--silent", copy], {
-      stdio: ["ignore", "pipe", "pipe"],
-    });
+    execFileSync(
+      "uvx",
+      ["--python", "3.14", "--from", BUILD_TOOL, "pyodide", "py-compile", "--silent", copy],
+      {
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
   } catch (error) {
     rmSync(copy, { recursive: true, force: true });
     const output = `${error.stdout ?? ""}\n${error.stderr ?? ""}`;
     const stderr = output.trim().split("\n").slice(-8).join("\n");
-    console.warn(`Advarsel: py-compile feilet, pakkene brukes ukompilert (${String(error.message).split("\n")[0]})`);
+    console.warn(
+      `Advarsel: py-compile feilet, pakkene brukes ukompilert (${String(error.message).split("\n")[0]})`,
+    );
     if (stderr) console.warn(stderr);
     return;
   }

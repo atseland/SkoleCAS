@@ -16,7 +16,10 @@ const field = (row) => b.$(`[aria-label="CAS-inntasting for rad ${row}"]`);
 /** Svaret i en CAS-rad. Det vises som MathML (brøk), så teksten er tallene uten skilletegn: «712». */
 const answer = (row) =>
   b.execute(
-    (n) => (document.querySelectorAll(".cas-row")[n - 1]?.querySelector("output")?.textContent ?? "").replace(/\s/g, ""),
+    (n) =>
+      (
+        document.querySelectorAll(".cas-row")[n - 1]?.querySelector("output")?.textContent ?? ""
+      ).replace(/\s/g, ""),
     row,
   );
 
@@ -93,10 +96,15 @@ describe("den ekte Tauri-appen (WKWebView)", () => {
       w: Math.round(rect.w * scale),
       h: Math.round(rect.h * scale),
     });
-    console.log(`skjermbilde ${file}: ${png.width}x${png.height}, lerret ${JSON.stringify(content)}`);
+    console.log(
+      `skjermbilde ${file}: ${png.width}x${png.height}, lerret ${JSON.stringify(content)}`,
+    );
     // Et tomt eller svart lerret er én flat farge; en tegnet flate gir mange farger og en merkbar andel.
     assert.ok(content.colors > 20, `lerretet har ${content.colors} farger`);
-    assert.ok(content.share > 0.01, `bare ${(content.share * 100).toFixed(2)} % av lerretet avviker fra bakgrunnen`);
+    assert.ok(
+      content.share > 0.01,
+      `bare ${(content.share * 100).toFixed(2)} % av lerretet avviker fra bakgrunnen`,
+    );
   });
 
   it("viser «Om SkoleCAS» med NOTICE fra Arkiv, og skallet åpner bare lenkene i NOTICE", async () => {
@@ -113,9 +121,10 @@ describe("den ekte Tauri-appen (WKWebView)", () => {
     assert.ok(await (await box.$(`a[href="${repo}"]`)).isExisting(), "lenken til repoet");
     // Lenken klikkes ikke (den ville åpnet nettleseren); en annen adresse avvises av skallet.
     const refused = await b.execute(() =>
-      window.__TAURI_INTERNALS__
-        .invoke("open_notice_link", { url: "https://example.com" })
-        .then(() => "åpnet", (e) => e?.code ?? String(e)),
+      window.__TAURI_INTERNALS__.invoke("open_notice_link", { url: "https://example.com" }).then(
+        () => "åpnet",
+        (e) => e?.code ?? String(e),
+      ),
     );
     assert.equal(refused, "app.badLink");
     await b.keys("Escape");

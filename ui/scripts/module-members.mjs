@@ -113,6 +113,7 @@ const text = `{\n${lines.join(",\n")}\n}\n`;
 writeFileSync(out, text);
 
 const counts = Object.entries(data).map(
-  ([module, kinds]) => `${module} ${Object.values(kinds).reduce((n, names) => n + names.length, 0)}`,
+  ([module, kinds]) =>
+    `${module} ${Object.values(kinds).reduce((n, names) => n + names.length, 0)}`,
 );
 console.log(`pythonMembers.json: ${(text.length / 1024).toFixed(1)} kB (${counts.join(", ")})`);

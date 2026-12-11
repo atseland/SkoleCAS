@@ -34,7 +34,10 @@ describe("Filer og appdata", () => {
   });
 
   it("avviser en fil i format 2.x med en lesbar melding", async () => {
-    const fixture = new URL("../../crates/skolecas-api/tests/data/format_2_0.skcas", import.meta.url);
+    const fixture = new URL(
+      "../../crates/skolecas-api/tests/data/format_2_0.skcas",
+      import.meta.url,
+    );
     copyFileSync(fixture, join(t.work, "gammel.skcas"));
     await t.rpc("test_set_dialog_path", { name: "gammel.skcas" });
     await t.page.keyboard.press("Control+o");

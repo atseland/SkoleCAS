@@ -38,7 +38,11 @@ export function FigureActions(props: {
       {props.children}
       <button type="button" class="tekstknapp" onClick={copy}>
         <Icon d="M8 8h12v12H8zM16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
-        {copied() === "yes" ? t("python.copied") : copied() === "no" ? t("python.copyFailed") : t("python.copy")}
+        {copied() === "yes"
+          ? t("python.copied")
+          : copied() === "no"
+            ? t("python.copyFailed")
+            : t("python.copy")}
         {figure()}
       </button>
       <button type="button" class="tekstknapp" onClick={() => props.onSave(props.n, props.png)}>

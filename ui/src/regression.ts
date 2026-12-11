@@ -161,7 +161,13 @@ export function regressionOverlay(view: ViewId, camera: () => Camera, size: () =
         drawn = showing;
         setOverlay(NOTHING);
       }
-      if (!open || id === null || s.width < 1 || s.height < 1 || (model === null && selected === null)) {
+      if (
+        !open ||
+        id === null ||
+        s.width < 1 ||
+        s.height < 1 ||
+        (model === null && selected === null)
+      ) {
         ask.drop();
         setOverlay(NOTHING);
         return;

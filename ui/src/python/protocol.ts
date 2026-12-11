@@ -125,7 +125,13 @@ export interface LayoutAxes {
     marker: { vertices: [number, number][]; codes: number[] | null };
   }[];
   bars: { name: string | null; rects: [number, number, number, number][] }[];
-  wedges: { center: [number, number]; r: number; width: number | null; theta1: number; theta2: number }[];
+  wedges: {
+    center: [number, number];
+    r: number;
+    width: number | null;
+    theta1: number;
+    theta2: number;
+  }[];
   texts: { x: number; y: number; text: string; ha: string; va: string }[];
   legend: { box: [number, number, number, number]; labels: string[] } | null;
 }

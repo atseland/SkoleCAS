@@ -37,7 +37,10 @@ function canonical(positions: Float32Array): Int32Array {
   return out;
 }
 
-export function classify(positions: Float32Array, indices: Uint32Array | Uint16Array | number[]): Shape {
+export function classify(
+  positions: Float32Array,
+  indices: Uint32Array | Uint16Array | number[],
+): Shape {
   const count = positions.length / 3;
   if (count === 0 || indices.length === 0) return { closed: false };
   const id = canonical(positions);
@@ -61,7 +64,11 @@ export function classify(positions: Float32Array, indices: Uint32Array | Uint16A
       hi[a] = Math.max(hi[a], positions[3 * i + a]);
     }
   }
-  const center: [number, number, number] = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
+  const center: [number, number, number] = [
+    (lo[0] + hi[0]) / 2,
+    (lo[1] + hi[1]) / 2,
+    (lo[2] + hi[2]) / 2,
+  ];
   const radius = (hi[0] - lo[0]) / 2;
   if (radius > 0) {
     let round = true;
@@ -82,11 +89,16 @@ export function classify(positions: Float32Array, indices: Uint32Array | Uint16A
  * Trinn (0 til 5) for hver trekant. Flater (`solid` = false) får høyere trinn jo mer biten vender
  * mot lyset, uavhengig av side. Legemer får høyere trinn på sidene som vender bort fra lyset.
  */
-export function levels(normals: Float32Array, indices: ArrayLike<number>, solid: boolean): Uint8Array {
+export function levels(
+  normals: Float32Array,
+  indices: ArrayLike<number>,
+  solid: boolean,
+): Uint8Array {
   const out = new Uint8Array(Math.floor(indices.length / 3));
   for (let t = 0; t < out.length; t++) {
     const n = [0, 0, 0];
-    for (let k = 0; k < 3; k++) for (let a = 0; a < 3; a++) n[a] += normals[indices[3 * t + k] * 3 + a];
+    for (let k = 0; k < 3; k++)
+      for (let a = 0; a < 3; a++) n[a] += normals[indices[3 * t + k] * 3 + a];
     const length = Math.hypot(n[0], n[1], n[2]) || 1;
     const dot = (n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]) / length;
     // 0 når biten står på tvers av lyset, 1 når den vender rett mot det.

@@ -258,7 +258,12 @@ export class SpaceRenderer {
     geometry.setAttribute("normal", new BufferAttribute(normals, 3));
     const tint = new Color(color(item.style.color));
     const shape = classify(positions, indices);
-    const surface: Surface = { object: item.object ?? -1, mesh: undefined as unknown as Mesh, tint, paint: () => {} };
+    const surface: Surface = {
+      object: item.object ?? -1,
+      mesh: undefined as unknown as Mesh,
+      tint,
+      paint: () => {},
+    };
     const common = {
       transparent: true,
       depthWrite: false,
@@ -298,7 +303,12 @@ export class SpaceRenderer {
       const opacities = shape.closed ? SOLID_OPACITY : SURFACE_OPACITY;
       const materials = opacities.map((opacity) =>
         this.keep(
-          new MeshBasicMaterial({ ...common, color: tint, opacity, side: shape.closed ? FrontSide : DoubleSide }),
+          new MeshBasicMaterial({
+            ...common,
+            color: tint,
+            opacity,
+            side: shape.closed ? FrontSide : DoubleSide,
+          }),
         ),
       );
       for (const [start, count, step] of groups) geometry.addGroup(start, count, step);
@@ -318,7 +328,11 @@ export class SpaceRenderer {
       const wire = this.keep(new LineSegmentsGeometry());
       wire.setPositions(net);
       const ink = this.keep(
-        new LineMaterial({ color: tint.getHex(), linewidth: EDGE_WIDTH, clippingPlanes: this.clip }),
+        new LineMaterial({
+          color: tint.getHex(),
+          linewidth: EDGE_WIDTH,
+          clippingPlanes: this.clip,
+        }),
       );
       ink.resolution.set(this.size.width, this.size.height);
       this.nets.push(ink);
@@ -355,7 +369,8 @@ export class SpaceRenderer {
         );
       }
     } else {
-      for (const i of edges) segments.push(positions[3 * i], positions[3 * i + 1], positions[3 * i + 2]);
+      for (const i of edges)
+        segments.push(positions[3 * i], positions[3 * i + 1], positions[3 * i + 2]);
     }
     if (!segments.length) return;
     const occluder = this.keep(
@@ -393,7 +408,10 @@ export class SpaceRenderer {
     };
     const solid = pass(false);
     const dashed = pass(true);
-    const [lo, hi] = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];
+    const [lo, hi] = [
+      [Infinity, Infinity, Infinity],
+      [-Infinity, -Infinity, -Infinity],
+    ];
     for (let i = 0; i < positions.length; i++) {
       lo[i % 3] = Math.min(lo[i % 3], positions[i]);
       hi[i % 3] = Math.max(hi[i % 3], positions[i]);
@@ -428,7 +446,15 @@ export class SpaceRenderer {
     const mark = this.pattern(item.object);
     // Mønsteret (valget «Skill objekter med mønster og form») bytter motorens strek på kurver;
     // andre objekter beholder sin egen strek og får mønsteret bare når de ikke har noen.
-    const dash = mark ? (mark.rotating ? mark.dash : item.style.dashed ? [9, 5] : mark.dash) : item.style.dashed ? [9, 5] : null;
+    const dash = mark
+      ? mark.rotating
+        ? mark.dash
+        : item.style.dashed
+          ? [9, 5]
+          : mark.dash
+      : item.style.dashed
+        ? [9, 5]
+        : null;
     if (dash) {
       const unit = this.span / 70 / 9;
       material.dashed = true;
@@ -492,7 +518,8 @@ export class SpaceRenderer {
     this.renderer.setSize(this.size.width, this.size.height, false);
     for (const s of this.strokes) s.material.resolution.set(this.size.width, this.size.height);
     for (const m of this.nets) m.resolution.set(this.size.width, this.size.height);
-    for (const r of this.rims) for (const m of r.lines) m.resolution.set(this.size.width, this.size.height);
+    for (const r of this.rims)
+      for (const m of r.lines) m.resolution.set(this.size.width, this.size.height);
   }
 
   private place(orbit: Orbit) {
@@ -502,7 +529,10 @@ export class SpaceRenderer {
     this.camera.aspect = aspect;
     this.camera.near = far / 100;
     this.camera.far = far * 10;
-    this.camera.position.set(...outward(orbit)).multiplyScalar(far).add(center);
+    this.camera.position
+      .set(...outward(orbit))
+      .multiplyScalar(far)
+      .add(center);
     this.camera.lookAt(center);
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld(true);
@@ -512,7 +542,9 @@ export class SpaceRenderer {
   unitsPerPx(at: Vec3): number {
     const view = this.camera.getWorldDirection(new Vector3());
     const depth = new Vector3(...at).sub(this.camera.position).dot(view);
-    return (Math.max(depth, this.camera.near) * 2 * Math.tan((FOV * Math.PI) / 360)) / this.size.height;
+    return (
+      (Math.max(depth, this.camera.near) * 2 * Math.tan((FOV * Math.PI) / 360)) / this.size.height
+    );
   }
 
   render(orbit: Orbit) {
@@ -571,7 +603,8 @@ export class SpaceRenderer {
       if (item.object === null) continue;
       const p = this.project(item.pos);
       const away = Math.hypot(p.x - x, p.y - y);
-      if (p.visible && away <= POINT_RADIUS) offer({ type: "point", object: item.object, point: item }, away);
+      if (p.visible && away <= POINT_RADIUS)
+        offer({ type: "point", object: item.object, point: item }, away);
     }
     if (best.hit) return best.hit;
     for (const stroke of this.strokes) {

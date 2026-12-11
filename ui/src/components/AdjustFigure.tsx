@@ -17,7 +17,12 @@ const H = FIGURE_H * SCALE;
 /** Ett trykk på + eller −. */
 const STEP = 1.25;
 
-function zoomed(b: Bounds, factor: number, x = (b.xmin + b.xmax) / 2, y = (b.ymin + b.ymax) / 2): Bounds {
+function zoomed(
+  b: Bounds,
+  factor: number,
+  x = (b.xmin + b.xmax) / 2,
+  y = (b.ymin + b.ymax) / 2,
+): Bounds {
   return {
     xmin: x + (b.xmin - x) * factor,
     xmax: x + (b.xmax - x) * factor,
@@ -108,7 +113,12 @@ export default function AdjustFigure(props: {
     const by = shift[event.key];
     if (by) {
       event.preventDefault();
-      move({ xmin: b.xmin + by[0], xmax: b.xmax + by[0], ymin: b.ymin + by[1], ymax: b.ymax + by[1] });
+      move({
+        xmin: b.xmin + by[0],
+        xmax: b.xmax + by[0],
+        ymin: b.ymin + by[1],
+        ymax: b.ymax + by[1],
+      });
     } else if (event.key === "+" || event.key === "-") {
       event.preventDefault();
       move(zoomed(b, event.key === "+" ? 1 / STEP : STEP));
@@ -146,16 +156,26 @@ export default function AdjustFigure(props: {
         onWheel={wheel}
         onKeyDown={keys}
       >
-        <Show when={svg()}>{(source) => <img src={svgUrl(source())} alt="" draggable="false" />}</Show>
+        <Show when={svg()}>
+          {(source) => <img src={svgUrl(source())} alt="" draggable="false" />}
+        </Show>
       </div>
       <div class="actions answer-adjust-actions">
         <span class="answer-adjust-zoom">
-          <button type="button" aria-label={t("answers.zoomOut")} title={t("answers.zoomOut")}
-            onClick={() => bounds() && move(zoomed(bounds()!, STEP))}>
+          <button
+            type="button"
+            aria-label={t("answers.zoomOut")}
+            title={t("answers.zoomOut")}
+            onClick={() => bounds() && move(zoomed(bounds()!, STEP))}
+          >
             −
           </button>
-          <button type="button" aria-label={t("answers.zoomIn")} title={t("answers.zoomIn")}
-            onClick={() => bounds() && move(zoomed(bounds()!, 1 / STEP))}>
+          <button
+            type="button"
+            aria-label={t("answers.zoomIn")}
+            title={t("answers.zoomIn")}
+            onClick={() => bounds() && move(zoomed(bounds()!, 1 / STEP))}
+          >
             +
           </button>
           <button type="button" disabled={fitted()} onClick={() => void draw(null, true)}>

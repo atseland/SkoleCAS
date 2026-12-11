@@ -35,7 +35,13 @@ export default function SheetGrid(props: {
   };
 
   return (
-    <div class="sheet-grid" role="grid" aria-label={t("panel.sheet")} aria-rowcount={ROWS} aria-colcount={COLS}>
+    <div
+      class="sheet-grid"
+      role="grid"
+      aria-label={t("panel.sheet")}
+      aria-rowcount={ROWS}
+      aria-colcount={COLS}
+    >
       <div class="sheet-corner" />
       <div class="sheet-columns">
         <div role="row" style={{ transform: `translateX(${-view.scroll().left}px)` }}>
@@ -43,7 +49,10 @@ export default function SheetGrid(props: {
             {(col) => (
               <div
                 role="columnheader"
-                class={["sheet-head", { selected: col() >= view.area().left && col() <= view.area().right }]}
+                class={[
+                  "sheet-head",
+                  { selected: col() >= view.area().left && col() <= view.area().right },
+                ]}
                 style={{ left: `${view.offsets()[col()]}px`, width: `${view.widthOf(col())}px` }}
                 onPointerDown={(e) => {
                   e.preventDefault();
@@ -75,7 +84,10 @@ export default function SheetGrid(props: {
               <div
                 // Radnummeret leses fra radens egen overskrift.
                 aria-hidden="true"
-                class={["sheet-head", { selected: row() >= view.area().top && row() <= view.area().bottom }]}
+                class={[
+                  "sheet-head",
+                  { selected: row() >= view.area().top && row() <= view.area().bottom },
+                ]}
                 style={{ top: `${row() * ROW_H}px` }}
                 onPointerDown={(e) => {
                   e.preventDefault();
@@ -110,7 +122,12 @@ export default function SheetGrid(props: {
         >
           <For keyed={false} each={view.rowList()}>
             {(row) => (
-              <div class="sheet-row" role="row" aria-rowindex={row() + 1} style={{ top: `${row() * ROW_H}px` }}>
+              <div
+                class="sheet-row"
+                role="row"
+                aria-rowindex={row() + 1}
+                style={{ top: `${row() * ROW_H}px` }}
+              >
                 <span class="visually-hidden" role="rowheader">
                   {row() + 1}
                 </span>
@@ -131,12 +148,15 @@ export default function SheetGrid(props: {
                         aria-colindex={col() + 1}
                         aria-selected={ariaBool(
                           row() >= view.area().top &&
-                          row() <= view.area().bottom &&
-                          col() >= view.area().left &&
-                          col() <= view.area().right
+                            row() <= view.area().bottom &&
+                            col() >= view.area().left &&
+                            col() <= view.area().right,
                         )}
                         title={content()?.kind === "error" ? content()?.input : undefined}
-                        style={{ left: `${view.offsets()[col()]}px`, width: `${view.widthOf(col())}px` }}
+                        style={{
+                          left: `${view.offsets()[col()]}px`,
+                          width: `${view.widthOf(col())}px`,
+                        }}
                       >
                         {content()?.text}
                       </div>
@@ -155,45 +175,45 @@ export default function SheetGrid(props: {
           {/* Redigeringsfeltet er den aktive cellen i rutenettet. */}
           <div role="row">
             <div role="gridcell">
-          <input
-            ref={dom.sink}
-            type="text"
-            class={["sheet-editor", { editing: visibleEditor() }]}
-            style={editorBox()}
-            size={Math.max(1, cell.editing()?.text.length ?? 1)}
-            aria-label={t("sheet.cell", { cell: cellName(selection().active) })}
-            aria-description={view.cellAt(selection().active)?.text}
-            spellcheck="false"
-            autocomplete="off"
-            onKeyDown={props.onKeyDown}
-            onInput={(e) => {
-              const value = e.currentTarget.value;
-              if (cell.editing()) cell.setText(value);
-              else cell.begin("enter", value);
-            }}
-            onBlur={(e) => {
-              // Vindusbytte sender ikke inn; teksten blir stående i cellen.
-              if (leftWithWindow(e)) return;
-              const current = cell.editing();
-              if (!current || current.mode === "bar") return;
-              if (e.relatedTarget !== dom.bar) cell.commit();
-            }}
-            onCopy={(e) => {
-              if (cell.editing()) return;
-              e.preventDefault();
-              props.clipboard.copy(false, e.clipboardData);
-            }}
-            onCut={(e) => {
-              if (cell.editing()) return;
-              e.preventDefault();
-              props.clipboard.copy(true, e.clipboardData);
-            }}
-            onPaste={(e) => {
-              if (cell.editing()) return;
-              e.preventDefault();
-              props.clipboard.paste(e.clipboardData?.getData("text/plain") ?? "");
-            }}
-          />
+              <input
+                ref={dom.sink}
+                type="text"
+                class={["sheet-editor", { editing: visibleEditor() }]}
+                style={editorBox()}
+                size={Math.max(1, cell.editing()?.text.length ?? 1)}
+                aria-label={t("sheet.cell", { cell: cellName(selection().active) })}
+                aria-description={view.cellAt(selection().active)?.text}
+                spellcheck="false"
+                autocomplete="off"
+                onKeyDown={props.onKeyDown}
+                onInput={(e) => {
+                  const value = e.currentTarget.value;
+                  if (cell.editing()) cell.setText(value);
+                  else cell.begin("enter", value);
+                }}
+                onBlur={(e) => {
+                  // Vindusbytte sender ikke inn; teksten blir stående i cellen.
+                  if (leftWithWindow(e)) return;
+                  const current = cell.editing();
+                  if (!current || current.mode === "bar") return;
+                  if (e.relatedTarget !== dom.bar) cell.commit();
+                }}
+                onCopy={(e) => {
+                  if (cell.editing()) return;
+                  e.preventDefault();
+                  props.clipboard.copy(false, e.clipboardData);
+                }}
+                onCut={(e) => {
+                  if (cell.editing()) return;
+                  e.preventDefault();
+                  props.clipboard.copy(true, e.clipboardData);
+                }}
+                onPaste={(e) => {
+                  if (cell.editing()) return;
+                  e.preventDefault();
+                  props.clipboard.paste(e.clipboardData?.getData("text/plain") ?? "");
+                }}
+              />
             </div>
           </div>
         </div>

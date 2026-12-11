@@ -96,7 +96,10 @@ export async function loadView() {
 const bounds = (view: ViewId) => {
   const size = sizes[view][0]();
   if (!size || size.width < 1 || size.height < 1 || pending()[view]) return null;
-  const { xmin, xmax, ymin, ymax } = viewportOf({ ...cameras[view][0](), ratio: ratioOf(view) }, size);
+  const { xmin, xmax, ymin, ymax } = viewportOf(
+    { ...cameras[view][0](), ratio: ratioOf(view) },
+    size,
+  );
   return { xmin, xmax, ymin, ymax };
 };
 

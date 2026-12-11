@@ -89,8 +89,7 @@ export type Failure = Extract<InputResult, { status: "error" }>;
 
 export const api = {
   // Verdiene i tallfelt, lest av motoren.
-  numberFields: (texts: string[]) =>
-    call<NumberFields>("number_fields", { texts }),
+  numberFields: (texts: string[]) => call<NumberFields>("number_fields", { texts }),
   /** `createSliders` lager glidere for navn som ikke er definert; ellers avvises inntastingen. */
   evalInput: (text: string, createSliders = false) =>
     call<InputResult>("eval_input", { text, createSliders }),

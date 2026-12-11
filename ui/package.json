@@ -7,7 +7,9 @@
     "dev": "pnpm pyodide && vite",
     "typecheck": "tsc --noEmit",
     "check:design": "node scripts/check-design.mjs",
-    "build": "node scripts/check-design.mjs && pnpm pyodide && tsc --noEmit && vite build",
+    "format": "biome format --write .",
+    "check:format": "biome format .",
+    "build": "node scripts/check-design.mjs && biome format . && pnpm pyodide && tsc --noEmit && vite build",
     "preview": "vite preview",
     "e2e": "sh e2e/testkjor.sh --hele-suiten --bygg 'pnpm build' -- node --test --test-concurrency=5 --test-global-setup=e2e/global-setup.mjs e2e/*.test.mjs",
     "e2e:files": "sh e2e/testkjor.sh --bygg 'pnpm build' -- node --test --test-concurrency=5 --test-global-setup=e2e/global-setup.mjs",
@@ -39,6 +41,7 @@
     "three": "0.187.0"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.10",
     "@solidjs/vite-plugin": "^3.0.1",
     "@types/katex": "^0.16.8",
     "@types/three": "0.187.0",

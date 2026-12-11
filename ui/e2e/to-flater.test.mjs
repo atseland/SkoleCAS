@@ -24,8 +24,10 @@ describe("To flater: 2D og 3D", () => {
     await t.idle();
   }
   const surface = async () => (await t.rpc("document_state")).surface;
-  const undoButton = () => t.page.locator(".topbar-actions").getByRole("button", { name: "Angre", exact: true });
-  const redoButton = () => t.page.locator(".topbar-actions").getByRole("button", { name: "Gjør om", exact: true });
+  const undoButton = () =>
+    t.page.locator(".topbar-actions").getByRole("button", { name: "Angre", exact: true });
+  const redoButton = () =>
+    t.page.locator(".topbar-actions").getByRole("button", { name: "Gjør om", exact: true });
   const lines = () => t.page.locator(".cas-row");
   const inputs = async () => (await t.casRows()).map((row) => row.input);
 
@@ -92,7 +94,11 @@ describe("To flater: 2D og 3D", () => {
     await t.casField(2).fill("N = (0, 1");
     await go("2D");
     // Merkingen er tømt; utkastet står der det ble skrevet.
-    assert.equal(await t.page.locator(".cas-row.marked").count(), 0, "merkingen følger ikke med tilbake");
+    assert.equal(
+      await t.page.locator(".cas-row.marked").count(),
+      0,
+      "merkingen følger ikke med tilbake",
+    );
     assert.equal(await t.casField(3).inputValue(), "C = (3, 3", "utkastet i 2D står");
     await go("3D");
     assert.equal(await t.casField(2).inputValue(), "N = (0, 1", "utkastet i 3D står");
@@ -122,7 +128,10 @@ describe("To flater: 2D og 3D", () => {
       const width = Number(await splitter.getAttribute("aria-valuenow"));
       await splitter.focus();
       await t.page.keyboard.press("ArrowRight");
-      await t.until(async () => Number(await splitter.getAttribute("aria-valuenow")) > width, `bredden i ${name}`);
+      await t.until(
+        async () => Number(await splitter.getAttribute("aria-valuenow")) > width,
+        `bredden i ${name}`,
+      );
       // Dra med musen.
       const box = await splitter.boundingBox();
       const before = Number(await splitter.getAttribute("aria-valuenow"));
@@ -130,8 +139,15 @@ describe("To flater: 2D og 3D", () => {
       await t.page.mouse.down();
       await t.page.mouse.move(box.x + box.width / 2 - 60, box.y + box.height / 2, { steps: 6 });
       await t.page.mouse.up();
-      await t.until(async () => Number(await splitter.getAttribute("aria-valuenow")) < before, `draget i ${name}`);
-      assert.equal(await t.page.locator(panel).isVisible(), true, `grafikken er med etter dragingen i ${name}`);
+      await t.until(
+        async () => Number(await splitter.getAttribute("aria-valuenow")) < before,
+        `draget i ${name}`,
+      );
+      assert.equal(
+        await t.page.locator(panel).isVisible(),
+        true,
+        `grafikken er med etter dragingen i ${name}`,
+      );
     }
   });
 
@@ -199,8 +215,16 @@ describe("To flater: 2D og 3D", () => {
     assert.equal(await t.casField(2).count(), 0, "2D-utkastet ble ikke flyttet til rad 2 i 3D");
     await go("2D");
     assert.deepEqual(await inputs(), ["A = (1, 2)"]);
-    assert.equal(await t.casField(1).inputValue(), "A = (1, 2)", "utkastet ligger ikke over den lagrede raden");
-    assert.equal(await t.casField(2).inputValue(), "A = (1, 2) + 1", "det som ble skrevet videre, står i feltet nederst");
+    assert.equal(
+      await t.casField(1).inputValue(),
+      "A = (1, 2)",
+      "utkastet ligger ikke over den lagrede raden",
+    );
+    assert.equal(
+      await t.casField(2).inputValue(),
+      "A = (1, 2) + 1",
+      "det som ble skrevet videre, står i feltet nederst",
+    );
   });
 
   it("hvert kall til motoren sier hvilken flate det gjelder", async () => {
@@ -264,7 +288,11 @@ describe("To flater: 2D og 3D", () => {
     await t.page.locator(".space[data-quality]").waitFor();
     await t.idle();
     assert.deepEqual(await inputs(), ["M = (1, 0, 0)", "(1, 2, 3)"]);
-    assert.equal(await t.casField(2).inputValue(), "(1, 2, 3)", "den flyttede raden er ikke dekket av utkastet");
+    assert.equal(
+      await t.casField(2).inputValue(),
+      "(1, 2, 3)",
+      "den flyttede raden er ikke dekket av utkastet",
+    );
     assert.equal(await t.casField(3).inputValue(), "N = (0, 1", "utkastet står nederst");
   });
 
@@ -286,12 +314,19 @@ describe("To flater: 2D og 3D", () => {
     await rewrite.waitFor();
     await rewrite.click();
     await t.until(async () => (await inputs()).join() === "(2, 1, 0)", "at raden er skrevet om");
-    assert.equal(await t.page.getByRole("button", { name: /^Mente du/ }).count(), 0, "tilbudet er borte");
+    assert.equal(
+      await t.page.getByRole("button", { name: /^Mente du/ }).count(),
+      0,
+      "tilbudet er borte",
+    );
     assert.equal(await surface(), "space");
   });
 
   it("Verditabell finnes bare i 2D", async () => {
-    const table = () => t.page.locator("#panel-cas .panelhode").getByRole("button", { name: "Verditabell", exact: true });
+    const table = () =>
+      t.page
+        .locator("#panel-cas .panelhode")
+        .getByRole("button", { name: "Verditabell", exact: true });
     assert.equal(await table().count(), 1, "2D");
     await go("3D");
     assert.equal(await table().count(), 0, "3D");
@@ -307,7 +342,10 @@ describe("To flater: 2D og 3D", () => {
         : route.fallback(),
     );
     await tab("3D").click();
-    await t.until(async () => (await tab("2D").getAttribute("aria-selected")) === "true", "fanen går tilbake til 2D");
+    await t.until(
+      async () => (await tab("2D").getAttribute("aria-selected")) === "true",
+      "fanen går tilbake til 2D",
+    );
     await t.page.unroute("**/rpc");
     await t.page.locator("#panel-graphics").waitFor();
     await t.idle();
@@ -332,7 +370,10 @@ describe("To flater: 2D og 3D", () => {
     await t.reload();
     assert.deepEqual(await inputs(), [], "det nye dokumentet er tomt");
     await t.page.keyboard.press("Control+o");
-    await t.until(async () => (await t.casRows()).length > 0 || (await surface()) === "space", "at fila er åpnet");
+    await t.until(
+      async () => (await t.casRows()).length > 0 || (await surface()) === "space",
+      "at fila er åpnet",
+    );
     // Fanen som var framme da fila ble lagret, er framme igjen, med sin logg.
     await t.page.locator(".space[data-quality]").waitFor();
     await t.idle();
