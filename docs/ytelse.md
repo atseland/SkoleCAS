@@ -159,6 +159,10 @@ så etter på samme maskin med lastsnitt ca. 4,7; median, ms):
 | bytte dokument: CAS-fil til middels | 151 / 132 | 3793 / 329 | 55 / 48 | 40 / 29 |
 | dra punkt (100 objekter): steg | 32,5 / 33,5 | 91 / 91 | 5,2 / 5,3 | 3,0 / 2,8 |
 
+Etter at `main` med «Retting av doble hentinger» er flettet inn (samme kommando, én måling):
+CAS ny rad 65,0 ms og 295 kB, bytte fra middels til CAS-fila 189 ms og 267 kB (8 kall), tilbake
+116 ms og 92 kB, dra punkt 33,0 ms og 91 kB per steg.
+
 Flytte ett punkt i den store fila (`bench_dokument`, gammel og ny annenhver gang, to ganger):
 motorsteg 8,6 / 8,6 ms, hel UI-runde 154,7–154,9 / 155,3–155,4 ms, 686 kB tegning og 1753 kB
 `objects` i begge. Den fila har ingen grafer, så rettingen virker ikke der.
@@ -175,9 +179,7 @@ motorsteg 8,6 / 8,6 ms, hel UI-runde 154,7–154,9 / 155,3–155,4 ms, 686 kB te
    ms; CPU i JavaScript 4,3 ms og stil og layout under 1 ms per steg. Resten, ca. 24 ms, er
    ventetid i hovedtråden (tidtakere eller bilder), ikke data. Ikke profilert videre; hentingen
    går gjennom `ui/src/state.ts`, som en annen agent endrer nå.
-3. **Bytte dokument** henter fortsatt `draw_list` fire ganger og `ui_snapshot` tre ganger
-   (flaskehals 4); nå 697 kB i stedet for 14,6 MB.
-4. **Stil på hvert tegneelement:** 240 kB av 670 kB i den store fila (K3).
+3. **Stil på hvert tegneelement:** 240 kB av 670 kB i den store fila (K3).
 
 ### Forslag som krever endring i kontrakten (ikke bygget)
 
@@ -450,8 +452,9 @@ Hva som var galt [kode, sporet med utsnittet i `draw_list` i `commands`]:
 
 Igjen [målt]: oppstart henter fortsatt to `ui_snapshot` (ett for første skjerm, ett etter at
 dokumentets oppsett er lest); begge er små. Bytte til CAS-fila henter `a11y_view` to ganger
-(ikke sporet). Bytte til CAS-fila tar fortsatt ca. 1,3 s; det er det ene `ui_snapshot` med
-`cas_rows` (flaskehals 1) og tegnelisten på 3,6 MB (flaskehals 2).
+(ikke sporet). Bytte til CAS-fila tok her fortsatt ca. 1,3 s; det var det ene `ui_snapshot` med
+`cas_rows` (flaskehals 1) og tegnelisten på 3,6 MB (flaskehals 2). Med begge rettet tar det 189
+ms og 267 kB (se «Datamengden mellom motor og grensesnitt»).
 
 `e2e/ytelse.test.mjs` («henter innholdet og tegnelisten én gang når dokument og oppgave byttes»)
 låser én `ui_snapshot`, én `draw_list` og høyst ett `a11y_speech` for åpne og bytte oppgave.
