@@ -34,6 +34,7 @@ Get-OurApp | Stop-Process -Force
 if (Test-Path C:\e2e\ui\e2e-app) { Remove-Item -Recurse -Force C:\e2e\ui\e2e-app }
 Copy-Item -Recurse "$data\e2e-app" C:\e2e\ui\e2e-app
 Copy-Item -Force "$data\skolecas-app-e2e.exe" $exe
+Copy-Item -Force "$data\NOTICE" C:\e2e\NOTICE
 $want = (Get-Content "$data\sha256").Trim()
 $have = (Get-FileHash $exe).Hash.ToLower()
 if ($have -ne $want) { "appen har feil sha256: $have, ventet $want"; exit 4 }
