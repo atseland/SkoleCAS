@@ -141,8 +141,9 @@ script_edit_gate() {
   if grep -Eq '/(crates|ui|src-tauri)(/|$)' <<<"$cwd" ||
     grep -Eq '(^|[;&|[:space:](])cd[[:space:]]+([^;&|[:space:]]*/)?(crates|ui|src-tauri)([/[:space:];&|]|$)' <<<"$bare"; then
     incode=1
-    # En relativ sti (ikke /, ~ eller et flagg) eller en sti gjennom en kodemappe.
-    code='([^-/~[:space:]&;|]|[^[:space:]&;|]*(crates|ui|src-tauri)/)'
+    # En relativ sti (ikke /, ~, $VAR eller et flagg) eller en sti gjennom en kodemappe. En sti i
+    # en variabel (`> $S/server.log`) peker nesten alltid ut av repoet (scratch, logg).
+    code='([^-/~$[:space:]&;|]|[^[:space:]&;|]*(crates|ui|src-tauri)/)'
   else
     code='[^[:space:]&;|]*(crates|ui|src-tauri)/'
   fi
