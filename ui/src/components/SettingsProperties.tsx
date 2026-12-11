@@ -35,8 +35,9 @@ function sliderPlace(taken: number): [number, number] {
 }
 
 function Form(props: { found: ObjectProps[]; onClose: () => void }) {
+  // oxlint-disable-next-line solid/reactivity -- utkastet starter fra verdiene som ble hentet da skjemaet åpnet
   const first = props.found[0];
-  const single = props.found.length === 1;
+  const single = () => props.found.length === 1;
   const [values, setValues] = createStore<ObjectProps>({ ...first });
   const changed = new Set<keyof ObjectProps>();
   const [problem, setProblem] = createSignal<string>();
@@ -177,7 +178,7 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
 
   const basic = () => (
     <>
-      <Show when={single}>
+      <Show when={single()}>
         {text("name", "props.name")}
         {text("definition", "props.definition")}
       </Show>
@@ -211,7 +212,7 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
           checked={values.sliderShown}
           onChange={(v) => set("sliderShown", v)}
         />
-        <Show when={single && slider()}>
+        <Show when={single() && slider()}>
           {(found) => (
             <div class="slider-range">
               <For each={["min", "max", "step"] as const}>

@@ -24,7 +24,35 @@
     "solid/components-return-once": "error",
     "solid/no-destructure": "error",
     "solid/prefer-for": "error",
-    "solid/reactivity": "off",
+    // Orkestratorens forslag (2026-12-11): funksjonene under tar tilbakekall som kjøres senere fra
+    // en hendelse eller kø (`serial`, abonnementer), eller accessorer de leser selv; linten ser dem
+    // ellers som tapt reaktivitet. Navnene matcher også kall som `props.run`.
+    "solid/reactivity": [
+      "error",
+      {
+        "customReactiveFunctions": [
+          "onPendingEdits",
+          "onNewDocument",
+          "onSurfaceChange",
+          "onHome",
+          "drawListOf",
+          "rubberBand",
+          "regressionOverlay",
+          "cameraMotion",
+          "autoSpin",
+          "dragSender",
+          "saves",
+          "holding",
+          "moves",
+          "enqueue",
+          "nudges",
+          "attempt",
+          "evaluations",
+          "queue",
+          "run"
+        ]
+      }
+    ],
     "solid/event-handlers": "error",
     "solid/imports": "error",
     "solid/style-prop": "error",

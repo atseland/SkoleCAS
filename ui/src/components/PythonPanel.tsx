@@ -504,6 +504,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     );
   }
 
+  // oxlint-disable-next-line solid/reactivity -- som en ref: kalles én gang når panelet lages
   props.ref?.({ open: openProgram, save: exportShown });
 
   // «{esc} og så {tab} går ut av editoren»: tastene settes inn som egne elementer.

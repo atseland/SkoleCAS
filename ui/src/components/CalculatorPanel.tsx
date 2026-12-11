@@ -509,11 +509,11 @@ export default function CalculatorPanel() {
             aria-label={t("calc.functions")}
             data-group="functions"
           >
-            <For each={FUNCTIONS}>{(tast, i) => key(`f${i()}`, tast)}</For>
+            <For each={FUNCTIONS}>{(tast) => key(`f${FUNCTIONS.indexOf(tast)}`, tast)}</For>
           </div>
           <Show when={numberKeys()}>
             <div class="kalk-tall" role="group" aria-label={t("calc.numbers")} data-group="numbers">
-              <For each={NUMBERS}>{(tast, i) => key(`n${i()}`, tast)}</For>
+              <For each={NUMBERS}>{(tast) => key(`n${NUMBERS.indexOf(tast)}`, tast)}</For>
             </div>
           </Show>
         </div>

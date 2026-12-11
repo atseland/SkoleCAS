@@ -6,7 +6,12 @@ import Icon from "./Icon";
 
 function Close(props: { onClose: () => void }) {
   return (
-    <button type="button" class="ikonknapp" aria-label={t("common.close")} onClick={props.onClose}>
+    <button
+      type="button"
+      class="ikonknapp"
+      aria-label={t("common.close")}
+      onClick={() => props.onClose()}
+    >
       <Icon name="close" />
     </button>
   );

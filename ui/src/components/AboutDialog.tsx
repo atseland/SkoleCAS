@@ -78,7 +78,9 @@ function NoticeLine(props: { line: string }) {
   const pieces = () => props.line.split(/(https:\/\/\S+)/);
   return (
     <p>
-      <For each={pieces()}>{(piece, i) => (i() % 2 ? <Link href={piece} /> : piece)}</For>
+      <For keyed={false} each={pieces()}>
+        {(piece, i) => (i % 2 ? <Link href={piece()} /> : <>{piece()}</>)}
+      </For>
     </p>
   );
 }
@@ -131,7 +133,7 @@ export default function AboutDialog(props: { onClose: () => void }) {
           </For>
         </section>
         <div class="actions">
-          <button type="button" class="primary" onClick={props.onClose}>
+          <button type="button" class="primary" onClick={() => props.onClose()}>
             {t("common.close")}
           </button>
         </div>

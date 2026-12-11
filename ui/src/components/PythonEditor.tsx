@@ -332,6 +332,7 @@ export default function PythonEditor(props: {
   const announce = (text: string) => props.onAnnounce(text);
   /** Hver fil har sin egen tilstand, med egen angrehistorikk og markør. */
   const states = new Map<string, EditorState>();
+  // oxlint-disable-next-line solid/reactivity -- startverdi; effekten som bytter dokument, holder den oppdatert
   let shown = props.document.key;
   let lastStatus: string | null = null;
 
@@ -433,6 +434,7 @@ export default function PythonEditor(props: {
           ...defaultKeymap,
           ...historyKeymap,
         ]),
+        // oxlint-disable-next-line solid/reactivity -- kalles av CodeMirror ved hver endring, som en hendelse
         EditorView.updateListener.of((update) => {
           if (update.docChanged) props.onChange(key, update.state.doc.toString());
           if (update.selectionSet || update.docChanged) {

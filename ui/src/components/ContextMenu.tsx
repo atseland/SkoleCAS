@@ -38,6 +38,7 @@ export default function ContextMenu(props: {
   returnFocus?: HTMLElement;
 }) {
   let menu!: HTMLDivElement;
+  // oxlint-disable-next-line solid/reactivity -- med vilje: der fokus skulle tilbake da menyen åpnet
   const before = props.returnFocus ?? document.activeElement;
   const close = () => {
     props.onClose();

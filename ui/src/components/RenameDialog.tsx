@@ -8,6 +8,7 @@ import Formula from "./Formula";
 import { ariaBool } from "../aria";
 
 export default function RenameDialog(props: { id: number; onClose: () => void }) {
+  // oxlint-disable-next-line solid/reactivity -- navnet da dialogen åpnet (`Show keyed` gir ny dialog for et nytt objekt)
   const object = objects().find((o) => o.id === props.id);
   const before = object?.name ?? "";
   const [name, setName] = createSignal(before);
@@ -58,7 +59,7 @@ export default function RenameDialog(props: { id: number; onClose: () => void })
           </p>
         </Show>
         <div class="actions">
-          <button type="button" onClick={props.onClose}>
+          <button type="button" onClick={() => props.onClose()}>
             {t("common.cancel")}
           </button>
           <button type="submit" class="primary">

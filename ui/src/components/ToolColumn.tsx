@@ -88,7 +88,7 @@ export default function ToolColumn() {
         {(core, index) => {
           const variants = core.tools.length > 1;
           const name = () => t(core.label);
-          const key = `core:${index()}`;
+          const key = () => `core:${index()}`;
           const title = () =>
             t(variants ? "toolcolumn.tipVariants" : "toolcolumn.tip", {
               name: name(),
@@ -98,8 +98,8 @@ export default function ToolColumn() {
             <button
               type="button"
               class="stripeknapp"
-              data-key={key}
-              tabindex={stop(key)}
+              data-key={key()}
+              tabindex={stop(key())}
               aria-pressed={ariaBool((core.tools as string[]).includes(tool()))}
               aria-haspopup={variants ? "menu" : undefined}
               aria-expanded={ariaBool(variants ? menu()?.core === core : undefined)}

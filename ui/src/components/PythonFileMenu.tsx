@@ -93,7 +93,12 @@ export default function PythonFileMenu(props: {
             <Icon d="M3 7h6l2 2h10v10H3z" />
             {t("python.program.open")}
           </button>
-          <button type="button" role="menuitem" class="menyvalg" onClick={pick(props.onExport)}>
+          <button
+            type="button"
+            role="menuitem"
+            class="menyvalg"
+            onClick={() => pick(props.onExport)()}
+          >
             <Icon d="M12 4v11M7 10l5 5 5-5M5 20h14" />
             {t("python.program.export")}
           </button>

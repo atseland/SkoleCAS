@@ -259,7 +259,7 @@ function ExportDialog(props: { onClose: () => void }) {
               {t("animation.cancel")}
             </button>
           </Show>
-          <button type="button" onClick={props.onClose}>
+          <button type="button" onClick={() => props.onClose()}>
             {t("common.close")}
           </button>
           <Show

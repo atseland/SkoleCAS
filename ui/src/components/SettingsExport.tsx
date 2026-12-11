@@ -116,7 +116,7 @@ export default function SettingsExport(props: { onClose: () => void }) {
           </p>
         </Show>
         <div class="actions">
-          <button type="button" class="primary" onClick={props.onClose}>
+          <button type="button" class="primary" onClick={() => props.onClose()}>
             {t("common.close")}
           </button>
         </div>

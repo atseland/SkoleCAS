@@ -41,6 +41,7 @@ export default function PythonSendDialog(props: {
 }) {
   const series = () => props.data.series;
   const [chosen, setChosen] = createSignal(series().map(() => true));
+  // oxlint-disable-next-line solid/reactivity -- startverdi: dialogen er modal, så figuren byttes ikke mens den er åpen
   const [useView, setUseView] = createSignal(props.data.view !== null);
   const [problem, setProblem] = createSignal<string | null>(null);
   const [busy, setBusy] = createSignal(false);
@@ -165,7 +166,7 @@ export default function PythonSendDialog(props: {
           </p>
         </Show>
         <div class="actions">
-          <button type="button" onClick={props.onClose}>
+          <button type="button" onClick={() => props.onClose()}>
             {t("common.cancel")}
           </button>
           <button type="submit" class="primary" aria-disabled={ariaBool(busy() || count() === 0)}>

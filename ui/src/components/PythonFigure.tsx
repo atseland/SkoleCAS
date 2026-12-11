@@ -25,35 +25,51 @@ type FigureChunk = Extract<Chunk, { kind: "figure" }>;
 const FONT = "'DejaVu Sans', 'Bitstream Vera Sans', Verdana, sans-serif";
 
 function MarkerShape(props: { marker: Marker; x: number; y: number; color: string; k: number }) {
-  const r = 6 * props.k;
-  const common = { fill: props.color, stroke: "var(--py-bakgrunn)", "stroke-width": 1.5 * props.k };
+  // Funksjoner, ikke verdier: skalaen `k` kan endres mens figuren står.
+  const r = () => 6 * props.k;
+  const edge = () => 1.5 * props.k;
   return (
     <>
-      {props.marker === "circle" && <circle cx={props.x} cy={props.y} r={r} {...common} />}
+      {props.marker === "circle" && (
+        <circle
+          cx={props.x}
+          cy={props.y}
+          r={r()}
+          fill={props.color}
+          stroke="var(--py-bakgrunn)"
+          stroke-width={edge()}
+        />
+      )}
       {props.marker === "square" && (
         <rect
-          x={props.x - r * 0.92}
-          y={props.y - r * 0.92}
-          width={r * 1.84}
-          height={r * 1.84}
-          {...common}
+          x={props.x - r() * 0.92}
+          y={props.y - r() * 0.92}
+          width={r() * 1.84}
+          height={r() * 1.84}
+          fill={props.color}
+          stroke="var(--py-bakgrunn)"
+          stroke-width={edge()}
         />
       )}
       {props.marker === "triangle" && (
         <path
-          d={`M${props.x} ${props.y - r * 1.15}L${props.x + r * 1.1} ${props.y + r * 0.85}L${props.x - r * 1.1} ${props.y + r * 0.85}Z`}
-          {...common}
+          d={`M${props.x} ${props.y - r() * 1.15}L${props.x + r() * 1.1} ${props.y + r() * 0.85}L${props.x - r() * 1.1} ${props.y + r() * 0.85}Z`}
+          fill={props.color}
+          stroke="var(--py-bakgrunn)"
+          stroke-width={edge()}
         />
       )}
       {props.marker === "diamond" && (
         <path
-          d={`M${props.x} ${props.y - r * 1.25}L${props.x + r * 1.25} ${props.y}L${props.x} ${props.y + r * 1.25}L${props.x - r * 1.25} ${props.y}Z`}
-          {...common}
+          d={`M${props.x} ${props.y - r() * 1.25}L${props.x + r() * 1.25} ${props.y}L${props.x} ${props.y + r() * 1.25}L${props.x - r() * 1.25} ${props.y}Z`}
+          fill={props.color}
+          stroke="var(--py-bakgrunn)"
+          stroke-width={edge()}
         />
       )}
       {props.marker === "cross" && (
         <path
-          d={`M${props.x - r} ${props.y - r}L${props.x + r} ${props.y + r}M${props.x + r} ${props.y - r}L${props.x - r} ${props.y + r}`}
+          d={`M${props.x - r()} ${props.y - r()}L${props.x + r()} ${props.y + r()}M${props.x + r()} ${props.y - r()}L${props.x - r()} ${props.y + r()}`}
           fill="none"
           stroke={props.color}
           stroke-width={3 * props.k}
@@ -65,28 +81,28 @@ function MarkerShape(props: { marker: Marker; x: number; y: number; color: strin
 
 /** Skravurmønstrene (antall: PATTERN_COUNT i readableFigure.ts): hvite streker over fargen. */
 function PatternBody(props: { pattern: number; k: number }) {
-  const k = props.k;
-  const line = { stroke: "#ffffff", "stroke-width": 2.5 * k, fill: "none" } as const;
-  const size = 10 * k;
+  // Funksjoner, ikke verdier: skalaen `k` kan endres mens figuren står.
+  const size = () => 10 * props.k;
+  const Line = (line: { d: string }) => (
+    <path d={line.d} stroke="#ffffff" stroke-width={2.5 * props.k} fill="none" />
+  );
   return (
-    <Switch fallback={<path d={`M${size / 2} 0V${size}M0 ${size / 2}H${size}`} {...line} />}>
+    <Switch fallback={<Line d={`M${size() / 2} 0V${size()}M0 ${size() / 2}H${size()}`} />}>
       <Match when={props.pattern === 0}>
-        <path
-          d={`M0 ${size}L${size} 0M${-size / 2} ${size / 2}L${size / 2} ${-size / 2}M${size / 2} ${size * 1.5}L${size * 1.5} ${size / 2}`}
-          {...line}
+        <Line
+          d={`M0 ${size()}L${size()} 0M${-size() / 2} ${size() / 2}L${size() / 2} ${-size() / 2}M${size() / 2} ${size() * 1.5}L${size() * 1.5} ${size() / 2}`}
         />
       </Match>
       <Match when={props.pattern === 1}>
-        <path
-          d={`M0 0L${size} ${size}M${-size / 2} ${size / 2}L${size / 2} ${size * 1.5}M${size / 2} ${-size / 2}L${size * 1.5} ${size / 2}`}
-          {...line}
+        <Line
+          d={`M0 0L${size()} ${size()}M${-size() / 2} ${size() / 2}L${size() / 2} ${size() * 1.5}M${size() / 2} ${-size() / 2}L${size() * 1.5} ${size() / 2}`}
         />
       </Match>
       <Match when={props.pattern === 2}>
-        <circle cx={size / 2} cy={size / 2} r={2.2 * k} fill="#ffffff" />
+        <circle cx={size() / 2} cy={size() / 2} r={2.2 * props.k} fill="#ffffff" />
       </Match>
       <Match when={props.pattern === 3}>
-        <path d={`M0 ${size / 2}H${size}`} {...line} />
+        <Line d={`M0 ${size() / 2}H${size()}`} />
       </Match>
     </Switch>
   );

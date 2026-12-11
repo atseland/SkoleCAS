@@ -16,6 +16,7 @@ export default function CasNextSteps(props: {
   /** Objektet raden eier; er det et datasett, tilbys «Regresjon …» (inngang B). */
   object?: number;
 }) {
+  // oxlint-disable-next-line solid/reactivity -- `ctx` er samme objekt så lenge CAS-panelet lever
   const ctx = props.ctx;
   const label = (mode: CasMode) =>
     props.saved && mode === "solve" ? t("cas.next.solve") : ctx.modeLabel(mode);

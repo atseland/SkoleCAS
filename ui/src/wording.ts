@@ -9,5 +9,6 @@ export type Wording = () => string;
 export function createWording(): [() => string | undefined, (next?: Wording) => void] {
   // Pakket inn, ellers ville Solid kalt funksjonen som en oppdatering av signalet.
   const [held, setHeld] = createSignal<{ say: Wording }>();
+  // oxlint-disable-next-line solid/reactivity -- en accessor som gis tilbake; den leses der den brukes
   return [() => held()?.say(), (next) => void setHeld(next && { say: next })];
 }

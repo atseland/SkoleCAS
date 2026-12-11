@@ -61,7 +61,7 @@ export default function PythonSplitter(props: {
       }
       title={t("python.splitterHint")}
       onKeyDown={onKeyDown}
-      onDblClick={props.onToggleFull}
+      onDblClick={() => props.onToggleFull()}
       onPointerDown={(event) => {
         if (event.button !== 0) return;
         event.preventDefault();

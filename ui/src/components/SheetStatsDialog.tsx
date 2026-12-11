@@ -195,11 +195,11 @@ function Scatter(props: { fit: Regression }) {
 }
 
 export default function SheetStatsDialog(props: { request: StatsRequest; onClose: () => void }) {
-  const [mode, setMode] = createSignal(props.request.mode);
+  // oxlint-disable-next-line solid/reactivity -- fast: `Show keyed` i SheetPanel lager ny dialog for en ny forespørsel
+  const { mode: firstMode, range, area: whole, part: firstPart } = props.request;
+  const [mode, setMode] = createSignal(firstMode);
   const [model, setModel] = createSignal<Model>("linear");
   const [problem, setProblem] = createSignal<string>();
-  const range = props.request.range;
-  const whole = props.request.area;
   /** Kolonnene hver for seg, når merkingen har flere (men ikke uoverkommelig mange). */
   const columns =
     whole.right > whole.left && whole.right - whole.left < 26
@@ -220,8 +220,7 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
   });
   // Fra en regresjon er det y-verdiene man vanligvis vil se på for seg.
   const [part, setPart] = createSignal(
-    props.request.part ??
-      (props.request.mode === "two" ? (columns[columns.length - 1]?.range ?? range) : range),
+    firstPart ?? (firstMode === "two" ? (columns[columns.length - 1]?.range ?? range) : range),
   );
 
   // I den andre modusen hentes ingenting, og forrige svar står (som `latest` i 1.x).
@@ -304,7 +303,7 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
           class="ikonknapp stats-close"
           aria-label={t("common.close")}
           title={t("common.close")}
-          onClick={props.onClose}
+          onClick={() => props.onClose()}
         >
           <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M6 6l12 12M18 6 6 18" />
@@ -443,7 +442,7 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
           <button
             type="button"
             class={mode() === "two" ? "tekstknapp kant" : "tekstknapp primar"}
-            onClick={props.onClose}
+            onClick={() => props.onClose()}
           >
             {t("common.close")}
           </button>

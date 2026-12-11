@@ -23,7 +23,7 @@ export function ExamStartDialog(props: { onClose: () => void }) {
         <p class="hint">{t("exam.notSecure")}</p>
         <Check label={t("exam.blockPaste")} checked={blockPaste()} onChange={setBlockPaste} />
         <div class="actions">
-          <button type="button" onClick={props.onClose}>
+          <button type="button" onClick={() => props.onClose()}>
             {t("common.cancel")}
           </button>
           <button type="button" class="primary" onClick={start}>
@@ -49,7 +49,7 @@ export function ExamEndDialog(props: { onClose: () => void }) {
       <div class="wide-form">
         <p>{t("exam.endText")}</p>
         <div class="actions">
-          <button type="button" onClick={props.onClose}>
+          <button type="button" onClick={() => props.onClose()}>
             {t("exam.continue")}
           </button>
           <button type="button" class="primary" onClick={() => void end()}>

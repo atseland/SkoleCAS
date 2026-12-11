@@ -7,6 +7,8 @@ import { toWorld, type Camera, type Size } from "./render";
 
 export const HOME: Camera = { cx: 0, cy: 0, scale: 60 };
 
+// Signalene ligger som par i tabeller per visning; de leses og skrives der de brukes.
+// oxlint-disable solid/reactivity
 export const cameras: Record<ViewId, Signal<Camera>> = {
   graphics: createSignal<Camera>(HOME),
   graphics2: createSignal<Camera>(HOME),
@@ -17,6 +19,7 @@ export const sizes: Record<ViewId, Signal<Size | undefined>> = {
   graphics: createSignal<Size>(),
   graphics2: createSignal<Size>(),
 };
+// oxlint-enable solid/reactivity
 
 /** Lagrede utsnitt som venter på at visningen får en størrelse. */
 export const [pending, setPending] = createSignal<Partial<Record<ViewId, Bounds>>>({});

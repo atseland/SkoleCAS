@@ -159,6 +159,7 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
 
   const standard = () =>
     draft.rounding.mode === "significantFigures" && draft.rounding.digits === 10;
+  // oxlint-disable-next-line solid/reactivity -- startvalg fra utkastet; valget i lista styrer etterpå
   const [rounding, setRounding] = createSignal(standard() ? "standard" : draft.rounding.mode);
 
   const graphics = () => draft[view()];

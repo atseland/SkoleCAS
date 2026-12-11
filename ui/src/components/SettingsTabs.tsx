@@ -12,6 +12,7 @@ export interface Tab {
 
 export default function SettingsTabs(props: { label: string; tabs: Tab[]; class?: string }) {
   const prefix = createUniqueId();
+  // oxlint-disable-next-line solid/reactivity -- startfanen; fanelisten lages på nytt ved hver tegning, og valget skal stå
   const [current, setCurrent] = createSignal(props.tabs[0].id);
   return (
     <>

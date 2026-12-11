@@ -9,6 +9,8 @@ import NextSteps from "./CasNextSteps";
 import { NEW_SUBTASK_SHORTCUT, type CasCtx } from "./CasController";
 
 export default function CasComposer(props: { ctx: CasCtx }) {
+  // oxlint-disable-next-line solid/reactivity -- `ctx` er samme objekt så lenge CAS-panelet lever
+  const ctx = props.ctx;
   const {
     composer,
     composerFailure,
@@ -20,7 +22,7 @@ export default function CasComposer(props: { ctx: CasCtx }) {
     setActive,
     current,
     show,
-  } = props.ctx;
+  } = ctx;
   return (
     <Komponist
       label={t("cas.label", { row: composer() })}

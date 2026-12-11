@@ -45,6 +45,7 @@ export default function AdjustFigure(props: {
   // Utsnittet hører til oppgaven og bokstaven dialogen ble åpnet for. Er en annen oppgave valgt når
   // kallet kommer fram, avviser motoren det heller enn å lagre i feil oppgave.
   const task = taskList().active;
+  // oxlint-disable-next-line solid/reactivity -- med vilje fast, som oppgaven over (se kommentaren)
   const letter = props.letter;
 
   // Bare det nyeste utsnittet tegnes når eleven drar fort.

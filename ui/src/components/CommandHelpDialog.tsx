@@ -33,12 +33,13 @@ const fieldNames = (fields: Field[]) =>
     .join(", ");
 
 function Contents(props: { request: HelpRequest }) {
-  const python = props.request.python;
+  // oxlint-disable-next-line solid/reactivity -- fast: `Show keyed` lager ny Contents for en ny forespørsel
+  const { python, topic } = props.request;
   const [query, setQuery] = createSignal(python?.query ?? "");
   // Fra Python-editoren gjelder bare Python-kategorien; ellers vises den ikke (eksempler har ingen plass å havne).
   const [category, setCategory] = createSignal<Category | null>(python ? "python" : null);
   const [items, setItems] = createSignal<HelpItem[]>([]);
-  const [selected, setSelected] = createSignal(props.request.topic);
+  const [selected, setSelected] = createSignal(topic);
   const [details, setDetails] = createSignal<Help[]>([]);
   const [problem, setProblem] = createSignal<string>();
   const search = newest();

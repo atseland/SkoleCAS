@@ -267,7 +267,7 @@ function CreateDialog(props: { onClose: () => void }) {
               {t("tools.back")}
             </button>
           </Show>
-          <button type="button" onClick={props.onClose}>
+          <button type="button" onClick={() => props.onClose()}>
             {t("common.cancel")}
           </button>
           <Show
@@ -297,9 +297,11 @@ function ToolRow(props: {
   onUse: () => void;
 }) {
   const [editing, setEditing] = createSignal(false);
-  const [name, setName] = createSignal(props.tool.name);
-  const [help, setHelp] = createSignal(props.tool.help);
-  const [icon, setIcon] = createSignal(props.tool.icon);
+  // oxlint-disable-next-line solid/reactivity -- utkastet starter fra raden; `For` er nøklet på verktøyet, så en lagret endring gir ny rad
+  const { name: savedName, help: savedHelp, icon: savedIcon } = props.tool;
+  const [name, setName] = createSignal(savedName);
+  const [help, setHelp] = createSignal(savedHelp);
+  const [icon, setIcon] = createSignal(savedIcon);
   const own = () => props.tool.name;
   const label = (key: Key) => t(key, { name: own() });
 
@@ -321,7 +323,7 @@ function ToolRow(props: {
         <p class="hint">{props.tool.help}</p>
       </Show>
       <div class="export-buttons">
-        <button type="button" aria-label={label("tools.use.named")} onClick={props.onUse}>
+        <button type="button" aria-label={label("tools.use.named")} onClick={() => props.onUse()}>
           {t("tools.use")}
         </button>
         <button
@@ -522,7 +524,7 @@ function ManageDialog(props: { onClose: () => void }) {
           <button type="button" onClick={() => setDialog("toolCreate")}>
             {t("tools.menu.create")}
           </button>
-          <button type="button" class="primary" onClick={props.onClose}>
+          <button type="button" class="primary" onClick={() => props.onClose()}>
             {t("common.close")}
           </button>
         </div>

@@ -40,35 +40,37 @@ import TraceControls from "./TraceControls";
 import ViewCorner from "./ViewCorner";
 
 export default function GraphicsView(props: { view: ViewId }) {
+  // oxlint-disable-next-line solid/reactivity -- fast per forekomst: Workspace gir «graphics» eller «graphics2» som tekst
+  const view = props.view;
   let canvas!: HTMLCanvasElement;
   // Verktøykolonnen står i grafikken i CAS (der lager verktøyene rader).
-  const columned = () => hasColumn() && props.view === "graphics";
-  const [base, setCamera] = cameras[props.view];
+  const columned = () => hasColumn() && view === "graphics";
+  const [base, setCamera] = cameras[view];
   // Målestokken loddrett følger dokumentets innstillinger.
-  const camera = createMemo<Camera>(() => ({ ...base(), ratio: ratioOf(props.view) }));
+  const camera = createMemo<Camera>(() => ({ ...base(), ratio: ratioOf(view) }));
   const [size, setSize] = createSignal<Size>({ width: 0, height: 0 });
   // Et lagret utsnitt settes når visningen har fått en størrelse.
   createEffect(
-    () => ({ saved: pending()[props.view], s: size() }),
+    () => ({ saved: pending()[view], s: size() }),
     ({ saved, s }) => {
       if (!saved || s.width < 1) return;
       setCamera(cameraFor(saved, s));
-      setPending(({ [props.view]: _, ...rest }) => rest);
+      setPending(({ [view]: _, ...rest }) => rest);
     },
   );
   // Utsnitt som skal legges etter innholdet, venter også på størrelsen.
   createEffect(
-    () => ({ waiting: fitRequests()[props.view], s: size() }),
+    () => ({ waiting: fitRequests()[view], s: size() }),
     ({ waiting, s }) => {
       if (!waiting || s.width < 1 || s.height < 1) return;
-      setFitRequests(({ [props.view]: _, ...rest }) => rest);
+      setFitRequests(({ [view]: _, ...rest }) => rest);
       waiting(s);
     },
   );
-  const { list, failure } = drawListOf(props.view, camera, size);
+  const { list, failure } = drawListOf(view, camera, size);
   const sketch = rubberBand(camera, size);
   // Regresjonsvisningen: modellen stiplet og punktet som er valgt i tabellen.
-  const regression = regressionOverlay(props.view, camera, size);
+  const regression = regressionOverlay(view, camera, size);
   const [cursor, setCursor] = createSignal<Vec2>();
   const [hover, setHover] = createSignal<PointItem>();
   const [selected, setSelected] = createSignal<number | null>(null);
@@ -113,7 +115,7 @@ export default function GraphicsView(props: { view: ViewId }) {
     click({
       app: app(),
       tool: tool(),
-      view: props.view,
+      view: view,
       x,
       y,
       unitsPerPx: 1 / camera().scale,
@@ -140,7 +142,7 @@ export default function GraphicsView(props: { view: ViewId }) {
   }
 
   const { zoom, pan } = cameraMotion(
-    (change) => setCamera((b) => change({ ...b, ratio: ratioOf(props.view) })),
+    (change) => setCamera((b) => change({ ...b, ratio: ratioOf(view) })),
     size,
   );
   const home = () => setCamera(HOME);
@@ -186,7 +188,7 @@ export default function GraphicsView(props: { view: ViewId }) {
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
       setSize({ width, height });
-      if (width >= 1 && height >= 1) sizes[props.view][1]({ width, height });
+      if (width >= 1 && height >= 1) sizes[view][1]({ width, height });
     });
     observer.observe(canvas.parentElement!);
     const unzoom = listenZoom(canvas, (factor, at) => zoom(factor, localPoint(canvas, at)));
@@ -212,7 +214,7 @@ export default function GraphicsView(props: { view: ViewId }) {
           tabindex="0"
           role="application"
           aria-label={t("a11y.canvas")}
-          aria-describedby={`${props.view}-description`}
+          aria-describedby={`${view}-description`}
           style={{
             cursor: hover()?.draggable ? "move" : tool() === "move" ? "grab" : "crosshair",
           }}
@@ -230,15 +232,15 @@ export default function GraphicsView(props: { view: ViewId }) {
           onContextMenu={(event) => void pointers.contextMenu(event)}
         />
         <GraphicsTexts list={list()} camera={camera()} size={size()} />
-        <AxisNames view={props.view} list={list()} camera={camera()} size={size()} />
-        <p id={`${props.view}-description`} class="visually-hidden">
+        <AxisNames view={view} list={list()} camera={camera()} size={size()} />
+        <p id={`${view}-description`} class="visually-hidden">
           {summary()}
           <Show when={selectedText()}>
             {(text) => ` ${t("graphics.selected", { text: text() })}`}
           </Show>
         </p>
         <A11yNavigator
-          view={props.view}
+          view={view}
           viewport={visible}
           selected={selected}
           onSelect={setSelected}
@@ -249,7 +251,7 @@ export default function GraphicsView(props: { view: ViewId }) {
           register={(enter) => (enterList = enter)}
         />
         <ViewCorner
-          view={props.view}
+          view={view}
           onHome={home}
           onZoomIn={() => zoom(ZOOM_STEP)}
           onZoomOut={() => zoom(1 / ZOOM_STEP)}

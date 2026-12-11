@@ -21,12 +21,14 @@ import { type CasCtx } from "./CasController";
 import { ariaBool } from "../aria";
 
 export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; index: number }) {
-  const ctx = props.ctx;
+  // Faste for raden: CasLog bruker `For keyed={false}`, så indeksen og `slot` (en accessor) står,
+  // og `ctx` er samme objekt så lenge panelet lever.
+  // oxlint-disable-next-line solid/reactivity
+  const { ctx, slot, index } = props;
   const { current, reference, changed, show, run, enterMode, text, setDraft, setActive, keys } =
     ctx;
   const { reading, setReading, flip, interpret, check, remove, focusRow } = ctx;
-  const slot = props.slot;
-  const row = props.index + 1;
+  const row = index + 1;
   const failure = () => (ctx.error()?.row === row ? ctx.error() : undefined);
   const object = () => rowObject(slot());
   // Et lagret, uendret deloppgavemerke (`b)`) vises som overskrift uten svar (P3).

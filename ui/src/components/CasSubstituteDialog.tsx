@@ -45,7 +45,7 @@ export default function CasSubstituteDialog(props: {
           />
         </label>
         <div class="actions">
-          <button type="button" onClick={props.onCancel}>
+          <button type="button" onClick={() => props.onCancel()}>
             {t("common.cancel")}
           </button>
           <button type="submit" class="primary">

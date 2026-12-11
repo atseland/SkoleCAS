@@ -19,6 +19,7 @@ export default function SheetGrid(props: {
   onKeyDown: (event: KeyboardEvent) => void;
   onMenu: (at: { x: number; y: number }) => void;
 }) {
+  // oxlint-disable-next-line solid/reactivity -- hjelperne lages én gang i SheetPanel og byttes ikke
   const { dom, view, cell, pointer } = props;
   const editorBox = () => {
     const p = cell.editing()?.at ?? selection().active;
@@ -185,7 +186,7 @@ export default function SheetGrid(props: {
                 aria-description={view.cellAt(selection().active)?.text}
                 spellcheck="false"
                 autocomplete="off"
-                onKeyDown={props.onKeyDown}
+                onKeyDown={(event) => props.onKeyDown(event)}
                 onInput={(e) => {
                   const value = e.currentTarget.value;
                   if (cell.editing()) cell.setText(value);

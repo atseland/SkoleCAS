@@ -115,6 +115,7 @@ export default function A11yNavigator(props: NavigatorProps) {
   };
   let chosen = 0;
 
+  // oxlint-disable-next-line solid/reactivity -- registreres én gang; funksjonen kalles som en hendelse (hurtigtast)
   props.register(() => {
     // Hentingen som svarer sist, viser innholdet og flytter fokus dit.
     entering = true;
