@@ -6,6 +6,7 @@ import { a11yApi, announce } from "../a11y";
 import { protocolApi, type ProtocolStep } from "../dynamicsApi";
 import { language, t } from "../i18n";
 import { api } from "../api";
+import { itemAt } from "../arrays";
 import { change, fail, revision } from "../state";
 import { inform } from "../toast";
 import { printPage } from "../transport";
@@ -169,10 +170,10 @@ export default function ProtocolPanel() {
     wanted = target;
     await change(protocolApi.show(target));
     if (wanted === target) wanted = undefined;
-    const shown = steps()[target - 1];
+    const shown = itemAt(steps(), target - 1);
     if (!shown) return announce(t("protocol.empty0"));
     try {
-      const [said] = await a11yApi.describe([shown.id]);
+      const said = itemAt(await a11yApi.describe([shown.id]), 0);
       announce(
         `${t("protocol.stepOf", { nr: target, count: steps().length })}. ${said ?? shown.name}`,
       );

@@ -9,6 +9,7 @@ import { objects } from "../state";
  */
 export function rowObject(slot: CasRowDto | undefined): ObjectDto | undefined {
   const id = slot?.object;
-  if (id === undefined || id === null) return undefined;
+  // Motoren utelater feltet når raden ikke eier noe (`skip_serializing_if`), den sender aldri `null`.
+  if (id === undefined) return undefined;
   return objects().find((o) => o.id === id);
 }

@@ -1,9 +1,9 @@
 // Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07). Koden beholdes for et senere spor med SEB. Ikke slett, ikke slå på uten brukerens beslutning.
-// Flagget er EXAM_MODE_ENABLED (generated/contract.ts).
+// Flagget er EXAM_MODE_ENABLED (generated/contract.ts, sendt videre som `boolean` fra flags.ts).
 // Eksamensmodus i grensesnittet: status, meldinger om tapt fokus og sperren mot innliming
 // utenfra. Selve reglene håndheves i Rust.
 import { createSignal } from "solid-js";
-import { EXAM_MODE_ENABLED } from "./generated/contract";
+import { EXAM_MODE_ENABLED } from "./flags";
 import { t } from "./i18n";
 import { prefsApi, type ExamEventKind, type ExamStatus, type ExamSummary } from "./prefsApi";
 import { fail } from "./state";

@@ -113,7 +113,7 @@ function accept(shown: Popup, suggestion: Suggestion) {
   close();
   input.focus();
   write(input, suggestion.insert, from, completion.to);
-  const [first] = suggestion.placeholders;
+  const first = suggestion.placeholders.at(0);
   if (first) {
     const tokens = pending.get(input) ?? new Set<string>();
     for (const [a, b] of suggestion.placeholders) tokens.add(suggestion.insert.slice(a, b));

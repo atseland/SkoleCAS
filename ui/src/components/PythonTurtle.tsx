@@ -6,8 +6,7 @@ import { t } from "../i18n";
 import { FigureActions, type ImageSource } from "./PythonFigureActions";
 import { TurtlePlayer, type TurtleScene } from "../python/turtleScene";
 
-const reducedMotion = () =>
-  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function turtleText(n: number, scene: TurtleScene): string {
   const s = scene.summary();

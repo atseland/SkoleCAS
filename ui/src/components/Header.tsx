@@ -74,8 +74,9 @@ export default function Header() {
       fontSize(),
       appSettings()?.largeScreen,
     ],
+    // `bar` er satt: ref-en kjøres når JSX-en lages, før effekten.
     () => {
-      if (bar) refit();
+      refit();
     },
   );
   return (

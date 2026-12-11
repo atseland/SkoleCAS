@@ -78,6 +78,7 @@ export async function flushHeader(): Promise<void> {
   }
   setConfirmed(header);
   // Skrev eleven videre underveis, står det nyere utkastet og sendes for seg.
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- `timer` kan være satt på nytt under `await`
   if (draft() === header && !timer) setDraft(undefined);
   void refresh();
 }

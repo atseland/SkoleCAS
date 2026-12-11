@@ -134,7 +134,7 @@ export default function App() {
       void openHelp();
       return;
     }
-    const others: Record<string, MenuAction> = {
+    const others: Partial<Record<string, MenuAction>> = {
       o: "open",
       n: "new",
       ",": "settings",

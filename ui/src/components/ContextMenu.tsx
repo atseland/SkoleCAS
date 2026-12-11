@@ -1,6 +1,7 @@
 import { createEffect, For, onSettled, Show } from "solid-js";
 import { arrowNav } from "../focus";
 import { ariaBool } from "../aria";
+import { itemAt } from "../arrays";
 
 export interface MenuItem {
   label: string;
@@ -88,7 +89,7 @@ export default function ContextMenu(props: {
       if (document.activeElement && document.activeElement !== document.body) return;
       const all = buttons();
       const same = all.find((button) => button.dataset.item === focusedItem);
-      (same ?? all[Math.min(focusedAt, all.length - 1)])?.focus();
+      (same ?? itemAt(all, Math.min(focusedAt, all.length - 1)))?.focus();
     },
     { defer: true },
   );

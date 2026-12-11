@@ -104,7 +104,7 @@ export default function AdjustFigure(props: {
     const b = bounds();
     if (!b) return;
     const step = { x: (b.xmax - b.xmin) / 10, y: (b.ymax - b.ymin) / 10 };
-    const shift: Record<string, [number, number]> = {
+    const shift: Partial<Record<string, [number, number]>> = {
       ArrowLeft: [-step.x, 0],
       ArrowRight: [step.x, 0],
       ArrowUp: [0, step.y],
@@ -132,6 +132,7 @@ export default function AdjustFigure(props: {
       if (!open) return;
       const chosen = fitted() ? null : (bounds() ?? null);
       await answerApi.setFigure(letter, chosen, task);
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- dialogen kan være lukket under `await`
       if (open) props.onClose(chosen);
     } catch (reason) {
       if (open && !outdated(reason)) fail(reason);

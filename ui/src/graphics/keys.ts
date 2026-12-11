@@ -11,7 +11,7 @@ export const ZOOM_STEP = 1.4;
 const PAN_STEP = 40;
 
 /** Retningene på skjermen, der loddrett vokser nedover. */
-const ARROWS: Record<string, Vec2> = {
+const ARROWS: Partial<Record<string, Vec2>> = {
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],
   ArrowUp: [0, -1],

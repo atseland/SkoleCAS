@@ -29,7 +29,8 @@ export const setLanguage = rememberLanguage;
 
 export function t(key: Key, params: Record<string, string | number> = {}): string {
   // En ukjent nøkkel, f.eks. satt sammen av en kode fra motoren, vises som den er.
-  return (DICTIONARIES[language()][key] ?? key).replace(/\{(\w+)\}/g, (all, name) =>
+  const words: Partial<Record<string, string>> = DICTIONARIES[language()];
+  return (words[key] ?? key).replace(/\{(\w+)\}/g, (all, name) =>
     name in params ? String(params[name]) : all,
   );
 }

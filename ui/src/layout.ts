@@ -126,7 +126,7 @@ const inProtocol = () => drill() === "protocol" && drillHost() !== undefined;
 /** Panelet med dragbar bredde: det første, når det har en standardbredde og grafikken står ved siden av. */
 export const sizedPanel = (): PanelId | undefined => {
   const all = panels();
-  const first = all[0];
+  const first = all.at(0);
   return all.length > 1 && first && WIDTHS[app()]?.[first] !== undefined ? first : undefined;
 };
 export const defaultWidth = (): number | undefined => {

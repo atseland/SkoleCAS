@@ -156,6 +156,7 @@ async function send(id: string): Promise<void> {
   confirmed.set(id, text);
   confirmations++;
   // Skrev eleven videre underveis, står det nyere utkastet og sendes for seg.
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- `draft.timer` kan være satt på nytt under `await`
   if (draft.text === text && !draft.timer) drafts.delete(id);
   touched();
   // Dokumentet er blitt ulagret; vis det i topplinjen.

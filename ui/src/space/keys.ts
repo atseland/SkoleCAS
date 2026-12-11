@@ -11,7 +11,7 @@ export const TURN_STEP = Math.PI / 36;
 /** Piksler visningen panoreres med per tastetrykk. */
 const PAN_STEP = 40;
 
-const ARROWS: Record<string, Vec2> = {
+const ARROWS: Partial<Record<string, Vec2>> = {
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],
   ArrowUp: [0, 1],

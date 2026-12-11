@@ -269,7 +269,10 @@ function Points() {
     if (!step) return;
     event.preventDefault();
     if (event.key === "Enter") commit();
-    const target = body.rows[row + step]?.querySelectorAll("input")[column];
+    const target = body.rows
+      .item(row + step)
+      ?.querySelectorAll("input")
+      .item(column);
     target?.focus();
   }
 

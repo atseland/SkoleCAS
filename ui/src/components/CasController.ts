@@ -11,6 +11,7 @@ import {
   type Setter,
 } from "solid-js";
 import { api, type CasMode, type CasRow, type Interpretation, type SurfaceKind } from "../api";
+import { itemAt } from "../arrays";
 import { documentEpoch, onNewDocument, onSurfaceChange } from "../documentScope";
 import { setApp } from "../layout";
 import { onSurface } from "../transport";
@@ -46,8 +47,8 @@ export type MenuAt = {
 // 3D har hver sin logg, og hver oppgave sin, så utkastet til rad 3 i 2D skal ikke dukke opp som rad 3
 // i 3D eller i en annen oppgave. Oppgave-id-ene brukes aldri på nytt (`tasks.rs`), så et utkast fra
 // et dokument som er byttet ut, kan ikke havne i det nye.
-type Drafts = Record<number, string>;
-const [allDrafts, setAllDrafts] = createSignal<Record<string, Drafts>>({});
+type Drafts = Partial<Record<number, string>>;
+const [allDrafts, setAllDrafts] = createSignal<Partial<Record<string, Drafts>>>({});
 const draftKey = (task: number, on: SurfaceKind) => `${task}:${on}`;
 const draftsOf = (task: number, on: SurfaceKind): Drafts => allDrafts()[draftKey(task, on)] ?? {};
 function updateDrafts(
@@ -138,7 +139,7 @@ createRoot(() =>
     if (!shift || evaluating > 0) return;
     // Utkastene følger raden de hører til.
     updateDrafts(taskList().active, documentState().surface, (all) => {
-      const next: Record<number, string> = {};
+      const next: Drafts = {};
       for (const [key, text] of Object.entries(all)) {
         const moved = movedRow(Number(key), shift);
         if (moved !== undefined) next[moved] = text;
@@ -153,8 +154,8 @@ createRoot(() =>
 export interface CasCtx {
   /** Lista med radene; `CasLog` setter den. */
   setList: (el: HTMLOListElement) => void;
-  drafts: Accessor<Record<number, string>>;
-  setDrafts: Setter<Record<number, string>>;
+  drafts: Accessor<Drafts>;
+  setDrafts: Setter<Drafts>;
   active: Accessor<number | undefined>;
   setActive: Setter<number | undefined>;
   error: Accessor<RowFailure | undefined>;
@@ -285,7 +286,7 @@ export function createCasController(): CasCtx {
   }
 
   const enterMode = (row: number): CasMode => {
-    const own = casRows()[row - 1]?.mode;
+    const own = itemAt(casRows(), row - 1)?.mode;
     return own && COMMANDS.includes(own) ? own : "exact";
   };
 

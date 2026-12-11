@@ -35,7 +35,7 @@ export interface NavigatorProps {
   register: (enter: () => void) => void;
 }
 
-const ARROWS: Record<string, [number, number, number]> = {
+const ARROWS: Partial<Record<string, [number, number, number]>> = {
   ArrowLeft: [-1, 0, 0],
   ArrowRight: [1, 0, 0],
   ArrowUp: [0, 1, 0],
@@ -73,7 +73,7 @@ export default function A11yNavigator(props: NavigatorProps) {
     if (!entering || !open()) return;
     entering = false;
     const chosen = root.querySelector<HTMLElement>('[data-a11y-object][aria-pressed="true"]');
-    (chosen ?? items()[0] ?? root.querySelector<HTMLElement>(".a11y-navigator-toggle"))?.focus();
+    (chosen ?? items().at(0) ?? root.querySelector<HTMLElement>(".a11y-navigator-toggle"))?.focus();
   }
 
   createEffect(
@@ -224,7 +224,7 @@ export default function A11yNavigator(props: NavigatorProps) {
         if (
           next instanceof Node &&
           !root.contains(next) &&
-          !(next as Element).closest?.("dialog, .egenskaper")
+          !(next instanceof Element && next.closest("dialog, .egenskaper"))
         ) {
           setOpen(false);
         }

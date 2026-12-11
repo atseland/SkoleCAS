@@ -7,6 +7,7 @@ import { api } from "../api";
 import { refresh } from "../state";
 import { call } from "../transport";
 import probe from "../python/sandbox_probe.py?raw";
+import { itemAt } from "../arrays";
 import { type FigureData, PythonRunner } from "../python/runner";
 import type { ObjectDto, PythonSent, Snapshot } from "../generated/dto";
 
@@ -273,11 +274,14 @@ async function scenario() {
     const o = await input(`R = RegLin(${list})`);
     const shown = valueText(o);
     // Svaret er på formen «1.99x + 0.09»; tegnet foran konstantleddet hører til tallet.
-    const [a, b] =
+    const groups =
       shown
         .replace(/[\s*]+/g, "")
         .match(/(-?[\d.]+)x([+-][\d.]+)?/)
         ?.slice(1) ?? [];
+    // Konstantleddet er en valgfri gruppe, så `b` kan mangle.
+    const a = itemAt(groups, 0);
+    const b = itemAt(groups, 1);
     near(Number(a), slope, 0.01, "stigningstall");
     near(Number(b ?? 0), my - slope * mx, 0.01, "konstantledd");
     return `${shown} (venter ${slope.toFixed(3)}x + ${(my - slope * mx).toFixed(3)})`;

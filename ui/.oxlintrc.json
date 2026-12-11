@@ -48,7 +48,7 @@
     "typescript/switch-exhaustiveness-check": "error",
     "typescript/no-base-to-string": "error",
 
-    "typescript/no-unnecessary-condition": "off",
+    "typescript/no-unnecessary-condition": "error",
     "typescript/no-unnecessary-type-assertion": "error",
     "typescript/no-meaningless-void-operator": "error",
     "typescript/unbound-method": "error",

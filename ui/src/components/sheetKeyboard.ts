@@ -4,7 +4,7 @@ import { redo, undo } from "../state";
 import type { Editing, SheetEditing } from "./sheetEditing";
 import { MIN_WIDTH, moved, ROW_H, type SheetDom, type SheetViewport } from "./sheetViewport";
 
-const ARROWS: Record<string, [number, number]> = {
+const ARROWS: Partial<Record<string, [number, number]>> = {
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],
   ArrowUp: [0, -1],

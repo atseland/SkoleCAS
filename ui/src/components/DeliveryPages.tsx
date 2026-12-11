@@ -279,7 +279,7 @@ function splitRows(block: Block, overflows: () => boolean): Block | undefined {
 
 /** La så mange ord som får plass stå i avsnittet og gi resten som et nytt avsnitt. */
 function splitWords(block: Block, overflows: () => boolean): Block | undefined {
-  const text = block.node.textContent ?? "";
+  const text = block.node.textContent;
   const words = text.split(" ");
   // Det største antallet ord som får plass.
   let low = 0;

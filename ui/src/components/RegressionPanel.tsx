@@ -392,6 +392,7 @@ export default function RegressionPanel() {
         setDataset(id);
         if (id === null) return true;
         const found = await regressionApi.datasets();
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- panelet kan være lukket under `await`
         if (disposed) return true;
         setLists(found);
         show(found.find((l) => l.id === id));
@@ -414,6 +415,7 @@ export default function RegressionPanel() {
         const id = dataset();
         if (id === null || disposed) return;
         const result = await change(regressionApi.apply(id, kind, options));
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- panelet kan være lukket under `await`
         if (!result || disposed) return;
         if (result.status === "error") return setProblem(() => errorText(result));
         setProblem();

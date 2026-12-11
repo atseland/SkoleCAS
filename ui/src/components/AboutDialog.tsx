@@ -14,7 +14,7 @@ import { inApp, openNoticeLink } from "../transport";
 import Dialog from "./Dialog";
 
 /** Lisenstekstene i `docs/lisenser/`, etter filnavn. */
-const texts: Record<string, string> = Object.fromEntries(
+const texts: Partial<Record<string, string>> = Object.fromEntries(
   Object.entries(
     import.meta.glob<string>("../../../docs/lisenser/*.txt", {
       query: "?raw",

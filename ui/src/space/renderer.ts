@@ -622,6 +622,7 @@ export class SpaceRenderer {
         previous = next;
       }
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- `offer` i løkka over kan ha satt `best.hit`; TS ser ikke endringen i lukningen
     if (best.hit) return best.hit;
     this.cast(x, y);
     const meshes = this.surfaces.filter((s) => s.object >= 0).map((s) => s.mesh);

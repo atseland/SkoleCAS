@@ -373,7 +373,11 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
         label: `${t("python.editor")}, ${fileName()}`,
       };
     },
-    { equals: (a, b) => a?.key === b?.key && a?.label === b?.label },
+    {
+      // Før programmet er lastet, er verdien `undefined` (se over), selv om typen sier noe annet.
+      equals: (a: EditorDocument | undefined, b: EditorDocument | undefined) =>
+        a?.key === b?.key && a?.label === b?.label,
+    },
   );
 
   /** Lagre en binærfil gjennom Rust; en feil (navn, størrelse) leses opp i stedet for å forsvinne. */

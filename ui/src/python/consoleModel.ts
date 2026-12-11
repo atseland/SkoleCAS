@@ -60,7 +60,7 @@ export function createConsole() {
     if (queued.length === 0) return;
     const next = current.slice();
     for (const chunk of queued) {
-      const last = next[next.length - 1];
+      const last = next.at(-1);
       if ((chunk.kind === "stdout" || chunk.kind === "stderr") && last?.kind === chunk.kind)
         next[next.length - 1] = { kind: chunk.kind, text: last.text + chunk.text };
       else next.push(chunk);
@@ -94,7 +94,7 @@ export function createConsole() {
   /** Siste linje med utskrift: ledeteksten når programmet venter på input(). */
   function lastLine() {
     flush();
-    const last = current[current.length - 1];
+    const last = current.at(-1);
     return last?.kind === "stdout" ? (last.text.split("\n").pop() ?? "").trim() : "";
   }
 

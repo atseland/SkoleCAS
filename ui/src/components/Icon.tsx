@@ -90,8 +90,7 @@ export const iconOr = (name: string, fallback: IconName): IconName =>
   Object.hasOwn(PATHS, name) ? (name as IconName) : fallback;
 
 /** Banen til et ikon som én tekst, for menyer (`MenuItem.icon`). */
-export const iconPath = (name: string): string =>
-  (PATHS[name as IconName] ?? PATHS.point).join(" ");
+export const iconPath = (name: string): string => PATHS[iconOr(name, "point")].join(" ");
 
 /** Ikonet i designsystemets stil (`.ik`: strek i `currentColor`), for knapper og rader. */
 export function ToolIcon(props: { name: string }) {
@@ -105,7 +104,7 @@ export function ToolIcon(props: { name: string }) {
 export default function Icon(props: { name: string }) {
   return (
     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-      <For each={PATHS[props.name as IconName] ?? PATHS.point}>{(d) => <path d={d} />}</For>
+      <For each={PATHS[iconOr(props.name, "point")]}>{(d) => <path d={d} />}</For>
     </svg>
   );
 }

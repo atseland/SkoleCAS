@@ -86,6 +86,7 @@ export async function load() {
   if (saving > 0 || previewing) return;
   try {
     const stored = await probabilityApi.settings();
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- `previewing` kan være satt under `await`
     if (saving > 0 || previewing) return;
     if (canonical(stored) !== canonical(settings())) setSettings(stored);
   } catch (reason) {

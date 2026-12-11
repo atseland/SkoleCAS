@@ -30,7 +30,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
   const failure = () => (ctx.error()?.row === row ? ctx.error() : undefined);
   const object = () => rowObject(slot());
   // Et lagret, uendret deloppgavemerke (`b)`) vises som overskrift uten svar (P3).
-  const subtask = () => (changed(row) ? undefined : slot()?.subtask);
+  const subtask = () => (changed(row) ? undefined : slot().subtask);
   // Ctrl- eller Cmd-klikk hvor som helst på raden merker objektet den eier, for felles egenskaper
   // (som i Utforsk). Klikket fanges før knappene (radnummer, øye), så de ikke gjør noe i tillegg.
   // Et vanlig klikk tømmer merkingen, men ikke i høyre kolonne og «Neste steg», der Egenskaper og
@@ -71,7 +71,6 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
         </button>
         <Show
           when={
-            slot() &&
             !changed(row) &&
             !subtask() &&
             (slot().status === "ok" || slot().shown) &&
@@ -111,7 +110,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
             run(row, enterMode(row), true);
           }}
         >
-          <Show when={slot()?.figure && !changed(row)}>
+          <Show when={slot().figure && !changed(row)}>
             <span class="cas-dot" aria-hidden="true" />
           </Show>
           <input
@@ -151,7 +150,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
         </Show>
         {/* Glidere lages ikke ved Enter (S1); raden spør med samme knapp og tast som feilkortet.
             Skift+Enter i raden, eller i det tomme feltet under, trykker knappen. */}
-        <Show when={!changed(row) && !failure() && (slot()?.undefinedNames ?? []).length > 0}>
+        <Show when={!changed(row) && !failure() && (slot().undefinedNames ?? []).length > 0}>
           <p class="feil-handlinger cas-make-sliders">
             <button
               type="button"
@@ -171,7 +170,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
             {(note) => <Note class="hint cas-subtask-again" note={note()} />}
           </Show>
         </Show>
-        <Show when={!changed(row) && slot() && !subtask()}>
+        <Show when={!changed(row) && !subtask()}>
           <Show when={!slot().figure || slot().result.length > 0}>
             <div class="svar">
               {/* Et likningssett vises med klamme, én likning per linje. */}
