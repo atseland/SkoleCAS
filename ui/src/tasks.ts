@@ -11,7 +11,7 @@ import { setTool } from "./layout";
 import { flushView, holdView, loadView } from "./prefs";
 import { holdDrawing, pauseAll, refresh, setTaskList, taskList } from "./state";
 import { inform, warnUser } from "./toast";
-import { call, logError } from "./transport";
+import { call, logError, reasonText } from "./transport";
 
 const taskApi = {
   select: (id: number) => call<TaskList>("task_select", { id }),
@@ -24,7 +24,7 @@ const taskApi = {
 /** Feilen fra motoren, på valgt språk. */
 const refused = (reason: unknown) => {
   logError(reason);
-  warnUser(() => String(reason));
+  warnUser(() => reasonText(reason));
 };
 
 const [busy, setBusy] = createSignal(false);

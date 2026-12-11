@@ -9,6 +9,7 @@ import { copy3dImage, save3dPng } from "../space/snapshot";
 import Dialog from "./Dialog";
 import { Check, Choice } from "./SettingsPreferences";
 import { Segment } from "./ViewMenu";
+import { reasonText } from "../transport";
 
 export default function SettingsExport(props: { onClose: () => void }) {
   // Rommet har bare 3D-visningen, og planet bare 2D-visningene.
@@ -27,7 +28,7 @@ export default function SettingsExport(props: { onClose: () => void }) {
       const result = await action();
       if (!result || result.done) setStatus(t(`export.${success}`));
     } catch (reason) {
-      setProblem(t("export.failed", { reason: String(reason) }));
+      setProblem(t("export.failed", { reason: reasonText(reason) }));
     }
   }
 

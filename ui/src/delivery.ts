@@ -10,7 +10,7 @@ import { t } from "./i18n";
 import { checkBeforeClosing } from "./python/store";
 import { change, refresh, stopAnimations } from "./state";
 import { inform, warnUser } from "./toast";
-import { call, logError } from "./transport";
+import { call, logError, reasonText } from "./transport";
 
 export type DeliveryMode = "work" | "pdf";
 /** «Arbeid» eller «Forhåndsvis PDF». */
@@ -136,7 +136,7 @@ export async function exportPdf(): Promise<void> {
     }
   } catch (reason) {
     logError(reason);
-    warnUser(() => t("delivery.exportFailed", { reason: String(reason) }));
+    warnUser(() => t("delivery.exportFailed", { reason: reasonText(reason) }));
   } finally {
     setPrinting(undefined);
     exporting = false;

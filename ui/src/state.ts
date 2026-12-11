@@ -19,6 +19,7 @@ import {
   onHostFailure,
   onSurfaceSource,
   onTaskSource,
+  reasonText,
   track,
 } from "./transport";
 import { warnUser } from "./toast";
@@ -79,8 +80,8 @@ export function fail(reason: unknown) {
   logError(reason);
   warnUser(() =>
     reason instanceof EngineCrashed
-      ? String(reason)
-      : t("engine.failed", { reason: String(reason) }),
+      ? reasonText(reason)
+      : t("engine.failed", { reason: reasonText(reason) }),
   );
 }
 

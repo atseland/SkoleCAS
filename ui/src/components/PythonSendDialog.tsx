@@ -8,7 +8,7 @@ import { flushView, holdView, loadView } from "../prefs";
 import type { FigureData } from "../python/runner";
 import { fail, objects } from "../state";
 import { inform } from "../toast";
-import { call } from "../transport";
+import { call, reasonText } from "../transport";
 import Dialog from "./Dialog";
 import { ariaBool } from "../aria";
 
@@ -81,19 +81,23 @@ export default function PythonSendDialog(props: {
       series: series().filter((_, i) => chosen()[i]),
       ...(useView() && props.data.view ? { view: props.data.view } : {}),
     };
-    // Utsnittet eies av grensesnittet mens det lever: send det som står nå først, og hent det
-    // motoren setter etterpå, så neste automatiske sending ikke legger det gamle utsnittet tilbake.
-    await flushView();
-    holdView();
     let sent: PythonSent | undefined;
+    // Knappen frigjøres også når hentingen etterpå feiler (f.eks. `confirmSurface` i `loadView`).
     try {
-      sent = await call<PythonSent>("python_to_graphics", request);
-    } catch (reason) {
-      setProblem(String(reason));
+      // Utsnittet eies av grensesnittet mens det lever: send det som står nå først, og hent det
+      // motoren setter etterpå, så neste automatiske sending ikke legger det gamle utsnittet tilbake.
+      await flushView();
+      holdView();
+      try {
+        sent = await call<PythonSent>("python_to_graphics", request);
+      } catch (reason) {
+        setProblem(reasonText(reason));
+      }
+      // Henter også innholdet.
+      await loadView();
+    } finally {
+      setBusy(false);
     }
-    // Henter også innholdet.
-    await loadView();
-    setBusy(false);
     if (!sent) return;
     const done = sent;
     inform(() => {

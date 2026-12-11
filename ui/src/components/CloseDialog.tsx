@@ -4,7 +4,7 @@ import { settleEdits } from "../documentScope";
 import { save, setWaiting, waiting } from "../files";
 import { t } from "../i18n";
 import { documentState, pauseAll, refresh } from "../state";
-import { logError, onHost } from "../transport";
+import { logError, onHost, reasonText } from "../transport";
 import Dialog from "./Dialog";
 
 /** Spør om ulagrede endringer før vinduet lukkes eller dokumentet byttes ut. */
@@ -56,7 +56,7 @@ export default function CloseDialog() {
         if (keep) await settleEdits();
         if (await api.closeWindow(keep)) dismiss();
       } catch (reason) {
-        setProblem(t("save.failed", { reason: String(reason) }));
+        setProblem(t("save.failed", { reason: reasonText(reason) }));
       }
       return;
     }

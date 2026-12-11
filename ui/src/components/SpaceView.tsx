@@ -19,7 +19,7 @@ import { change, fail, newGesture, objects, revision } from "../state";
 import "../styles/space.css";
 import { colors } from "../theme";
 import { apply, needsValue, picked } from "../tools";
-import { track } from "../transport";
+import { reasonText, track } from "../transport";
 import A11yNavigator from "./A11yNavigator";
 import AllTools from "./AllTools";
 import Icon from "./Icon";
@@ -69,7 +69,7 @@ export default function SpaceView() {
       setContent({ scene, quality, revision: at });
       setFailure();
     } catch (reason) {
-      setFailure(() => t("engine.failed", { reason: String(reason) }));
+      setFailure(() => t("engine.failed", { reason: reasonText(reason) }));
     }
   });
 

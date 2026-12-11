@@ -11,7 +11,7 @@ import { setTool } from "./layout";
 import { flushView, holdView, loadView } from "./prefs";
 import { documentState, fail, followTasks, holdDrawing, pauseAll, refresh } from "./state";
 import { inform, warnUser } from "./toast";
-import { logError } from "./transport";
+import { logError, reasonText } from "./transport";
 
 /** Handlingen som venter på at brukeren tar stilling til ulagrede endringer. */
 export const [waiting, setWaiting] = createSignal<() => Promise<void>>();
@@ -31,7 +31,7 @@ export async function save(saveAs = false): Promise<boolean> {
     return done;
   } catch (reason) {
     logError(reason);
-    warnUser(() => t("save.failed", { reason: String(reason) }));
+    warnUser(() => t("save.failed", { reason: reasonText(reason) }));
     return false;
   }
 }
@@ -52,7 +52,7 @@ export function replacing(action: () => Promise<unknown>) {
         setTool("move");
       } catch (reason) {
         logError(reason);
-        warnUser(() => t("open.failed", { reason: String(reason) }));
+        warnUser(() => t("open.failed", { reason: reasonText(reason) }));
       }
       await followTasks();
       // Henter også innholdet.
@@ -87,7 +87,7 @@ export function replacing(action: () => Promise<unknown>) {
     })
     .catch((reason) => {
       logError(reason);
-      warnUser(() => t("open.failed", { reason: String(reason) }));
+      warnUser(() => t("open.failed", { reason: reasonText(reason) }));
     });
 }
 

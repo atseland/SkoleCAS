@@ -24,6 +24,7 @@ import Dialog from "./Dialog";
 import { newest } from "../queue";
 import type { Field } from "../helpApi";
 import { ariaBool } from "../aria";
+import { reasonText } from "../transport";
 
 /** Feltene en skrivemåte virker i. Utforsk (`algebra`) er borte; det den tok, tar CAS. */
 const fieldNames = (fields: Field[]) =>
@@ -113,7 +114,7 @@ function Contents(props: { request: HelpRequest }) {
     try {
       prepared = await helpApi.example(entry.id, example.index, field, language());
     } catch (reason) {
-      setProblem(String(reason));
+      setProblem(reasonText(reason));
       return;
     }
     setHelpRequest(undefined);

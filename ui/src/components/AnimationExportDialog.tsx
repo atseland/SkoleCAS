@@ -11,6 +11,7 @@ import DecimalInput from "./DecimalInput";
 import Dialog from "./Dialog";
 import { Choice } from "./SettingsPreferences";
 import { newest } from "../queue";
+import { reasonText } from "../transport";
 
 const SIZES: [string, string][] = [
   ["480x320", "480 × 320"],
@@ -126,7 +127,7 @@ function ExportDialog(props: { onClose: () => void }) {
       await action();
     } catch (reason) {
       setWorking(false);
-      setProblem(t("export.failed", { reason: String(reason) }));
+      setProblem(t("export.failed", { reason: reasonText(reason) }));
     }
   }
 

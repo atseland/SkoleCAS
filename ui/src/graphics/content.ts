@@ -9,6 +9,7 @@ import { coalescing } from "../queue";
 import { drawingHeld, drawRevision, fail, revision } from "../state";
 import { viewportOf } from "../viewstate";
 import { createWording } from "../wording";
+import { reasonText } from "../transport";
 
 const NOTHING: DrawList = { items: [] };
 
@@ -78,7 +79,7 @@ export function drawListOf(view: ViewId, camera: () => Camera, size: () => Size)
         .catch((reason) => {
           // Samme utsnitt kan be om den igjen.
           if (key === last) last = "";
-          setFailure(() => t("engine.failed", { reason: String(reason) }));
+          setFailure(() => t("engine.failed", { reason: reasonText(reason) }));
         });
     },
   );

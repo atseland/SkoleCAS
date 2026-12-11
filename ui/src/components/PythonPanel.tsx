@@ -342,7 +342,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     } catch (reason) {
       logError(reason);
       setRejected(true);
-      const notice = () => t("python.notStored", { reason: String(reason) });
+      const notice = () => t("python.notStored", { reason: reasonText(reason) });
       if (rejectionNotice) dismissNotice(rejectionNotice);
       rejectionNotice = notice;
       warnUser(notice);
@@ -383,7 +383,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   /** Lagre en binærfil gjennom Rust; en feil (navn, størrelse) leses opp i stedet for å forsvinne. */
   const saveFile = (name: string, bytes: Uint8Array | Blob) =>
     saveBytes(name, bytes).catch((reason) => {
-      announcer.alert(String(reason));
+      announcer.alert(reasonText(reason));
       return false;
     });
 
@@ -492,7 +492,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       setRanOnce(false);
       setSaved(true);
     } catch (reason) {
-      announcer.alert(String(reason));
+      announcer.alert(reasonText(reason));
     }
   }
 
@@ -501,7 +501,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     if (!editor) return;
     exportFile(fileName(), editor.getCode()).then(
       (done) => done && setSaved(true),
-      (reason) => announcer.alert(String(reason)),
+      (reason) => announcer.alert(reasonText(reason)),
     );
   }
 
