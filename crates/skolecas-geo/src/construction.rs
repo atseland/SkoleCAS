@@ -536,7 +536,13 @@ impl Construction {
 
     /// Tolk en inntasting med konstruksjonens navn.
     pub fn parse(&self, text: &str) -> Result<Expr, ParseError> {
-        let mut ctx = self.parse_context();
+        self.parse_over(&Arc::new(self.parse_context()), text)
+    }
+
+    /// Som [`Construction::parse`], med `base` fra [`Construction::parse_context`] bygget fra før.
+    /// Den koster like mye som antall objekter, så den som tolker mange tekster, bygger den én gang.
+    pub fn parse_over(&self, base: &Arc<ParseContext>, text: &str) -> Result<Expr, ParseError> {
+        let mut ctx = ParseContext::over(Arc::clone(base));
         if let Some(name) = command_head(text) {
             ctx.define_variable(name);
         }
