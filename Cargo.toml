@@ -60,6 +60,8 @@ manual_midpoint = "warn"
 # Alle 79 treff 2026-12-11 var eksakte med vilje (kanttilfeller, halvering, «likt først, så toleranse»)
 # og har `#[expect]` med grunn. Nye sammenlikninger må begrunnes på samme måte.
 float_cmp = "warn"
+# Nursery: autofiksen flytter verdien i stedet for å klone; kompilatoren sjekker at den ikke brukes etterpå.
+redundant_clone = "warn"
 
 # Mindre byggemapper: mange parallelle worktrees fylte disken 3. desember 2026.
 [profile.dev]

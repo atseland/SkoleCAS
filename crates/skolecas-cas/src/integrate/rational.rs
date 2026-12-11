@@ -59,7 +59,7 @@ fn integrate_fractions(numerator: &UPoly, denominator: &UPoly, x: &Node) -> Opti
             // (b·x + c)/(p·x² + q·x + r)
             let (p, q, r) = (f.coeff(2), f.coeff(1), f.coeff(0));
             let inner = f.to_node(x);
-            let log = b.clone() / (arith::int(2) * &p);
+            let log = b / (arith::int(2) * &p);
             if !log.is_zero() {
                 let argument = func1("abs", inner);
                 out.push(node::mul(vec![node::num(log.clone()), node::ln(argument)]));

@@ -47,7 +47,7 @@ fn five_thousand_points_make_save_and_open() {
     eprintln!("filstørrelse: {} byte", std::fs::metadata(&path).unwrap().len());
     let t = Instant::now();
     let mut other = Host::new(None);
-    other.open(path.clone()).unwrap();
+    other.open(path).unwrap();
     timed("åpne", t);
     let again = other.session.eval_input("Verdi(s, 25)");
     assert!(matches!(again, InputResult::Ok { .. }), "{again:?}");

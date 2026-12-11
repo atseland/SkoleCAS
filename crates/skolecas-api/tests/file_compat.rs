@@ -234,7 +234,7 @@ fn unknown_fields_are_not_moved_to_other_content() {
     );
     // Appens valg for nye dokumenter får ikke dette dokumentets felt.
     let mut other = Host::new(None);
-    other.open(path.clone()).unwrap();
+    other.open(path).unwrap();
     let mut app = other.app_settings();
     app.defaults = other.session.settings();
     other.set_app_settings(app).unwrap();
@@ -277,7 +277,7 @@ fn unknown_fields_survive_autosave_and_recovery() {
     let data = dir.join("data");
     fs::create_dir_all(&data).unwrap();
     let mut host = Host::new(Some(data.clone()));
-    host.open(path.clone()).unwrap();
+    host.open(path).unwrap();
     input(&mut host, "b = 7");
     host.autosave().unwrap();
     drop(host);

@@ -161,8 +161,8 @@ fn matrices() {
             }
         }
         // Samme radrom.
-        let mut stacked = a.clone();
-        stacked.extend(e.clone());
+        let mut stacked = a;
+        stacked.extend(e);
         assert_eq!(rank(&stacked), r, "{sa}");
     }
 }

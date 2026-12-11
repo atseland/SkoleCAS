@@ -184,7 +184,7 @@ fn pythagoras(terms: &[Node]) -> Option<Node> {
         for (name, partner) in [("sin", "cos"), ("cos", "sin")] {
             for (i, term) in terms.iter().enumerate() {
                 for (rest, arg) in square_factor(term, name) {
-                    let wanted = node::neg(rest.clone());
+                    let wanted = node::neg(rest);
                     if let Some(j) = terms.iter().position(|t| *t == wanted) {
                         let square = node::pow(node::func1(partner, arg), node::n(2));
                         let combined = node::mul(vec![wanted, square]);

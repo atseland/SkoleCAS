@@ -132,7 +132,7 @@ fn on_stack<R: Send>(bytes: usize, f: impl FnOnce() -> R + Send) -> R {
 fn deep_expressions_are_saved_and_opened_from_ordinary_threads() {
     let dir = TempDir::new();
     let data = dir.join("data");
-    let mut host = Host::new(Some(data.clone()));
+    let mut host = Host::new(Some(data));
     on_stack(64 << 20, || {
         input(&mut host, &format!("s = {}", vec!["1"; 450].join("+")));
         input(&mut host, &format!("f(x) = x{}", "+x".repeat(400)));

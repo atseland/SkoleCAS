@@ -883,7 +883,7 @@ mod tests {
     fn clicking_creates_points_and_outputs_in_one_step() {
         let (mut c, tool) = bisector();
         let before = c.len();
-        let mut session = CustomToolSession::new(tool.clone());
+        let mut session = CustomToolSession::new(tool);
         let first = session.click_world(&mut c, Point2::new(10.0, 10.0), 0.1).unwrap();
         assert_eq!(first, ToolOutcome::Pending);
         let second = session.click_world(&mut c, Point2::new(14.0, 10.0), 0.1).unwrap();
@@ -968,6 +968,6 @@ mod tests {
     fn a_template_needs_inputs() {
         let (_, tool) = bisector();
         assert!(tool.validate().is_ok());
-        assert!(CustomTool { inputs: Vec::new(), ..tool.clone() }.validate().is_err());
+        assert!(CustomTool { inputs: Vec::new(), ..tool }.validate().is_err());
     }
 }

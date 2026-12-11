@@ -316,7 +316,7 @@ fn a_new_order_is_sent_and_followed() {
         (vec![b.clone(), a.clone(), changed_c.clone(), d.clone(), e.clone()], true),
         (vec![e.clone(), a.clone(), b.clone(), d.clone()], true),
         (vec![a.clone(), b.clone(), d.clone(), e.clone(), changed_c], true),
-        (vec![added.clone(), a.clone(), b.clone(), c.clone(), d.clone(), e.clone()], true),
+        (vec![added.clone(), a.clone(), b, c.clone(), d, e.clone()], true),
         (vec![a.clone(), c.clone(), e.clone(), added], false),
         (vec![a, c, e], false),
     ] {

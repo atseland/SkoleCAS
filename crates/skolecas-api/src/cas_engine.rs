@@ -470,7 +470,7 @@ pub(crate) fn answer(
             decimal_of(degrees, result)
                 .map_or_else(|_| exact.clone(), |e| shown(&format::rounded_expr(&e)))
         }
-        _ => exact.clone(),
+        _ => exact,
     };
     Some(Ok((result.clone(), decimal)))
 }

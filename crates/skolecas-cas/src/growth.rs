@@ -172,7 +172,7 @@ fn logarithm(u: &Node, x: &str, depth: u32) -> Option<Lead> {
     }
     if !inner.order.power.is_zero() {
         let order = Order { log: BigRational::one(), ..Order::default() };
-        return Lead::new(order, node::num(inner.order.power.clone()));
+        return Lead::new(order, node::num(inner.order.power));
     }
     if !inner.order.log.is_zero() {
         // `ln(ln x)` har en orden vi ikke regner med.

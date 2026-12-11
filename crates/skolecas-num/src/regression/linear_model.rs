@@ -71,7 +71,7 @@ mod tests {
             Err(RegressionError::Dependent)
         );
         // Fire konstanter, tre punkter.
-        let four = vec![x.clone(), x.clone(), x.clone(), x.clone()];
+        let four = vec![x.clone(), x.clone(), x.clone(), x];
         assert_eq!(linear_model(&points, &[0.0; 3], &four), Err(RegressionError::TooFewPoints));
         assert_eq!(
             linear_model(&points, &[0.0; 3], &[vec![1.0, f64::NAN, 2.0]]),

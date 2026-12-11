@@ -250,7 +250,7 @@ fn extract_polynomials(node: &Node, var: &str, out: &mut Vec<Polynomial>) -> Nod
             // `x^2 - 14x + 49 + sin(x)`.
             let (part, mut rest): (Vec<Node>, Vec<Node>) =
                 a.iter().cloned().partition(|t| is_power_term(t, var));
-            match Polynomial::new(&Node::Add(part.clone()), var) {
+            match Polynomial::new(&Node::Add(part), var) {
                 Some(p) if !rest.is_empty() => {
                     out.push(p);
                     let name = node::sym(&placeholder::polynomial(out.len() - 1));
