@@ -3,7 +3,7 @@
 // verditabellen. I høyre kolonne: Egenskaper. I radens meny («Flere»): forslagene (nullpunkter,
 // ekstremalpunkt …), Derivert, Integral, verditabell, form på kjeglesnitt, punkt eller vektor i
 // rommet, gi nytt navn, dupliser og egenskaper. Tastene F2 og Ctrl/Cmd+D på raden (`casRowKeys`).
-import { createMemo, createResource, createSignal, type Accessor, Show } from "solid-js";
+import { createDeferred, createMemo, createSignal, type Accessor, Show } from "solid-js";
 import { api, type CasRow as CasRowDto, type ObjectDto, type Suggestion } from "../api";
 import { conicApi } from "../conicApi";
 import { onNewDocument } from "../documentScope";
@@ -134,14 +134,23 @@ export function useCasRowExtras(ctx: CasCtx) {
   });
   // Svaret husker funksjonen det gjelder: `latest` er også svaret på en tidligere forespørsel, og
   // det må ikke vises (eller klikkes) under en annen funksjon (U9).
-  const [suggestions] = createResource(asked, async (key) => {
-    const id = Number(key.split(" ")[0]);
-    return { id, list: await api.suggestions(id).catch((reason) => (fail(reason), [] as Suggestion[])) };
-  });
+  // Uten noe å spørre om står forrige svar, som `latest` i 1.x.
+  const suggestions = createDeferred<{ id: number; list: Suggestion[] } | undefined>(
+    (previous) => {
+      const key = asked();
+      if (!key) return previous;
+      const id = Number(key.split(" ")[0]);
+      return api
+        .suggestions(id)
+        .catch((reason) => (fail(reason), [] as Suggestion[]))
+        .then((list) => ({ id, list }));
+    },
+    { loadingValue: undefined },
+  );
   suggestionsOpen = () => {
     const at = ctx.more();
     const found = at && isFunction(casRows()[at.row - 1]);
-    const answer = suggestions.latest;
+    const answer = suggestions();
     return found && answer?.id === found.id ? answer.list : undefined;
   };
 }

@@ -1,6 +1,6 @@
 // Statistikk og regresjon for tallene i et område. Alle tall regnes ut i Rust; her tegnes
 // histogrammet, boksplottet og spredningsplottet som SVG i designsystemets farger.
-import { createResource, createSignal, For, Show } from "solid-js";
+import { createDeferred, createSignal, For, isPending, Show } from "solid-js";
 import { showCopied } from "../dataView";
 import { errorText, t, type Key } from "../i18n";
 import {
@@ -201,24 +201,33 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
       (props.request.mode === "two" ? (columns[columns.length - 1]?.range ?? range) : range),
   );
 
-  const [one] = createResource(
-    () => (mode() === "one" ? { at: revision(), range: part() } : false),
-    (source) => sheetApi.statsOne(source.range),
+  // I den andre modusen hentes ingenting, og forrige svar står (som `latest` i 1.x).
+  const one = createDeferred(
+    (previous?: Awaited<ReturnType<typeof sheetApi.statsOne>>) => {
+      if (mode() !== "one") return previous;
+      revision();
+      return sheetApi.statsOne(part());
+    },
+    { loadingValue: undefined },
   );
-  const [two] = createResource(
-    () => (mode() === "two" ? { at: revision(), model: model() } : false),
-    (source) => sheetApi.regression(range, source.model),
+  const two = createDeferred(
+    (previous?: Awaited<ReturnType<typeof sheetApi.regression>>) => {
+      if (mode() !== "two") return previous;
+      revision();
+      return sheetApi.regression(range, model());
+    },
+    { loadingValue: undefined },
   );
   const result = <T,>(reply: { status: "ok"; result: T } | { status: "error" } | undefined) =>
     reply?.status === "ok" ? reply.result : undefined;
   const failure = () => {
-    const reply = mode() === "one" ? one.latest : two.latest;
+    const reply = mode() === "one" ? one() : two();
     return reply?.status === "error" ? errorText(reply.error) : problem();
   };
 
   /** «8 tall fra kolonne A» når tallene kommer fra én kolonne. */
   const subtitle = () => {
-    const stats = mode() === "one" ? result(one.latest) : undefined;
+    const stats = mode() === "one" ? result(one()) : undefined;
     if (!stats) return undefined;
     const count = value(stats, "n");
     const single =
@@ -227,7 +236,7 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
   };
 
   async function toGraphics() {
-    const points = result(two.latest)?.points;
+    const points = result(two())?.points;
     if (!points) return;
     const reply = await change(sheetApi.toGraphics(range, model()));
     if (reply?.status === "ok") {
@@ -238,13 +247,16 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
 
   /** Tallene som tekst, én verdi per linje: navn, tabulator, verdi. */
   function numbers(): string {
-    const stats = mode() === "one" ? result(one.latest) : undefined;
+    const stats = mode() === "one" ? result(one()) : undefined;
     if (stats) return ordered(stats).map((r) => `${t(`sheet.stat.${r.key}` as Key)}\t${r.value}`).join("\n");
-    const fit = result(two.latest);
+    const fit = result(two());
     return fit ? `${t("sheet.stats.formula")}\t${fit.formula.text}\nR²\t${fit.r2}` : "";
   }
-  /** Motoren har ikke svart for gjeldende kolonne og modus ennå; da er tallene i `latest` fra før. */
-  const waiting = () => (mode() === "one" ? one.loading : two.loading);
+  /** Motoren har ikke svart for gjeldende kolonne og modus ennå; da er tallene som vises, fra før. */
+  const waiting = () => {
+    const reply = mode() === "one" ? one : two;
+    return reply() === undefined || isPending(reply);
+  };
   const copyNumbers = () => {
     const text = waiting() ? "" : numbers();
     if (text) void navigator.clipboard.writeText(text).catch(fail);
@@ -328,7 +340,7 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
             {failure()}
           </p>
         </Show>
-        <Show when={mode() === "one" && result(one.latest)}>
+        <Show when={mode() === "one" && result(one())}>
           {(stats) => (
             <div class="stats-body">
               <dl class="stats-values">
@@ -350,7 +362,7 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
             </div>
           )}
         </Show>
-        <Show when={mode() === "two" && result(two.latest)}>
+        <Show when={mode() === "two" && result(two())}>
           {(fit) => (
             <div class="stats-body">
               <div class="stats-plots">
@@ -380,7 +392,7 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
             <button
               type="button"
               class="tekstknapp primar"
-              disabled={!result(two.latest)}
+              disabled={!result(two())}
               onClick={() => void toGraphics()}
             >
               {t("sheet.stats.toGraphics")}

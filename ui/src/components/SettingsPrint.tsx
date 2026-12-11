@@ -1,5 +1,5 @@
 // Utskriftsvisningen: grafikken som vektorbilde, objektene og CAS-radene, uten knapper og paneler.
-import { createResource, For, Show } from "solid-js";
+import { createDeferred, For, Show } from "solid-js";
 import type { ObjectDto, ResultLine } from "../api";
 import { imageRequest } from "../exporting";
 import { t } from "../i18n";
@@ -26,20 +26,24 @@ export default function SettingsPrint(props: { onClose: () => void }) {
   // Uten 2D-grafikk på skjermen skrives bare 3D-visningen ut.
   const space = panels().includes("graphics3d");
   const flat = !space || panels().includes("graphics");
-  const [picture] = createResource(
-    () => space,
+  const picture = createDeferred(
     () =>
-      snapshot3d(2, false)
-        .then(pngUrl)
-        .catch((reason) => (fail(reason), undefined)),
+      space
+        ? snapshot3d(2, false)
+            .then(pngUrl)
+            .catch((reason) => (fail(reason), undefined))
+        : undefined,
+    { loadingValue: undefined },
   );
-  const [image] = createResource(
-    () => flat,
+  const image = createDeferred(
     () =>
-      prefsApi
-        .renderSvg(imageRequest("graphics", 1, false))
-        .then(svgUrl)
-        .catch((reason) => (fail(reason), undefined)),
+      flat
+        ? prefsApi
+            .renderSvg(imageRequest("graphics", 1, false))
+            .then(svgUrl)
+            .catch((reason) => (fail(reason), undefined))
+        : undefined,
+    { loadingValue: undefined },
   );
   useCover(() => view);
   // Objekter en CAS-rad eier, står på raden sin; listen tar bare med resten.

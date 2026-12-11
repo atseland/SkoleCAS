@@ -1,6 +1,6 @@
 // Konstruksjonsforklaringen: stegene i avhengighetsrekkefølge, avspilling i grafikkfeltet,
 // stoppunkter, eksport og utskrift. Stegene og tekstene lages i Rust.
-import { createMemo, createResource, createSignal, For, onCleanup, Show } from "solid-js";
+import { createDeferred, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { Portal } from "@solidjs/web";
 import { a11yApi, announce } from "../a11y";
 import { protocolApi, type ProtocolStep } from "../dynamicsApi";
@@ -127,12 +127,16 @@ function Print(props: { steps: ProtocolStep[]; onClose: () => void }) {
 }
 
 export default function ProtocolPanel() {
-  const [found] = createResource(
-    () => revision() + 1,
-    () => protocolApi.read().catch((reason) => (fail(reason), undefined)),
+  // Venter aldri: før første svar er verdien `undefined`, og under en ny henting står den forrige.
+  const found = createDeferred(
+    () => {
+      revision();
+      return protocolApi.read().catch((reason) => (fail(reason), undefined));
+    },
+    { loadingValue: undefined },
   );
-  const steps = () => found.latest?.steps ?? [];
-  const current = () => found.latest?.current ?? steps().length;
+  const steps = () => found()?.steps ?? [];
+  const current = () => found()?.current ?? steps().length;
   const [onlyBreakpoints, setOnlyBreakpoints] = createSignal(false);
   const [timer, setTimer] = createSignal<ReturnType<typeof setInterval>>();
   const [printing, setPrinting] = createSignal(false);
@@ -189,7 +193,8 @@ export default function ProtocolPanel() {
   // Når panelet lukkes, vises hele konstruksjonen igjen.
   onCleanup(() => {
     stop();
-    if (found.latest?.current != null) void change(protocolApi.show(null));
+    // Noden er alt ryddet bort her (barn før eierens opprydding); den gir da siste verdi.
+    if (found()?.current != null) void change(protocolApi.show(null));
   });
 
   async function breakpoint(step: ProtocolStep, on: boolean) {

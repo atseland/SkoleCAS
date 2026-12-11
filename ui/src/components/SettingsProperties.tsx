@@ -1,8 +1,7 @@
 // Egenskapene til ett eller flere objekter, i dialogen «Egenskaper» («Ferdig», Escape lukker).
 // Endringene gjelder med en gang. Bare feltene brukeren endrer, sendes, så forskjeller mellom
 // objektene ellers beholdes.
-import { createResource, createSignal, For, onCleanup, onSettled, Show } from "solid-js";
-import { createStore, snapshot } from "solid-js";
+import { createDeferred, createSignal, createStore, For, onCleanup, onSettled, Show, snapshot } from "solid-js";
 import { api, type ObjectPatch } from "../api";
 import { errorText, t, type Key } from "../i18n";
 import { prefsApi, type ObjectProps } from "../prefsApi";
@@ -379,16 +378,16 @@ export function propertiesTitle(ids: number[]) {
 }
 
 export default function SettingsProperties(props: { ids: number[]; onClose: () => void }) {
-  const [found] = createResource(
-    () => props.ids,
-    (ids) =>
-      prefsApi.objectProps(ids).then(
+  const found = createDeferred<ObjectProps[] | undefined>(
+    () =>
+      prefsApi.objectProps(props.ids).then(
         (all) => {
           if (all.length === 0) props.onClose();
           return all;
         },
         (reason) => (fail(reason), props.onClose(), []),
       ),
+    { loadingValue: undefined },
   );
   return (
     <Show when={found()?.length}>

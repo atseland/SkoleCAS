@@ -3,7 +3,7 @@
 // arbeidsflaten bygges opp på nytt, så ingenting lokalt i komponentene blir med videre.
 //
 // Modul-tilstand melder seg med `onNewDocument`. Det som lever i en komponent, forsvinner med den.
-import { createSignal } from "solid-js";
+import { createSignal, flush } from "solid-js";
 
 const resets = new Set<() => void>();
 const surfaceResets = new Set<() => void>();
@@ -36,6 +36,9 @@ export async function flushEdits() {
   if (field instanceof HTMLInputElement && field.closest(".content")) {
     field.blur();
     field.focus({ preventScroll: true });
+    // Feltets blur- og change-handlere kan ha skrevet til signaler (utkast, køer). I Solid 2 ser
+    // en lesing det skrevne først når oppdateringen er kjørt; køene under leser med en gang.
+    flush();
   }
   await settleEdits();
 }
