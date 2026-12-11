@@ -71,9 +71,25 @@ export function toolsOf(on: AppId = app()): string[] {
   return hasColumn(on) ? [...own, ...usableTools().map((tool) => PREFIX + tool.name)] : own;
 }
 
+/** Verktøy som er en handling i et panel (som «Sett inn» i CAS), ikke en modus i grafikken. */
+const toolActions = new Map<string, () => void>();
+
+/**
+ * Når verktøyet `id` velges, kjøres `run` i stedet, og «Flytt» blir valgt. Gir tilbake det som
+ * fjerner handlingen; uten den blir `id` valgt som et vanlig verktøy.
+ */
+export function onToolAction(id: string, run: () => void): () => void {
+  toolActions.set(id, run);
+  return () => {
+    if (toolActions.get(id) === run) toolActions.delete(id);
+  };
+}
+
 /** Velg et verktøy fra kolonnen, hurtigtasten eller «Alle verktøy»; det huskes som sist brukt. */
 export function selectTool(id: string) {
-  setTool(id);
+  const action = toolActions.get(id);
+  setTool(action ? "move" : id);
+  action?.();
   const core = coreOf(id);
   if (core && core.tools.length > 1) {
     const others = chosenVariants().filter((v) => !(core.tools as string[]).includes(v));

@@ -133,23 +133,18 @@ export function sheetViewport(dom: SheetDom) {
   const cellAt = (p: Pos): CellDto | undefined => cells().get(p.row * COLS + p.col);
 
   // Råteksten i den aktive cellen: fra utsnittet, eller hentet for seg når den er rullet ut av det.
-  const [known, setKnown] = createSignal({ name: "", input: "" });
   const within = (area: number[] | undefined, { col, row }: Pos) => {
     if (!area) return false;
     const [first, rows, left, cols] = area;
     return row >= first && row < first + rows && col >= left && col < left + cols;
   };
-  // Lesingen i beregningen, skrivingen i anvendelsen (Solid 2).
-  createEffect(
-    () => {
-      const active = selection().active;
-      if (!within(loaded(), active)) return undefined;
-      return { name: cellName(active), input: cellAt(active)?.input ?? "" };
-    },
-    (found) => {
-      if (found) setKnown(found);
-    },
-  );
+  // Skrivbar avledet signal: følger utsnittet når den aktive cellen ligger i det, og beholder
+  // ellers forrige verdi, også en satt for hånd (hentingen under og `sheetEditing`).
+  const [known, setKnown] = createSignal<{ name: string; input: string }>((prev) => {
+    const active = selection().active;
+    if (!within(loaded(), active)) return prev ?? { name: "", input: "" };
+    return { name: cellName(active), input: cellAt(active)?.input ?? "" };
+  });
   createEffect(
     () => {
       const { col, row } = selection().active;
