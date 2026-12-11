@@ -39,7 +39,8 @@ ytelse og nye async-mønstre hører til fase 3. Merking: **[kode]** = sjekket i 
   (under) bekrefter bare at lesingene er usporet slik de var [kode].
 - **`flushEdits`:** `flush()` etter `blur()`/`focus()`, så det halvskrevne er skrevet før lagring
   og oppgavebytte [kode; prøvd i dev: halvskrevet CAS-felt står etter oppgavebytte].
-- **`createResource`:** fem steder. `createDeferred` med `loadingValue: undefined` venter aldri,
+- **`createResource`:** åtte kall i seks filer (ProtocolPanel, CasRowExtras, SettingsPrint ×2,
+  SettingsProperties, TraceControls, SheetStatsDialog ×2). `createDeferred` med `loadingValue: undefined` venter aldri,
   gir `undefined` før første svar og står med forrige verdi under ny henting (som `.latest`).
   Der kilden var «av» i 1.x, returnerer beregningen `previous` [kode]. SheetStatsDialog har ingen
   `catch`, som på `main`; motoren svarer med `{status: "error"}`, så et avvist løfte er bare
@@ -75,7 +76,8 @@ Bare `STRICT_READ_UNTRACKED` og én `HUGE_FAN_OUT` etter rettingene. Ingen vakt 
 | `CommandHelpDialog` anvendelsen leser `related()`, `items()`, `others()` | `on([selected, query, language])` på `main` | med vilje |
 | `PythonConsole` `following()`, `CasController` `taskList()`/`documentState()` | samme | med vilje |
 | `prefs.saveAppSettings` standardverdien `appSettings()` | kalles fra anvendelse | med vilje |
-| `PythonPanel` `current`/`large`, `PythonEditor` `props.document` | lest i komponentkroppen eller anvendelsen | med vilje (D) |
+| `pythonSettings` `current`/`large` via `PythonEditor.settings()` i anvendelsen | beregningen leser de samme props og sporer dem; anvendelsen leser dem bare igjen | med vilje |
+| `PythonEditor` `props.document` | lest i komponentkroppen | med vilje (D) |
 | `SpaceView` `revision()`/`orbit()` via `coalescing` | usporet også før | med vilje |
 | `CalculatorPanel` og `ToolColumn`: `index()` i `For`-barnet | listene er faste | lik 1.x |
 | `ContextMenu` (`at().x`, `returnFocus`) og `panels()`, `t()` i komponentkropper | props/D | lik 1.x |
@@ -96,6 +98,15 @@ Alle «med vilje» kan pakkes i `untrack()` for å få stille konsoll; ikke gjor
   ulagret tekst ved bytte), sannsynlighet, kalkulator, PDF-forhåndsvisning, Steg for steg (lukket ved
   steg 0: hele konstruksjonen vises igjen), Alle verktøy, Regresjon, Verditabell, F1, egenskaper med
   halvskrevet bildetekst, Skriv ut, radmeny med forslag, oppgavebytte med halvskrevet felt [kode].
+- Dev-bygget etter `4d29cbc8`: Steg for steg med ArrowUp og End (fokus følger steget), Regresjon med
+  gradbytte og begge knappene for e-form (ingen feil, bare kjente advarsler), oppgavebytte med fokus
+  fortsatt i CAS-feltet, så `flush()` i `flushEdits` kjører (utkastet står) [kode].
+- Ikke nådd i dev-runden: TraceControls, Skriv ut fra 3D (der `picture`/`image` hentes),
+  kontekstmenyen i grafikken (syntetisk hendelse åpnet ingenting), toasts, animasjonseksport med et
+  objekt som kan animeres, automatisk rotering i 3D.
+- Sett i dev, ikke sjekket mot `main`: Home i Steg for steg (til steg 0) lar fokus falle til `body`.
+  Trolig et kappløp mellom fokus og den nye hentingen av stegene (`go(0)` returnerer før
+  oppslaget som de andre stegene venter på). Står i `docs/gjenstar.md`.
 
 ## Minst sikker (til Codex-review)
 
