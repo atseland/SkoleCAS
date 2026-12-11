@@ -227,21 +227,23 @@ Rettingen [kode], i `cas_rows.rs` og `cas_names.rs`:
   er endret, den leser et endret navn, en celle i regnearket, eller en `$n`-rad som er regnet ut
   på nytt. De andre spilles av. Gir en ny utregning radene under noe annet å lese, regnes alt ut.
 - Alt regnes ut som før når formen er endret: et objekt eller en rad er lagt til eller tatt bort,
-  et navn er endret, eller valgene (flate, modus, vist i grafikken) er endret. Derfor er ny
-  CAS-rad og inntasting som lager et objekt like raske som før.
+  et navn er endret, eller valgene (flate, modus, vist i grafikken) er endret. Da kommer kopien
+  av objektene og sporene i tillegg: første skjerm og lagring etter inntastingen tar 10–20 ms
+  mer enn før (tabellen under).
 - `name_rows` husker hvilke rader som følger grafikken (`Names`), og regner bare kildene for
   rader som er regnet ut på nytt.
 - I debug-bygg (testene og e2e) regnes alt også ut på nytt og sammenlignes rad for rad med det som
   er spilt av (`same_as_full`), og grafikkildene sjekkes mot en ny utregning.
 
-Radene er de samme: låsetesten `tests/cas_rows_unchanged.rs` har fått fire tilfeller som logger
+Radene er de samme: låsetesten `tests/cas_rows_unchanged.rs` har fått fem tilfeller som logger
 radene etter hvert steg (flytte punkt, glider, endret rad med `$n` og definisjoner under, angre og
-gjøre om, skjule og omdøpe, celler og følger). Fasiten for dem er laget med koden før rettingen.
+gjøre om, skjule og omdøpe, celler og følger, utsnitt flyttet før en flytting). Fasiten for dem
+er laget med koden før rettingen; de ti tilfellene fra før er uendret.
 `a_change_redoes_only_the_rows_it_touches` (`session/tests/cas.rs`) sjekker at en flytting,
 en glider, en endret rad og angre regner 2 av 24 rader.
 
 Stor fil (`bench_dokument`, release, gammel og ny binær annenhver gang, to kjøringer, ms,
-median; før / etter):
+median; før / etter; første skjerm og lagringene også fra to kjøringer til):
 
 | Måling | Før | Etter |
 |---|---|---|
@@ -253,17 +255,18 @@ median; før / etter):
 | `cas_rows` rett etter en flytting (`--bytes stor`) | 147 / 135 | 49 / 47 |
 | `ui_snapshot` etter en flytting (`--bytes stor`) | 157 / 158 | 65 / 70 |
 | samme `ui_snapshot` igjen (`--bytes stor`) | 56 / 53 | 26 / 27 |
-| lagre rett etter åpning | 64 / 64 | 40 / 42 |
+| første skjerm | 161 / 160 / 165 / 172 | 171 / 190 / 175 / 189 |
+| lagre rett etter åpning | 64 / 64 / 63 / 71 | 40 / 42 / 38 / 46 |
 | skrive én CAS-rad (`z = 5`) | 257 / 254 | 245 / 263 |
-| lagre etter CAS-raden | 75 / 63 | 41 / 42 |
+| lagre etter CAS-raden | 75 / 63 / 64 / 70 | 41 / 42 / 37 / 41 |
 | skrive i inntastingsfeltet (`w = 7`) | 25 / 21 | 21 / 23 |
-| lagre etter inntastingen | 179 / 178 | 191 / 215 |
+| lagre etter inntastingen | 179 / 178 / 175 / 190 | 191 / 215 / 187 / 212 |
 | angre 200 steg | 48 / 55 | 50 / 54 |
 
 Motorsteget er det samme: radene regnes ikke der, men når grensesnittet henter øyeblikksbildet.
 Lagring etter en innskriving henger ikke lenger (hang i over 10 min før «Retting av
 cas_rows»); den tar 40–215 ms. Etter inntastingen er alt regnet ut på nytt, fordi et nytt objekt
-endrer formen. Minne etter åpning: 26 → 42 MiB (topp 53 → 67 MiB), mest kopien av objektene.
+endrer formen. Minne etter åpning: 26 → 42 MiB (topp 53 → 67 MiB): kopien av objektene og sporene (ikke målt hver for seg).
 Andre kjøring gikk med last 3–4 fra andre agenter.
 
 Grensesnittet (`e2e:ytelse --runder 3 --scenario drag --scenario cas`, synlig median i ms, motor i
@@ -275,6 +278,10 @@ parentes; før med last 1,4–1,8, etter med last 3,7):
 | dra punkt: slipp | 31,5 (3,0) | 31,7 (0,9) |
 | CAS 300 rader: ny rad | 74,4 (35,5) | 66,3 (26,7) |
 | CAS 300 rader: merke rad | 18,9 | 17,1 |
+
+Før-målingen av drasteget var treg: «Retting av cas_rows» målte 33,3 ms for den samme koden.
+Drasteget er altså ikke tregere, og motoren i det er 7,9 → 2,8 ms; den synlige gevinsten er
+ikke sikker.
 
 Igjen [målt, ikke bygget]: `cas_rows` tar fortsatt ca. 47 ms rett etter en flytting i den store
 fila. Ca. 24 ms er fast arbeid per rad også når raden spilles av (navnene over raden, kopier av

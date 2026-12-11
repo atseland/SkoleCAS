@@ -13014,5 +13014,1396 @@
         "status": "ok"
       }
     ]
+  },
+  "utsnitt og flytting": {
+    "plan": [
+      {
+        "defines": "f",
+        "error": null,
+        "input": "f(x) := sin(x)",
+        "inputLatex": "f(x) \\coloneqq \\sin(x)",
+        "mode": "exact",
+        "object": 2,
+        "output": {
+          "latex": "f(x) = \\sin(x)",
+          "text": "f(x) = sin(x)"
+        },
+        "owns": [
+          2
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "f(x) = \\sin(x)",
+              "text": "f(x) = sin(x)"
+            }
+          }
+        ],
+        "row": 1,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "A",
+        "error": null,
+        "input": "Nullpunkt(f)",
+        "inputLatex": "\\operatorname{Nullpunkt}(f)",
+        "mode": "exact",
+        "object": 3,
+        "output": {
+          "latex": "x = k \\cdot \\pi \\quad (k \\in \\mathbb{Z})",
+          "text": "x = k·π (k ∈ ℤ)"
+        },
+        "owns": [
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "x = k \\cdot \\pi \\quad (k \\in \\mathbb{Z})",
+              "text": "x = k·π (k ∈ ℤ)"
+            }
+          },
+          {
+            "sign": "approx",
+            "value": {
+              "latex": "A = (31.41592654, 0)",
+              "text": "A = (31.41592654, 0)"
+            }
+          },
+          {
+            "sign": "approx",
+            "value": {
+              "latex": "B = (34.55751919, 0)",
+              "text": "B = (34.55751919, 0)"
+            }
+          },
+          {
+            "sign": "approx",
+            "value": {
+              "latex": "C = (37.69911184, 0)",
+              "text": "C = (37.69911184, 0)"
+            }
+          }
+        ],
+        "row": 2,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "l",
+        "error": null,
+        "input": "l: y = 0",
+        "inputLatex": "l\\colon\\ y = 0",
+        "interpretation": {
+          "reading": "definition",
+          "variable": "l"
+        },
+        "mode": "exact",
+        "object": 10,
+        "output": {
+          "latex": "l\\colon\\ y = 0",
+          "text": "l: y = 0"
+        },
+        "owns": [
+          10
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "l\\colon\\ y = 0",
+              "text": "l: y = 0"
+            }
+          }
+        ],
+        "row": 3,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "H",
+        "error": null,
+        "figure": true,
+        "input": "Skjæring(f, l)",
+        "inputLatex": "\\text{Skjæring}(f, l)",
+        "mode": "exact",
+        "object": 11,
+        "output": {
+          "latex": "H = (31.41592654, -1.224646799 \\cdot 10^{-15})",
+          "text": "H = (31.41592654, -1.224646799·10^-15)"
+        },
+        "owns": [
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17
+        ],
+        "result": [
+          {
+            "sign": "approx",
+            "value": {
+              "latex": "H = (31.41592654, -1.224646799 \\cdot 10^{-15})",
+              "text": "H = (31.41592654, -1.224646799·10^-15)"
+            }
+          },
+          {
+            "sign": "approx",
+            "value": {
+              "latex": "I = (34.55751919, 4.899825158 \\cdot 10^{-15})",
+              "text": "I = (34.55751919, 4.899825158·10^-15)"
+            }
+          },
+          {
+            "sign": "approx",
+            "value": {
+              "latex": "J = (37.69911184, -1.469576159 \\cdot 10^{-15})",
+              "text": "J = (37.69911184, -1.469576159·10^-15)"
+            }
+          }
+        ],
+        "row": 4,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "O",
+        "error": null,
+        "input": "Ekstremalpunkt(f)",
+        "inputLatex": "\\operatorname{Ekstremalpunkt}(f)",
+        "mode": "exact",
+        "object": 18,
+        "output": {
+          "latex": "\\mathrm{Toppunkt} = \\left(\\frac{\\pi}{2} + k \\cdot 2\\pi, 1\\right) \\lor \\mathrm{Bunnpunkt} = \\left(\\frac{3 \\pi}{2} + k \\cdot 2\\pi, -1\\right) \\quad (k \\in \\mathbb{Z})",
+          "text": "Toppunkt = (π/2 + k·2π, 1) ∨ Bunnpunkt = (3*π/2 + k·2π, -1) (k ∈ ℤ)"
+        },
+        "owns": [
+          18,
+          19,
+          20,
+          21,
+          22,
+          23
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "\\mathrm{Toppunkt} = \\left(\\frac{\\pi}{2} + k \\cdot 2\\pi, 1\\right) \\lor \\mathrm{Bunnpunkt} = \\left(\\frac{3 \\pi}{2} + k \\cdot 2\\pi, -1\\right) \\quad (k \\in \\mathbb{Z})",
+              "text": "Toppunkt = (π/2 + k·2π, 1) ∨ Bunnpunkt = (3*π/2 + k·2π, -1) (k ∈ ℤ)"
+            }
+          },
+          {
+            "sign": "approx",
+            "value": {
+              "latex": "O = (32.98672286, 1)",
+              "text": "O = (32.98672286, 1)"
+            }
+          },
+          {
+            "sign": "approx",
+            "value": {
+              "latex": "Q = (36.12831552, -1)",
+              "text": "Q = (36.12831552, -1)"
+            }
+          }
+        ],
+        "row": 5,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "error": null,
+        "fromFigure": {
+          "code": "cas.fromFigure",
+          "message": "Fra figuren: P",
+          "params": {
+            "names": [
+              {
+                "code": "math.value",
+                "params": {
+                  "latex": "P",
+                  "text": "P"
+                }
+              }
+            ]
+          }
+        },
+        "input": "x(P) + 1",
+        "inputLatex": "x(P) + 1",
+        "mode": "exact",
+        "numberOnly": true,
+        "output": {
+          "latex": "2",
+          "text": "2"
+        },
+        "result": [
+          {
+            "sign": "equals",
+            "value": {
+              "latex": "2",
+              "text": "2"
+            }
+          }
+        ],
+        "row": 6,
+        "shown": false,
+        "status": "ok"
+      }
+    ],
+    "rom": [],
+    "svar": [
+      {
+        "object": {
+          "color": "--geo-ink",
+          "decimalValue": null,
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 1,
+          "kind": "point",
+          "latex": "P = (1, 1)",
+          "lineWidth": 2.0,
+          "name": "P",
+          "result": [],
+          "slider": null,
+          "text": "P = (1, 1)",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "f",
+          "error": null,
+          "input": "f(x) := sin(x)",
+          "inputLatex": "f(x) \\coloneqq \\sin(x)",
+          "mode": "exact",
+          "object": 2,
+          "output": {
+            "latex": "f(x) = \\sin(x)",
+            "text": "f(x) = sin(x)"
+          },
+          "owns": [
+            2
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "f(x) = \\sin(x)",
+                "text": "f(x) = sin(x)"
+              }
+            }
+          ],
+          "row": 1,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "A",
+          "error": null,
+          "input": "Nullpunkt(f)",
+          "inputLatex": "\\operatorname{Nullpunkt}(f)",
+          "mode": "exact",
+          "object": 3,
+          "output": {
+            "latex": "x = k \\cdot \\pi \\quad (k \\in \\mathbb{Z})",
+            "text": "x = k·π (k ∈ ℤ)"
+          },
+          "owns": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "x = k \\cdot \\pi \\quad (k \\in \\mathbb{Z})",
+                "text": "x = k·π (k ∈ ℤ)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "A = ({-9.424777961, 0})",
+                "text": "A = (-9.424777961, 0)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "B = ({-6.283185307, 0})",
+                "text": "B = (-6.283185307, 0)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "C = ({-3.141592654, 0})",
+                "text": "C = (-3.141592654, 0)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "D = (0, 0)",
+                "text": "D = (0, 0)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "E = (3.141592654, 0)",
+                "text": "E = (3.141592654, 0)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "F = (6.283185307, 0)",
+                "text": "F = (6.283185307, 0)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "G = (9.424777961, 0)",
+                "text": "G = (9.424777961, 0)"
+              }
+            }
+          ],
+          "row": 2,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "l",
+          "error": null,
+          "input": "l: y = 0",
+          "inputLatex": "l\\colon\\ y = 0",
+          "interpretation": {
+            "reading": "definition",
+            "variable": "l"
+          },
+          "mode": "exact",
+          "object": 10,
+          "output": {
+            "latex": "l\\colon\\ y = 0",
+            "text": "l: y = 0"
+          },
+          "owns": [
+            10
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "l\\colon\\ y = 0",
+                "text": "l: y = 0"
+              }
+            }
+          ],
+          "row": 3,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "H",
+          "error": null,
+          "figure": true,
+          "input": "Skjæring(f, l)",
+          "inputLatex": "\\text{Skjæring}(f, l)",
+          "mode": "exact",
+          "object": 11,
+          "output": {
+            "latex": "H = ({-9.424777961, -3.673940397 \\cdot 10^{-16}})",
+            "text": "H = (-9.424777961, -3.673940397·10^-16)"
+          },
+          "owns": [
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17
+          ],
+          "result": [
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "H = ({-9.424777961, -3.673940397 \\cdot 10^{-16}})",
+                "text": "H = (-9.424777961, -3.673940397·10^-16)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "I = ({-6.283185307, 2.449293598 \\cdot 10^{-16}})",
+                "text": "I = (-6.283185307, 2.449293598·10^-16)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "J = ({-3.141592654, -1.224646799 \\cdot 10^{-16}})",
+                "text": "J = (-3.141592654, -1.224646799·10^-16)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "K = (0, 0)",
+                "text": "K = (0, 0)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "L = (3.141592654, 1.224646799 \\cdot 10^{-16})",
+                "text": "L = (3.141592654, 1.224646799·10^-16)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "M = (6.283185307, -2.449293598 \\cdot 10^{-16})",
+                "text": "M = (6.283185307, -2.449293598·10^-16)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "N = (9.424777961, 3.673940397 \\cdot 10^{-16})",
+                "text": "N = (9.424777961, 3.673940397·10^-16)"
+              }
+            }
+          ],
+          "row": 4,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "O",
+          "error": null,
+          "input": "Ekstremalpunkt(f)",
+          "inputLatex": "\\operatorname{Ekstremalpunkt}(f)",
+          "mode": "exact",
+          "object": 18,
+          "output": {
+            "latex": "\\mathrm{Toppunkt} = \\left(\\frac{\\pi}{2} + k \\cdot 2\\pi, 1\\right) \\lor \\mathrm{Bunnpunkt} = \\left(\\frac{3 \\pi}{2} + k \\cdot 2\\pi, -1\\right) \\quad (k \\in \\mathbb{Z})",
+            "text": "Toppunkt = (π/2 + k·2π, 1) ∨ Bunnpunkt = (3*π/2 + k·2π, -1) (k ∈ ℤ)"
+          },
+          "owns": [
+            18,
+            19,
+            20,
+            21,
+            22,
+            23
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "\\mathrm{Toppunkt} = \\left(\\frac{\\pi}{2} + k \\cdot 2\\pi, 1\\right) \\lor \\mathrm{Bunnpunkt} = \\left(\\frac{3 \\pi}{2} + k \\cdot 2\\pi, -1\\right) \\quad (k \\in \\mathbb{Z})",
+                "text": "Toppunkt = (π/2 + k·2π, 1) ∨ Bunnpunkt = (3*π/2 + k·2π, -1) (k ∈ ℤ)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "O = ({-7.853981634, -1})",
+                "text": "O = (-7.853981634, -1)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "Q = ({-4.71238898, 1})",
+                "text": "Q = (-4.71238898, 1)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "R = ({-1.570796327, -1})",
+                "text": "R = (-1.570796327, -1)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "S = (1.570796327, 1)",
+                "text": "S = (1.570796327, 1)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "T = (4.71238898, -1)",
+                "text": "T = (4.71238898, -1)"
+              }
+            },
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "U = (7.853981634, 1)",
+                "text": "U = (7.853981634, 1)"
+              }
+            }
+          ],
+          "row": 5,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": null,
+          "fromFigure": {
+            "code": "cas.fromFigure",
+            "message": "Fra figuren: P",
+            "params": {
+              "names": [
+                {
+                  "code": "math.value",
+                  "params": {
+                    "latex": "P",
+                    "text": "P"
+                  }
+                }
+              ]
+            }
+          },
+          "input": "x(P) + 1",
+          "inputLatex": "x(P) + 1",
+          "mode": "exact",
+          "numberOnly": true,
+          "output": {
+            "latex": "2",
+            "text": "2"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "2",
+                "text": "2"
+              }
+            }
+          ],
+          "row": 6,
+          "shown": false,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "code": "geo.invalidExpression",
+        "end": 12,
+        "message": "Ugyldig uttrykk: kommandoen gir 7 løsninger; oppgi hvilken løsning du mener, for eksempel Nullpunkt(f, 1).",
+        "params": {
+          "reason": {
+            "code": "geo.severalSolutionsExample",
+            "params": {
+              "count": "7",
+              "example": "Nullpunkt(f, 1)"
+            }
+          }
+        },
+        "start": 0,
+        "status": "error"
+      },
+      true,
+      {
+        "endret": true,
+        "rader": [
+          {
+            "defines": "f",
+            "error": null,
+            "input": "f(x) := sin(x)",
+            "inputLatex": "f(x) \\coloneqq \\sin(x)",
+            "mode": "exact",
+            "object": 2,
+            "output": {
+              "latex": "f(x) = \\sin(x)",
+              "text": "f(x) = sin(x)"
+            },
+            "owns": [
+              2
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "f(x) = \\sin(x)",
+                  "text": "f(x) = sin(x)"
+                }
+              }
+            ],
+            "row": 1,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "A",
+            "error": null,
+            "input": "Nullpunkt(f)",
+            "inputLatex": "\\operatorname{Nullpunkt}(f)",
+            "mode": "exact",
+            "object": 3,
+            "output": {
+              "latex": "x = k \\cdot \\pi \\quad (k \\in \\mathbb{Z})",
+              "text": "x = k·π (k ∈ ℤ)"
+            },
+            "owns": [
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "x = k \\cdot \\pi \\quad (k \\in \\mathbb{Z})",
+                  "text": "x = k·π (k ∈ ℤ)"
+                }
+              },
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "A = (21.99114858, 0)",
+                  "text": "A = (21.99114858, 0)"
+                }
+              },
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "B = (25.13274123, 0)",
+                  "text": "B = (25.13274123, 0)"
+                }
+              }
+            ],
+            "row": 2,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "l",
+            "error": null,
+            "input": "l: y = 0",
+            "inputLatex": "l\\colon\\ y = 0",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "l"
+            },
+            "mode": "exact",
+            "object": 10,
+            "output": {
+              "latex": "l\\colon\\ y = 0",
+              "text": "l: y = 0"
+            },
+            "owns": [
+              10
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "l\\colon\\ y = 0",
+                  "text": "l: y = 0"
+                }
+              }
+            ],
+            "row": 3,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "H",
+            "error": null,
+            "figure": true,
+            "input": "Skjæring(f, l)",
+            "inputLatex": "\\text{Skjæring}(f, l)",
+            "mode": "exact",
+            "object": 11,
+            "output": {
+              "latex": "H = (21.99114858, 8.572527594 \\cdot 10^{-16})",
+              "text": "H = (21.99114858, 8.572527594·10^-16)"
+            },
+            "owns": [
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17
+            ],
+            "result": [
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "H = (21.99114858, 8.572527594 \\cdot 10^{-16})",
+                  "text": "H = (21.99114858, 8.572527594·10^-16)"
+                }
+              },
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "I = (25.13274123, -9.797174393 \\cdot 10^{-16})",
+                  "text": "I = (25.13274123, -9.797174393·10^-16)"
+                }
+              }
+            ],
+            "row": 4,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "O",
+            "error": null,
+            "input": "Ekstremalpunkt(f)",
+            "inputLatex": "\\operatorname{Ekstremalpunkt}(f)",
+            "mode": "exact",
+            "object": 18,
+            "output": {
+              "latex": "\\mathrm{Toppunkt} = \\left(\\frac{\\pi}{2} + k \\cdot 2\\pi, 1\\right) \\lor \\mathrm{Bunnpunkt} = \\left(\\frac{3 \\pi}{2} + k \\cdot 2\\pi, -1\\right) \\quad (k \\in \\mathbb{Z})",
+              "text": "Toppunkt = (π/2 + k·2π, 1) ∨ Bunnpunkt = (3*π/2 + k·2π, -1) (k ∈ ℤ)"
+            },
+            "owns": [
+              18,
+              19,
+              20,
+              21,
+              22,
+              23
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "\\mathrm{Toppunkt} = \\left(\\frac{\\pi}{2} + k \\cdot 2\\pi, 1\\right) \\lor \\mathrm{Bunnpunkt} = \\left(\\frac{3 \\pi}{2} + k \\cdot 2\\pi, -1\\right) \\quad (k \\in \\mathbb{Z})",
+                  "text": "Toppunkt = (π/2 + k·2π, 1) ∨ Bunnpunkt = (3*π/2 + k·2π, -1) (k ∈ ℤ)"
+                }
+              },
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "O = (20.42035225, 1)",
+                  "text": "O = (20.42035225, 1)"
+                }
+              },
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "Q = (23.5619449, -1)",
+                  "text": "Q = (23.5619449, -1)"
+                }
+              },
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "R = (26.70353756, 1)",
+                  "text": "R = (26.70353756, 1)"
+                }
+              }
+            ],
+            "row": 5,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "fromFigure": {
+              "code": "cas.fromFigure",
+              "message": "Fra figuren: P",
+              "params": {
+                "names": [
+                  {
+                    "code": "math.value",
+                    "params": {
+                      "latex": "P",
+                      "text": "P"
+                    }
+                  }
+                ]
+              }
+            },
+            "input": "x(P) + 1",
+            "inputLatex": "x(P) + 1",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "3",
+              "text": "3"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "3",
+                  "text": "3"
+                }
+              }
+            ],
+            "row": 6,
+            "shown": false,
+            "status": "ok"
+          }
+        ]
+      },
+      true,
+      {
+        "endret": true,
+        "rader": [
+          {
+            "defines": "f",
+            "error": null,
+            "input": "f(x) := sin(x)",
+            "inputLatex": "f(x) \\coloneqq \\sin(x)",
+            "mode": "exact",
+            "object": 2,
+            "output": {
+              "latex": "f(x) = \\sin(x)",
+              "text": "f(x) = sin(x)"
+            },
+            "owns": [
+              2
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "f(x) = \\sin(x)",
+                  "text": "f(x) = sin(x)"
+                }
+              }
+            ],
+            "row": 1,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "A",
+            "error": null,
+            "input": "Nullpunkt(f)",
+            "inputLatex": "\\operatorname{Nullpunkt}(f)",
+            "mode": "exact",
+            "object": 3,
+            "output": {
+              "latex": "x = k \\cdot \\pi \\quad (k \\in \\mathbb{Z})",
+              "text": "x = k·π (k ∈ ℤ)"
+            },
+            "owns": [
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "x = k \\cdot \\pi \\quad (k \\in \\mathbb{Z})",
+                  "text": "x = k·π (k ∈ ℤ)"
+                }
+              },
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "A = ({-9.424777961, 0})",
+                  "text": "A = (-9.424777961, 0)"
+                }
+              },
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "B = ({-6.283185307, 0})",
+                  "text": "B = (-6.283185307, 0)"
+                }
+              },
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "C = ({-3.141592654, 0})",
+                  "text": "C = (-3.141592654, 0)"
+                }
+              }
+            ],
+            "row": 2,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "l",
+            "error": null,
+            "input": "l: y = 0",
+            "inputLatex": "l\\colon\\ y = 0",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "l"
+            },
+            "mode": "exact",
+            "object": 10,
+            "output": {
+              "latex": "l\\colon\\ y = 0",
+              "text": "l: y = 0"
+            },
+            "owns": [
+              10
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "l\\colon\\ y = 0",
+                  "text": "l: y = 0"
+                }
+              }
+            ],
+            "row": 3,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "H",
+            "error": null,
+            "figure": true,
+            "input": "Skjæring(f, l)",
+            "inputLatex": "\\text{Skjæring}(f, l)",
+            "mode": "exact",
+            "object": 11,
+            "output": {
+              "latex": "H = ({-9.424777961, -3.673940397 \\cdot 10^{-16}})",
+              "text": "H = (-9.424777961, -3.673940397·10^-16)"
+            },
+            "owns": [
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17
+            ],
+            "result": [
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "H = ({-9.424777961, -3.673940397 \\cdot 10^{-16}})",
+                  "text": "H = (-9.424777961, -3.673940397·10^-16)"
+                }
+              },
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "I = ({-6.283185307, 2.449293598 \\cdot 10^{-16}})",
+                  "text": "I = (-6.283185307, 2.449293598·10^-16)"
+                }
+              },
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "J = ({-3.141592654, -1.224646799 \\cdot 10^{-16}})",
+                  "text": "J = (-3.141592654, -1.224646799·10^-16)"
+                }
+              }
+            ],
+            "row": 4,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "O",
+            "error": null,
+            "input": "Ekstremalpunkt(f)",
+            "inputLatex": "\\operatorname{Ekstremalpunkt}(f)",
+            "mode": "exact",
+            "object": 18,
+            "output": {
+              "latex": "\\mathrm{Toppunkt} = \\left(\\frac{\\pi}{2} + k \\cdot 2\\pi, 1\\right) \\lor \\mathrm{Bunnpunkt} = \\left(\\frac{3 \\pi}{2} + k \\cdot 2\\pi, -1\\right) \\quad (k \\in \\mathbb{Z})",
+              "text": "Toppunkt = (π/2 + k·2π, 1) ∨ Bunnpunkt = (3*π/2 + k·2π, -1) (k ∈ ℤ)"
+            },
+            "owns": [
+              18,
+              19,
+              20,
+              21,
+              22,
+              23
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "\\mathrm{Toppunkt} = \\left(\\frac{\\pi}{2} + k \\cdot 2\\pi, 1\\right) \\lor \\mathrm{Bunnpunkt} = \\left(\\frac{3 \\pi}{2} + k \\cdot 2\\pi, -1\\right) \\quad (k \\in \\mathbb{Z})",
+                  "text": "Toppunkt = (π/2 + k·2π, 1) ∨ Bunnpunkt = (3*π/2 + k·2π, -1) (k ∈ ℤ)"
+                }
+              },
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "O = ({-7.853981634, -1})",
+                  "text": "O = (-7.853981634, -1)"
+                }
+              },
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "Q = ({-4.71238898, 1})",
+                  "text": "Q = (-4.71238898, 1)"
+                }
+              }
+            ],
+            "row": 5,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "fromFigure": {
+              "code": "cas.fromFigure",
+              "message": "Fra figuren: P",
+              "params": {
+                "names": [
+                  {
+                    "code": "math.value",
+                    "params": {
+                      "latex": "P",
+                      "text": "P"
+                    }
+                  }
+                ]
+              }
+            },
+            "input": "x(P) + 1",
+            "inputLatex": "x(P) + 1",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "4",
+              "text": "4"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "4",
+                  "text": "4"
+                }
+              }
+            ],
+            "row": 6,
+            "shown": false,
+            "status": "ok"
+          }
+        ]
+      },
+      {
+        "code": "geo.invalidExpression",
+        "end": 17,
+        "message": "Ugyldig uttrykk: kommandoen gir 2 løsninger; oppgi hvilken løsning du mener, for eksempel Ekstremalpunkt(f, 1).",
+        "params": {
+          "reason": {
+            "code": "geo.severalSolutionsExample",
+            "params": {
+              "count": "2",
+              "example": "Ekstremalpunkt(f, 1)"
+            }
+          }
+        },
+        "start": 0,
+        "status": "error"
+      },
+      true,
+      {
+        "endret": true,
+        "rader": [
+          {
+            "defines": "f",
+            "error": null,
+            "input": "f(x) := sin(x)",
+            "inputLatex": "f(x) \\coloneqq \\sin(x)",
+            "mode": "exact",
+            "object": 2,
+            "output": {
+              "latex": "f(x) = \\sin(x)",
+              "text": "f(x) = sin(x)"
+            },
+            "owns": [
+              2
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "f(x) = \\sin(x)",
+                  "text": "f(x) = sin(x)"
+                }
+              }
+            ],
+            "row": 1,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "A",
+            "error": null,
+            "input": "Nullpunkt(f)",
+            "inputLatex": "\\operatorname{Nullpunkt}(f)",
+            "mode": "exact",
+            "object": 3,
+            "output": {
+              "latex": "x = k \\cdot \\pi \\quad (k \\in \\mathbb{Z})",
+              "text": "x = k·π (k ∈ ℤ)"
+            },
+            "owns": [
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "x = k \\cdot \\pi \\quad (k \\in \\mathbb{Z})",
+                  "text": "x = k·π (k ∈ ℤ)"
+                }
+              },
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "A = (31.41592654, 0)",
+                  "text": "A = (31.41592654, 0)"
+                }
+              },
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "B = (34.55751919, 0)",
+                  "text": "B = (34.55751919, 0)"
+                }
+              },
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "C = (37.69911184, 0)",
+                  "text": "C = (37.69911184, 0)"
+                }
+              }
+            ],
+            "row": 2,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "l",
+            "error": null,
+            "input": "l: y = 0",
+            "inputLatex": "l\\colon\\ y = 0",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "l"
+            },
+            "mode": "exact",
+            "object": 10,
+            "output": {
+              "latex": "l\\colon\\ y = 0",
+              "text": "l: y = 0"
+            },
+            "owns": [
+              10
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "l\\colon\\ y = 0",
+                  "text": "l: y = 0"
+                }
+              }
+            ],
+            "row": 3,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "H",
+            "error": null,
+            "figure": true,
+            "input": "Skjæring(f, l)",
+            "inputLatex": "\\text{Skjæring}(f, l)",
+            "mode": "exact",
+            "object": 11,
+            "output": {
+              "latex": "H = (31.41592654, -1.224646799 \\cdot 10^{-15})",
+              "text": "H = (31.41592654, -1.224646799·10^-15)"
+            },
+            "owns": [
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17
+            ],
+            "result": [
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "H = (31.41592654, -1.224646799 \\cdot 10^{-15})",
+                  "text": "H = (31.41592654, -1.224646799·10^-15)"
+                }
+              },
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "I = (34.55751919, 4.899825158 \\cdot 10^{-15})",
+                  "text": "I = (34.55751919, 4.899825158·10^-15)"
+                }
+              },
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "J = (37.69911184, -1.469576159 \\cdot 10^{-15})",
+                  "text": "J = (37.69911184, -1.469576159·10^-15)"
+                }
+              }
+            ],
+            "row": 4,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "O",
+            "error": null,
+            "input": "Ekstremalpunkt(f)",
+            "inputLatex": "\\operatorname{Ekstremalpunkt}(f)",
+            "mode": "exact",
+            "object": 18,
+            "output": {
+              "latex": "\\mathrm{Toppunkt} = \\left(\\frac{\\pi}{2} + k \\cdot 2\\pi, 1\\right) \\lor \\mathrm{Bunnpunkt} = \\left(\\frac{3 \\pi}{2} + k \\cdot 2\\pi, -1\\right) \\quad (k \\in \\mathbb{Z})",
+              "text": "Toppunkt = (π/2 + k·2π, 1) ∨ Bunnpunkt = (3*π/2 + k·2π, -1) (k ∈ ℤ)"
+            },
+            "owns": [
+              18,
+              19,
+              20,
+              21,
+              22,
+              23
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "\\mathrm{Toppunkt} = \\left(\\frac{\\pi}{2} + k \\cdot 2\\pi, 1\\right) \\lor \\mathrm{Bunnpunkt} = \\left(\\frac{3 \\pi}{2} + k \\cdot 2\\pi, -1\\right) \\quad (k \\in \\mathbb{Z})",
+                  "text": "Toppunkt = (π/2 + k·2π, 1) ∨ Bunnpunkt = (3*π/2 + k·2π, -1) (k ∈ ℤ)"
+                }
+              },
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "O = (32.98672286, 1)",
+                  "text": "O = (32.98672286, 1)"
+                }
+              },
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "Q = (36.12831552, -1)",
+                  "text": "Q = (36.12831552, -1)"
+                }
+              }
+            ],
+            "row": 5,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "fromFigure": {
+              "code": "cas.fromFigure",
+              "message": "Fra figuren: P",
+              "params": {
+                "names": [
+                  {
+                    "code": "math.value",
+                    "params": {
+                      "latex": "P",
+                      "text": "P"
+                    }
+                  }
+                ]
+              }
+            },
+            "input": "x(P) + 1",
+            "inputLatex": "x(P) + 1",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "2",
+              "text": "2"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "2",
+                  "text": "2"
+                }
+              }
+            ],
+            "row": 6,
+            "shown": false,
+            "status": "ok"
+          }
+        ]
+      }
+    ]
   }
 }

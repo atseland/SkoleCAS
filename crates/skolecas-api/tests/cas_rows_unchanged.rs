@@ -251,6 +251,26 @@ fn scenarios() -> Vec<(&'static str, Vec<Step>)> {
             ],
         ),
         (
+            "utsnitt og flytting",
+            vec![
+                Input("P = (1, 1)"),
+                Cas(LAST, "f(x) := sin(x)"),
+                Cas(LAST, "Nullpunkt(f)"),
+                Cas(LAST, "l: y = 0"),
+                Cas(LAST, "Skjæring(f, l)"),
+                Cas(LAST, "Ekstremalpunkt(f)"),
+                Cas(LAST, "x(P) + 1"),
+                Show(2, true),
+                Pan(20.0),
+                Move("P", 2.0, 2.0),
+                Pan(-10.0),
+                Move("P", 3.0, 1.0),
+                Show(5, true),
+                Pan(30.0),
+                Move("P", 1.0, 1.0),
+            ],
+        ),
+        (
             "celler og følger",
             vec![
                 Cell("A1", "3"),
