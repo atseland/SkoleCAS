@@ -251,6 +251,12 @@ export function patternOf(id: number | null | undefined): PatternMark | undefine
   return planned && (drawn().get(id) ?? planned);
 }
 
+/** Leser det `patterned` avhenger av, så en effekt kan spore det i beregningen og kalle `patterned`
+ * (som skriver `drawn`) i anvendelsen. */
+export function trackPatterns(): void {
+  if (patterns()) marks();
+}
+
 /** Tegnelisten der objekter i ulike farger også har ulike mønstre, når brukeren har valgt det. */
 export function patterned(list: DrawList): DrawList {
   if (!patterns()) return list;

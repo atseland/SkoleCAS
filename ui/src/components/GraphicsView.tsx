@@ -1,6 +1,6 @@
 import { toolHint } from "../customTools";
 import { createEffect, createMemo, createSignal, onSettled, Show } from "solid-js";
-import { patterned, type A11yObject } from "../a11y";
+import { patterned, trackPatterns, type A11yObject } from "../a11y";
 import { api, type Vec2, type ViewId } from "../api";
 import { fitCanvas } from "../canvas";
 import { listenZoom, localPoint } from "../canvasGestures";
@@ -84,17 +84,21 @@ export default function GraphicsView(props: { view: ViewId }) {
       // Merkede objekter (Ctrl/Cmd-klikk) vises med glorie, som det valgte.
       const highlight = new Set([...picked(), ...marked()]);
       for (const id of [hover()?.object, selected()]) if (id != null) highlight.add(id);
+      // Mønstrene følger brukerens valg og fargene, så de spores her. `patterned` skriver det som
+      // tegnes (`setDrawn`), og Solid 2 tillater ikke skriving i beregningen, så den kalles i
+      // anvendelsen.
+      trackPatterns();
       return {
         s: size(),
         cam: camera(),
-        // Mønstrene følger brukerens valg og merkingen, så de leses her, der det spores.
-        current: patterned(list()),
+        drawList: list(),
         preview: sketch.preview(),
         fitted: regression(),
         highlight,
       };
     },
-    ({ s, cam, current, preview, fitted, highlight }) => {
+    ({ s, cam, drawList, preview, fitted, highlight }) => {
+      const current = patterned(drawList);
       const { ctx, ratio } = fitCanvas(canvas, s.width, s.height, true);
       if (!ctx) return;
       render(ctx, [current, preview, fitted], cam, s, ratio, highlight);

@@ -1,5 +1,5 @@
 // Utskriftsvisningen: grafikken som vektorbilde, objektene og CAS-radene, uten knapper og paneler.
-import { createDeferred, For, Show } from "solid-js";
+import { createDeferred, For, Show, untrack } from "solid-js";
 import type { ObjectDto, ResultLine } from "../api";
 import { imageRequest } from "../exporting";
 import { t } from "../i18n";
@@ -26,23 +26,29 @@ export default function SettingsPrint(props: { onClose: () => void }) {
   // Uten 2D-grafikk på skjermen skrives bare 3D-visningen ut.
   const space = panels().includes("graphics3d");
   const flat = !space || panels().includes("graphics");
+  // Bildene er øyeblikksbilder fra da visningen ble åpnet: `untrack`, så kameraet (for eksempel
+  // automatisk rotering i 3D) og størrelsen ikke bestiller nye bilder.
   const picture = createDeferred(
     () =>
-      space
-        ? snapshot3d(2, false)
-            .then(pngUrl)
-            .catch((reason) => (fail(reason), undefined))
-        : undefined,
+      untrack(() =>
+        space
+          ? snapshot3d(2, false)
+              .then(pngUrl)
+              .catch((reason) => (fail(reason), undefined))
+          : undefined,
+      ),
     { loadingValue: undefined },
   );
   const image = createDeferred(
     () =>
-      flat
-        ? prefsApi
-            .renderSvg(imageRequest("graphics", 1, false))
-            .then(svgUrl)
-            .catch((reason) => (fail(reason), undefined))
-        : undefined,
+      untrack(() =>
+        flat
+          ? prefsApi
+              .renderSvg(imageRequest("graphics", 1, false))
+              .then(svgUrl)
+              .catch((reason) => (fail(reason), undefined))
+          : undefined,
+      ),
     { loadingValue: undefined },
   );
   useCover(() => view);
