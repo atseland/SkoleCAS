@@ -2193,29 +2193,30 @@ impl<'c> Groups<'c> {
                 groups.add_row(id, &r.input);
             }
         }
-        // Mangekantene etter id, med hjørnene.
-        let polygons: Vec<(ObjectId, &[ObjectId])> = c
-            .objects()
-            .filter_map(|o| match &o.definition {
-                Built::Polygon { points } => Some((o.id, points.as_slice())),
-                _ => None,
-            })
-            .collect();
+        // Mangekantene etter nabohjørnene (i begge retninger), etter id. Slås opp per linjestykke,
+        // så ingen linjestykker søker gjennom alle mangekantene (Codex F2).
+        let pair = |p: ObjectId, q: ObjectId| if p < q { (p, q) } else { (q, p) };
+        let mut by_pair: HashMap<(ObjectId, ObjectId), Vec<ObjectId>> = HashMap::new();
+        let mut polygon_ids: Vec<ObjectId> = Vec::new();
+        for o in c.objects() {
+            if let Built::Polygon { points } = &o.definition {
+                polygon_ids.push(o.id);
+                for i in 0..points.len() {
+                    let key = pair(points[i], points[(i + 1) % points.len()]);
+                    let list = by_pair.entry(key).or_default();
+                    if list.last() != Some(&o.id) {
+                        list.push(o.id);
+                    }
+                }
+            }
+        }
+        debug_assert!(polygon_ids.is_sorted(), "objektene kommer etter id");
         for o in c.objects() {
             if let Built::Segment { a, b } = &o.definition {
-                let neighbours = |points: &[ObjectId]| {
-                    (0..points.len()).any(|i| {
-                        let (p, q) = (points[i], points[(i + 1) % points.len()]);
-                        (p, q) == (*a, *b) || (p, q) == (*b, *a)
-                    })
-                };
-                // Som [`side_of`], blant mangekantene alene.
-                let side_of = polygons
-                    .iter()
-                    .take_while(|(id, _)| *id < o.id)
-                    .filter(|(_, points)| neighbours(points))
-                    .map(|(id, _)| *id)
-                    .last();
+                // Som [`side_of`], blant mangekantene alene: den siste foran linjestykket.
+                let side_of = by_pair
+                    .get(&pair(*a, *b))
+                    .and_then(|ids| ids.iter().copied().take_while(|id| *id < o.id).last());
                 if let Some(polygon) = side_of {
                     groups.sides.entry(polygon).or_default().push(o.id);
                 }
@@ -3168,6 +3169,10 @@ fn owned(c: &Construction, rows: &[Row], groups: &Groups) -> BTreeSet<ObjectId> 
 /// eier, får hver sin figurrad som viser dem, i rekkefølgen de ble laget. Ingenting slettes; et
 /// objekt som ikke kan skrives som en rad, står uten.
 pub(crate) fn give_rows(c: &Construction, rows: &mut Vec<Row>, made: &[ObjectId]) {
+    // Ingenting å gi rader: oppslaget trengs ikke (Codex F2).
+    if made.is_empty() {
+        return;
+    }
     // Oppslaget følger med radene som kommer til; konstruksjonen endres ikke her.
     let mut groups = Groups::new(c, rows);
     let mut owned = owned(c, rows, &groups);

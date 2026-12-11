@@ -39,32 +39,26 @@ pub(crate) fn name_rows(
     // Alt under regnes én gang for alle radene, ikke én gang per rad.
     let groups = Groups::new(c, rows);
     let claims = Claims::new(c, rows, &groups);
+    // Objektene hver rad viser, først for alle radene: grafikkilden regnes bare fram til den siste
+    // raden som viser noe. Radene under kan bygge store uttrykk på hverandre (Codex F1).
+    let shown: Vec<Option<(&GeoObject, Vec<&GeoObject>)>> = dtos
+        .iter()
+        .enumerate()
+        .map(|(index, dto)| {
+            if dto.error.is_some() {
+                return None;
+            }
+            let main = rows.get(index).and_then(|r| r.object(c))?;
+            let shown = shown_by(c, &claims, index, main);
+            (!shown.is_empty()).then_some((main, shown))
+        })
+        .collect();
+    let last = shown.iter().rposition(Option::is_some).map_or(0, |i| i + 1);
     let mut sources = None;
-    for (index, dto) in dtos.iter_mut().enumerate() {
-        if dto.error.is_some() {
-            continue;
-        }
-        let Some(main) = rows.get(index).and_then(|r| r.object(c)) else { continue };
-        // Objektene raden viser. De som raden ikke har navnet på fra før (`P := …` har det), får
-        // det satt på; alle kan få eksakte koordinater.
-        let shown: Vec<&GeoObject> = std::iter::once(main.id)
-            .chain(claims.own_companions(index))
-            .filter_map(|id| c.get(id))
-            .filter(|o| o.style.visible && o.value.is_defined() && cas_rows::drawable(o))
-            // Mangekanten har ingen verdi å vise, og sidene står i grafikken uten navn: raden sier
-            // hjørnene, ikke dem (forslaget fra implementøren, godtatt av brukeren).
-            .filter(|o| {
-                !matches!(o.kind, ObjectKind::Polygon | ObjectKind::Segment) || {
-                    !matches!(main.kind, ObjectKind::Polygon) && o.kind != ObjectKind::Polygon
-                }
-            })
-            .collect();
-        // Står objektet igjen etter en omskriving grafikken avviste, sier ikke raden noe om det.
-        if shown.is_empty() {
-            continue;
-        }
+    for ((index, dto), shown) in dtos.iter_mut().enumerate().zip(shown) {
+        let Some((main, shown)) = shown else { continue };
         let sources = sources.get_or_insert_with(|| {
-            cas_rows::graphics_sources(rows, rows.len(), c, Locals::start_with(rows, c, &groups))
+            cas_rows::graphics_sources(rows, last, c, Locals::start_with(rows, c, &groups))
         });
         if !follows_text(c, rows, index + 1, &sources[index]) {
             continue;
@@ -80,6 +74,29 @@ pub(crate) fn name_rows(
             || (form == AnswerForm::Decimal) != rows[index].flipped;
         name_row(dto, c, cas, main, &shown, &named, decimal_first);
     }
+}
+
+/// Objektene rad `index` viser: hovedobjektet og følgeobjektene den selv lager. De som raden ikke
+/// har navnet på fra før (`P := …` har det), får det satt på; alle kan få eksakte koordinater.
+/// Tom når objektet står igjen etter en omskriving grafikken avviste.
+fn shown_by<'c>(
+    c: &'c Construction,
+    claims: &Claims,
+    index: usize,
+    main: &'c GeoObject,
+) -> Vec<&'c GeoObject> {
+    std::iter::once(main.id)
+        .chain(claims.own_companions(index))
+        .filter_map(|id| c.get(id))
+        .filter(|o| o.style.visible && o.value.is_defined() && cas_rows::drawable(o))
+        // Mangekanten har ingen verdi å vise, og sidene står i grafikken uten navn: raden sier
+        // hjørnene, ikke dem (forslaget fra implementøren, godtatt av brukeren).
+        .filter(|o| {
+            !matches!(o.kind, ObjectKind::Polygon | ObjectKind::Segment) || {
+                !matches!(main.kind, ObjectKind::Polygon) && o.kind != ObjectKind::Polygon
+            }
+        })
+        .collect()
 }
 
 fn name_row(
