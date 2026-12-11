@@ -1,0 +1,199 @@
+# Solid 2, fase 1: funn, tester og versjonsnøytrale omskrivinger
+
+Gren `t3/solid2-phase1-rewrite`, 2026-12-11. Appen står fortsatt på Solid 1.9; fase 2 (pakkebyttet) er ikke startet. Alle omskrivingene under oppfører seg likt i 1.9 og 2.0.
+
+Merking:
+- **[kode]**: sjekket i koden på grenen.
+- **[kode, skanning]**: funnet av en skanningsagent ved å lese koden, ikke lest på nytt linje for linje her.
+- **[docs]**: fra Solids migreringsguide eller kildekode, ikke prøvd mot en installert 2.0-app.
+
+Linjenumrene gjelder grenen etter omskrivingen.
+
+## Hva prøven mot Solid 2.0.5 viste
+
+`flush-test.mjs` og `probe/` ble kjørt i Node med solid-js 2.0.5:
+- En vanlig lesing rett etter en skriving gir den **gamle** verdien.
+- En funksjonell setter `set(prev => …)` kalles med en gang og får verdien som venter. To funksjonelle settere etter hverandre bygger på hverandre (1, så 3).
+- Lesing etter `queueMicrotask`, `Promise.then`, `setTimeout` eller `await` gir den nye verdien, fordi Solids egen oppdatering ligger først i køen.
+- Setteren returnerer den nye verdien.
+
+`Portal` i @solidjs/web 2.0.5 legger barna rett i målet mellom to markører. Det finnes ingen omsluttende div, og `ref` kalles ikke [kode, lest i kildekoden til pakken].
+
+Følge for omskrivingene: der koden leser noe den nettopp har satt, sendes verdien med (eller holdes i en vanlig variabel), eller lesingen flyttes til en mikrooppgave.
+
+## Antall funn per mønster
+
+| Mønster | Funn | Skrevet om | Bare notert |
+|---|---:|---:|---:|
+| Skriving, så lesing (oppførselen endres; tabellen under pluss `updateDrafts`) | 21 | 21 | 0 |
+| Skriving, så lesing (ufarlig) | 3 | 0 | 3 |
+| `lazy()` uten `<Suspense>` | 3 | 3 | 0 |
+| `Portal ref` | 2 | 2 | 0 |
+| `createSignal(props.x)` og props lest på toppnivå | 14 | 0 | 14 |
+| Effekter som både leser og skriver | 20 | 0 | 20 |
+| `createResource` | 8 kall i 6 filer | 0 | 8 |
+| Rekkefølgen til `onMount` | 6 | 1 | 5 |
+| Andre ting fase 2 må ta (kompileringsfeil, måling) | 3 | 0 | 3 |
+
+## A. Skriving, så lesing, som endrer oppførselen (alle skrevet om)
+
+| Kode | Sted | Hva skjer i 2.0 | Omskriving | Test | Merke |
+|---|---|---|---|---|---|
+| S1 | `ui/src/state.ts:107-109` (`reload`) | `setCalm(revision())` får forrige revisjon; `calmRevision` henger ett steg etter, så panel som følger den, viser forrige tilstand | `nextRevision` regnes ut én gang og brukes til begge | ny: besvarelse «panelet følger endringen rett etter at et punkt er dratt» | [kode] |
+| S2 | `ui/src/prefs.ts:197` (`startPreferences`) | `saveAppSettings` leser `appSettings()`, som fortsatt er `undefined`; et språk som bare er husket i nettleseren, kommer aldri til motoren | `saveAppSettings(change, current = appSettings())`, kalt med `found` | ny: settings «sender et språk som bare er husket i nettleseren …» | [kode] |
+| S3 | `ui/src/components/CasController.ts:551-553` (`rewrite`) og `:585-586` (`substitute`) | `run` leser utkastet fra før `setDraft`; «Mente du» og «Sett inn» regner på den gamle teksten | `run(row, mode, advance, typed = text(row))`, kalt med den nye teksten | finnes: to-flater «Mente du: (2, 1, 0)», cas (substitusjon) | [kode] |
+| S4 | `ui/src/components/CasRowExtras.tsx:229`, `ui/src/selection.ts:20` | Skjermleseren sier motsatt tilstand ved Ctrl/Cmd+Skift+mellomrom | `toggleMark` returnerer den nye tilstanden | ny: cas-merking «Ctrl/Cmd+Skift+mellomrom merker raden …» | [kode] |
+| S5 | `ui/src/customTools.ts:88` (`changeTools`) | Et slettet eget verktøy forblir valgt | `usableTools(from = shelves())` og `named(id, from)`, kalt med den nye hyllen | ingen: egne verktøy er slått av (`CUSTOM_TOOLS_ENABLED = false`) | [kode] |
+| S6 | `ui/src/components/PythonFileMenu.tsx:57-59`, `PythonViewMenu.tsx:94-96` | `open()` er fortsatt `false` ved åpning: fokus går aldri inn i menyen | `const opening = !open()` brukes videre | ny: python-view «Programmenyen gir fokus …» (visningsmenyen var dekket fra før) | [kode] |
+| S7 | `ui/src/components/CalculatorPanel.tsx:95-119` | Loggen ruller før det nye svaret er tegnet og stopper ett svar for kort | Rullingen flyttet til en effekt på `history` som kjører når `follow` er satt | ny: cas «ruller kalkulatorens historikk ned til det nyeste svaret» | [kode] |
+| F1 | `ui/src/state.ts:46-52`, `ui/src/tasks.ts:66-73` (`switchNow`) | `loadView()` sender `view_state` med den gamle oppgaven; motoren avviser kallet (`task.notActive`), og eleven får en feilmelding | `setTaskList` setter `activeTask` sammen med signalet, og `onTaskSource` leser den | ny: tasks «et bytte henter visningen for oppgaven det byttes til, uten feilmelding» | [kode] |
+| F5 | `ui/src/python/consoleModel.ts:51-100` (`lastLine`), brukt i `PythonPanel.tsx:115` | `flush()` setter `chunks`, og `lastLine` leser den gamle lista; `input()`-feltet mister ledeteksten som navn | Modellen holder sist satte liste i `current` | finnes: python-runtime «input() venter på svar» (feltets navn) | [kode] |
+| F6 | `ui/src/keyboard.ts:41-47` (`closeKeyboard`) | `target.focus()` gir `focusin`, som leser valget «open» og åpner tastaturet igjen | Fokus først, så valget og lukkingen | ny: layout-ux «Escape på en tast i skjermtastaturet lukker det med én gang» | [kode] |
+| F7 | `ui/src/graphics/camera.ts:12-31`, `GraphicsView.tsx:127` | Klyp panorerer og zoomer i samme tick; zoomen bygger på kameraet fra før panoreringen, så panoreringen går tapt | `cameraMotion(update, size)`: endringene går gjennom en funksjonell setter | finnes: touch (klyp holder midtpunktet) | [kode] |
+| F8 | `ui/src/a11y.ts:237-288` (`patterned`) | To 2D-visninger som tegner i samme tick: den andre leser `drawn` fra før den første, og den førstes mønstre forsvinner fra raden ved øyet | `drawnLast` holder det som sist ble satt | ingen: vanskelig å treffe samme tick fra en e2e-test | [kode] |
+| F11 | `ui/src/python/consoleModel.ts` (`clear`) | `clear` rett etter `flush` frigjør ikke figurene som nettopp kom | Samme `current` som F5 | ingen | [kode] |
+| R1 | `ui/src/components/RegressionPanel.tsx:278-285` (`remove`) | «Fjern rad» sender tabellen med raden | `commit(current = rows())`, kalt med de nye radene | ny: regresjon «‹Fjern rad› sender tabellen uten raden» | [kode] |
+| R2 | `RegressionPanel.tsx:333-337` (`paste`) | Det som limes inn, sendes ikke | Samme | finnes: regresjon (innliming) | [kode] |
+| R3 | `RegressionPanel.tsx:262-277` (`setField`, `soon`) | `soon` sjekker radene fra før tastetrykket; punktene tegnes ikke mens eleven skriver | `soon(current = rows())`, kalt med de nye radene | ny: regresjon «punktene sendes mens eleven skriver …» | [kode] |
+| R4 | `ui/src/components/sheetPointer.ts:117-123`, `sheetEditing.ts:35` | Skift+dobbeltklikk redigerer cellen som var aktiv før klikket | `begin(mode, text?, at = selection().active)`, kalt med cellen som ble klikket | ny: sheet «Skift+dobbeltklikk redigerer cellen som ble klikket» | [kode] |
+| A6 | `ui/src/components/AnimationExportDialog.tsx:82-95` (`pick`) | Ved åpning: `found()` er ennå tom, så Fra/Til blir stående 0 og 1. Ved bytte av objekt: området til det forrige objektet | `pick(id, list = found())`, kalt med lista i `onMount` | ny: custom-tools «fyller inn området til objektet som er valgt …» | [kode] |
+| A7 | `ui/src/components/AxisNames.tsx:116-118` | `focusButton` treffer den gamle, frakoblede knappen; fokus havner på `body` | `queueMicrotask(() => focusButton(axis))` | finnes: settings «aksenavn …» (fokus tilbake på boksen) | [kode] |
+| A8 | `ui/src/components/A11yNavigator.tsx:60-65` (`load`) | `enterNow` finner listen fra før `setContent` | `queueMicrotask(enterNow)` | finnes: a11y `openList` (fokus i objektlisten) | [kode] |
+
+I tillegg er `updateDrafts` i `CasController.ts:45-56` skrevet om til å regne ut inne i den funksjonelle setteren. To oppdateringer i samme tick (`moveToSpace`) bygger da på hverandre i begge versjoner [kode].
+
+### Ufarlige (ikke skrevet om)
+
+- `CasController.ts:590` `fillComposer`: `setSelectionRange` på et felt som ennå ikke har den nye teksten. Nettleseren flytter markøren til slutten når verdien settes, så det er trolig ufarlig [kode, skanning].
+- `CasController.ts` `focusRow`: feltene finnes uavhengig av `active` [kode, skanning].
+- F10, settere som ikke er funksjonelle (`geometryTools:74`, `help:22`, `delivery:51`, `theme:25`, `tools` `togglePin:81`): bare et problem om de kalles to ganger i samme tick, og det gjør de ikke i dag [kode, skanning].
+
+Disse er vurdert som trygge fordi lesingen skjer etter en `await`, en mikrooppgave eller `requestAnimationFrame` (se prøven):
+- TablePanel:81
+- TaskTabs:27/44/108
+- RenameDialog:35
+- RegressionPanel:299
+- SuggestionChips:50
+- ViewMenu:138
+- SpaceView:101/128
+- SettingsProperties:105
+- AxisNames:104
+- CommandHelpDialog:44/86/100
+- ProbabilitySwitch:25
+- PythonConsole:58/63
+- Header:53
+
+[kode, skanning]
+
+## B. `lazy()` uten `<Suspense>` (skrevet om)
+
+| Sted | Omskriving | Merke |
+|---|---|---|
+| `ui/src/components/Workspace.tsx:37` `SpaceView` | `<Suspense>` uten reserveinnhold rundt bare kortet (`:81`) | [kode] |
+| `ui/src/components/Workspace.tsx:39` `PythonPanel` | Samme (`:76`) | [kode] |
+| `ui/src/components/SettingsDialogs.tsx:14` `AboutDialog` | Samme (`:37`) | [kode] |
+
+Ingen `createResource` ligger under disse tre, så den nye grensen fanger ikke noe annet [kode].
+
+## C. `Portal ref` (skrevet om)
+
+| Sted | Omskriving | Merke |
+|---|---|---|
+| `ui/src/components/ProtocolPanel.tsx:99` | Klassen `print-view` står på selve dialogen, slik `SettingsPrint` gjør | [kode] |
+| `ui/src/components/DeliveryPreview.tsx:113` | En `div.delivery-print` med `aria-hidden` inne i Portal | [kode] |
+
+Utskriftsreglene tåler begge plasseringene:
+- `ui/src/styles/settings.css`: `.app > :not(.print-view, :has(> .print-view))`.
+- `ui/src/styles/delivery.css`: `body > :not(.delivery-print, :has(> .delivery-print))`.
+
+`:has` finnes i WKWebView (Safari 15.4+) og WebView2 (Chromium 105+).
+
+## D. Props kopiert eller lest på toppnivå (bare notert)
+
+Alle er bevisste øyeblikksbilder, eller komponenten lages på nytt når verdien endres. Oppførselen er lik i 1.9 og 2.0, så ingenting er skrevet om [kode, skanning]:
+- RenameDialog, SettingsExport, SettingsTabs, SettingsPreferences, SettingsPrint, SettingsProperties, SheetStatsDialog, SheetGrid, ToolValueDialog.
+- CommandHelpDialog:18-23 (keyed `Show`), CustomToolDialogs:286-288, PythonSendDialog:34-35, PythonTurtle:33, AdjustFigure:41-42.
+
+## E. Effekter som både leser og skriver (bare notert)
+
+I 2.0 deles slike effekter i en beregning og en anvendelse (`createEffect(compute, apply)`) [docs]. Den formen finnes ikke i 1.9, så delingen kan ikke gjøres versjonsnøytralt. Den hører til fase 2. Ingen av effektene under endrer oppførsel av at de kjører i Solids oppdatering i stedet for med en gang: skrivingene er vaktet eller nullstiller seg selv [kode, skanning].
+
+- `ui/src/selection.ts`
+- `ui/src/a11y.ts` `useSpeech`
+- `ui/src/regression.ts:97`, `:130`
+- `ui/src/graphics/content.ts`
+- `ui/src/App.tsx:56/58` (`hideKeyboard`, `cancel`)
+- effektene i `ui/src/prefs.ts`
+- `ui/src/state.ts` `on(inMotion)`
+- `RegressionPanel.tsx:165` `setShownModel`
+- `Toasts.tsx:32`
+- `sheetViewport.ts:135`
+- `CasController.ts:115-134`: telleren `evaluating` forutsetter at effekten kjører før `.finally`. Det holder fordi settingen skjer i `refresh()` før `change()` løses, men det er skjørt.
+- `CasTools.ts:14-18`
+- `GraphicsView.tsx:51-57`, `:59-65`
+- `DecimalInput.tsx:24-32`
+- `ExamBanner.tsx:22`
+- `Header.tsx:22-32`
+- `CommandHelpDialog.tsx:34-80`
+
+Mulig følge i 2.0, ikke prøvd: én ekstra lagring av innstillinger ved oppstart.
+
+## F. `createResource` (bare notert)
+
+`createResource` er fjernet i 2.0 og blir en asynkron memo med `<Loading>` [docs]. Det gir kompileringsfeil, ikke stille feil. Kallene:
+- `ProtocolPanel.tsx:130` (`.latest`)
+- `CasRowExtras.tsx:137` (`.latest`)
+- `SettingsPrint.tsx:29`, `:36`
+- `SettingsProperties.tsx:380`: henteren kaller `props.onClose`.
+- `SheetStatsDialog.tsx:203`, `:207` (`.latest`, `.loading`)
+- `TraceControls.tsx:9` (`.latest`)
+
+En felles hjelper ville ikke gjort fase 2 enklere: kallene bruker `.latest`, `.loading` og lesing før første svar på ulike måter, og hvert sted må uansett ta stilling til `<Loading>`. De er latt være.
+
+## G. Rekkefølgen til `onMount`
+
+| Sted | Hva skjer i 2.0 | Gjort | Merke |
+|---|---|---|---|
+| S8 `ui/src/components/PythonEditor.tsx:260, 440-467` | Effektene kjører før `onMount` har laget editoren og ser `view === undefined` | `ready` settes i `onMount`; de tre effektene leser `ready()`. I 1.9 er `ready` alt sann når de kjører første gang, så innstillingene sendes én gang ved oppstart, som før | [kode] |
+| `onCleanup` inne i `onMount`: `SheetPanel.tsx:187`, `sheetViewport.ts:197`, `SuggestionChips.tsx:42`, `SpaceView.tsx:235`, `Workspace.tsx:175` | Ikke prøvd om oppryddingen fortsatt registreres | Notert til fase 2 | [kode, skanning] |
+
+S8 har ingen test som skiller versjonene: feillinjen (`errorAt`) er tom når editoren lages, så effektenes første kjøring gjør ingenting synlig.
+
+## H. Andre ting fase 2 må ta
+
+- **D6 `ui/src/components/DeliveryPages.tsx:287-310`.** `createRoot` bygger sidene, og `paginate` måler `scrollHeight` med en gang. I 2.0 kan dynamisk tekst og formler mangle når det måles, så sidedelingen i PDF-en blir feil. 1.9 har ingen `flush()`, så det kan ikke skrives om likt for begge versjoner. Fase 2: `flush()` etter at blokkene er bygd og i `page()`. Dekkes av besvarelse-pdf «mange og brede rader deles på sider …» [kode, skanning; ikke prøvd i 2.0].
+- **`ui/src/components/PythonPanel.tsx:333`.** `createMemo(fn, initial, { equals })`: i 2.0 er det andre argumentet valg. Det gir kompileringsfeil, og `equals` mistes om det flyttes ukritisk [kode, docs].
+- **`ui/src/components/CompletionLayer.tsx:290`, `:302`.** Effekter med forrige verdi må over i beregning og anvendelse [kode, docs].
+
+## Testene
+
+Nye tester, alle grønne på dagens kode:
+- besvarelse (S1)
+- settings: S2, og `data-dysleksi`/`data-storskjerm` på roten fra appens valg
+- cas-merking (S4)
+- python-view (S6)
+- cas (S7)
+- layout-ux (F6)
+- regresjon (R1, R3)
+- sheet (R4)
+- custom-tools (A6)
+- tasks (F1)
+
+### Mutasjonskjøringen
+
+Den viser at testene fanger den gamle verdien. På hvert sted ble lesingen byttet med den verdien Solid 2 ville gitt, og de berørte testene kjørt én gang:
+- S1: `setCalm(nextRevision - 1)`
+- S2: lagringen hoppes over når `appSettings()` var tom
+- S3: `run` med teksten fra før
+- S4: motsatt kunngjøring
+- S6: `!opening`
+- S7: rulling før `setHistory`
+- F1: `activeTask` settes i en mikrooppgave
+- F6: tastaturet åpnes igjen etter lukking
+- R1/R3: radene fra før
+- R4: cellen fra før
+- A6: tom liste
+
+Resultatet: 12 av 12 tester feilet. Underveis kom to ting fram, og begge er rettet:
+- Den første S2-mutasjonen var feil. `undefined` utløste standardverdien, som leser den nye verdien.
+- Den eksisterende oppgavetesten fanget ikke F1: `fail()` viser bare en melding og logger ikke til konsollen i nettleseren. Derfor kom den nye F1-testen.
