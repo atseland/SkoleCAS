@@ -61,6 +61,43 @@ describe("ytelse: bevegelser i nettleseren", () => {
     return sent;
   };
 
+  it("henter innholdet og tegnelisten én gang når dokument og oppgave byttes", async () => {
+    await t.type("f(x) = x^2");
+    await t.type("A = (1, 2)");
+    await t.type("Deriver(f)");
+    await t.rpc("test_set_dialog_path", { name: "bytte.skcas" });
+    assert.deepEqual(await t.rpc("save", { saveAs: true }), { done: true });
+    await t.rpc("new_document");
+    await t.reload();
+    await t.idle();
+    const sent = record();
+    const count = (command) => sent.filter((c) => c === command).length;
+    // Ett kall hver: før gikk flatebyttet og den som lastet, hver sin henting, og grafikken ba om
+    // en tegneliste for det gamle innholdet mens utsnittet ble satt. Alle formlene leses i ett kall.
+    const once = (what) => {
+      assert.equal(count("ui_snapshot"), 1, `${what}: ${sent}`);
+      assert.equal(count("draw_list"), 1, `${what}: ${sent}`);
+      assert.ok(count("a11y_speech") <= 1, `${what}: ${sent}`);
+    };
+    await t.page.keyboard.press("Control+o");
+    await t.until(() => t.named("A"), "at dokumentet er åpnet");
+    await t.idle();
+    once("åpne");
+
+    const tabs = t.page.getByRole("tablist", { name: "Oppgave", exact: true });
+    await t.page.getByRole("button", { name: "Ny oppgave", exact: true }).click();
+    await t.until(async () => (await tabs.getByRole("tab").count()) === 2, "den nye oppgaven");
+    await t.idle();
+    for (const name of ["Oppgave 1", "Oppgave 2"]) {
+      sent.length = 0;
+      const tab = tabs.getByRole("tab", { name, exact: true });
+      await tab.click();
+      await t.until(async () => (await tab.getAttribute("aria-selected")) === "true", name);
+      await t.idle();
+      once(name);
+    }
+  });
+
   it("henter bare det nødvendige for hvert steg i en drabevegelse", async () => {
     await t.type("A = (0, 0)");
     await t.type("B = (3, 1)");

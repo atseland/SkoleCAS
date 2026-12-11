@@ -56,23 +56,30 @@ export function drawListOf(view: ViewId, camera: () => Camera, size: () => Size)
   const [failure, setFailure] = createWording();
   let requested = 0;
   let shown = 0;
+  /** Innholdet og utsnittet sist bedt om; et nytt kamera- eller størrelsesobjekt med samme verdi gir ikke et nytt kall. */
+  let last = "";
   createEffect(
-    () => {
-      revision();
-      return { cam: camera(), s: size(), held: drawingHeld() };
-    },
-    ({ cam, s, held }) => {
+    () => ({ rev: revision(), cam: camera(), s: size(), held: drawingHeld() }),
+    ({ rev, cam, s, held }) => {
       if (held || s.width < 1 || s.height < 1) return;
+      const viewport = viewportOf(cam, s);
+      const key = JSON.stringify([rev, viewport]);
+      if (key === last) return;
+      last = key;
       const sequence = ++requested;
       api
-        .drawList(view, viewportOf(cam, s))
+        .drawList(view, viewport)
         .then((next) => {
           if (sequence < shown) return;
           shown = sequence;
           setList(next);
           setFailure();
         })
-        .catch((reason) => setFailure(() => t("engine.failed", { reason: String(reason) })));
+        .catch((reason) => {
+          // Samme utsnitt kan be om den igjen.
+          if (key === last) last = "";
+          setFailure(() => t("engine.failed", { reason: String(reason) }));
+        });
     },
   );
   return { list, failure };
