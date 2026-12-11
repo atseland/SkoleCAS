@@ -6,6 +6,7 @@ Kartlagt 2026-12-10 i T3-tråden «Tech Stack and Upgrade Benefits», flyttet hi
 
 - `sites.md`: alle Solid-kallsteder i `ui/src` (TypeScript-AST, 2026-12-10).
 - `tsc-solid2-feil.txt`: `tsc` mot Solid 2.0.5 på en kopi av `ui` (294 feil); `feilgrupper.txt` grupperer dem.
+- `fase2.md`: gjennomføringen av fase 2 (Solid 2.0.5 i `ui/`), feil funnet underveis, dev-advarsler og testresultater.
 - `probe/run.mjs` og `flush-test.mjs`: prøvene som viste at lesing rett etter skriving gir den gamle verdien i Solid 2 til oppdateringene er kjørt (Chromium, Solid 1.9.20 mot 2.0.5).
 
 ## Funnene som ikke gir kompileringsfeil (S1–S8)

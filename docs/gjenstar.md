@@ -80,6 +80,7 @@ Alle er ikke rettet. Størrelse S/M fra kilden. «Ikke gjenskapt» betyr lest i 
 | E23 | Windows-bygget får Python-pakkene ukompilert (tregere import): `pyodide py-compile` (pyodide-build 0.39.4) krasjer på Windows med `WinError 32` når den sletter et hjul den selv har åpent. Før `a369e07` ble settet halvt kompilert, og contourpy ble nektet lastet («Failed to fetch», feil sjekksum). Nå kompileres en kopi, og feiler det, brukes originalen. Mulig retting: lag Pyodide-settet på Linux/macOS og bruk det i Windows-bygget (det er det samme wasm). | Selvtestkjøring 48348386865 | [kode] Feilen i pyodide-build er sett i loggen, ikke meldt oppstrøms. |
 | E24 | Stopp mens Python-pakkene lastes i bakgrunnen kan ødelegge lastingen: `KeyboardInterrupt` midt i utpakkingen av numpy, så `No module named 'packaging.version'` resten av økta. Sett én gang i selvtesten på Windows (ukompilerte pakker, treg runner); neste kjøring på samme kode var grønn. Elever på trege maskiner kan trolig treffe det ved å trykke Stopp de første sekundene. | Selvtestkjøring 48347222587 | [kode] Ikke gjenskapt på macOS. Ikke rettet. |
 | E22 | Eksporterte animasjoner, SVG og PNG har ingen tekstlig beskrivelse; egne verktøyfeil finnes bare på bokmål; plassering av gliderfelt og tekstobjekter i grafikken bare med peker; fylling mot høyre i regnearket krever peker. | [universell-utforming.md:97](universell-utforming.md) | [docs] Kjente mangler. |
+| E25 | Skjermleserteksten for valgt objekt i 2D («valgt: …») oppdateres ikke når objektets tekst endres mens det er valgt: strengen bygges én gang i `<Show>`-barnet (`ui/src/components/GraphicsView.tsx:225`). Fantes på `main` (Solid 1.x). | [fase2.md](review/2026-12-11/solid2-grunnlag/fase2.md) (dev-advarsel) | [kode] Ikke gjenskapt i appen. |
 
 ## Senere (S)
 
@@ -95,6 +96,7 @@ Alle er ikke rettet. Størrelse S/M fra kilden. «Ikke gjenskapt» betyr lest i 
 | S8 | Videre utbygging av testregimet: flytte tester ned, fasitfiler, Vitest. Se V4. | TESTING.md | [forslag] |
 | S10 | Fjern `minimumReleaseAgeExclude` i `ui/pnpm-workspace.yaml` når pakkene der er over én dag gamle (fra 2026-12-11 ettermiddag UTC). De ble lagt inn for å få siste versjon ved stack-oppdateringen. | stack-oppdatering | agentens forslag |
 | S9 | Bygges ikke: egen konvertering til matematikkpunktskrift bygges ikke (brukerens valg, F20b). Leselist-programvaren konverterer selv. | F20b | brukerens valg: bygges ikke |
+| S11 | Solid 2, dev-konsollen: (a) lesinger som er usporet med vilje (`STRICT_READ_UNTRACKED`) kan pakkes i `untrack()`; (b) fokushåndterere som skriver signaler og ikke er merket `ownedWrite` (CalculatorPanel, MathKeyboard, Toasts, CommandHelpDialog, `focusin` i `keyboard.ts` og CompletionLayer) kaster i dev hvis en opprydding gir dem fokus; (c) `HUGE_FAN_OUT` i SheetPanel (3000–5000 celler leser samme memo), til ytelsesarbeidet. Bare dev, prod er uberørt. | [fase2.md](review/2026-12-11/solid2-grunnlag/fase2.md) | [forslag] fra agenten i fase 2 |
 
 ## Uprøvd (P)
 
@@ -110,6 +112,7 @@ Ting som er bygget, men aldri prøvd der de brukes.
 | P6 | Skjermbildet `docs/screenshots/3d.png` viser fortsatt Utforsk. Skriptet `ui/e2e/space-screenshot.mjs` er alt oppdatert til CAS-loggen i 3D. Lag bildet på nytt: `pnpm -C ui build`, så `node e2e/space-screenshot.mjs [fil] [light\|dark]` fra `ui/` (starter den hodeløse testserveren, kjører ingen e2e-test; ikke kjørt ved opprydding). | en-flate-backlog.md | [kode] Skriptet finnes og leser `t.show("CAS")`. |
 | P8 | Escape lukker dialoger på Windows? I `ui/e2e-app/smoke.test.mjs` («Om SkoleCAS») lukkes ikke dialogen av Escape fra WebDriver i WebView2. Diagnosen: fokus er på lukkeknappen i dialogen, `keydown Escape` kommer fram til dokumentet, men `cancel` kommer aldri. I WKWebView og Chromium lukker den samme testen dialogen. Det er ikke avklart om et ekte tastetrykk lukker den. Prøv for hånd i VM-en (RDP): åpne «Om SkoleCAS», trykk Escape. Virker det ikke, trenger `Dialog.tsx` egen Escape-håndtering. | Windows-kjøring 2026-12-11 | [kode] Testen er rød på Windows. |
 | P7 | Ikke undersøkt: om siste CAS-rad kan scrolles opp på tavla, og om en hjelpeboks dekker svaret. | laererinnspill-backlog.md («Allerede løst») | [docs] |
+| P9 | Solid 2: mønstrene i 2D (tilgjengelighet) tegnes på nytt når valget endres? Rettet i `41f51012` (`patterned()` flyttet inn i beregningen i `GraphicsView.tsx`), men ikke sett med øynene. | [fase2.md](review/2026-12-11/solid2-grunnlag/fase2.md) | [kode] Rettet, ikke sett i appen. |
 
 ## Lukket ved rydding (2026-12-10)
 
