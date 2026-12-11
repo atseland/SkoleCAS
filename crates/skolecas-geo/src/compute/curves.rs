@@ -169,7 +169,8 @@ mod tests {
 
     /// `f` samplet i 5000 punkter fra 0 til 250.
     fn sampled(f: fn(f64) -> f64) -> GeoValue {
-        let line = (0..5000).map(|k| Point2::new(k as f64 * 0.05, f(k as f64 * 0.05))).collect();
+        let line =
+            (0..5000).map(|k| Point2::new(f64::from(k) * 0.05, f(f64::from(k) * 0.05))).collect();
         GeoValue::Locus(vec![line])
     }
 

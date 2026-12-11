@@ -551,7 +551,7 @@ pub fn inequality(input: &Expr, var: &str, sols: &[Solution]) -> Check {
             (x - a).abs() <= 1e-6 * x.abs().max(1.0) || (x - b).abs() <= 1e-6 * x.abs().max(1.0)
         })
     };
-    let mut xs: Vec<f64> = (0..4000).map(|i| -50.0 + 0.025 * i as f64 + 0.00731).collect();
+    let mut xs: Vec<f64> = (0..4000).map(|i| -50.0 + 0.025 * f64::from(i) + 0.00731).collect();
     for (a, b, ..) in &pieces {
         for e in [*a, *b] {
             if e.is_finite() {

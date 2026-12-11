@@ -84,7 +84,7 @@ mod tests {
 
     #[test]
     fn exact_data_gives_the_same_curve_as_the_log_fit() {
-        let points: Vec<_> = (0..8).map(|i| (i as f64, 3.0 * 1.5f64.powi(i))).collect();
+        let points: Vec<_> = (0..8).map(|i| (f64::from(i), 3.0 * 1.5f64.powi(i))).collect();
         let Curve::Exponential { a, b, .. } = exponential_least_squares(&points).unwrap().curve
         else {
             panic!()
@@ -97,7 +97,7 @@ mod tests {
             panic!()
         };
         near(k, 1.5f64.ln(), 1e-11);
-        let points: Vec<_> = (1..8).map(|i| (i as f64, 2.0 * (i as f64).powf(1.7))).collect();
+        let points: Vec<_> = (1..8).map(|i| (f64::from(i), 2.0 * f64::from(i).powf(1.7))).collect();
         let Curve::Power { a, b, x0 } = power_least_squares(&points).unwrap().curve else {
             panic!()
         };

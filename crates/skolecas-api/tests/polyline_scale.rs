@@ -68,7 +68,7 @@ fn a_long_polyline_is_built_and_dragging_points_keeps_it_intact() {
     eprintln!("Polylinje(l): {:?}", t.elapsed());
     let t = Instant::now();
     for i in 0..20 {
-        c.drag_point(a, i as f64, 1.0).unwrap();
+        c.drag_point(a, f64::from(i), 1.0).unwrap();
     }
     eprintln!("20 drag av et uavhengig punkt: {:?}", t.elapsed());
     assert!(matches!(c.value(s), Some(GeoValue::Locus(l)) if l[0].len() == POINTS));
@@ -79,7 +79,7 @@ fn a_long_polyline_is_built_and_dragging_points_keeps_it_intact() {
     c.input(e).unwrap();
     let t = Instant::now();
     for i in 0..5 {
-        c.drag_point(b, i as f64, 1.0).unwrap();
+        c.drag_point(b, f64::from(i), 1.0).unwrap();
     }
     eprintln!("5 drag av et punkt i listen (5001 punkter): {:?}", t.elapsed());
 }

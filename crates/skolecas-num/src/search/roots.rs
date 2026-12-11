@@ -339,10 +339,10 @@ pub fn roots_global_around(
     charge: Charge,
 ) -> (Vec<f64>, bool) {
     let mut points: Vec<f64> = Vec::new();
-    let far: Vec<f64> = (1..=600).map(|i| 100.0 * 10f64.powf(4.0 * i as f64 / 600.0)).collect();
+    let far: Vec<f64> = (1..=600).map(|i| 100.0 * 10f64.powf(4.0 * f64::from(i) / 600.0)).collect();
     points.extend(far.iter().rev().map(|x| -x));
     // Forskyvningen hindrer at prøvepunktene treffer poler i heltall.
-    points.extend((-10_000..=10_000).map(|i| i as f64 * 0.01));
+    points.extend((-10_000..=10_000).map(|i| f64::from(i) * 0.01));
     points.extend(far.iter());
     if !special.is_empty() {
         for s in special {

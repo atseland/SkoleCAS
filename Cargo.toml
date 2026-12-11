@@ -54,6 +54,7 @@ nonminimal_bool = "warn"
 # `unwrap_used` og `expect_used` står ikke her, men som `#![warn]` i hver `lib.rs`/`main.rs`: her
 # ville de gjelde hjelpekoden i 95 filer under `tests/` og `examples/` også. `clippy.toml` slipper
 # dem i `#[test]` og `#[cfg(test)]`.
+cast_lossless = "warn"
 
 # Mindre byggemapper: mange parallelle worktrees fylte disken 3. desember 2026.
 [profile.dev]
