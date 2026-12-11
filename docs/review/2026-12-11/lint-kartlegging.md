@@ -34,7 +34,7 @@ mot `main` 042128a9. Merking: **[målt]** kjørt, **[kode]** lest i koden, **[do
 | L1 | Rene i dag | tsconfig `verbatimModuleSyntax`, `allowUnreachableCode`/`allowUnusedLabels: false` (0). Clippy `manual_let_else`, `dbg_macro`, `todo` (0), `uninlined_format_args` (1). Solid v2: `no-write-in-pure-computation`, `no-single-arg-create-effect`, `no-accessor-as-prop`, `no-store-mutation-outside-setter`, `removed-api` (0). oxlint `no-floating-promises` (0). |
 | L2 | Små | `noImplicitOverride` (1), `erasableSyntaxOnly` (6), `noImplicitReturns` (7). Clippy `allow_attributes_without_reason` (7), `nonminimal_bool` (7), `semicolon_if_nothing_returned` (13), `redundant_closure_for_method_calls` (22), `ignored_unit_patterns` (4). |
 | L3 | Solid uten reactivity | `components-return-once` (6), `prefer-for` (2), `prefer-structured-class` (2), `style-prop` (1), `no-innerhtml` (2). |
-| L4 | Egen bølge | `solid/reactivity` (102, om lag halvparten feiltreff i et utvalg på 6); `no-non-null-assertion` (98); typebevisste `no-unnecessary-condition` (62), `no-unnecessary-type-assertion` (17), `no-misused-promises` (9), `switch-exhaustiveness-check` (3), `no-base-to-string` (4); clippy casts (~500), `float_cmp` (79), `manual_midpoint` (78, kan endre tallsvar), `unwrap_used`/`expect_used` (41 i src med `allow-*-in-tests`, 306 i hjelpere under `tests/`). |
+| L4 | Egen bølge | `solid/reactivity` (102, om lag halvparten feiltreff i et utvalg på 6); `no-non-null-assertion` (98); typebevisste `no-unnecessary-condition` (62), `no-unnecessary-type-assertion` (17), `no-misused-promises` (9), `switch-exhaustiveness-check` (3), `no-base-to-string` (4); clippy casts (~500), `float_cmp` (79), `manual_midpoint` (78, kan endre tallsvar), `unwrap_used`/`expect_used` (41 i src med `allow-*-in-tests`, 306 i hjelpere under `tests/`). **Rettet 2026-12-11 (S13, Rust-delen) [målt]:** `manual_midpoint` endrer bare svar nær overflyt (bitlikt `(a + b) / 2` når begge er ≤ `f64::MAX/2`); hjelpekoden hadde 335 unwrap/expect i 95 filer under `tests/` og `examples/`, ikke 306; ingen av de 79 `float_cmp`-treffene er sammenlikning med `0.0` (clippy slipper dem), så `== 0.0`-stedene i S13-briefen (`series.rs`, `conic.rs`, `candidates.rs`, `draw.rs`) er utenfor lintet. |
 | L5 | Ikke slå på | `noUncheckedIndexedAccess` (247, ingen ekte feil i 30 lest), `exactOptionalPropertyTypes` (20, ingen ekte feil), Solid `v2-strict` (85, bare SSR), hele `pedantic` (2357), `allow_attributes` (`expect` på `dead_code` i delte testmoduler slår feil), oxlint-kjerneregelen `no-unassigned-vars` (46 feiltreff på Solid-refs). |
 
 ## Funn i koden (spor, ikke bekreftet som feil)
@@ -52,7 +52,11 @@ mot `main` 042128a9. Merking: **[målt]** kjørt, **[kode]** lest i koden, **[do
 - **F6 Rust:** lexeren slicer streng på byteindeks (`lexer/literals.rs:23`, `:34`, `words.rs:45`, `:75`); panikk ved
   æøå hvis indeksene ikke ligger på tegngrense. Ikke sjekket. [kode]
 - **F7 Rust:** unwrap/expect som kunne gitt feil: `tasks.rs:266`, `parser/operands.rs:186`,
-  `python_graphics.rs:108`, `symbolic/piecewise.rs:134`. [kode]
+  `python_graphics.rs:108`, `symbolic/piecewise.rs:134`. [kode] **Sjekket 2026-12-11 (S13):** `tasks.rs`
+  (`activate`) og `piecewise.rs` gir nå feil, `python_graphics.rs` (`number`) gir `None` og et brudd i lista.
+  Ingen av dem ble nådd fra vanlig inndata: alle kallene på `activate` har gyldig indeks, punktene er filtrert til
+  endelige tall før `number`, og parseren avviser betingelser uten grenser, som er det som trengs for å nå
+  `piecewise.rs`. `parser/operands.rs:186` er en invariant (armen `2 =>`) og har `#[expect]`.
 - **F8 TS (oxlint typebevisst):** `String(reason())` i `AnswerPanel.tsx:213` og `DeliveryPreview.tsx:74` kan vise
   «[object Object]»; async-håndterere uten fanget avvisning i `RenameDialog.tsx:32`, `SettingsPreferences.tsx:492`,
   `ToolValueDialog.tsx:41`, `A11yNavigator.tsx:254`, `ProbabilityTests.tsx:98`, `SheetPanel.tsx:227`,
