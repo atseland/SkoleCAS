@@ -22,6 +22,9 @@ done
 
 rot=$(git rev-parse --show-toplevel) || exit 1
 cd "$rot" || exit 1
+# git setter GIT_DIR for hooken. Da tror git i ui/ (testkjor) at ui/ er toppen av repoet, og
+# køens kodenøkkel blir en annen hver gang, så lagret resultat aldri gjenbrukes.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
 head=$(git rev-parse HEAD)
 if [ "$sjekk" != "$head" ]; then
   echo "pre-push: main pushes som $sjekk, men HEAD her er $head." >&2
