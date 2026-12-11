@@ -481,8 +481,12 @@ pub(crate) fn slim(list: &mut crate::DrawList, vp: &Viewport) {
         return;
     }
     for item in &mut list.items {
+        // Lukkede kurver (sirkler, ellipser) forenkles ikke: en liten en kunne falle sammen til ett
+        // linjestykke fram og tilbake, med en annen strek (Codex F2). Det er funksjonsgrafene som
+        // har mange punkter.
         if let DrawItem::Polyline { points, .. } = item
             && points.len() > 2
+            && points.first() != points.last()
         {
             *points = slimmed(points, kx, ky);
         }
@@ -507,19 +511,7 @@ fn slimmed(points: &[[f64; 2]], kx: f64, ky: f64) -> Vec<[f64; 2]> {
     for start in (0..last).step_by(SLIM_WINDOW - 1) {
         let end = (start + SLIM_WINDOW - 1).min(last);
         stack.push((start, end));
-        while let Some((a, b)) = stack.pop() {
-            keep[a] = true;
-            keep[b] = true;
-            let farthest = (a + 1..b)
-                .map(|i| (segment_distance(px[i], px[a], px[b]), i))
-                .max_by(|x, y| x.0.total_cmp(&y.0));
-            if let Some((distance, i)) = farthest
-                && (distance > SLIM_PX || distance.is_nan())
-            {
-                stack.push((a, i));
-                stack.push((i, b));
-            }
-        }
+        split(&px, &mut stack, &mut keep);
         // Strekmønsteret følger lengden langs linjen: blir den kortere (en kurve som svinger
         // tettere enn toleransen), beholdes vinduet som det er.
         let lost = length(&mut (start..=end)) - length(&mut (start..=end).filter(|&i| keep[i]));
@@ -529,11 +521,33 @@ fn slimmed(points: &[[f64; 2]], kx: f64, ky: f64) -> Vec<[f64; 2]> {
             shortened += lost;
         }
     }
+    // Midtpunktet beholdes, og de to halvdelene sjekkes på nytt, så også de nye linjestykkene er
+    // innenfor toleransen (Codex F3).
     let middle = last / 2;
     if keep.iter().filter(|k| **k).count() == 2 {
-        keep[middle] = true;
+        stack.push((0, middle));
+        stack.push((middle, last));
+        split(&px, &mut stack, &mut keep);
     }
     points.iter().zip(keep).filter_map(|(p, k)| k.then_some(*p)).collect()
+}
+
+/// Douglas–Peucker på stykkene i `stack`: endene beholdes, og et stykke deles ved punktet lengst
+/// fra linjen mellom endene så lenge det ligger mer enn [`SLIM_PX`] unna.
+fn split(px: &[(f64, f64)], stack: &mut Vec<(usize, usize)>, keep: &mut [bool]) {
+    while let Some((a, b)) = stack.pop() {
+        keep[a] = true;
+        keep[b] = true;
+        let farthest = (a + 1..b)
+            .map(|i| (segment_distance(px[i], px[a], px[b]), i))
+            .max_by(|x, y| x.0.total_cmp(&y.0));
+        if let Some((distance, i)) = farthest
+            && (distance > SLIM_PX || distance.is_nan())
+        {
+            stack.push((a, i));
+            stack.push((i, b));
+        }
+    }
 }
 
 /// Avstanden fra `p` til linjestykket `a`–`b`.
