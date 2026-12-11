@@ -231,7 +231,12 @@ impl Host {
     /// som er byttet ut? Et kall grensesnittet sendte fra den, ville ellers truffet den valgte (se
     /// `rpc::call`). Id-ene brukes aldri på nytt (`next_task_id`), så en ukjent id er aldri den valgte.
     pub(crate) fn is_other_task(&self, id: u64) -> bool {
-        id != self.tasks.list[self.tasks.active].id
+        id != self.active_task_id()
+    }
+
+    /// Id-en til oppgaven som er valgt.
+    pub(crate) fn active_task_id(&self) -> u64 {
+        self.tasks.list[self.tasks.active].id
     }
 
     /// Hører oppgaven `id` til dokumentet som er åpent (også den sist slettede)? Id-er brukes aldri

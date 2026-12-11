@@ -111,7 +111,7 @@ pub use settings::{
     AppSettings, DocSettings, LayoutState, PanelSize, ViewAck, ViewState, ViewUpdate,
 };
 pub use sheet::{CellDto, CellKind, SheetReply, SheetView};
-pub use snapshot::{Known, Snapshot};
+pub use snapshot::{Known, ObjectList, RowAt, RowList, Snapshot};
 pub use space::{SceneQuality, SpaceToolClick};
 pub use stats::{BinDto, Model, OneVariable, Regression, StatRow, StatsReply};
 pub use subtasks::{Subtask, SubtaskRow, Subtasks};

@@ -8,7 +8,7 @@ import { refresh } from "../state";
 import { call } from "../transport";
 import probe from "../python/sandbox_probe.py?raw";
 import { type FigureData, PythonRunner } from "../python/runner";
-import type { ObjectDto, PythonSent } from "../generated/dto";
+import type { ObjectDto, PythonSent, Snapshot } from "../generated/dto";
 
 interface Check {
   name: string;
@@ -125,8 +125,10 @@ async function platform() {
     throw new Error("fetch til example.com gikk gjennom");
   });
   await check("IPC til motoren med headerne (ui_snapshot)", async () => {
-    const snapshot = await call<{ objects: unknown[] }>("ui_snapshot", {});
-    return `${snapshot.objects.length} objekter`;
+    // Uten merker er objektlisten hel (`kind: "all"`).
+    const snapshot = await call<Snapshot>("ui_snapshot", {});
+    if (snapshot.objects.kind !== "all") throw new Error("objektlisten var ikke hel");
+    return `${snapshot.objects.items.length} objekter`;
   });
   await check("IPC til motoren (eval_input)", async () => {
     const o = await input("a = 2 + 3");

@@ -277,11 +277,13 @@ impl Session {
 
     pub fn undo(&mut self) -> bool {
         self.end_gesture();
+        self.surface.history_moves += 1;
         self.surface.construction.undo()
     }
 
     pub fn redo(&mut self) -> bool {
         self.end_gesture();
+        self.surface.history_moves += 1;
         self.surface.construction.redo()
     }
 
@@ -582,5 +584,5 @@ mod slider;
 mod storage;
 mod surface;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod tools;

@@ -41,6 +41,8 @@ pub struct Host {
     pub(crate) suspect: Option<u64>,
     /// Om `exam_start` tas imot; se [`Host::with_exam`].
     pub(crate) exam_enabled: bool,
+    /// Objektene og radene `ui_snapshot` sist sendte, så neste svar kan nøye seg med endringene.
+    pub(crate) sent: crate::snapshot::Sent,
 }
 
 impl Host {
@@ -97,6 +99,7 @@ impl Host {
             history: Default::default(),
             files,
             suspect: None,
+            sent: Default::default(),
         };
         // Etter at eksamen er tatt opp igjen, så fritekst holdes utenfor.
         host.apply_defaults();
