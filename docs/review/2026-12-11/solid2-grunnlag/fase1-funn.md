@@ -194,6 +194,19 @@ Den viser at testene fanger den gamle verdien. På hvert sted ble lesingen bytte
 - R4: cellen fra før
 - A6: tom liste
 
-Resultatet: 12 av 12 tester feilet. Underveis kom to ting fram, og begge er rettet:
+Resultatet: 12 av 12 tester feilet. A6-testen feilet først fordi den lette etter feil rolle (`spinbutton`; feltene er tekstfelt). Etter rettingen feilet den på verdiene, slik den skal. Underveis kom to ting fram, og begge er rettet:
 - Den første S2-mutasjonen var feil. `undefined` utløste standardverdien, som leser den nye verdien.
 - Den eksisterende oppgavetesten fanget ikke F1: `fail()` viser bare en melding og logger ikke til konsollen i nettleseren. Derfor kom den nye F1-testen.
+
+### Kjøringene etter omskrivingen (Solid 1.9)
+
+**Berørte e2e-filer (17 av 55):** 216 tester, 207 bestått, 4 hoppet over, 5 feilet.
+- Én av feilene var A6-testens rolle, rettet og grønn etterpå (custom-tools: 4 bestått, 3 hoppet over).
+- Fire feiler også med kildekoden fra `main` (0c207423) og er ikke fra grenen:
+  - a11y «har nok kontrast på objektfarger og fokusring» (light, light høy kontrast, dark høy kontrast): `obj-1 mot surface: NaN`. Sist grønn 2026-12-10 20:21, før a226bfaf (designtokens).
+  - cas-merking «viser kjeglesnittet i generell form …»: svaret er `c: 4x^2 + 9y^2 - 36 = 0` der testen venter det uten `c: `.
+
+**`pnpm -C ui e2e:app`:** 24 tester, 22 bestått.
+- De 2 feilene er WebGL med låst skjerm («webviewen er hidden»), altså miljøet.
+- PDF-eksporten med den nye diven i Portal besto i WKWebView.
+- Python-editoren (S8) kjøres ikke av e2e-app.
