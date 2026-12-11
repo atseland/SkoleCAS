@@ -93,6 +93,7 @@ Alle er ikke rettet. Størrelse S/M fra kilden. «Ikke gjenskapt» betyr lest i 
 | S6 | Kommandoer og funksjoner fra [gap-analyse.md](gap-analyse.md) avsnitt 4: `Zip`, `Kryssprodukt`, `Re`/`Im`/`Konjugert`/`Arg` og kompleks visning, polynomdivisjon med rest, histogram og boksplott som kommandoer, `ZoomInn`/`ZoomUt`/`Vinduoppsett`, PDF-eksport av grafikken (besvarelsen har PDF, B9), trig-ulikheter uten intervall, dokking av paneler. [kode]: ingen av kommandonavnene står i `commands.rs`. | gap-analyse.md | [forslag] |
 | S7 | Pandas i Python. | [python-kjoring.md:12](python-kjoring.md) | utsatt (agent) |
 | S8 | Videre utbygging av testregimet: flytte tester ned, fasitfiler, Vitest. Se V4. | TESTING.md | [forslag] |
+| S10 | Fjern `minimumReleaseAgeExclude` i `ui/pnpm-workspace.yaml` når pakkene der er over én dag gamle (fra 2026-12-11 ettermiddag UTC). De ble lagt inn for å få siste versjon ved stack-oppdateringen. | stack-oppdatering | agentens forslag |
 | S9 | Bygges ikke: egen konvertering til matematikkpunktskrift bygges ikke (brukerens valg, F20b). Leselist-programvaren konverterer selv. | F20b | brukerens valg: bygges ikke |
 
 ## Uprøvd (P)
