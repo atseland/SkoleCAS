@@ -55,10 +55,6 @@ mod decimal_comma;
 mod error;
 mod eval;
 mod latex;
-#[allow(
-    clippy::expect_used,
-    reason = "lexeren var et eget spor mens lintet kom på; to treff i words.rs gjenstår (S13)"
-)]
 mod lexer;
 pub mod lexical;
 mod message;
