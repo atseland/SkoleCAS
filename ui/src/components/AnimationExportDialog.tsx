@@ -182,58 +182,73 @@ function ExportDialog(props: { onClose: () => void }) {
         <Show when={found()?.length === 0}>
           <p class="hint">{t("animation.none")}</p>
         </Show>
-        <Show when={(found()?.length ?? 0) > 0}>
-          <Choice<number>
-            label={t("animation.object")}
-            value={chosen()!}
-            options={found()!.map((o) => [o.id, label(o)])}
-            onChange={(id) => pick(id)}
-          />
-          <Show when={panels().includes("graphics2")}>
-            <Choice<ViewId>
-              label={t("prefs.view")}
-              value={view()}
-              options={[
-                ["graphics", t("panel.graphics")],
-                ["graphics2", t("panel.graphics2")],
-              ]}
-              onChange={setView}
-            />
-          </Show>
-          <div class="felt-par">
-            <DecimalField
-              label={t(object()?.angle ? "animation.fromDegrees" : "animation.from")}
-              value={from()}
-              onChange={setFrom}
-            />
-            <DecimalField
-              label={t(object()?.angle ? "animation.toDegrees" : "animation.to")}
-              value={to()}
-              onChange={setTo}
-            />
-          </div>
-          <div class="felt-par">
-            <Field
-              label={t("animation.frames")}
-              value={frames()}
-              min={2}
-              max={600}
-              onChange={setFrames}
-            />
-            <Field label={t("animation.fps")} value={fps()} min={1} max={50} onChange={setFps} />
-          </div>
-          <div class="felt-par">
-            <Choice label={t("animation.size")} value={size()} options={SIZES} onChange={setSize} />
-            <Choice<AnimationRequest["format"]>
-              label={t("animation.format")}
-              value={format()}
-              options={(["gif", "frames"] as const).map((f) => [
-                f,
-                t(`animation.format.${f}` as Key),
-              ])}
-              onChange={setFormat}
-            />
-          </div>
+        <Show when={found()?.length ? found() : undefined}>
+          {(list) => (
+            <>
+              <Choice<number>
+                label={t("animation.object")}
+                value={chosen() ?? list()[0].id}
+                options={list().map((o) => [o.id, label(o)])}
+                onChange={(id) => pick(id)}
+              />
+              <Show when={panels().includes("graphics2")}>
+                <Choice<ViewId>
+                  label={t("prefs.view")}
+                  value={view()}
+                  options={[
+                    ["graphics", t("panel.graphics")],
+                    ["graphics2", t("panel.graphics2")],
+                  ]}
+                  onChange={setView}
+                />
+              </Show>
+              <div class="felt-par">
+                <DecimalField
+                  label={t(object()?.angle ? "animation.fromDegrees" : "animation.from")}
+                  value={from()}
+                  onChange={setFrom}
+                />
+                <DecimalField
+                  label={t(object()?.angle ? "animation.toDegrees" : "animation.to")}
+                  value={to()}
+                  onChange={setTo}
+                />
+              </div>
+              <div class="felt-par">
+                <Field
+                  label={t("animation.frames")}
+                  value={frames()}
+                  min={2}
+                  max={600}
+                  onChange={setFrames}
+                />
+                <Field
+                  label={t("animation.fps")}
+                  value={fps()}
+                  min={1}
+                  max={50}
+                  onChange={setFps}
+                />
+              </div>
+              <div class="felt-par">
+                <Choice
+                  label={t("animation.size")}
+                  value={size()}
+                  options={SIZES}
+                  onChange={setSize}
+                />
+                <Choice<AnimationRequest["format"]>
+                  label={t("animation.format")}
+                  value={format()}
+                  options={(["gif", "frames"] as const).map((f) => [
+                    f,
+                    t(`animation.format.${f}` as Key),
+                  ])}
+                  onChange={setFormat}
+                />
+              </div>
+            </>
+          )}
         </Show>
         <Show when={progress()}>
           {(p) => (

@@ -3,7 +3,7 @@
 // bevegelse eller «Vis ferdig» tegnes alt med en gang. Den ferdige tegningen kan også lages uten
 // animasjon (til Kopier, Lagre og «Kopier som bilde»).
 import { itemAt } from "../arrays";
-import { pixelRatio } from "../canvas";
+import { context2d, pixelRatio } from "../canvas";
 
 /** Kommandoene slik Python sender dem; se skolepy_turtle.py for feltene. */
 type Op = [string, ...unknown[]];
@@ -452,7 +452,7 @@ export class TurtlePlayer {
 
   /** Tegneflate med verdenskoordinater: origo midt på, y oppover er håndtert i sx/sy. */
   private context(canvas: HTMLCanvasElement) {
-    const g = canvas.getContext("2d")!;
+    const g = context2d(canvas);
     g.setTransform(this.scale, 0, 0, this.scale, 0, 0);
     g.lineCap = "round";
     g.lineJoin = "round";

@@ -31,8 +31,9 @@ export function pinch(
   at: Vec2,
   view: { pan: (dx: number, dy: number) => void; zoom: (factor: number, middle: Vec2) => void },
 ) {
-  const previous = pointers.get(id)!;
-  const other = [...pointers].find(([one]) => one !== id)![1];
+  const previous = pointers.get(id);
+  const other = [...pointers].find(([one]) => one !== id)?.[1];
+  if (!previous || !other) return;
   const before = Math.hypot(previous[0] - other[0], previous[1] - other[1]);
   const after = Math.hypot(at[0] - other[0], at[1] - other[1]);
   view.pan((at[0] - previous[0]) / 2, (at[1] - previous[1]) / 2);

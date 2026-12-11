@@ -189,6 +189,7 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
         dyslexia: dyslexia(),
         largeScreen: largeScreen(),
         pythonFigures: figures(),
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- lastes ved oppstart, før dialogen kan åpnes
         python: { ...current!.python, ...python },
         ...(asDefault() && { defaults: next }),
       });

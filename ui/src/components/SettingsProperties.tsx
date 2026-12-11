@@ -441,10 +441,12 @@ export default function SettingsProperties(props: { ids: number[]; onClose: () =
     { loadingValue: undefined },
   );
   return (
-    <Show when={found()?.length}>
-      <div class="panel-body egenskaper" role="region" aria-label={propertiesTitle(props.ids)}>
-        <Form found={found()!} onClose={props.onClose} />
-      </div>
+    <Show when={found()?.length ? found() : undefined}>
+      {(list) => (
+        <div class="panel-body egenskaper" role="region" aria-label={propertiesTitle(props.ids)}>
+          <Form found={list()} onClose={props.onClose} />
+        </div>
+      )}
     </Show>
   );
 }

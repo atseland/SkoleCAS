@@ -9,8 +9,8 @@ import { type CasRowSlotProps } from "./CasRowExtras";
 export default function CasRowSlider(props: CasRowSlotProps) {
   const object = () => rowObject(props.slot());
   return (
-    <Show when={object()?.slider ? object() : undefined}>
-      {(slider) => <SliderControl object={slider()} />}
+    <Show when={object()}>
+      {(o) => <Show when={o().slider}>{(s) => <SliderControl object={o()} slider={s()} />}</Show>}
     </Show>
   );
 }

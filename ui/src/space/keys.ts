@@ -33,8 +33,8 @@ export function spaceKeys(options: {
   function nudge(direction: Vec3): boolean {
     const point = options.points().find((p) => p.object === options.selected() && p.draggable);
     const view = options.renderer();
-    if (!point || !view) return false;
-    nudgePoint(point.object!, direction, view.unitsPerPx(point.pos));
+    if (point?.object == null || !view) return false;
+    nudgePoint(point.object, direction, view.unitsPerPx(point.pos));
     return true;
   }
 

@@ -190,6 +190,7 @@ export default function GraphicsView(props: { view: ViewId }) {
       setSize({ width, height });
       if (width >= 1 && height >= 1) sizes[view][1]({ width, height });
     });
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- lerretet står alltid i sin egen boks i komponenten
     observer.observe(canvas.parentElement!);
     const unzoom = listenZoom(canvas, (factor, at) => zoom(factor, localPoint(canvas, at)));
     // Finnes bare i Chromium og i sikre sammenhenger; ellers følger draingen `pointermove`.

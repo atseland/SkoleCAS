@@ -33,6 +33,14 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
   const object = () => rowObject(slot());
   // Et lagret, uendret deloppgavemerke (`b)`) vises som overskrift uten svar (P3).
   const subtask = () => (changed(row) ? undefined : slot().subtask);
+  const subtaskLabel = () => {
+    const letter = subtask();
+    return letter ? t("cas.subtask", { letter }) : undefined;
+  };
+  const isMarked = () => {
+    const found = object();
+    return found !== undefined && marked().has(found.id);
+  };
   // Ctrl- eller Cmd-klikk hvor som helst på raden merker objektet den eier, for felles egenskaper
   // (som i Utforsk). Klikket fanges før knappene (radnummer, øye), så de ikke gjør noe i tillegg.
   // Et vanlig klikk tømmer merkingen, men ikke i høyre kolonne og «Neste steg», der Egenskaper og
@@ -54,7 +62,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
         {
           selected: current() === row,
           "er-aktiv": current() === row,
-          marked: !!object() && marked().has(object()!.id),
+          marked: isMarked(),
           "cas-merke": !!subtask(),
         },
       ]}
@@ -130,7 +138,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
             onFocus={() => setActive(row)}
             onKeyDown={(event) => keys(event, row)}
             aria-label={t("cas.input", { row })}
-            aria-description={subtask() ? t("cas.subtask", { letter: subtask()! }) : undefined}
+            aria-description={subtaskLabel()}
             aria-invalid={ariaBool(failure() !== undefined)}
             aria-describedby={failure() ? `cas-error-${row}` : undefined}
             autocomplete="off"
@@ -266,30 +274,32 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
               </Show>
             </div>
           </Show>
-          <Show when={slot().interpretation?.reading === "ask"}>
-            <div
-              class="cas-ask"
-              role="group"
-              aria-label={t("cas.ask.label")}
-              onPointerDown={(e) => e.preventDefault()}
-              onMouseDown={(e) => e.preventDefault()}
-            >
-              <span class="hint">{t("cas.ask.label")}</span>
-              <button
-                type="button"
-                class="tekstknapp kant"
-                onClick={() => void interpret(row, "definition")}
+          <Show when={slot().interpretation?.reading === "ask" && slot().interpretation}>
+            {(asked) => (
+              <div
+                class="cas-ask"
+                role="group"
+                aria-label={t("cas.ask.label")}
+                onPointerDown={(e) => e.preventDefault()}
+                onMouseDown={(e) => e.preventDefault()}
               >
-                {t("cas.ask.define", { text: slot().input.trim() })}
-              </button>
-              <button
-                type="button"
-                class="tekstknapp kant"
-                onClick={() => void interpret(row, "equation")}
-              >
-                {t("cas.ask.equation", { variable: slot().interpretation!.variable })}
-              </button>
-            </div>
+                <span class="hint">{t("cas.ask.label")}</span>
+                <button
+                  type="button"
+                  class="tekstknapp kant"
+                  onClick={() => void interpret(row, "definition")}
+                >
+                  {t("cas.ask.define", { text: slot().input.trim() })}
+                </button>
+                <button
+                  type="button"
+                  class="tekstknapp kant"
+                  onClick={() => void interpret(row, "equation")}
+                >
+                  {t("cas.ask.equation", { variable: asked().variable })}
+                </button>
+              </div>
+            )}
           </Show>
           <Show when={slot().fromFigure}>
             {(figure) => <Note class="hint cas-figure" note={figure()} />}

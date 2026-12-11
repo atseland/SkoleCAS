@@ -64,7 +64,8 @@ export default function Splitter(props: {
       onPointerMove={(event) => {
         if (!handle.hasPointerCapture(event.pointerId)) return;
         // Arbeidsflaten har 12 px kant; linja står midt i mellomrommet etter panelet.
-        const area = handle.parentElement!.getBoundingClientRect();
+        const area = handle.parentElement?.getBoundingClientRect();
+        if (!area) return;
         set(event.clientX - area.left - 12 - 6);
       }}
     >

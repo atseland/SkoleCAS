@@ -15,14 +15,17 @@ const FIELDS: { key: "min" | "max" | "step"; patch: keyof ObjectPatch; label: Ke
 /** Grensene vises med ekte minustegn, som i matematikken. */
 const minus = (value: number) => String(value).replace("-", "−");
 
-export default function SliderControl(props: { object: ObjectDto }) {
+export default function SliderControl(props: {
+  object: ObjectDto;
+  slider: NonNullable<ObjectDto["slider"]>;
+}) {
   const [editing, setEditing] = createSignal(false);
   const [problem, setProblem] = createWording();
   const send = dragSender((value: number, gesture: number) =>
     api.setSlider(props.object.id, value, gesture),
   );
   let gesture: number | undefined;
-  const slider = () => props.object.slider!;
+  const slider = () => props.slider;
   const name = () => props.object.name ?? "";
   const isPlaying = () => playing().has(props.object.id);
 
@@ -32,7 +35,7 @@ export default function SliderControl(props: { object: ObjectDto }) {
     void send(value, gesture);
   }
 
-  async function setRange(patch: keyof ObjectPatch, input: HTMLInputElement) {
+  async function setRange(field: (typeof FIELDS)[number], input: HTMLInputElement) {
     let read;
     try {
       read = await api.numberFields([input.value]);
@@ -40,11 +43,12 @@ export default function SliderControl(props: { object: ObjectDto }) {
       return fail(reason);
     }
     const result =
-      read.values && (await change(api.updateObject(props.object.id, { [patch]: read.values[0] })));
+      read.values &&
+      (await change(api.updateObject(props.object.id, { [field.patch]: read.values[0] })));
     const error = read.error ?? (result?.status === "error" ? result : undefined);
     if (error) {
       setProblem(() => errorText(error));
-      input.value = String(slider()[FIELDS.find((f) => f.patch === patch)!.key]);
+      input.value = String(slider()[field.key]);
     } else setProblem();
   }
 
@@ -103,7 +107,7 @@ export default function SliderControl(props: { object: ObjectDto }) {
                   inputmode="decimal"
                   autocomplete="off"
                   value={slider()[field.key]}
-                  onChange={(e) => void setRange(field.patch, e.currentTarget)}
+                  onChange={(e) => void setRange(field, e.currentTarget)}
                 />
               </label>
             )}

@@ -6,7 +6,7 @@ import { spaceApi } from "../spaceApi";
 import "../styles/space.css";
 import { viewBox } from "./camera";
 import { orbit, spaceSize } from "./orbit";
-import { copyPng, cssColors, fontOf, pngData, UNSHOWN } from "../canvas";
+import { context2d, copyPng, cssColors, fontOf, pngData, UNSHOWN } from "../canvas";
 import { MARKS, markOf, type Mark } from "./marks";
 
 /** Største side på bildet, i piksler. */
@@ -45,7 +45,7 @@ export async function snapshot3d(scale: number, transparent: boolean): Promise<H
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(size.width * ratio);
   canvas.height = Math.round(size.height * ratio);
-  const paint = canvas.getContext("2d")!;
+  const paint = context2d(canvas);
   const renderer = new SpaceRenderer(document.createElement("canvas"));
   try {
     inLightTheme((color) => {

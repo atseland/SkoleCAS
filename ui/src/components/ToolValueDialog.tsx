@@ -4,7 +4,7 @@ import { errorText, t, type Key } from "../i18n";
 import { tool } from "../layout";
 import { toolTitle } from "../customTools";
 import { fail } from "../state";
-import { apply, asked, cancel, needsValue } from "../tools";
+import { apply, asked, cancel } from "../tools";
 import type { ValueKind, ValueQuestion } from "../generated/dto";
 import Dialog from "./Dialog";
 
@@ -71,9 +71,5 @@ function Value(props: { question: ValueQuestion }) {
 }
 
 export default function ToolValueDialog() {
-  return (
-    <Show when={needsValue()}>
-      <Value question={asked()!} />
-    </Show>
-  );
+  return <Show when={asked()}>{(question) => <Value question={question()} />}</Show>;
 }

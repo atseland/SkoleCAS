@@ -161,7 +161,7 @@ function CreateDialog(props: { onClose: () => void }) {
               <For each={dependent()} fallback={<p class="hint">{t("tools.outputs.none")}</p>}>
                 {(o) => (
                   <Check
-                    label={o.text.startsWith(o.name!) ? o.text : `${o.name}: ${o.text}`}
+                    label={o.text.startsWith(o.name ?? "") ? o.text : `${o.name}: ${o.text}`}
                     checked={outputs().includes(o.id)}
                     onChange={(on) => choose(o.id, on)}
                   />

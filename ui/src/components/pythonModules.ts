@@ -50,7 +50,7 @@ const cache = new Map<string, Completion[] | null>();
 
 /** Forslagene for `modul.` (fullt modulnavn, som numpy.random), eller null om modulen er ukjent. */
 export function membersOf(module: string): Completion[] | null {
-  if (cache.has(module)) return cache.get(module)!;
+  if (cache.has(module)) return cache.get(module) ?? null;
   const options: Completion[] = [];
   const seen = new Set<string>();
   for (const [kind, names] of Object.entries(members[module] ?? {}) as [Kind, string[]][]) {

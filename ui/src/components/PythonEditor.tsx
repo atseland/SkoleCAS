@@ -164,7 +164,7 @@ const indentGuides = ViewPlugin.fromClass(
       for (const { from, to } of view.visibleRanges) {
         for (let pos = from; pos <= to; ) {
           const line = view.state.doc.lineAt(pos);
-          const spaces = /^ */.exec(line.text)![0].length;
+          const spaces = line.text.search(/[^ ]|$/);
           if (spaces >= 4)
             marks.push(
               Decoration.mark({ class: "cm-indent" }).range(
@@ -219,7 +219,7 @@ const errorDecorations = EditorView.decorations.compute([errorLine, errorWord], 
   const marks = found.map((m) =>
     Decoration.mark({ class: "cm-error-word" }).range(
       target.from + m.index,
-      target.from + m.index + word!.length,
+      target.from + m.index + m[0].length,
     ),
   );
   return Decoration.set(
@@ -454,37 +454,40 @@ export default function PythonEditor(props: {
     });
   }
 
-  /** Tilstanden til en fil som ikke vises nå (eller den som vises). */
-  const stateOf = (key: string) => (key === shown ? view!.state : states.get(key));
-
-  function replace(key: string, text: string) {
-    if (key === shown)
-      view!.dispatch({ changes: { from: 0, to: view!.state.doc.length, insert: text } });
-    else {
-      const state = states.get(key);
-      if (state)
-        states.set(
-          key,
-          state.update({ changes: { from: 0, to: state.doc.length, insert: text } }).state,
-        );
-    }
-  }
-
   onSettled(() => {
     const doc = props.document;
-    view = new EditorView({
+    const editor = new EditorView({
       parent: host,
+      // oxlint-disable-next-line solid/reactivity -- redigereren lages én gang; oppryddingen skal ødelegge akkurat den
       state: createState(doc.text, doc.key, doc.python, doc.label),
     });
+    view = editor;
+
+    /** Tilstanden til en fil som ikke vises nå (eller den som vises). */
+    const stateOf = (key: string) => (key === shown ? editor.state : states.get(key));
+
+    function replace(key: string, text: string) {
+      if (key === shown)
+        editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: text } });
+      else {
+        const state = states.get(key);
+        if (state)
+          states.set(
+            key,
+            state.update({ changes: { from: 0, to: state.doc.length, insert: text } }).state,
+          );
+      }
+    }
+
     props.ref({
       getCode: () => stateOf("")?.doc.toString() ?? "",
       setCode: (code) => replace("", code),
       getText: (key) => stateOf(key)?.doc.toString() ?? null,
       setText: replace,
       forget: (key) => void states.delete(key),
-      focus: () => view!.focus(),
+      focus: () => editor.focus(),
       fixName(line, wrong, right) {
-        const doc = view!.state.doc;
+        const doc = editor.state.doc;
         if (line < 1 || line > doc.lines) return false;
         const target = doc.line(line);
         const pattern = new RegExp(
@@ -492,7 +495,7 @@ export default function PythonEditor(props: {
           "gu",
         );
         // Bare selve navnet: treff i strenger og kommentarer røres ikke (uttrykk i f-strenger er kode).
-        const tree = syntaxTree(view!.state);
+        const tree = syntaxTree(editor.state);
         const isCode = (pos: number) => {
           for (
             let node: ReturnType<typeof tree.resolveInner> | null = tree.resolveInner(pos, 1);
@@ -513,21 +516,21 @@ export default function PythonEditor(props: {
             insert: right,
           }));
         if (changes.length === 0) return false;
-        view!.dispatch({ changes, userEvent: "input" });
-        view!.focus();
+        editor.dispatch({ changes, userEvent: "input" });
+        editor.focus();
         return true;
       },
       goToLine(line) {
-        const target = view!.state.doc.line(Math.min(Math.max(line, 1), view!.state.doc.lines));
-        view!.dispatch({
+        const target = editor.state.doc.line(Math.min(Math.max(line, 1), editor.state.doc.lines));
+        editor.dispatch({
           selection: EditorSelection.cursor(target.from),
           effects: EditorView.scrollIntoView(target.from, { y: "center" }),
         });
-        view!.focus();
+        editor.focus();
       },
     });
     setReady(true);
-    return () => view?.destroy();
+    return () => editor.destroy();
   });
 
   // Bytt dokument: ta vare på tilstanden til det forrige, og vis det nye med dagens innstillinger.

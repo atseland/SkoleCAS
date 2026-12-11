@@ -62,7 +62,7 @@ export function Segment<V extends string | number>(props: {
 
 export function Switch(props: {
   label: Key;
-  help?: Key;
+  help: Key;
   checked: boolean;
   onChange: (on: boolean) => void;
   /** Hjelpeteksten under tittelen (Lesemodus) eller ved siden av (Storskjerm). */
@@ -104,7 +104,7 @@ export function Switch(props: {
             </span>
           </div>
           <p class="hjelp" style={{ "padding-left": "60px" }}>
-            {t(props.help!)}
+            {t(props.help)}
           </p>
         </div>
       ) : (
@@ -116,7 +116,7 @@ export function Switch(props: {
             <span id={`${id}-l`} style={{ font: "700 17px/1.3 var(--font-tekst)" }}>
               {t(props.label)}
             </span>
-            <span class="hjelp">{t(props.help!)}</span>
+            <span class="hjelp">{t(props.help)}</span>
           </div>
           {toggle}
         </div>

@@ -67,6 +67,10 @@ export default function AdjustFigure(props: {
     setFitted(false);
     void draw(next, false);
   };
+  const zoomBy = (factor: number) => {
+    const from = bounds();
+    if (from) move(zoomed(from, factor));
+  };
 
   let drag: { x: number; y: number; from: Bounds } | undefined;
   const unitsPerPx = (b: Bounds, box: DOMRect) => ({
@@ -168,7 +172,7 @@ export default function AdjustFigure(props: {
             type="button"
             aria-label={t("answers.zoomOut")}
             title={t("answers.zoomOut")}
-            onClick={() => bounds() && move(zoomed(bounds()!, STEP))}
+            onClick={() => zoomBy(STEP)}
           >
             −
           </button>
@@ -176,7 +180,7 @@ export default function AdjustFigure(props: {
             type="button"
             aria-label={t("answers.zoomIn")}
             title={t("answers.zoomIn")}
-            onClick={() => bounds() && move(zoomed(bounds()!, 1 / STEP))}
+            onClick={() => zoomBy(1 / STEP)}
           >
             +
           </button>

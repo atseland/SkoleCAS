@@ -57,7 +57,9 @@ function Row(props: { row: DeliveryRow }) {
         </Show>
         <Show when={failed()}>
           <span class="d-out d-failed">
-            {row().error ? errorText(row().error!) : t("answers.rowError")}
+            <Show when={row().error} fallback={t("answers.rowError")}>
+              {(error) => errorText(error())}
+            </Show>
           </span>
         </Show>
         <Show when={!failed() && row().result.length > 0}>
@@ -214,8 +216,11 @@ function paginate(
   /** Til en ny side, med overskriftene nederst på denne. */
   const nextPage = () => {
     const carried: Element[] = [];
-    while ((body.lastElementChild as HTMLElement | null)?.dataset.keep) {
-      const heading = body.lastElementChild!;
+    for (
+      let heading = body.lastElementChild;
+      heading instanceof HTMLElement && heading.dataset.keep;
+      heading = body.lastElementChild
+    ) {
       heading.remove();
       carried.unshift(heading);
     }
@@ -225,8 +230,7 @@ function paginate(
 
   fresh();
   const queue = [...blocks];
-  while (queue.length) {
-    const block = queue.shift()!;
+  for (let block = queue.shift(); block; block = queue.shift()) {
     if (block.keep) block.node.dataset.keep = "1";
     if (block.newPage && body.childElementCount) fresh();
     body.append(block.node);
@@ -260,7 +264,8 @@ function paginate(
  * `undefined` når ikke en eneste rad får plass; da står blokken som den var.
  */
 function splitRows(block: Block, overflows: () => boolean): Block | undefined {
-  const rows = block.node.querySelector(".d-rows")!;
+  const rows = block.node.querySelector(".d-rows");
+  if (!rows) return undefined;
   const moved: HTMLElement[] = [];
   while (overflows() && rows.childElementCount > 1) {
     const last = rows.lastElementChild as HTMLElement;

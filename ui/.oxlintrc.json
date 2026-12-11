@@ -82,6 +82,7 @@
     "typescript/unbound-method": "error",
     "typescript/no-misused-spread": "error",
     "typescript/no-redundant-type-constituents": "error",
-    "typescript/await-thenable": "error"
+    "typescript/await-thenable": "error",
+    "typescript/no-non-null-assertion": "error"
   }
 }

@@ -69,6 +69,9 @@ const NO_CONSTANT: Partial<Record<RegressionModel, Key>> = {
 
 /** R² med fire desimaler og punktum, som tall ellers i appen (brukerens valg 2026-12-03). */
 const r2Text = (value: number) => value.toFixed(4);
+/** R² ved modellen, eller at den ikke er definert (f.eks. når alle y er like). */
+const r2Label = (value: number | null) =>
+  value !== null ? `R² = ${r2Text(value)}` : t("regression.r2Undefined");
 
 /**
  * Tallet slik motoren leser et felt: punktum er desimaltegn, og minustegnet kan være det
@@ -172,10 +175,18 @@ export default function RegressionPanel() {
   const current = (kind: RegressionModel) =>
     answered()?.key === keyOf(dataset(), modelOptions(), revision()) ? latest(kind) : undefined;
   const usable = (kind: RegressionModel) => latest(kind)?.fitted === true;
+  /** Den valgte modellen er tilpasset dataene og valgene slik de er nå. */
+  const chosenFits = () => {
+    const model = chosen();
+    return model !== undefined && current(model)?.fitted === true;
+  };
 
   // Modellen eleven peker på, ellers den som er valgt, tegnes stiplet.
   createEffect(
-    () => pointed() ?? (chosen() && usable(chosen()!) ? chosen() : undefined),
+    () => {
+      const model = chosen();
+      return pointed() ?? (model && usable(model) ? model : undefined);
+    },
     (model) => void setShownModel(model),
   );
   onCleanup(() => {
@@ -350,7 +361,7 @@ export default function RegressionPanel() {
       converted += 1;
       return `${m[1]}.${m[2]}`;
     };
-    const clipped = found.rows.map(([x, y]): Clipped => [point(x)!, point(y)]);
+    const clipped = found.rows.map(([x, y]): Clipped => [point(x) ?? x, point(y)]);
     const next = rows().map((p): Point => [p[0], p[1]]);
     clipped.forEach(([x, y], i) => {
       const at = row + i;
@@ -578,12 +589,12 @@ export default function RegressionPanel() {
                     <span class="mat">{formula(kind, options().natural, options().degree)}</span>
                     <Show when={mark}>{(key) => <span class="model-mark">{t(key())}</span>}</Show>
                     {/* Bare for svaret på dataene og valgene slik de er nå; mens et nytt ventes, står plassen tom. */}
-                    <Show when={fit()?.fitted}>
-                      <span class={["model-r2", { stale: !now() }]}>
-                        {fit()!.rSquared != null
-                          ? `R² = ${r2Text(fit()!.rSquared!)}`
-                          : t("regression.r2Undefined")}
-                      </span>
+                    <Show when={fit()?.fitted && fit()}>
+                      {(fitted) => (
+                        <span class={["model-r2", { stale: !now() }]}>
+                          {r2Label(fitted().rSquared)}
+                        </span>
+                      )}
                     </Show>
                   </label>
                   <Show when={kind === "polynomial"}>
@@ -643,7 +654,7 @@ export default function RegressionPanel() {
           <button
             type="button"
             class="primary"
-            disabled={!chosen() || !current(chosen()!)?.fitted || locked()}
+            disabled={!chosenFits() || locked()}
             onClick={apply}
           >
             {t("regression.apply")}

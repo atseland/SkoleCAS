@@ -165,7 +165,7 @@ export default function PythonConsole(props: {
                     {c().status === "done"
                       ? t("python.end.done", { seconds: seconds(c().seconds) })
                       : c().line
-                        ? t("python.end.stoppedAt", { line: c().line! })
+                        ? t("python.end.stoppedAt", { line: c().line ?? 0 })
                         : t("python.end.stopped")}
                   </p>
                 )}
@@ -181,7 +181,7 @@ export default function PythonConsole(props: {
             class="python-answer-form"
             onSubmit={(e) => {
               e.preventDefault();
-              props.onAnswer(field!.value);
+              props.onAnswer(field?.value ?? "");
             }}
           >
             <div class="inntasting">

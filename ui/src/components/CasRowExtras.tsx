@@ -80,8 +80,8 @@ export function CasRowBelow(props: CasRowSlotProps) {
             <button
               type="button"
               class="ikonknapp cas-row-table-close"
-              aria-label={t("cas.table.close", { name: found().name! })}
-              title={t("cas.table.close", { name: found().name! })}
+              aria-label={t("cas.table.close", { name: found().name ?? "" })}
+              title={t("cas.table.close", { name: found().name ?? "" })}
               onClick={() => toggleTable(found().id)}
             >
               <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">

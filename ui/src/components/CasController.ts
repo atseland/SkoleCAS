@@ -337,7 +337,10 @@ export function createCasController(): CasCtx {
       const shift: RowShift = { at: result.row.row - 1, delta: 1 };
       setDrafts((all) => {
         const next: Drafts = {};
-        for (const [key, text] of Object.entries(all)) next[movedRow(Number(key), shift)!] = text;
+        for (const [key, text] of Object.entries(all)) {
+          const to = movedRow(Number(key), shift);
+          if (to !== undefined) next[to] = text;
+        }
         return next;
       });
       listener(shift);
@@ -606,7 +609,8 @@ export function createCasController(): CasCtx {
   };
 
   function substitute(variable: string, value: string) {
-    const row = substituting()!;
+    const row = substituting();
+    if (row === undefined) return;
     setSubstituting(undefined);
     const born = documentEpoch();
     onHome(() => api.casSubstitution(row, text(row), variable, value)).then((found) => {

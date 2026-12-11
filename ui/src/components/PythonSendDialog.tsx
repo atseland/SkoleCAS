@@ -48,12 +48,7 @@ export default function PythonSendDialog(props: {
 
   /** Punktlistene som fantes fra før, de kan få nye punkter. */
   const lists = createMemo(
-    () =>
-      new Set(
-        objects()
-          .filter((o) => o.kind === "list" && o.name)
-          .map((o) => o.name!),
-      ),
+    () => new Set(objects().flatMap((o) => (o.kind === "list" && o.name ? [o.name] : []))),
   );
   /** Navnene i dialogen: `label=`, ellers `data1`, `data2` … (første ledige, som motoren gjør det). */
   const names = createMemo(() => {

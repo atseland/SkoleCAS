@@ -412,7 +412,8 @@ export default function CalculatorPanel() {
     else if (event.key === "Home") next = 0;
     else if (event.key === "End") next = all.length - 1;
     else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      const group = all[at].parentElement!;
+      const group = all[at].parentElement;
+      if (!group) return;
       const members = [...group.children] as HTMLButtonElement[];
       const columns = group.dataset.group === "numbers" ? COLUMNS.numbers : COLUMNS.functions;
       const to = members.indexOf(all[at]) + (event.key === "ArrowDown" ? columns : -columns);

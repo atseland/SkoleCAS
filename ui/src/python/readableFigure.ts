@@ -206,8 +206,9 @@ export function readableFigure(layout: FigureLayout | null): ReadableFigure | nu
   const first = layout.axes[0];
   const xs = scaleOf(first.xscale, first.xlim[0], first.xlim[1]);
   if (!xs) return null;
-  const ys = layout.axes.map((a) => scaleOf(a.yscale, a.ylim[0], a.ylim[1]));
-  if (ys.some((s) => !s)) return null;
+  const yScales = layout.axes.map((a) => scaleOf(a.yscale, a.ylim[0], a.ylim[1]));
+  const ys = yScales.filter((s) => s !== null);
+  if (ys.length < yScales.length) return null;
   const totalPoints = layout.axes.reduce(
     (sum, a) => sum + a.scatters.reduce((s, c) => s + c.points.length, 0),
     0,
@@ -228,7 +229,7 @@ export function readableFigure(layout: FigureLayout | null): ReadableFigure | nu
   const box = { x: bx0, y: by0, w: bx1 - bx0, h: by1 - by0 };
   if (!(box.w > 0) || !(box.h > 0)) return null;
   const sx = (x: number) => box.x + xs(x) * box.w;
-  const syOf = (a: number) => (y: number) => box.y + box.h - ys[a]!(y) * box.h;
+  const syOf = (a: number) => (y: number) => box.y + box.h - ys[a](y) * box.h;
   const clampPx = (v: number) =>
     Number.isNaN(v)
       ? -4 * Math.max(w, h)

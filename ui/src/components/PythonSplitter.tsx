@@ -18,7 +18,8 @@ export default function PythonSplitter(props: {
   let handle!: HTMLDivElement;
 
   function fromPointer(event: PointerEvent) {
-    const area = handle.parentElement!.getBoundingClientRect();
+    const area = handle.parentElement?.getBoundingClientRect();
+    if (!area) return;
     props.onChange(clamp(((event.clientX - area.left) / area.width) * 100));
   }
 

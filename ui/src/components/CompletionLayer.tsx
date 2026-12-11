@@ -389,7 +389,10 @@ export default function CompletionLayer() {
                 role="option"
                 aria-selected={ariaBool(active() === index())}
                 onPointerMove={() => setActive(index())}
-                onClick={() => accept(popup()!, suggestion)}
+                onClick={() => {
+                  const open = popup();
+                  if (open) accept(open, suggestion);
+                }}
               >
                 <span class="completion-label">
                   <code>{suggestion.label}</code>

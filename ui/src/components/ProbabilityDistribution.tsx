@@ -90,6 +90,15 @@ export default function ProbabilityDistribution() {
   /** Står feilen ved et av feltene her? */
   const placed = (field: string) =>
     params().some((p) => p.key === field) || (used(s().mode) as string[]).includes(field);
+  /** Feilen når den ikke hører til et av feltene her. */
+  const looseError = () => {
+    const e = error();
+    return e && !placed(e.field) ? e : undefined;
+  };
+  const resultLabel = () => {
+    const r = result();
+    return r ? `${r.expression} = ${r.probabilityText}` : undefined;
+  };
 
   /** Lagre en endring brukeren har gjort; merknader fra forrige løsning gjelder ikke lenger. */
   function change(next: Settings) {
@@ -157,7 +166,10 @@ export default function ProbabilityDistribution() {
   const parameterText = (p: Parameter) => s().params[s().distribution]?.[p.key] ?? p.text;
   const invalid = (field: string) => error()?.field === field;
   const describedBy = (field: string) => (invalid(field) ? ids.error : undefined);
-  const params = () => (computed()?.distribution === s().distribution ? computed()!.params : []);
+  const params = () => {
+    const shown = computed();
+    return shown?.distribution === s().distribution ? shown.params : [];
+  };
   const discrete = () => computed()?.discrete ?? false;
   const shownView = () => (discrete() ? view() : "chart");
   // Feltene skrives bare når teksten faktisk endres; ellers ville et svar fra motoren kunne
@@ -446,7 +458,7 @@ export default function ProbabilityDistribution() {
           </div>
 
           {/* Feil som ikke hører til et felt her. */}
-          <Show when={error() && !placed(error()!.field) ? error() : undefined}>
+          <Show when={looseError()}>
             {(e) => (
               <p id={ids.error} class="error" role="alert">
                 {fieldErrorText(e())}
@@ -536,7 +548,7 @@ export default function ProbabilityDistribution() {
             discrete={discrete()}
             cumulative={s().cumulative}
             describedBy={ids.result}
-            label={result() ? `${result()!.expression} = ${result()!.probabilityText}` : undefined}
+            label={resultLabel()}
             axis={axis()}
             onMove={(shift, direction) => {
               const keys = used(s().mode);

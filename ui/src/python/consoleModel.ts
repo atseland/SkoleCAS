@@ -69,7 +69,8 @@ export function createConsole() {
     let chars = next.reduce((sum, c) => sum + textOf(c).length, 0);
     let dropped = false;
     while (chars > MAX_CHARS && next.length > 1) {
-      const first = next.shift()!;
+      const first = next.shift();
+      if (!first) break;
       chars -= textOf(first).length;
       if (first.kind === "figure") URL.revokeObjectURL(first.url);
       dropped = true;

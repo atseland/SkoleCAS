@@ -21,11 +21,10 @@ import {
   drill,
   graphicsHideable,
   graphicsShown,
-  defaultWidth,
   panels,
   setDrill,
   setPanelWidth,
-  sizedPanel,
+  sizedSplit,
   toggleGraphics,
   widthOf,
   type PanelId,
@@ -114,7 +113,7 @@ function Header(props: { panel: PanelId }) {
   const cas = () => props.panel === "cas";
   // Verditabell og Steg for steg åpnes i stedet for CAS-loggen.
   const opened = () => (cas() ? drill() : undefined);
-  const title = () => (opened() ? t(`panel.${opened()!}`) : t(`panel.${props.panel}`));
+  const title = () => t(`panel.${opened() ?? props.panel}`);
   return (
     <Panelhode
       title={title()}
@@ -240,13 +239,13 @@ export default function Workspace() {
           </section>
         )}
       </For>
-      <Show when={sizedPanel()}>
-        {(panel) => (
+      <Show when={sizedSplit()}>
+        {(split) => (
           <Splitter
-            value={widthOf(panel())!}
-            default={defaultWidth()!}
+            value={split().width}
+            default={split().fallback}
             room={room}
-            controls={`panel-${panel()}`}
+            controls={`panel-${split().panel}`}
             onChange={setPanelWidth}
           />
         )}

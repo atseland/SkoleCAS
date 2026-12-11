@@ -4,7 +4,7 @@ import type { ViewId } from "./api";
 import { ratioOf } from "./prefs";
 import { prefsApi, type ImageRequest } from "./prefsApi";
 import { cameras, sizes, viewportOf } from "./viewstate";
-import { copyPng, pngData, svgUrl, UNSHOWN } from "./canvas";
+import { context2d, copyPng, pngData, svgUrl, UNSHOWN } from "./canvas";
 
 export function imageRequest(view: ViewId, scale: number, transparent: boolean): ImageRequest {
   const shown = sizes[view][0]();
@@ -21,7 +21,7 @@ async function draw(request: ImageRequest): Promise<HTMLCanvasElement> {
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(request.viewport.widthPx * request.scale);
   canvas.height = Math.round(request.viewport.heightPx * request.scale);
-  canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height);
+  context2d(canvas).drawImage(image, 0, 0, canvas.width, canvas.height);
   return canvas;
 }
 

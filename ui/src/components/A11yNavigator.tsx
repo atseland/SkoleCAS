@@ -304,20 +304,22 @@ export default function A11yNavigator(props: NavigatorProps) {
                             </button>
                           }
                         >
-                          <div
-                            class="a11y-slider"
-                            role="slider"
-                            tabindex="0"
-                            data-a11y-object={object}
-                            aria-label={t("slider.label", { name: o().name })}
-                            aria-valuemin={o().slider!.min}
-                            aria-valuemax={o().slider!.max}
-                            aria-valuenow={o().slider!.value}
-                            aria-valuetext={o().description}
-                            onKeyDown={(event) => keys(event, object)}
-                          >
-                            {o().description}
-                          </div>
+                          {(slider) => (
+                            <div
+                              class="a11y-slider"
+                              role="slider"
+                              tabindex="0"
+                              data-a11y-object={object}
+                              aria-label={t("slider.label", { name: o().name })}
+                              aria-valuemin={slider().min}
+                              aria-valuemax={slider().max}
+                              aria-valuenow={slider().value}
+                              aria-valuetext={o().description}
+                              onKeyDown={(event) => keys(event, object)}
+                            >
+                              {o().description}
+                            </div>
+                          )}
                         </Show>
                       </li>
                     )}

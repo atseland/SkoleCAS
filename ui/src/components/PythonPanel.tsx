@@ -202,10 +202,10 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
         const line = errorAt()?.line;
         return line ? t("python.phase.errorAt", { line }) : t("python.phase.error");
       }
-      case "stopped":
-        return stoppedAt()
-          ? t("python.phase.stoppedAt", { line: stoppedAt()! })
-          : t("python.phase.stopped");
+      case "stopped": {
+        const line = stoppedAt();
+        return line ? t("python.phase.stoppedAt", { line }) : t("python.phase.stopped");
+      }
       // Fast tekst uten tall eller linje. «waiting» er fanget over når programmet venter på svar.
       case "ready":
       case "waiting":

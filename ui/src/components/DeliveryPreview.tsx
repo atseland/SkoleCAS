@@ -41,6 +41,11 @@ export default function DeliveryPreview() {
     asked++;
   });
 
+  /** Skriv et felt i toppteksten til visningen som står (ingenting før den er hentet). */
+  const writeShown = (field: keyof DeliveryHeader, text: string) => {
+    const shown = view();
+    if (shown) writeHeader(shown.header, field, text);
+  };
   const header = () => shownHeader(view()?.header ?? { candidate: "", subject: "", date: "" });
   const missing = () =>
     (view()?.tasks ?? [])
@@ -64,9 +69,7 @@ export default function DeliveryPreview() {
                 value={header()[field]}
                 disabled={!view()}
                 readonly={leavingDocument()}
-                onInput={(event) =>
-                  view() && writeHeader(view()!.header, field, event.currentTarget.value)
-                }
+                onInput={(event) => writeShown(field, event.currentTarget.value)}
               />
             </label>
           )}

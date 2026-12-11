@@ -123,8 +123,10 @@ function ReadableSvg(props: { figure: ReadableFigure; label: string; id: string 
       : undefined;
   /** Hvert fyll (farge + skravur) som brukes, med en id til mønsteret. */
   const fills = createMemo(() => {
-    const map = new Map<string, Fill>();
-    const add = (fill: Fill) => fill.pattern !== null && map.set(fillKey(fill), fill);
+    const map = new Map<string, Fill & { pattern: number }>();
+    const add = (fill: Fill) => {
+      if (fill.pattern !== null) map.set(fillKey(fill), { ...fill, pattern: fill.pattern });
+    };
     for (const bar of f().bars) add(bar.fill);
     for (const wedge of f().wedges) add(wedge.fill);
     for (const row of f().legend?.rows ?? []) if (row.glyph.kind === "fill") add(row.glyph.fill);
@@ -170,7 +172,7 @@ function ReadableSvg(props: { figure: ReadableFigure; label: string; id: string 
               patternUnits="userSpaceOnUse"
             >
               <rect width={10 * k()} height={10 * k()} fill={fill.color} />
-              <PatternBody pattern={fill.pattern!} k={k()} />
+              <PatternBody pattern={fill.pattern} k={k()} />
             </pattern>
           )}
         </For>
@@ -565,6 +567,10 @@ export default function PythonFigure(props: {
   onSend: (n: number, data: NonNullable<FigureChunk["data"]>) => void;
 }) {
   const c = () => props.chunk;
+  const send = () => {
+    const data = c().data;
+    if (data) props.onSend(c().n, data);
+  };
   const readable = createMemo(() =>
     settings.figures() === "readable" ? readableFigure(c().layout) : null,
   );
@@ -594,7 +600,7 @@ export default function PythonFigure(props: {
         png={() => c().png}
         onCopy={props.onCopy}
         onSave={props.onSave}
-        onSend={c().data ? () => props.onSend(c().n, c().data!) : undefined}
+        onSend={c().data ? send : undefined}
       />
     </figure>
   );

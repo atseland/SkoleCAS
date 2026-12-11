@@ -42,7 +42,7 @@ export default function ProbabilityTable(props: { chart: Chart | undefined }) {
         </tbody>
       </table>
       <Show when={(props.chart?.stride ?? 1) > 1}>
-        <p class="hjelp">{t("probability.stride", { k: props.chart!.stride })}</p>
+        <p class="hjelp">{t("probability.stride", { k: props.chart?.stride ?? 1 })}</p>
       </Show>
     </div>
   );

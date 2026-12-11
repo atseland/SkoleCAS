@@ -55,7 +55,7 @@ function Table(props: {
                     type="button"
                     class="step-number"
                     aria-label={t("protocol.goTo", { nr: step.nr, name: step.name })}
-                    onClick={() => props.onGo!(step.nr)}
+                    onClick={() => props.onGo?.(step.nr)}
                   >
                     {step.nr}
                   </button>
@@ -83,7 +83,7 @@ function Table(props: {
                     type="checkbox"
                     aria-label={t("protocol.breakpointFor", { name: step.name })}
                     checked={step.breakpoint}
-                    onChange={(e) => props.onBreakpoint!(step, e.currentTarget.checked)}
+                    onChange={(e) => props.onBreakpoint?.(step, e.currentTarget.checked)}
                   />
                 </td>
               </Show>

@@ -11,6 +11,7 @@ import { holdChangeOnWindowSwitch } from "./windowFocus";
 holdChangeOnWindowSwitch();
 
 try {
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- index.html har alltid #root
   render(() => <App />, document.getElementById("root")!);
 } catch (e) {
   reportStartup(e);

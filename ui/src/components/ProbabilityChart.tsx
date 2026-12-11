@@ -372,7 +372,7 @@ export default function ProbabilityChart(props: Props) {
         {t("probability.keys")}
         <Show when={(props.chart?.stride ?? 1) > 1}>
           {" "}
-          {t("probability.stride", { k: props.chart!.stride })}
+          {t("probability.stride", { k: props.chart?.stride ?? 1 })}
         </Show>
       </figcaption>
     </figure>

@@ -71,7 +71,7 @@ export default function AnswerPanel() {
     <section class="answer-panel" aria-label={t("answers.title")} inert={deliveryMode() === "pdf"}>
       <header class="answer-head">
         <h2>{t("answers.title")}</h2>
-        <Show when={view() && view()!.sections.some((s) => s.letter)}>
+        <Show when={view()?.sections.some((s) => s.letter)}>
           <span class={["answer-status", { ok: (view()?.missing.length ?? 0) === 0 }]}>
             {status()}
           </span>
@@ -129,12 +129,14 @@ function Section(props: { section: AnswerSection }) {
   return (
     <div class="answer-section" data-letter={letter() ?? ""}>
       <Show when={letter()}>
-        <h3>
-          {label(letter())}
-          <Show when={props.section.missing && !draftOf(letter()!)?.trim()}>
-            <span class="answer-missing">{t("answers.missingOne")}</span>
-          </Show>
-        </h3>
+        {(shown) => (
+          <h3>
+            {label(shown())}
+            <Show when={props.section.missing && !draftOf(shown())?.trim()}>
+              <span class="answer-missing">{t("answers.missingOne")}</span>
+            </Show>
+          </h3>
+        )}
       </Show>
       <div class="answer-work">
         <div class="answer-rows">

@@ -47,7 +47,8 @@ export function graphicsKeys(options: {
     const arrow = ARROWS[event.key];
     if (arrow && event.shiftKey) {
       const point = options.points().find((p) => p.object === options.selected() && p.draggable);
-      if (point) nudgePoint(point.object!, [arrow[0], -arrow[1], 0], 1 / options.camera().scale);
+      if (point && point.object != null)
+        nudgePoint(point.object, [arrow[0], -arrow[1], 0], 1 / options.camera().scale);
     } else if (arrow) {
       options.pan(-arrow[0] * PAN_STEP, -arrow[1] * PAN_STEP);
     } else if (event.key === "Escape" && tool() === "move") {

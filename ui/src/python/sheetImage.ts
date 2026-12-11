@@ -1,6 +1,7 @@
 // «Kopier som bilde»: resultatarket tegnet på et lerret, til lysbilder, oppgaver og innleveringer.
 // Tegnes på nytt fra elementlisten (ikke et skjermbilde av DOM-en), så bildet alltid er lyst,
 // skarpt og uten knapper, uansett tema og skriftstørrelse.
+import { context2d } from "../canvas";
 import { t } from "../i18n";
 import type { Chunk } from "./consoleModel";
 import { errorTitle } from "../components/PythonErrorCard";
@@ -45,7 +46,7 @@ function wrap(text: string, columns: number): string[] {
 export async function sheetImage(chunks: Chunk[], seconds: (s: number) => string): Promise<Blob> {
   await document.fonts.load(FONT).catch(() => undefined);
   await document.fonts.load(BOLD).catch(() => undefined);
-  const measure = document.createElement("canvas").getContext("2d")!;
+  const measure = context2d(document.createElement("canvas"));
   measure.font = FONT;
   const columns = Math.max(
     20,
@@ -166,7 +167,8 @@ export async function sheetImage(chunks: Chunk[], seconds: (s: number) => string
   let total = ops.reduce((sum, op) => sum + opHeight(op), 0);
   let cut = false;
   while (total > MAX_HEIGHT - 2 * PAD - LINE && ops.length > 1) {
-    const first = ops.shift()!;
+    const first = ops.shift();
+    if (!first) break;
     if (first.kind === "image") first.bitmap.close();
     total -= opHeight(first);
     cut = true;
@@ -180,7 +182,7 @@ export async function sheetImage(chunks: Chunk[], seconds: (s: number) => string
   const height = Math.max(total, LINE) + 2 * PAD;
   canvas.width = WIDTH * SCALE;
   canvas.height = Math.ceil(height * SCALE);
-  const g = canvas.getContext("2d")!;
+  const g = context2d(canvas);
   g.scale(SCALE, SCALE);
   g.fillStyle = COLORS.paper;
   g.fillRect(0, 0, WIDTH, height);

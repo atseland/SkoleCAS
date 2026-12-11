@@ -135,12 +135,20 @@ export const defaultWidth = (): number | undefined => {
     ? undefined
     : inProtocol() && p === drillHost()
       ? PROTOCOL_WIDTH
-      : WIDTHS[app()]![p];
+      : WIDTHS[app()]?.[p];
 };
 export const widthOf = (panel: PanelId): number | undefined => {
   if (inProtocol() && panel === drillHost()) return protocolWidth();
   const base = WIDTHS[app()]?.[panel];
   return base === undefined ? undefined : (custom()[app()] ?? base);
+};
+/** Panelet med dragbar bredde, med bredden det har nå og standardbredden. */
+export const sizedSplit = () => {
+  const panel = sizedPanel();
+  if (panel === undefined) return undefined;
+  const width = widthOf(panel);
+  const fallback = defaultWidth();
+  return width === undefined || fallback === undefined ? undefined : { panel, width, fallback };
 };
 export const clampWidth = (px: number, room = Infinity) =>
   Math.round(Math.max(PANEL_MIN, Math.min(px, Math.max(PANEL_MIN, room - GRAPHICS_MIN), 1200)));

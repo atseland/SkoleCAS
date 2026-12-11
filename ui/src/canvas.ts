@@ -22,6 +22,14 @@ export const pixelRatio = () => window.devicePixelRatio || 1;
 /** Skriften på `element`, slik lerretet skal skrive den. */
 export const fontOf = (element: Element) => getComputedStyle(element).fontFamily;
 
+/** 2D-konteksten. Nettleseren gir den for et lerret som ikke har en annen kontekst; ellers er det
+ * en programfeil. */
+export function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Lerretet har ingen 2D-kontekst");
+  return ctx;
+}
+
 /** Størrelsen et bilde får av en visning som ikke har vært vist. */
 export const UNSHOWN = { width: 900, height: 600 };
 
