@@ -153,13 +153,15 @@ const INSTRUMENT = `(() => {
   }
   Y.arm = () => { Y.calls = []; Y.longtasks = []; Y.t0 = null; Y.armed = true; };
   // Opplesningen (a11y_view, a11y_speech) hentes etter en rolig periode (calmRevision), ikke for
-  // bildet. «Synlig» stopper ved første slike kall; «ferdig» tar med alt.
+  // bildet. «Synlig» stopper ved første slike kall; «ferdig» tar med alt. Lagringen av utsnittet
+  // (set_view_state) sendes 200 ms etter siste endring (ui/src/prefs.ts) og endrer ikke bildet,
+  // så den telles heller ikke med i «synlig».
   const calm = (c) => c.command.startsWith("a11y_");
   Y.collect = () => {
     Y.armed = false;
     const all = Y.calls.filter((c) => c.parsed !== undefined);
     const cut = all.findIndex(calm);
-    const calls = cut < 0 ? all : all.slice(0, cut);
+    const calls = (cut < 0 ? all : all.slice(0, cut)).filter((c) => c.command !== "set_view_state");
     const t0 = Y.t0 ?? (all[0] ? all[0].start : performance.now());
     const end = (list) => list.reduce((m, c) => Math.max(m, c.parsed), t0);
     const after = (time) => Y.frames.find((f) => f > time);
