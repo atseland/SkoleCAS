@@ -234,7 +234,7 @@ export default function ProbabilityDistribution() {
             <span>) =</span>
           </>
         );
-      default:
+      case "between":
         return (
           <>
             <span>

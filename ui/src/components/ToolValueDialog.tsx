@@ -38,7 +38,7 @@ function Value(props: { question: ValueQuestion }) {
 
   return (
     <Dialog title={toolTitle(tool())} onCancel={() => void cancel()}>
-      <form onSubmit={submit}>
+      <form onSubmit={(event) => void submit(event).catch(fail)}>
         <label>
           {t(LABELS[kind])}
           <input

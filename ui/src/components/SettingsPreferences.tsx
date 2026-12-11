@@ -489,7 +489,7 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
       closeLabel={t("prefs.close")}
       onCancel={cancel}
     >
-      <form onSubmit={apply}>
+      <form onSubmit={(event) => void apply(event).catch(fail)}>
         <div class="inn-kropp">
           <nav aria-label={t("prefs.title")}>
             <div role="tablist" aria-orientation="vertical" onKeyDown={arrowNav}>

@@ -50,7 +50,8 @@ mot `main` 042128a9. Merking: **[målt]** kjørt, **[kode]** lest i koden, **[do
 - **F5 TS:** manuelle mengdeoperasjoner (`selection.ts:14`, `GraphicsView.tsx:85`, `SettingsPrint.tsx:57`) kan bli
   Set-metoder med ES2025-lib, hvis WKWebView og WebView2 har dem (ikke sjekket). [kode]
 - **F6 Rust:** lexeren slicer streng på byteindeks (`lexer/literals.rs:23`, `:34`, `words.rs:45`, `:75`); panikk ved
-  æøå hvis indeksene ikke ligger på tegngrense. Ikke sjekket. [kode]
+  æøå hvis indeksene ikke ligger på tegngrense. Ikke sjekket. [kode] **Status 2026-12-11:** ingen panikk; låst
+  med `lexer/unicode_tests.rs` (E27 i gjenstar.md, `9a0d24e9`).
 - **F7 Rust:** unwrap/expect som kunne gitt feil: `tasks.rs:266`, `parser/operands.rs:186`,
   `python_graphics.rs:108`, `symbolic/piecewise.rs:134`. [kode] **Sjekket 2026-12-11 (S13):** `tasks.rs`
   (`activate`) og `piecewise.rs` gir nå feil, `python_graphics.rs` (`number`) gir `None` og et brudd i lista.
@@ -62,3 +63,4 @@ mot `main` 042128a9. Merking: **[målt]** kjørt, **[kode]** lest i koden, **[do
   `ToolValueDialog.tsx:41`, `A11yNavigator.tsx:254`, `ProbabilityTests.tsx:98`, `SheetPanel.tsx:227`,
   `PythonFigureActions.tsx:39`, `PythonSendDialog.tsx:113`, `PythonPanel.tsx:609`; switch uten alle tilfeller i
   `ProbabilityDistribution.tsx:216` (`"between"`), `PythonPanel.tsx:190`, `pythonLint.ts:52`. [målt]
+  **Status 2026-12-11:** rettet og reglene på som `error` (E26 i gjenstar.md, `345a0e3f`).

@@ -7,6 +7,8 @@ mod context;
 mod literals;
 mod ode;
 mod symbols;
+#[cfg(test)]
+mod unicode_tests;
 mod words;
 
 use crate::lexical::superscript;

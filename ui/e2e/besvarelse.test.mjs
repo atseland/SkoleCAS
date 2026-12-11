@@ -78,6 +78,45 @@ describe("Besvarelsen", () => {
     );
   });
 
+  // E26: feilen under feltet er motorens melding på norsk, aldri «[object Object]».
+  const answerError = () => panel().locator(".answer-error");
+
+  it("et svar motoren avviser, får motorens melding under feltet", async () => {
+    await t.casTypeAll("a)", "2 + 3");
+    await openPanel();
+    await field("a").fill("x".repeat(20_001));
+    await answerError().waitFor();
+    assert.match(await answerError().innerText(), /^Svaret er for langt, høyst 20\D?000 tegn$/);
+    // Rettet svar sendes og fjerner meldingen; ellers venter et utkast som stopper neste test.
+    await field("a").fill("Kort");
+    await t.until(async () => (await t.rpc("answer_view")).sections[0]?.answer === "Kort", "sendt");
+    await answerError().waitFor({ state: "detached" });
+  });
+
+  it("en avvisning uten kjent form gir den generelle meldingen, ikke «[object Object]»", async () => {
+    await t.casTypeAll("a)", "2 + 3");
+    await openPanel();
+    await t.page.route("**/rpc", async (route) => {
+      if (JSON.parse(route.request().postData()).command !== "answer_set") return route.fallback();
+      await route.fulfill({ json: { error: { reason: "ukjent" } } });
+    });
+    try {
+      await field("a").fill("Svar");
+      await answerError().waitFor();
+      const text = await answerError().innerText();
+      assert.doesNotMatch(text, /object/);
+      assert.match(text, /^Noe gikk galt i SkoleCAS/);
+    } finally {
+      await t.page.unrouteAll({ behavior: "wait" });
+    }
+    await field("a").fill("Svar.");
+    await t.until(
+      async () => (await t.rpc("answer_view")).sections[0]?.answer === "Svar.",
+      "sendt",
+    );
+    await answerError().waitFor({ state: "detached" });
+  });
+
   it("svaret som ikke er sendt ennå, kommer med i fila som lagres", async () => {
     await t.casTypeAll("a)", "2 + 3");
     await openPanel();

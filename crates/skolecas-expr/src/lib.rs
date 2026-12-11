@@ -57,7 +57,7 @@ mod eval;
 mod latex;
 #[allow(
     clippy::expect_used,
-    reason = "lexeren rettes i et eget spor (t3/fix-unicode-lint-user-errors); S13"
+    reason = "lexeren var et eget spor mens lintet kom på; to treff i words.rs gjenstår (S13)"
 )]
 mod lexer;
 pub mod lexical;

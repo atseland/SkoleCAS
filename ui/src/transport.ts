@@ -68,6 +68,19 @@ export class EngineFailure {
 const isEngineError = (error: unknown): error is EngineError =>
   typeof error === "object" && error !== null && "code" in error && "message" in error;
 
+/**
+ * Teksten eleven ser for en avvist handling, på valgt språk. Motorens feil kommer som
+ * [`EngineFailure`] eller [`EngineCrashed`]; skallet og nettet kan gi `Error` eller tekst. Alt annet
+ * får den generelle meldingen, så eleven aldri ser «[object Object]» (E26).
+ */
+export function reasonText(reason: unknown): string {
+  if (reason instanceof EngineFailure || reason instanceof EngineCrashed) return reason.toString();
+  if (isEngineError(reason)) return errorText(reason);
+  if (reason instanceof Error) return reason.message;
+  if (typeof reason === "string") return reason;
+  return t("engine.crashed");
+}
+
 let crashed = () => {};
 /** `handler` kalles hver gang motoren har måttet stoppe en kommando. */
 export const onEngineCrash = (handler: () => void) => void (crashed = handler);

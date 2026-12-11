@@ -81,6 +81,10 @@ function explain(d: RuffDiagnostic): string {
         title = t("python.err.indentExpected");
       else title = t("python.lint.syntax");
       break;
+    // Andre koder, og meldinger uten kode, har ingen norsk tekst: Ruffs egen melding står alene.
+    case null:
+    default:
+      break;
   }
   return title ? `${title} (${d.message})` : d.message;
 }

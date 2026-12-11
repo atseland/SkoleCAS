@@ -2,7 +2,7 @@
 import { createSignal, Show } from "solid-js";
 import { errorText, t } from "../i18n";
 import { api } from "../api";
-import { change, objects } from "../state";
+import { change, fail, objects } from "../state";
 import Dialog from "./Dialog";
 import Formula from "./Formula";
 import { ariaBool } from "../aria";
@@ -29,7 +29,7 @@ export default function RenameDialog(props: { id: number; onClose: () => void })
       subtitle={object && <Formula latex={object.latex} text={object.text} />}
       onCancel={props.onClose}
     >
-      <form onSubmit={apply}>
+      <form onSubmit={(event) => void apply(event).catch(fail)}>
         <label class="field-row">
           <span>{t("rename.label")}</span>
           <input

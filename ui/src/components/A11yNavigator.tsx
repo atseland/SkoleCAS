@@ -251,7 +251,7 @@ export default function A11yNavigator(props: NavigatorProps) {
           <p class="a11y-summary">{content().summary}</p>
           <Show when={tool() !== "move"}>
             <p class="hint">{t("a11y.toolHelp", { tool: toolTitle(tool()) })}</p>
-            <form class="a11y-coordinates" onSubmit={submit}>
+            <form class="a11y-coordinates" onSubmit={(event) => void submit(event).catch(fail)}>
               <label>
                 x
                 <input
