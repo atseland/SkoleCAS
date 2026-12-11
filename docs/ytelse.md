@@ -349,23 +349,31 @@ som før rettingen av radene (47,1 / 74,4).
 
 Rotårsak: hullene ble funnet ett og ett av en reviewer. Differensialtest
 (`session/tests/cas_differential.rs`, orkestratorens krav): tilfeldige dokumenter med frie navn,
-`:=`, `$n`, `#n`, feil, glider, punkter fra algebrafeltet og CAS, lister, celler, funksjoner som
-leser celler, deloppgaver og numerisk modus; tilfeldige steg (flytte punkt, glider, celle,
-skrive, legge til og slette rad, vise, snu, algebrafeltet, angre og gjøre om); etter hvert steg
-sammenlignes radene med en full utregning med egen motor, også i release (`cargo nextest run
---release -p skolecas-api cas_differential`; flere frø med `CAS_DIFF_SEEDS`). 40 frø × 25 steg
-i den vanlige kjøringen (ca. 7 s i debug, under 1 s i release) [målt]. Den fant F4-klassen av
-seg selv på koden før rettingen, og fanger F2 når den rettingen slås av [målt]. Slås regelen om
-feilrader (F1) av, finner den ingenting så lenge F4-rettingen står (oppslagene dekker det samme);
-med begge av finner den feilen [målt]. Etter
-rettingen: 6 500 frø, ca. 150 000 steg i release, ingen avvik; 85 % av stegene regnet bare noen
-av radene [målt].
+`:=`, `$n`, `#n`, feil, glider, punkter fra algebrafeltet og CAS, lister, følger, celler,
+funksjoner som leser celler, deloppgaver og numerisk modus, halvparten lagret og lastet inn igjen
+(objektene har rader, som i en åpnet fil); tilfeldige steg (flytte punkt, også til negative
+tall, glider, celle, skrive, legge til og slette rad, vise, snu, algebrafeltet, angre og gjøre
+om), og en tredjedel av gangene to steg før radene hentes. Etter hvert steg sammenlignes radene
+med en full utregning med egen motor og egne grafikknavn, også i release (`cargo nextest run
+--release -p skolecas-api cas_differential`; flere frø med `CAS_DIFF_SEEDS`). 40 frø × 25 steg i
+den vanlige kjøringen (6,5 s i debug, under 1 s i release) [målt]. Den fant F4-klassen av seg
+selv på koden før rettingen, og fanger F2 når den rettingen slås av [målt]. Slås regelen om
+feilrader (F1) av, finner den ingenting så lenge F4-rettingen står (oppslagene dekker det samme;
+regelen er beholdt som ekstra vern); med begge av finner den feilen [målt]. Etter rettingen,
+med den siste generatoren: 6 300 frø, ca. 96 000 sammenligninger i release, ingen avvik; 85 % av
+dem regnet bare noen av radene, og 29 % prøvde tallunntaket (en radtekst skrevet om, ikke alt
+regnet) [målt]. Ikke med i testen: rommet og 3D-punkter, draing innen én gest, valgene,
+omdøping og skjuling.
 
-Tall (`bench_dokument`, runde 1 og runde 2 annenhver gang, to kjøringer, ms, median): flytte ett
-punkt 103 / 93 → 93 / 93, maks 187–194 → 96–104 (fortegnsskifte gir ikke lenger full utregning);
-dra 103 / 94 → 93 / 93; glider 71 / 65 → 65 / 64; skrive én celle 87 / 79 → 79 / 79. Første
-kjøring av runde 1 hadde last. `e2e:ytelse` etter flettingen av `main`: dra punkt steg 16,9 ms
-(motor 4,5), ny CAS-rad 63,6 ms (motor 34,4).
+`with_functions` (vinkelsvar med funksjoner satt inn) slår også opp i definisjonene utenom
+`evaluate_tracked`; de oppslagene logges også [kode].
+
+Tall (`bench_dokument`, runde 1 og runde 2 annenhver gang, to kjøringer, last 1,6–2,6, ms,
+median): flytte ett punkt 90 / 91 → 91 / 92, maks 184–185 → 98–99 (fortegnsskifte gir ikke
+lenger full utregning, låst i `only_the_numbers_of_a_moved_point_may_change_without_a_full_evaluation`);
+dra 92 / 92 → 91 / 92; glider 63 / 63 → 63 / 63; skrive én celle 76 / 77 → 77 / 78. `cas_rows`
+rett etter en flytting er ikke målt på nytt. `e2e:ytelse` etter flettingen av `main`: dra punkt
+steg 16,9 ms (motor 4,5), ny CAS-rad 63,6 ms (motor 34,4).
 
 ## Dra-steget i hovedtråden (11. desember 2026)
 
