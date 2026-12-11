@@ -182,6 +182,7 @@ motorsteg 8,6 / 8,6 ms, hel UI-runde 154,7–154,9 / 155,3–155,4 ms, 686 kB te
    ut på nytt når ett punkt flyttes, selv om bare 2 endres [målt; årsaken i koden er ikke
    undersøkt]. Rettingen ligger i motoren og krever ingen kontraktsendring. K1 og K2 sparer
    bytene, ikke denne tiden.
+   Rettet: se «Rader etter en endring (11. desember 2026)».
 2. **Dra punkt i 100 objekter, 33 ms per steg:** motor 5 ms, transport 3 ms og JSON-tolking 0,2
    ms; CPU i JavaScript 4,3 ms og stil og layout under 1 ms per steg. Resten, ca. 24 ms, er
    ventetid i hovedtråden (tidtakere eller bilder), ikke data. Ikke profilert videre; hentingen
@@ -206,6 +207,79 @@ Forslag fra agenten, ikke vedtatt. En annen agent eier kontrakten nå.
   den store fila, ca. 20 → 14 kB i middels. Berørte filer: `dto.rs` (`DrawItem`, `DrawList`),
   `draw.rs`, `ui/src/render.ts`, `ui/src/a11y.ts`, og `svg.rs` og `raster.rs`, som tegner samme
   liste. Lav prioritet.
+
+## Rader etter en endring (11. desember 2026)
+
+Grenen `t3/reuse-unchanged-cas-rows`. Retter punkt 1 i «Det som står igjen» over.
+
+Årsak [kode]: `cas_rows::Memo` husket hele radlisten med konstruksjonens revisjon som nøkkel, så
+enhver endring (ett punkt flyttet) regnet ut alle radene på nytt. CAS-motoren husket svarene,
+men hver rad kostet likevel formatering, tolking og `wanted_sliders` (`sample` på den store
+fila: 90–110 ms per gjennomgang). I tillegg regnet `name_rows` grafikkildene for alle radene ved
+hvert kall, også når ingenting var endret (ca. 27 ms).
+
+Rettingen [kode], i `cas_rows.rs` og `cas_names.rs`:
+
+- `Memo` husker forrige gjennomgang (`Last`): radene, en kopi av objektene, og per rad hva den
+  leste (`Trace`: navnene i teksten og uttrykket, definisjonene den slo opp, `$n`, punktene den
+  la til og det den ga videre). Etter en endring finner `Reuse` objektene som er endret
+  (sammenlignet med kopien) og alt som bygger på dem. En rad regnes ut på nytt bare når teksten
+  er endret, den leser et endret navn, en celle i regnearket, eller en `$n`-rad som er regnet ut
+  på nytt. De andre spilles av. Gir en ny utregning radene under noe annet å lese, regnes alt ut.
+- Alt regnes ut som før når formen er endret: et objekt eller en rad er lagt til eller tatt bort,
+  et navn er endret, eller valgene (flate, modus, vist i grafikken) er endret. Derfor er ny
+  CAS-rad og inntasting som lager et objekt like raske som før.
+- `name_rows` husker hvilke rader som følger grafikken (`Names`), og regner bare kildene for
+  rader som er regnet ut på nytt.
+- I debug-bygg (testene og e2e) regnes alt også ut på nytt og sammenlignes rad for rad med det som
+  er spilt av (`same_as_full`), og grafikkildene sjekkes mot en ny utregning.
+
+Radene er de samme: låsetesten `tests/cas_rows_unchanged.rs` har fått fire tilfeller som logger
+radene etter hvert steg (flytte punkt, glider, endret rad med `$n` og definisjoner under, angre og
+gjøre om, skjule og omdøpe, celler og følger). Fasiten for dem er laget med koden før rettingen.
+`a_change_redoes_only_the_rows_it_touches` (`session/tests/cas.rs`) sjekker at en flytting,
+en glider, en endret rad og angre regner 2 av 24 rader.
+
+Stor fil (`bench_dokument`, release, gammel og ny binær annenhver gang, to kjøringer, ms,
+median; før / etter):
+
+| Måling | Før | Etter |
+|---|---|---|
+| flytte ett punkt: motorsteg | 8,3 / 9,0 | 8,2 / 9,5 |
+| flytte ett punkt: hel UI-runde | 170 / 186 | 68 / 82 |
+| skrive én celle: hel UI-runde | 163 / 180 | 55 / 68 |
+| dra ett punkt: hel UI-runde | 169 / 195 | 68 / 83 |
+| glidertrekk: hel UI-runde | 149 / 172 | 61 / 74 |
+| `cas_rows` rett etter en flytting (`--bytes stor`) | 147 / 135 | 49 / 47 |
+| `ui_snapshot` etter en flytting (`--bytes stor`) | 157 / 158 | 65 / 70 |
+| samme `ui_snapshot` igjen (`--bytes stor`) | 56 / 53 | 26 / 27 |
+| lagre rett etter åpning | 64 / 64 | 40 / 42 |
+| skrive én CAS-rad (`z = 5`) | 257 / 254 | 245 / 263 |
+| lagre etter CAS-raden | 75 / 63 | 41 / 42 |
+| skrive i inntastingsfeltet (`w = 7`) | 25 / 21 | 21 / 23 |
+| lagre etter inntastingen | 179 / 178 | 191 / 215 |
+| angre 200 steg | 48 / 55 | 50 / 54 |
+
+Motorsteget er det samme: radene regnes ikke der, men når grensesnittet henter øyeblikksbildet.
+Lagring etter en innskriving henger ikke lenger (hang i over 10 min før «Retting av
+cas_rows»); den tar 40–215 ms. Etter inntastingen er alt regnet ut på nytt, fordi et nytt objekt
+endrer formen. Minne etter åpning: 26 → 42 MiB (topp 53 → 67 MiB), mest kopien av objektene.
+Andre kjøring gikk med last 3–4 fra andre agenter.
+
+Grensesnittet (`e2e:ytelse --runder 3 --scenario drag --scenario cas`, synlig median i ms, motor i
+parentes; før med last 1,4–1,8, etter med last 3,7):
+
+| Måling | Før | Etter |
+|---|---|---|
+| dra punkt (100 objekter): steg | 47,1 (7,9) | 32,6 (2,8) |
+| dra punkt: slipp | 31,5 (3,0) | 31,7 (0,9) |
+| CAS 300 rader: ny rad | 74,4 (35,5) | 66,3 (26,7) |
+| CAS 300 rader: merke rad | 18,9 | 17,1 |
+
+Igjen [målt, ikke bygget]: `cas_rows` tar fortsatt ca. 47 ms rett etter en flytting i den store
+fila. Ca. 24 ms er fast arbeid per rad også når raden spilles av (navnene over raden, kopier av
+radene og sporene, `Groups`), resten er `name_rows` og sammenligningen av objektene. Ny CAS-rad og
+nytt objekt regner fortsatt alt (ca. 250 ms i den store fila). Begge står i `docs/gjenstar.md`.
 
 ## Retting av cas_rows (11. desember 2026)
 
