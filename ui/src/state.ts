@@ -91,11 +91,13 @@ export function showShelves(next: Shelves) {
   setShelves(next);
 }
 
-const [drawingHeld, setDrawingHeld] = createSignal(false);
+// Ved oppstart er ingenting hentet ennå.
+const [drawingHeld, setDrawingHeld] = createSignal(true);
 /**
  * Grafikken venter med nye tegnelister fra et dokument eller en oppgave lastes (`loadView`), til
  * innholdet er hentet: utsnittet og innstillingene som settes underveis, gjelder det nye innholdet,
- * og en tegneliste bedt om før det, ville blitt kastet med visningen.
+ * og en tegneliste bedt om før det, ville blitt kastet med visningen. Likedan ved oppstart, til
+ * første henting.
  */
 export { drawingHeld };
 export const holdDrawing = () => setDrawingHeld(true);
