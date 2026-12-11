@@ -44,6 +44,14 @@ const [documentState, setDocumentState] = createSignal<DocumentState>({
 onSurfaceSource(() => untrack(() => documentState().surface));
 /** Øker hver gang innholdet kan ha endret seg. */
 const [revision, setRevision] = createSignal(0);
+/**
+ * Som [`revision`], men til tegnelistene (`graphics/content.ts`). Når noe bare flyttes (draing,
+ * animasjon), øker den før øyeblikksbildet er hentet, så tegnelisten bes om rett etter det og ikke
+ * først når hele grensesnittet har tatt det imot (docs/ytelse.md, «Dra-steget i hovedtråden»).
+ * Ellers øker den sammen med `revision`, etter at flaten og dokumentet i bildet er tatt i bruk.
+ */
+const [drawRevision, setDrawRevision] = createSignal(0);
+export { drawRevision };
 /** Oppgavene i dokumentet, til fanene. Kommer med øyeblikksbildet og svarene på `task_*`. */
 const [taskList, setTaskListSignal] = createSignal<TaskList>({
   tasks: [],
@@ -117,6 +125,37 @@ export function releaseDrawing(token: number) {
   setDrawingHeld(false);
 }
 
+/** Samme innhold (verdier fra JSON: tall, tekst, lister og objekter). */
+function equal(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const x = a as Record<string, unknown>;
+  const y = b as Record<string, unknown>;
+  const keys = Object.keys(x);
+  if (keys.length !== Object.keys(y).length) return false;
+  return keys.every((key) => key in y && equal(x[key], y[key]));
+}
+
+/**
+ * `next`, men med det fra `previous` som har samme innhold: hele verdien, eller elementene på samme
+ * plass i en liste, også i listene i et objekt (`TaskList.tasks`, Codex 4b F3). Signalet varsler da
+ * ikke om det som er uendret, så under draing regnes bare de radene og objektene som er endret, ut
+ * på nytt (docs/ytelse.md, «Dra-steget i hovedtråden»).
+ */
+function kept<T>(previous: T, next: T, depth = 0): T {
+  if (equal(previous, next)) return previous;
+  if (Array.isArray(previous) && Array.isArray(next)) {
+    return next.map((item, i) => (equal(previous[i], item) ? previous[i] : item)) as T;
+  }
+  const plain = (v: unknown): v is Record<string, unknown> =>
+    typeof v === "object" && v !== null && !Array.isArray(v);
+  if (depth > 0 || !plain(previous) || !plain(next)) return next;
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(next)) out[key] = kept(previous[key], next[key], depth + 1);
+  return out as T;
+}
+
 /** Er det bedt om en henting som skyldes mer enn at noe flytter på seg? */
 let more = false;
 /** Se [`calmRevision`]. */
@@ -125,6 +164,10 @@ const [calm, setCalm] = createSignal(0);
 const reload = coalescing(async () => {
   const onlyMoved = !more;
   more = false;
+  const nextDraw = () => setDrawRevision(untrack(drawRevision) + 1);
+  // Motoren svarer i rekkefølge, så tegnelisten som bes om nå, gjelder samme innhold som bildet, og
+  // svaret på den kommer etter bildet. En flytting bytter verken flate eller dokument.
+  if (onlyMoved) nextDraw();
   try {
     const next = await api.snapshot({ ...known });
     // Skrivingene samles til én oppdatering av Solid selv (Solid 2 har ikke `batch`).
@@ -132,17 +175,18 @@ const reload = coalescing(async () => {
     enterDocument(next.document.documentGeneration);
     // Likedan for flaten: det som viser til den forrige flatens objekter og rader, nullstilles.
     enterSurface(next.document.surface);
-    setObjects(next.objects);
-    if (next.casRows) setCasRows(next.casRows);
+    setObjects(kept(untrack(objects), next.objects));
+    if (next.casRows) setCasRows(kept(untrack(casRows), next.casRows));
     if (next.tools) setShelves(next.tools);
     known.casRows = next.casStamp;
     known.tools = next.toolsStamp;
     setDocumentState(next.document);
-    setTaskList(next.tasks);
-    setSubtasks(next.subtasks);
+    setTaskList(kept(untrack(taskList), next.tasks));
+    setSubtasks(kept(untrack(subtasks), next.subtasks));
     // Den nye verdien brukes direkte: i Solid 2 gir `revision()` her fortsatt den gamle.
     const nextRevision = untrack(revision) + 1;
     setRevision(nextRevision);
+    if (!onlyMoved) nextDraw();
     if (!onlyMoved || !inMotion()) setCalm(nextRevision);
   } catch (reason) {
     fail(reason);

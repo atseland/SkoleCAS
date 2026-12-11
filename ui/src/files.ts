@@ -9,7 +9,7 @@ import { examRules } from "./exam";
 import { t } from "./i18n";
 import { setTool } from "./layout";
 import { flushView, holdView, loadView } from "./prefs";
-import { documentState, fail, followTasks, pauseAll, refresh } from "./state";
+import { documentState, fail, followTasks, holdDrawing, pauseAll, refresh } from "./state";
 import { inform, warnUser } from "./toast";
 import { logError } from "./transport";
 
@@ -44,6 +44,9 @@ export function replacing(action: () => Promise<unknown>) {
       const working = document.activeElement?.closest(".content") != null;
       pauseAll();
       holdView();
+      // Fra byttet sendes: en tegneliste bedt om nå, hadde gått med den gamle oppgavens id (Codex
+      // 4b F1). `loadView` slipper grafikken.
+      holdDrawing();
       try {
         await action();
         setTool("move");

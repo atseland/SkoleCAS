@@ -755,6 +755,11 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
 - **Bevegelse.** Verdier som dras sendes med `dragSender` og avsluttes med `release` (`state.ts`).
   Henting som ikke trenger å følge hvert bilde (forslag, opplesning, utklipp) abonnerer på
   `calmRevision`, ikke `revision`. `e2e/ytelse.test.mjs` fester hvilke kall et dragsteg gir.
+  Draing på 2D-lerretet følger `pointerrawupdate` der nettleseren har den (Chromium, WebView2), så
+  steget ikke venter på neste bilde før det sendes. Tegnelistene følger `drawRevision`, som ved en
+  ren flytting øker før øyeblikksbildet hentes, så `draw_list` sendes rett etter `ui_snapshot`.
+  `state.ts` beholder objektene, radene og oppgavene som er uendret i et nytt øyeblikksbilde (samme
+  referanse), så bare det som er endret, regnes ut på nytt i grensesnittet.
   Verdiene regnes i motoren: knotten dras med pekerens plass på sporet (`drag_slider`), og en
   animert glider får tiden bildene har tatt (`sweep_slider`; farten og vendingen står i
   `session/slider.rs`). Grensesnittet eier bare bildetakten, også de rolige hoppene.

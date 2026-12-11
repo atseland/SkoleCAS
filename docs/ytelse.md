@@ -185,8 +185,8 @@ motorsteg 8,6 / 8,6 ms, hel UI-runde 154,7–154,9 / 155,3–155,4 ms, 686 kB te
    Rettet: se «Rader etter en endring (11. desember 2026)».
 2. **Dra punkt i 100 objekter, 33 ms per steg:** motor 5 ms, transport 3 ms og JSON-tolking 0,2
    ms; CPU i JavaScript 4,3 ms og stil og layout under 1 ms per steg. Resten, ca. 24 ms, er
-   ventetid i hovedtråden (tidtakere eller bilder), ikke data. Ikke profilert videre; hentingen
-   går gjennom `ui/src/state.ts`, som en annen agent endrer nå.
+   ventetid i hovedtråden (tidtakere eller bilder), ikke data. Profilert og rettet i «Dra-steget i
+   hovedtråden (11. desember 2026)».
 3. **Stil på hvert tegneelement:** 240 kB av 670 kB i den store fila (K3).
 
 ### Forslag som krever endring i kontrakten (ikke bygget)
@@ -328,6 +328,108 @@ regnes ut, trolig når et fortegn skifter); dra 176 / 183 → 93 / 93; glider 15
 skrive én celle 169 / 169 → 78 / 79; `cas_rows` rett etter en flytting 132 / 131 → 47 / 49.
 `e2e:ytelse` (last 2,1–2,4): dra punkt steg 46,8 ms (motor 5,2), ny CAS-rad 74,9 ms (motor 34,4),
 som før rettingen av radene (47,1 / 74,4).
+
+## Dra-steget i hovedtråden (11. desember 2026)
+
+Grenen `t3/drag-step-main-thread`. Bare `ui/src/` er endret; kommandoene, DTO-ene og motoren er
+som før, og hvert steg gir fortsatt `move_point`, `ui_snapshot` og `draw_list`
+(`e2e/ytelse.test.mjs`).
+
+### Hvor de 33 ms gikk [målt]
+
+Spor (`--profil --spor`) av «dra punkt (100 objekter): steg» før rettingen, regnet fra når
+`pointermove` kjøres:
+
+| Fra | Til | ms |
+|---|---|---|
+| inndataens tidsstempel | Chromium leverer `pointermove` ved starten av neste bilde | ca. 15,6 |
+| `pointermove` | svar på `move_point` | 1,5 |
+| | svar på `ui_snapshot` (motor ca. 4) | 5,6 |
+| | Solid tar imot bildet (`flush`), med en tvungen layout i `Clip.tsx` | 5,1 + 0,4 |
+| | svar på `draw_list`, tegningen på lerretet | 0,9 + 0,3 |
+| ferdig tegnet (13,9) | neste bilde | ca. 3,5 |
+
+Den største posten er ikke grensesnittets kode: Chromium holder `pointermove` tilbake til starten
+av neste bilde. Målingen gir inndataen rett etter et bilde, så ventetiden er nesten
+et helt bilde. Et lite Playwright-skript (ikke i repoet) bekreftet det: i hodeløs Chromium kom
+`pointermove` 12–18 ms etter tidsstempelet og `pointerrawupdate` 0–0,2 ms etter; i WebKit kom
+`pointermove` 0–2 ms etter, og `pointerrawupdate` finnes ikke. Ingen tidtaker eller
+`requestAnimationFrame` i grensesnittet la til et bilde. Av kandidatene i oppdraget stemte
+avstemmingen av `objects` og effektene per rad: hvert øyeblikksbilde var nye objekter, så alle 100
+CAS-radene ble regnet ut på nytt (CPU-profil: 3,7 ms per steg i `flush`, mest KaTeX, radene og
+Solid selv). Regnearket var ikke med i profilen, og tegningen tok 0,5 ms.
+
+### Rettingen
+
+1. **`pointerrawupdate`** (`ui/src/graphics/pointer.ts`, `GraphicsView.tsx`): draing som sendes
+   til motoren (punkt, objekt, gliderknott, gliderfelt), følger `pointerrawupdate` der den finnes,
+   og steget sendes straks. `pointermove` som kommer etterpå med samme sted, sender ingenting nytt.
+   Panorering, klyp og pekerstedet følger `pointermove` som før. WKWebView har ikke hendelsen
+   [målt i `e2e:app`: `"onpointerrawupdate" in window` er `false`], så Mac-appen bruker
+   `pointermove` som før; der leverer WebKit den uten å vente på bildet [målt i Playwright-WebKit,
+   ikke i appen]. WebView2 er Chromium, men er ikke målt.
+2. **Tegnelisten samtidig med øyeblikksbildet** (`state.ts`, `graphics/content.ts`): tegnelistene
+   følger `drawRevision`. Når noe bare flyttes (draing, animasjon), øker den før `ui_snapshot`
+   sendes, så `draw_list` går rett etter, mens grensesnittet tar imot bildet. Motoren svarer i
+   rekkefølge, så listen gjelder samme innhold. Ved andre hentinger (der flaten eller dokumentet kan
+   byttes) øker den etter bildet, som før.
+3. **Uendrede elementer beholdes** (`state.ts`, `kept`): objekter, CAS-rader, oppgavelisten og
+   deloppgavene som har samme innhold som i forrige bilde, beholder referansen, så signalene ikke
+   varsler om dem. Under draing regnes da bare de endrede radene ut på nytt.
+4. **`Clip.tsx`** måler ikke lenger med en gang etter en endring (det tvang fram layout); en
+   `ResizeObserver` melder de nye elementene etter layout i samme bilde. Det ga ingen målbar
+   forskjell alene (se slipp under).
+
+Steg for steg, «dra punkt: steg», 2–3 runder × 12 steg, median / p95 (ms): før 33,2 / 34,5; med 1:
+32,0, men 7 av 24 steg på ett bilde (17 ms); med 1 og 2: 16,7 / 31,5; med 1–4: 17,0 / 18,4.
+`flush` per steg 3,7 → 1,9 ms (CPU-profil), og kjeden er ferdig ca. 10 ms etter inndataen mot 14
+før.
+
+### Før / etter [målt]
+
+`e2e:ytelse --gammel <main 90e08e01> --runder 5 --steg 12 --scenario drag --scenario glider
+--scenario celle --scenario rulle --scenario cas`, begge minifisert, annenhver gang, lastsnitt
+1,7–2,8. Synlig median / p95 / maks i ms; skript er CPU i JavaScript per steg.
+
+| Måling | Før | Etter | Motor før / etter | Skript før / etter |
+|---|---|---|---|---|
+| dra punkt (100 objekter): steg | 48,5 / 50,1 / 50,9 | **17,0** / 30,5 / 32,7 | 8,3 / 7,0 | 6,0 / 2,5 |
+| dra punkt: trykk | 7,0 / 14,7 / 14,7 | 5,6 / 16,0 / 16,0 | | 0,8 / 0,8 |
+| dra punkt: slipp | 31,1 / 32,5 / 32,5 | 32,1 / 32,7 / 32,7 | 3,2 / 3,0 | 4,6 / 3,1 |
+| glidertrekk: steg | 31,3 / 33,9 / 47,2 | **15,8** / 17,3 / 18,1 | 8,7 / 6,3 | 1,6 / 1,2 |
+| glidertrekk: slipp | 31,1 / 32,0 / 32,0 | 32,8 / 33,5 / 33,5 | 1,2 / 1,0 | 2,7 / 2,1 |
+| skrive én celle | 32,9 / 35,2 / 48,0 | 33,5 / 35,0 / 49,3 | 2,9 / 2,9 | 7,0 / 7,0 |
+| rulle i regnearket | 15,8 / 86,3 / 87,1 | 15,8 / 77,6 / 88,0 | | 0,4 / 0,4 |
+| CAS 300 rader: ny rad | 75,0 / 76,9 / 77,5 | 64,8 / 75,3 / 75,6 | 36,3 / 36,2 | 15,0 / 7,6 |
+| CAS 300 rader: merke rad | 18,8 / 20,0 / 20,4 | 19,4 / 20,1 / 20,5 | | 3,6 / 3,5 |
+
+Hovedtallet er **33 → 17 ms** (to bilder → ett): 33 ms er utgangspunktet i oppdraget og i
+profilmålingen over. I denne kjøringen, med mer last, trengte før-utgaven tre bilder (48,5 ms). Glidertrekket går gjennom samme vei (gliderknotten i grafikkfeltet) og fikk samme
+gevinst. Antall kall og bytes er uendret i alle målingene.
+
+**Median under 16 ms er ikke noe arbeid kan sikre i denne målingen**, uansett kontrakt: inndataen
+kommer rett etter et bilde, og alt som trenger et svar fra motoren, kan tidligst vises i neste
+bilde. Når steget vises der, leser medianen 15,8–17,1 ms etter fasen mot bildet, ikke etter
+arbeidet (glidertrekk 15,8 og drasteg 16,7–17,1 i ulike kjøringer; «rulle», uten kall, 15,8). Etter rettingen lander
+drasteget i det første mulige bildet i 92–100 % av stegene (56 av 60, 33 av 36, 35 av 36 og 36 av
+36 i fire kjøringer; før: 0 av 60). K1 (objektene
+som endringer) ville spart bytes og sammenligningen i `kept`, ikke et bilde. Rettingen av
+`cas_rows` i motoren (en annen gren) gir mer margin: `ui_snapshot` er ca. 4–5 av de 10 ms.
+
+**Slipp** er 1–1,7 ms senere i median, også med 12 runder (dra 31,4 → 32,6, glider 30,9 → 32,6),
+men i samme bilde (to bilder i begge), med lik tid i hovedtråden og mindre CPU i skript. Sporet av
+et glider-slipp i begge utgavene viser samme kall og samme arbeid i grensesnittet (ca. 2 ms fra
+første til siste svar). Svaret på første kall og en tidtaker med 0 ms satt ved `pointerup` leveres
+begge først like etter neste bilde (17,4 og 15,2 ms), med hovedtråden ledig imellom: Chromium
+holder dem til bildet etter `pointerup`. «Transport» for slipp (15–18 ms) er derfor ventetid til
+bildet, ikke testserveren, og forskjellen i median er fasen mot bildet, ikke mer arbeid [målt i
+sporet].
+«Skrive én celle» (+0,6 ms, lik CPU) og «merke rad» (+0,6) er innenfor samme støy.
+
+Ikke verifisert: tiden i den ekte appen (WKWebView og WebView2); målingen er Chromium over HTTP.
+At svaret på `draw_list` kommer etter øyeblikksbildet, er bare sjekket over HTTP med ett kall om
+gangen. Hva `kept` koster i den store fila (dyp sammenligning av ca. 3,7 MB per steg) er ikke
+målt; den fila åpnes ikke i `e2e:ytelse`.
 
 ## Retting av cas_rows (11. desember 2026)
 

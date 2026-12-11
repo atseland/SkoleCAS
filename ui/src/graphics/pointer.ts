@@ -111,6 +111,7 @@ export function graphicsPointers(options: {
 
   function down(event: PointerEvent) {
     if (event.button !== 0) return;
+    sent = undefined;
     options.canvas().setPointerCapture(event.pointerId);
     const at = position(event);
     pointers.set(event.pointerId, at);
@@ -159,8 +160,26 @@ export function graphicsPointers(options: {
       .catch(fail);
   }
 
+  /** Draing som sendes til motoren; den kan følge `pointerrawupdate` (se [`raw`]). */
+  const engineDrag = () =>
+    drag?.type === "point" ||
+    drag?.type === "object" ||
+    drag?.type === "value" ||
+    drag?.type === "widget";
+  /**
+   * Stedet (i piksler og i planet) som sist ble sendt for draingen; samme sted sendes ikke to
+   * ganger. Planet er med, så et nytt kamera under draingen (piltast) sender det nye stedet
+   * (Codex 4b F2).
+   */
+  let sent: string | undefined;
+
   /** Dra det som holdes, til `at`. */
   function follow(at: Vec2, to: Vec2) {
+    if (engineDrag()) {
+      const place = `${at[0]},${at[1]},${to[0]},${to[1]}`;
+      if (place === sent) return;
+      sent = place;
+    }
     if (drag?.type === "click") {
       if (beyondClick([drag.x, drag.y], at)) {
         options.pan(at[0] - drag.x, at[1] - drag.y);
@@ -193,6 +212,19 @@ export function graphicsPointers(options: {
     pointers.set(event.pointerId, at);
   }
 
+  /**
+   * `pointerrawupdate` (Chromium, også WebView2): samme flytting som `pointermove`, men levert straks
+   * i stedet for ved starten av neste bilde. Draing til motoren startes da opptil et bilde
+   * tidligere (docs/ytelse.md, «Dra-steget i hovedtråden»). `pointermove` som følger, har samme sted
+   * og sender ingenting nytt. Panorering, klyp og pekerstedet følger fortsatt `pointermove`.
+   */
+  function raw(event: Event) {
+    const e = event as PointerEvent;
+    if (!engineDrag() || pointers.size !== 1 || !pointers.has(e.pointerId)) return;
+    const at = position(e);
+    follow(at, world(at));
+  }
+
   function up(event: PointerEvent) {
     if (drag?.type === "click" && pointers.has(event.pointerId)) {
       const start: Vec2 = [drag.x, drag.y];
@@ -207,6 +239,7 @@ export function graphicsPointers(options: {
     pointers.delete(event.pointerId);
     letGo();
     drag = undefined;
+    sent = undefined;
   }
 
   /** Bevegelsen som pågår, er sluppet. */
@@ -233,5 +266,5 @@ export function graphicsPointers(options: {
     if (id != null) openProperties(id);
   }
 
-  return { down, move: moved, up, end, contextMenu };
+  return { down, move: moved, raw, up, end, contextMenu };
 }

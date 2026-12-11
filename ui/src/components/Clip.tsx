@@ -9,13 +9,14 @@ export default function Clip(props: { children: JSX.Element }) {
     const scroller = box.firstElementChild as HTMLElement;
     const check = () =>
       setMore(scroller.scrollWidth - scroller.clientWidth - scroller.scrollLeft > 1);
-    // Formlene får sin bredde når skriften er hentet, og byttes når verdien endres.
+    // Formlene får sin bredde når skriften er hentet, og byttes når verdien endres. Et element som
+    // begynner å observeres, meldes ved neste tegning, etter layout; å måle med en gang i `watch`
+    // tvang fram en ekstra layout for hver endret rad, også under draing.
     const sizes = new ResizeObserver(check);
     const watch = () => {
       sizes.disconnect();
       for (const element of [scroller, ...scroller.querySelectorAll(".math")])
         sizes.observe(element);
-      check();
     };
     const content = new MutationObserver(watch);
     content.observe(scroller, { childList: true, subtree: true });
