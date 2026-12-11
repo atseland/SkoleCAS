@@ -224,7 +224,7 @@ export default function SheetPanel() {
           aria-label={t("sheet.address")}
           value={address() ?? rangeName(selection())}
           onInput={(e) => setAddress(e.currentTarget.value)}
-          onKeyDown={goTo}
+          onKeyDown={(event) => void goTo(event).catch(fail)}
           onBlur={(event) => !leftWithWindow(event) && setAddress(undefined)}
           spellcheck="false"
           autocomplete="off"

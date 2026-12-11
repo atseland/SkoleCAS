@@ -6,7 +6,7 @@ import type { PythonSent } from "../generated/dto";
 import { language, t } from "../i18n";
 import { flushView, holdView, loadView } from "../prefs";
 import type { FigureData } from "../python/runner";
-import { objects } from "../state";
+import { fail, objects } from "../state";
 import { inform } from "../toast";
 import { call } from "../transport";
 import Dialog from "./Dialog";
@@ -110,7 +110,7 @@ export default function PythonSendDialog(props: {
 
   return (
     <Dialog title={t("python.send.title", { n: props.n })} onCancel={props.onClose}>
-      <form class="python-send" onSubmit={send}>
+      <form class="python-send" onSubmit={(event) => void send(event).catch(fail)}>
         <fieldset>
           <legend>{t("python.send.series")}</legend>
           <ul>

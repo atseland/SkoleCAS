@@ -78,9 +78,14 @@ export default function ProbabilityTests() {
     event.preventDefault();
     // Feltene leses fra skjemaet, så en verdi som ikke er lagret ennå, kommer med.
     const form = new FormData(event.currentTarget as HTMLFormElement);
+    // Skjemaet har bare tekstfelt; en `File` (fra et filfelt) ville vært en feil og leses som tom.
+    const text = (name: string) => {
+      const value = form.get(name);
+      return typeof value === "string" ? value : "";
+    };
     const fields = { ...test().fields };
-    for (const { key } of FIELDS[test().kind]) fields[key] = String(form.get(key) ?? "");
-    const next: TestSettings = { ...test(), fields, alpha: String(form.get("alpha") ?? "") };
+    for (const { key } of FIELDS[test().kind]) fields[key] = text(key);
+    const next: TestSettings = { ...test(), fields, alpha: text("alpha") };
     commit({ ...s(), test: next });
     try {
       const reply = await probabilityApi.test(next);
@@ -95,7 +100,11 @@ export default function ProbabilityTests() {
 
   return (
     <div class="probability-layout">
-      <form class="probability-controls" onSubmit={run} aria-label={t("probability.section.tests")}>
+      <form
+        class="probability-controls"
+        onSubmit={(event) => void run(event).catch(fail)}
+        aria-label={t("probability.section.tests")}
+      >
         <ProbabilitySwitch />
         <div class="probability-body">
           <div class="probability-field">

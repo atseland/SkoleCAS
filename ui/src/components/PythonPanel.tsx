@@ -22,7 +22,7 @@ import {
   saveBytes,
 } from "../python/store";
 import { dismissNotice, warnUser } from "../toast";
-import { logError } from "../transport";
+import { logError, reasonText } from "../transport";
 import { createAnnouncer } from "../python/announcer";
 import { createConsole } from "../python/consoleModel";
 import { figureText } from "../python/figureText";
@@ -207,7 +207,10 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
         return stoppedAt()
           ? t("python.phase.stoppedAt", { line: stoppedAt()! })
           : t("python.phase.stopped");
-      default:
+      // Fast tekst uten tall eller linje. «waiting» er fanget over når programmet venter på svar.
+      case "ready":
+      case "waiting":
+      case "failed":
         return t(`python.phase.${phase()}`);
     }
   }
@@ -387,8 +390,16 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     return ok;
   }
 
+  /** Lagre figuren som PNG. Lages ikke bildet, leses feilen opp, som når lagringen feiler. */
   async function saveFigure(n: number, png: ImageSource) {
-    await saveFile(`${baseName(fileName())}-${t("python.figureFile")}-${n}.png`, await png());
+    let image: Blob;
+    try {
+      image = await png();
+    } catch (reason) {
+      announcer.alert(reasonText(reason));
+      return;
+    }
+    await saveFile(`${baseName(fileName())}-${t("python.figureFile")}-${n}.png`, image);
   }
 
   /** «Kopier som bilde», med kjøring først når koden er endret siden sist. */
@@ -608,7 +619,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
           onFix={fixName}
           onDownload={(name, bytes) => void saveFile(name, bytes as Uint8Array)}
           onCopyFigure={copyFigure}
-          onSaveFigure={saveFigure}
+          onSaveFigure={(n, png) => void saveFigure(n, png)}
           onSendFigure={(n, data) => setSending({ n, data })}
           ref={(el) => (consoleBox = el)}
         />

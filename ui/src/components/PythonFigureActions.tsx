@@ -26,8 +26,9 @@ export function FigureActions(props: {
 }) {
   const [copied, setCopied] = createSignal<"yes" | "no" | null>(null);
   let timer: ReturnType<typeof setTimeout> | undefined;
+  // Feiler kopieringen på noen måte, viser knappen «Kopiering feilet»; avvisningen forsvinner ikke.
   const copy = async () => {
-    const ok = await props.onCopy(props.n, props.png);
+    const ok = await props.onCopy(props.n, props.png).catch(() => false);
     setCopied(ok ? "yes" : "no");
     clearTimeout(timer);
     timer = setTimeout(() => setCopied(null), 2500);
@@ -36,7 +37,7 @@ export function FigureActions(props: {
   return (
     <div class="knapperad python-figure-actions">
       {props.children}
-      <button type="button" class="tekstknapp" onClick={copy}>
+      <button type="button" class="tekstknapp" onClick={() => void copy()}>
         <Icon d="M8 8h12v12H8zM16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
         {copied() === "yes"
           ? t("python.copied")

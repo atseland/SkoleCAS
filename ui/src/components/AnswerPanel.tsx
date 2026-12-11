@@ -24,6 +24,7 @@ import { svgUrl } from "../canvas";
 import { leavingDocument } from "../documentScope";
 import { calmRevision, fail, refresh } from "../state";
 import { inform } from "../toast";
+import { reasonText } from "../transport";
 import AdjustFigure from "./AdjustFigure";
 import { deliveryMode } from "../delivery";
 import Formula from "./Formula";
@@ -210,7 +211,7 @@ function AnswerField(props: { letter: string; saved: string }) {
       <Show when={failure()}>
         {(reason) => (
           <p class="answer-error" role="alert">
-            {String(reason())}
+            {reasonText(reason())}
           </p>
         )}
       </Show>
