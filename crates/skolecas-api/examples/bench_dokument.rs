@@ -224,8 +224,92 @@ fn scale(groups: &[u32], kinds: &[bool]) {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Legg byte i `value` (serialisert) til `path` og stiene under, med listeindekser slått sammen
+/// til `[]` og tegneelementene skilt etter `type`.
+fn tally(value: &Value, path: &str, out: &mut std::collections::BTreeMap<String, (usize, usize)>) {
+    let size = serde_json::to_string(value).expect("JSON").len();
+    let entry = out.entry(path.to_string()).or_default();
+    entry.0 += size;
+    entry.1 += 1;
+    match value {
+        Value::Array(items) => items.iter().for_each(|v| tally(v, &format!("{path}[]"), out)),
+        Value::Object(map) => {
+            let kind = map.get("type").and_then(Value::as_str).map(|t| format!("<{t}>"));
+            let base = format!("{path}{}", kind.unwrap_or_default());
+            for (key, v) in map {
+                tally(v, &format!("{base}.{key}"), out);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Hva svarene grensesnittet henter består av: `-- --bytes <fil.skcas> [dybde]`.
+fn bytes(path: &str, depth: usize) {
+    let mut path = std::path::PathBuf::from(path);
+    if path.as_os_str() == "stor" {
+        path = std::env::temp_dir().join(format!("skolecas-bytes-{}.skcas", std::process::id()));
+        skolecas_doc::save(&large_document(), &path).expect("lagring");
+    }
+    let mut h = host();
+    h.open(path).expect("åpning");
+    for (command, args) in [("ui_snapshot", json!({})), ("draw_list", draw())] {
+        let (_, total, reply) = call(&mut h, command, args);
+        let mut out = std::collections::BTreeMap::new();
+        tally(&reply, "", &mut out);
+        println!("\n# {command}: {} kB", total / 1024);
+        for (key, (size, count)) in out {
+            if key.matches('.').count() <= depth && size * 200 >= total {
+                println!(
+                    "{:>9.1} kB {:>5.1} % {count:>7}  {key}",
+                    size as f64 / 1024.0,
+                    size as f64 * 100.0 / total as f64
+                );
+            }
+        }
+        if command == "draw_list" {
+            polylines(&reply);
+        }
+    }
+}
+
+/// Punktene i kurvene: hvor mange det er, hvor mange som ligger i utsnittet (`draw`), og
+/// avstanden mellom nabopunkter der.
+fn polylines(reply: &Value) {
+    let (kx, ky) = (1200.0 / 24.0, 800.0 / 16.0);
+    let inside = |p: &[f64; 2]| p[0].abs() <= 12.0 && p[1].abs() <= 8.0;
+    let (mut total, mut shown) = (0, 0);
+    let mut gaps = Vec::new();
+    for item in reply["items"].as_array().into_iter().flatten() {
+        let Some(points) = item["points"].as_array() else { continue };
+        let points: Vec<[f64; 2]> = points
+            .iter()
+            .map(|p| [p[0].as_f64().unwrap_or(f64::NAN), p[1].as_f64().unwrap_or(f64::NAN)])
+            .collect();
+        total += points.len();
+        shown += points.iter().filter(|p| inside(p)).count();
+        for pair in points.windows(2).filter(|pair| pair.iter().all(inside)) {
+            gaps.push(((pair[1][0] - pair[0][0]) * kx).hypot((pair[1][1] - pair[0][1]) * ky));
+        }
+    }
+    gaps.sort_by(f64::total_cmp);
+    let at = |q: f64| gaps.get(((gaps.len().max(1) - 1) as f64 * q) as usize).copied();
+    println!(
+        "kurvepunkter: {total}, i utsnittet {shown}; avstand der i px: 10 % {:.1?}, median {:.1?}, \
+         90 % {:.1?}",
+        at(0.1),
+        at(0.5),
+        at(0.9)
+    );
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    if let Some(at) = args.iter().position(|a| a == "--bytes") {
+        let depth = args.get(at + 2).and_then(|d| d.parse().ok()).unwrap_or(4);
+        bytes(args.get(at + 1).expect("--bytes <fil>"), depth);
+        return;
+    }
     if let Some(at) = args.iter().position(|a| a == "--skala") {
         let groups: Vec<u32> = args[at + 1..].iter().filter_map(|a| a.parse().ok()).collect();
         let kinds: &[bool] = match args.get(at + 1).map(String::as_str) {

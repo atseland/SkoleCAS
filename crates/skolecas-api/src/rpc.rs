@@ -361,7 +361,8 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
         "objects" => reply(host.session.objects()),
         "draw_list" => {
             let a: View = arguments(args)?;
-            let list = host.session.draw_list(&a.view, &a.viewport);
+            let mut list = host.session.draw_list(&a.view, &a.viewport);
+            crate::draw::slim(&mut list, &a.viewport);
             reply(GraphicsFrame::new(list, &a.viewport))
         }
         "suggestions" => reply(host.session.suggestions(arguments::<Id>(args)?.id)),

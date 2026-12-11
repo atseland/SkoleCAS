@@ -456,6 +456,74 @@ pub(crate) fn selected_ring(pos: [f64; 2], style: &skolecas_geo::Style) -> DrawI
     DrawItem::Marker { pos, shape, style, label: None, object: None, draggable: false }
 }
 
+/// Største avstand (piksler) fra et punkt som tas ut av en polylinje, til linjen som blir igjen.
+/// Samplingen deler til kurven er flat innenfor 0,25 px, men også til hvert stykke er under 8 px
+/// (`skolecas-num`, `sample.rs`), så en bratt eller rett graf får hundrevis av punkter på rette
+/// stykker.
+const SLIM_PX: f64 = 0.05;
+/// Forenklingen gjøres i vinduer med så mange punkter, så tiden vokser lineært med punktene også
+/// for kurver som svinger fram og tilbake.
+const SLIM_WINDOW: usize = 256;
+
+/// Tegnelisten slik den sendes til grensesnittet: punkter i polylinjene som ligger innenfor
+/// [`SLIM_PX`] fra linjen mellom naboene, tas ut, så det som tegnes, ser likt ut. Punktene som
+/// står igjen, er uendret. En polylinje med flere enn to punkter beholder minst tre, fordi
+/// grensesnittet legger vannrette og loddrette linjer med to punkter på pikselgitteret
+/// (`crisp` i `ui/src/render.ts`).
+pub(crate) fn slim(list: &mut crate::DrawList, vp: &Viewport) {
+    let (kx, ky) = (vp.width_px / (vp.xmax - vp.xmin), vp.height_px / (vp.ymax - vp.ymin));
+    if !(kx.is_finite() && ky.is_finite() && kx > 0.0 && ky > 0.0) {
+        return;
+    }
+    for item in &mut list.items {
+        if let DrawItem::Polyline { points, .. } = item
+            && points.len() > 2
+        {
+            *points = slimmed(points, kx, ky);
+        }
+    }
+}
+
+fn slimmed(points: &[[f64; 2]], kx: f64, ky: f64) -> Vec<[f64; 2]> {
+    let px: Vec<(f64, f64)> = points.iter().map(|p| (p[0] * kx, p[1] * ky)).collect();
+    let last = points.len() - 1;
+    let mut keep = vec![false; points.len()];
+    let mut stack = Vec::new();
+    for start in (0..last).step_by(SLIM_WINDOW - 1) {
+        stack.push((start, (start + SLIM_WINDOW - 1).min(last)));
+        while let Some((a, b)) = stack.pop() {
+            keep[a] = true;
+            keep[b] = true;
+            let farthest = (a + 1..b)
+                .map(|i| (segment_distance(px[i], px[a], px[b]), i))
+                .max_by(|x, y| x.0.total_cmp(&y.0));
+            if let Some((distance, i)) = farthest
+                && (distance > SLIM_PX || distance.is_nan())
+            {
+                stack.push((a, i));
+                stack.push((i, b));
+            }
+        }
+    }
+    let middle = last / 2;
+    if keep.iter().filter(|k| **k).count() == 2 {
+        keep[middle] = true;
+    }
+    points.iter().zip(keep).filter_map(|(p, k)| k.then_some(*p)).collect()
+}
+
+/// Avstanden fra `p` til linjestykket `a`–`b`.
+fn segment_distance(p: (f64, f64), a: (f64, f64), b: (f64, f64)) -> f64 {
+    let d = (b.0 - a.0, b.1 - a.1);
+    let len2 = d.0 * d.0 + d.1 * d.1;
+    let t = if len2 > 0.0 {
+        (((p.0 - a.0) * d.0 + (p.1 - a.1) * d.1) / len2).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    (p.0 - a.0 - t * d.0).hypot(p.1 - a.1 - t * d.1)
+}
+
 /// Gummistrikken til et verktøy.
 pub(crate) fn preview(primitives: &[GeoPrimitive], vp: &Viewport) -> Vec<DrawItem> {
     let mut painter = Painter::new(vp, true);
@@ -463,4 +531,95 @@ pub(crate) fn preview(primitives: &[GeoPrimitive], vp: &Viewport) -> Vec<DrawIte
         painter.shape(primitive, false);
     }
     painter.finish()
+}
+
+#[cfg(test)]
+mod slim_tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::{GraphicsFrame, Host, InputResult};
+
+    const VIEW: Viewport = Viewport {
+        xmin: -12.0,
+        xmax: 12.0,
+        ymin: -8.0,
+        ymax: 8.0,
+        width_px: 1200.0,
+        height_px: 800.0,
+    };
+
+    fn polylines(items: &[DrawItem]) -> Vec<(Option<u64>, Vec<[f64; 2]>)> {
+        items
+            .iter()
+            .filter_map(|i| match i {
+                DrawItem::Polyline { points, object, .. } => Some((*object, points.clone())),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Hvert punkt som er tatt ut, ligger innenfor `SLIM_PX` fra linjestykket mellom punktene som
+    /// står igjen på hver side, og de som står igjen, er de samme punktene i samme rekkefølge.
+    fn assert_same_drawing(full: &[[f64; 2]], slim: &[[f64; 2]]) {
+        let (kx, ky) = (VIEW.width_px / 24.0, VIEW.height_px / 16.0);
+        let px = |p: [f64; 2]| (p[0] * kx, p[1] * ky);
+        assert_eq!(slim.first(), full.first());
+        assert_eq!(slim.last(), full.last());
+        if full.len() > 2 {
+            assert!(slim.len() >= 3, "{} punkter", slim.len());
+        }
+        let mut next = 0;
+        for (i, p) in full.iter().enumerate() {
+            if slim.get(next) == Some(p) {
+                next += 1;
+                continue;
+            }
+            let (a, b) = (slim[next - 1], slim[next]);
+            let d = segment_distance(px(*p), px(a), px(b));
+            assert!(d <= SLIM_PX, "punkt {i} ligger {d} px fra linjen");
+        }
+        assert_eq!(next, slim.len(), "punkter som ikke finnes i den fulle linjen");
+    }
+
+    #[test]
+    fn draw_list_sends_fewer_points_that_draw_the_same() {
+        let mut host = Host::new(None);
+        for text in [
+            "f(x) = 300x^2 + 2x - 300",
+            "g(x) = sin(x)",
+            "h(x) = 3",
+            "k(x) = sin(1/x)",
+            "m(x) = sin(50x)",
+            "x^2 + y^2 = 9",
+        ] {
+            let result = host.session.eval_input(text);
+            assert!(matches!(result, InputResult::Ok { .. }), "{text}: {result:?}");
+        }
+        let full = polylines(&host.session.draw_list("graphics", &VIEW).items);
+        let reply = crate::rpc::call(
+            &mut host,
+            "draw_list",
+            json!({ "view": "graphics", "viewport": VIEW }),
+        )
+        .expect("draw_list");
+        let frame: GraphicsFrame = serde_json::from_value(reply).expect("svar");
+        let slim = polylines(&frame.list.items);
+        assert_eq!(full.len(), slim.len());
+        for ((object, full), (same, slim)) in full.iter().zip(&slim) {
+            assert_eq!(object, same);
+            assert_same_drawing(full, slim);
+        }
+        let count =
+            |lines: &[(Option<u64>, Vec<[f64; 2]>)]| lines.iter().map(|l| l.1.len()).sum::<usize>();
+        // Den bratte parabelen og den konstante funksjonen er nesten bare rette stykker.
+        assert!(count(&slim) * 2 < count(&full), "{} av {}", count(&slim), count(&full));
+    }
+
+    #[test]
+    fn a_straight_line_keeps_three_points() {
+        let line: Vec<[f64; 2]> = (0..=100).map(|i| [f64::from(i) * 0.1 - 5.0, 3.0]).collect();
+        let slim = slimmed(&line, 50.0, 50.0);
+        assert_eq!(slim, vec![line[0], line[50], line[100]]);
+    }
 }
