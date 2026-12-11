@@ -59,6 +59,7 @@ grensesnittet: `middels.skcas` (100 objekter og 10 000 celler) og `ark.skcas` (g
 pnpm -C ui e2e:ytelse                                         # bare ny utgave (ui/dist)
 pnpm -C ui e2e:ytelse --gammel <dist> --runder 5 --steg 12    # gammel og ny annenhver gang
 pnpm -C ui e2e:ytelse --scenario drag --scenario celle --profil --ut <mappe>
+pnpm -C ui e2e:ytelse --scenario dokument --profil --spor --ut <mappe>    # også et spor med layout
 ```
 
 `ui/e2e/ytelse-ui.mjs` går gjennom køen (`testkjor.sh --uten-gjenbruk`), bygger `e2e_server` og
@@ -394,7 +395,8 @@ Tall er gammel / ny der begge er målt. Punkt 1 og 3 er rettet, og punkt 2 i hov
    til de mange `a11y_speech`-kallene er ikke sporet. Forslag: én henting per bytte (vent på
    flatebyttet før `refresh`, eller hopp over hentingen når ingenting er endret siden forrige), og
    `a11y_speech` samlet i ett kall.
-5. **Tvungen layout i CAS-lista ved bytte.** [målt] Bytte dokument til CAS-fila bruker ca. 24 ms i
+5. **Tvungen layout i CAS-lista ved bytte.** Rettet i `Formula`, se «Oppstart og layout i
+   CAS-lista» under; årsaken var formler som ble satt på nytt, ikke `Clip`. [målt] Bytte dokument til CAS-fila bruker ca. 24 ms i
    layout per bytte (CDP). I CPU-profilen (én runde, fire bytter) står lesingen av `scrollWidth`
    for 189 ms i gammel utgave og `Clip.tsx:10` for 90 ms i ny (og `getPropertyValue` 90 ms, kalleren
    ikke sporet), altså ca. 20–50 ms per bytte. Årsak [kode]: `ui/src/components/Clip.tsx:10` leser
@@ -405,7 +407,8 @@ Tall er gammel / ny der begge er målt. Punkt 1 og 3 er rettet, og punkt 2 i hov
 
 **Regresjon fra stack-oppdateringen:** oppstart til første skjerm, 59,5 / 74,3 ms [målt]. Årsak
 ikke funnet; kandidater er større bunt (+71 kB) og oppstarten i Solid 2 [ikke verifisert].
-Forslag: profiler `reload` med CDP i begge utgavene.
+Forslag: profiler `reload` med CDP i begge utgavene. Målt på nytt: forskjellen er borte, se
+«Oppstart og layout i CAS-lista».
 
 `objects` sendes nå i `ui_snapshot` ved hver endring, ca. 0,73 kB per objekt; for 5000 objekter
 gir det rundt 3,6 MB (regnet ut). Etter rettingen av `cas_rows` er det målt: øyeblikksbildet for
@@ -466,6 +469,66 @@ ms og 267 kB (se «Datamengden mellom motor og grensesnitt»).
 
 `e2e/ytelse.test.mjs` («henter innholdet og tegnelisten én gang når dokument og oppgave byttes»)
 låser én `ui_snapshot`, én `draw_list` og høyst ett `a11y_speech` for åpne og bytte oppgave.
+
+## Oppstart og layout i CAS-lista (11. desember 2026)
+
+Regresjonen ved oppstart og flaskehals 5 over. Grenen `t3/startup-cas-layout`.
+
+**Oppstart: ingen regresjon igjen** [målt]. `ed7e5753` (Solid 1.9, Vite 7) mot `main`
+(`e76bb532`), samme testserver, annenhver gang, 15 runder (n = 30): synlig median / p95 55,3 / 73,0
+mot 55,5 / 63,4 ms i første kjøring og 57,8 / 60,4 mot 55,6 / 75,6 ms i andre; hovedtråden 33,5 /
+35,7 og 35,9 / 36,7 ms. Forskjellen i median er under 3 ms begge ganger, så det er ikke profilert
+videre. Lastsnittet var ca. 12 i første og ca. 6 i andre kjøring (andre agenter bygget), så p95 er
+støyete. Hva som tok bort de 15 ms fra «Resultater» er ikke sporet; de var alt borte i `dcf2103c`
+(54,7 ms, «Retting av doble hentinger»), så rettingen av hentingene forklarer det ikke. «Synlig» for
+oppstart regnes fra navigeringen startet (siden er ny, så `t0` er 0), altså med lasting og kjøring
+av buntene [kode]. `--profil` profilerer nå også oppstarten (den tredje), men CPU-tallene fra
+`Performance.getMetrics` følger ikke med over `reload` og står ikke for oppstart.
+
+**Layout i CAS-lista: årsaken var `Formula`, ikke `Clip`.** Sporet (`--spor`, ny i
+`e2e:ytelse`, kategorien `devtools.timeline` med stakk) viste per bytte til CAS-fila to fulle,
+tvungne layoutomganger [målt]:
+
+1. `painter` i `ui/src/render.ts:49` (grafikken tegner etter at radene er bygget):
+   `getComputedStyle(canvas).getPropertyValue("--font-mono")` tvinger stil (ca. 8 ms) og layout
+   av hele siden (ca. 15 ms, 17 525 av 17 607 objekter). Dette er kalleren av `getPropertyValue`
+   i CPU-profilen. At det blir layout og ikke bare stil, kommer trolig av at lerretet ligger i
+   `.graphics { container-type: inline-size }` [ikke verifisert].
+2. `check` i `Clip` (`ui/src/components/Clip.tsx:10`), kalt fra `MutationObserver`: ca. 4 ms stil
+   og 11 ms layout (10 359 objekter skitne). Bare én omgang per bytte, ikke én per rad: de andre
+   299 lesingene treffer en ren layout.
+
+Mellom de to ble alle formlene satt på nytt [kode]: `useSpeech` (`ui/src/a11y.ts`) setter den
+opplest etiketten i en effekt etter første tegning, også når den ligger i minnet, og `html` i
+`ui/src/components/Formula.tsx` avhang av etiketten (for `aria-hidden` på `<math>`). Hver formel
+kjørte derfor KaTeX og byttet `innerHTML` to ganger, og hele CAS-lista måtte legges ut på nytt.
+Rettingen: MathML-en lages uten etiketten, og en effekt setter eller fjerner bare `aria-hidden`
+på `<math>` (inne i KaTeX sitt `span.katex`). Det som vises og leses opp er det samme;
+`e2e/a11y.test.mjs` sjekker at MathML under en etikett er `aria-hidden`, og feiler uten
+rettingen. Tallene under er målt med `f7acd2cd`; `0f2d825d` flytter bare attributtet fra
+`span.katex` til `<math>`.
+
+`Clip` er ikke endret. Etter rettingen koster den tvungne layouten i `check` 0,5 ms over 6 bytter
+(sporet), så en `ResizeObserver` ville ikke gitt noe å måle. Den tvungne layouten i `painter` er
+igjen, men er nå den eneste fulle layouten per bytte (layouten i bildet etterpå er under 1 ms);
+å flytte den ville trolig bare flyttet tiden [ikke verifisert].
+
+Før er `e76bb532`, etter er grenen; samme testserver, annenhver gang, 8 runder, lastsnitt 1,5–3,8.
+Synlig er median / p95 / maks i ms; layout og stil er CPU-tid fra CDP (`Performance.getMetrics`),
+median per steg.
+
+| Måling | n | Synlig før | Synlig etter | Hovedtråd før / etter | Skript før / etter | Stil før / etter | Layout før / etter |
+|---|---|---|---|---|---|---|---|
+| oppstart til første skjerm | 16 | 59,4 / 64,3 / 76,8 | 59,7 / 75,5 / 75,8 | 39,1 / 39,3 | | | |
+| bytte dokument: middels til CAS-fil | 16 | 223 / 229 / 229 | **183 / 188 / 192** | 121 / 80 | 68,5 / 45,6 | 13,3 / 9,5 | **28,9 / 15,6** |
+| bytte dokument: CAS-fil til middels | 16 | 133 / 134 / 134 | **116 / 133 / 133** | 50,5 / 36,2 | 28,8 / 24,3 | 4,4 / 3,5 | 7,7 / 5,3 |
+| CAS 300 rader: ny rad | 88 | 102 / 105 / 108 | 103 / 105 / 106 | 31,9 / 33,0 | 22,5 / 22,8 | 0,5 / 0,4 | 1,4 / 0,9 |
+| CAS 300 rader: merke rad | 88 | 28,9 / 31,5 / 32,4 | 28,7 / 31,3 / 33,2 | 28,9 / 28,7 | 8,8 / 8,4 | 0,1 / 0,1 | 0,0 / 0,0 |
+
+Sporet (én runde, 3 bytter hver vei, alle omganger): layout 108,9 → 73,5 ms (30 → 24 omganger),
+stil 50,7 → 40,8 ms. Kallene og bytene er de samme. «Merke rad» og «ny rad» rører ikke
+layouten i lista og er uendret. Motoren er raskere enn i tabellene over (bytte til CAS-fila
+66 ms i motoren mot 1154 ms i «Retting av doble hentinger»), fordi `cas_rows` er rettet i mellomtiden.
 
 ## Resultater (3. desember 2026)
 

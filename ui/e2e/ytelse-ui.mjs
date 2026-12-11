@@ -11,7 +11,10 @@
 // --steg     antall målte steg per bevegelse (dra, glider, celle, rulling, CAS)
 // --scenario bare dette scenariet (navnene står i SCENARIOS); kan gjentas
 // --profil   ta i tillegg en CPU-profil (DevTools) av hvert scenario, én gang per utgave, etter
-//            rundene. Bruk et bygg med kildekart (`vite build --sourcemap --minify false`).
+//            rundene (for oppstart: den tredje oppstarten). Bruk et bygg med kildekart
+//            (`vite build --sourcemap --minify false`).
+// --spor     med --profil: ta i tillegg et spor (`.trace.json`, åpnes i DevTools) med stil- og
+//            layoutomgangene og hvem som tvang dem fram
 // --ut       mappen resultatene skrives til (standard en ny mappe i tmp)
 //
 // Motoren er testserveren bygget i release, så treg Rust ikke dominerer. Den sender motortiden i
@@ -53,6 +56,7 @@ const { values } = parseArgs({
     steg: { type: "string", default: "12" },
     scenario: { type: "string", multiple: true, default: [] },
     profil: { type: "boolean", default: false },
+    spor: { type: "boolean", default: false },
     ut: { type: "string" },
   },
 });
@@ -218,15 +222,41 @@ async function cpu(t) {
   return result;
 }
 
+/** Start CPU-profilen (--profil) og sporet (--spor) når scenariet venter på dem. */
+async function startProfile(t) {
+  if (t.profile !== "venter") return;
+  await t.cdp.send("Profiler.enable");
+  await t.cdp.send("Profiler.setSamplingInterval", { interval: 200 });
+  await t.cdp.send("Profiler.start");
+  if (values.spor) {
+    t.trace = [];
+    t.cdp.on("Tracing.dataCollected", ({ value }) => t.trace.push(...value));
+    // Stil- og layoutomgangene med stakken til den som tvang dem fram.
+    await t.cdp.send("Tracing.start", {
+      categories:
+        "devtools.timeline,disabled-by-default-devtools.timeline,disabled-by-default-devtools.timeline.stack",
+      transferMode: "ReportEvents",
+    });
+  }
+  t.profile = "går";
+}
+
+/** Stopp profilen og sporet, og skriv dem til `out`. */
+async function stopProfile(t, name) {
+  const { profile: data } = await t.cdp.send("Profiler.stop");
+  writeFileSync(join(out, `${name}.cpuprofile`), JSON.stringify(data));
+  if (!t.trace) return;
+  const complete = new Promise((done) => t.cdp.once("Tracing.tracingComplete", done));
+  await t.cdp.send("Tracing.end");
+  await complete;
+  writeFileSync(join(out, `${name}.trace.json`), JSON.stringify({ traceEvents: t.trace }));
+  t.trace = undefined;
+}
+
 /** Mål ett steg: `act` gjør inndataen, og steget er ferdig når grensesnittet er ledig. */
 async function measure(t, act) {
   await t.idle();
-  if (t.profile === "venter") {
-    await t.cdp.send("Profiler.enable");
-    await t.cdp.send("Profiler.setSamplingInterval", { interval: 200 });
-    await t.cdp.send("Profiler.start");
-    t.profile = "går";
-  }
+  await startProfile(t);
   await t.page.evaluate(() => window.__ytelse.arm());
   const before = await cpu(t);
   await act();
@@ -268,7 +298,11 @@ const range = (n) => Array.from({ length: n }, (_, i) => i);
 const SCENARIOS = {
   async oppstart(t) {
     const results = [];
+    // Siden er ny, så t0 er 0 og «synlig» regnes fra navigeringen startet, med lasting og kjøring
+    // av buntene. CPU-tallene fra CDP følger ikke med over `reload` og står ikke her.
     for (let i = 0; i < 3; i++) {
+      // --profil: siste oppstart profileres; de to første er oppvarming.
+      if (i === 2) await startProfile(t);
       await t.page.reload();
       await t.tabs().waitFor();
       await t.idle();
@@ -428,10 +462,7 @@ async function runVariant(variant, round, { profile = false } = {}) {
         // Profilen starter ved første målte steg, så oppsettet (åpne fila o.l.) ikke er med.
         t.profile = profile ? "venter" : undefined;
         const results = await SCENARIOS[scenario](t);
-        if (t.profile === "går") {
-          const { profile: data } = await t.cdp.send("Profiler.stop");
-          writeFileSync(join(out, `${variant.name}-${scenario}.cpuprofile`), JSON.stringify(data));
-        }
+        if (t.profile === "går") await stopProfile(t, `${variant.name}-${scenario}`);
         results.forEach(([name, result], index) =>
           samples.push({ variant: variant.name, round, scenario, name, index, ...result }),
         );

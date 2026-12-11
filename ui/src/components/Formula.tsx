@@ -1,5 +1,5 @@
 import katex from "katex";
-import { createMemo } from "solid-js";
+import { createEffect, createMemo } from "solid-js";
 import { useSpeech } from "../a11y";
 import { t, type Key } from "../i18n";
 import { appSettings } from "../prefs";
@@ -58,13 +58,25 @@ export default function Formula(props: {
     const latex = appSettings()?.dyslexia
       ? props.latex.replaceAll("\\lor", `\\text{ ${t("cas.or")} }`)
       : props.latex;
-    const out = prefixSigns(
+    return prefixSigns(
       katex.renderToString(latex, { throwOnError: false, output: "mathml", macros: { ...MACROS } }),
     );
-    return label() ? out.replace("<math ", '<math aria-hidden="true" ') : out;
   });
+  // Etiketten kommer etter første tegning (fra minnet eller motoren). Den skjuler MathML-en uten
+  // at formelen settes på nytt: det kostet KaTeX og en ny layout av hele CAS-lista per bytte.
+  let box!: HTMLSpanElement;
+  createEffect(
+    () => ({ markup: html(), hidden: !!label() }),
+    ({ hidden }) => {
+      // KaTeX pakker <math> i <span class="katex">; en feilmelding fra KaTeX har ingen <math>.
+      const math = box.querySelector("math");
+      if (hidden) math?.setAttribute("aria-hidden", "true");
+      else math?.removeAttribute("aria-hidden");
+    },
+  );
   return (
     <span
+      ref={box}
       class="math"
       role={label() ? "math" : undefined}
       aria-label={label()}
