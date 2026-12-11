@@ -99,7 +99,7 @@ e2e_gate() {
       ;;
     *stress*) grep -Eq -- '--file[= ]' <<<"$seg" || full=1 ;;
     # Ytelsesmålingen kjører ingen testfiler, bare scenariene i e2e/ytelse-ui.mjs (forslag fra
-    # implementer 2026-12-11, ikke brukerens valg ennå). Direkte med node nektes lenger ned.
+    # implementer 2026-12-11, godtatt av orkestratoren, ikke brukerens valg). Direkte med node nektes lenger ned.
     *e2e:ytelse* | *ytelse-ui.mjs*) ;;
     *shard.mjs*) grep -Eq -- '--list\b' <<<"$seg" || full=1 ;;
     *) full=1 ;;
