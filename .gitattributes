@@ -1,0 +1,3 @@
+# LF overalt, også på Windows-runneren: Biome krever LF (`ui/biome.json`), og `pnpm build` feilet på alle
+# filer da `actions/checkout` ga CRLF (python-selftest 48782879161, 2026-12-11).
+* text=auto eol=lf
