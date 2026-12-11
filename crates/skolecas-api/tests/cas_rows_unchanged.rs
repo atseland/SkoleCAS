@@ -322,6 +322,30 @@ fn scenarios() -> Vec<(&'static str, Vec<Step>)> {
                 Undo(false),
             ],
         ),
+        // Objektene har rader (lastet fil): raden til et flyttet punkt får ny tekst.
+        (
+            "flytte i lastet fil",
+            vec![
+                Input("A = (1, 2)"),
+                Input("B = (3, 1)"),
+                Input("M = Midtpunkt(A, B)"),
+                Input("a = 2"),
+                Input("f(x) = a x + x(A)"),
+                Reload,
+                Cas(LAST, "Avstand(A, B)"),
+                Cas(LAST, "f(1)"),
+                Cas(LAST, "$7 + x(M)"),
+                Cas(LAST, "1 / (x(A) - 2)"),
+                Rows,
+                Move("A", 2.5, 2.0),
+                Move("A", 2.0, 2.0),
+                Move("A", -1.0, 2.0),
+                Move("B", 4.0, 1.0),
+                Slide("a", 3.0),
+                Undo(false),
+                Undo(true),
+            ],
+        ),
         (
             "celler og følger",
             vec![

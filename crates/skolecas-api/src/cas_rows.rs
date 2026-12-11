@@ -1644,6 +1644,31 @@ fn cell_like(name: &str) -> bool {
     letters > 0 && name.len() > letters && name.bytes().skip(letters).all(|b| b.is_ascii_digit())
 }
 
+/// Teksten med tallene byttet ut med `#`: to tekster med samme form er ulike bare i tallene.
+/// Sifre i et navn (`A1`, `P_2`) og etter `$` og `#` hører til navnet eller radnummeret, og
+/// fortegn og komma er form.
+pub(crate) fn shape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut previous = ' ';
+    let mut in_number = false;
+    for ch in text.chars() {
+        let starts = ch.is_ascii_digit()
+            && !(previous.is_alphanumeric() || matches!(previous, '_' | '$' | '#'));
+        if in_number && (ch.is_ascii_digit() || ch == '.') {
+            previous = ch;
+            continue;
+        }
+        in_number = starts;
+        if starts {
+            out.push('#');
+        } else {
+            out.push(ch);
+        }
+        previous = ch;
+    }
+    out
+}
+
 /// Leser objektet et navn som kan være en celle i regnearket og ikke er et objekt?
 fn reads_cells(o: &skolecas_geo::GeoObject) -> bool {
     let expressions = o.definition.expr().into_iter().chain(o.effective_expr());
@@ -1678,13 +1703,8 @@ impl<'a> Reuse<'a> {
                 && now.included == before.included
                 && now.is_marker() == before.is_marker()
         };
-        // En endret rad kan endre hva radene over og under den svarer på mange måter (navnene
-        // under, flyttetilbud, `$n`, deloppgaver); da regnes alt ut (Codex F3, 2026-12-11).
         if rows.len() != last.traces.len()
-            || rows
-                .iter()
-                .zip(&last.traces)
-                .any(|(now, t)| !same_place(now, &t.saved) || *now != t.saved)
+            || rows.iter().zip(&last.traces).any(|(now, t)| !same_place(now, &t.saved))
             || c.len() != last.objects.len()
             || c.search_view() != last.view
         {
@@ -1722,6 +1742,19 @@ impl<'a> Reuse<'a> {
                     }
                 }
             }
+        }
+        // En endret rad kan endre hva radene over og under den svarer på mange måter (navnene
+        // under, flyttetilbud, `$n`, deloppgaver); da regnes alt ut (Codex F3, 2026-12-11). Unntaket
+        // er raden til et objekt som er flyttet: teksten følger objektet, og bare tallene i den er
+        // andre (`P = (1, 2)` blir `P = (1.5, 2)`). Den regnes ut på nytt.
+        let followed = |now: &Row, before: &Row| {
+            now.graphics.is_some_and(|id| changed.contains(&id))
+                && shape(&now.input) == shape(&before.input)
+                && Row { input: before.input.clone(), ..now.clone() } == *before
+        };
+        if rows.iter().zip(&last.traces).any(|(now, t)| *now != t.saved && !followed(now, &t.saved))
+        {
+            return None;
         }
         let changed_names =
             c.objects().filter(|o| changed.contains(&o.id)).map(|o| o.name.clone()).collect();

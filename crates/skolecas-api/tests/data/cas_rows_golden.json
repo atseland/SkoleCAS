@@ -3686,6 +3686,2413 @@
       }
     ]
   },
+  "flytte i lastet fil": {
+    "plan": [
+      {
+        "defines": "A",
+        "error": null,
+        "input": "A := (-1, 2)",
+        "inputLatex": "A \\coloneqq ({-1}, 2)",
+        "mode": "exact",
+        "object": 1,
+        "output": {
+          "latex": "A = ({-1}, 2)",
+          "text": "A = (-1, 2)"
+        },
+        "owns": [
+          1
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "A = ({-1}, 2)",
+              "text": "A = (-1, 2)"
+            }
+          }
+        ],
+        "row": 1,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "B",
+        "error": null,
+        "input": "B := (4, 1)",
+        "inputLatex": "B \\coloneqq (4, 1)",
+        "mode": "exact",
+        "object": 2,
+        "output": {
+          "latex": "B = (4, 1)",
+          "text": "B = (4, 1)"
+        },
+        "owns": [
+          2
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "B = (4, 1)",
+              "text": "B = (4, 1)"
+            }
+          }
+        ],
+        "row": 2,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "M",
+        "error": null,
+        "figure": true,
+        "input": "M := Midtpunkt(A, B)",
+        "inputLatex": "M \\coloneqq \\operatorname{Midtpunkt}(A, B)",
+        "mode": "exact",
+        "object": 3,
+        "output": {
+          "latex": "(1.5, 1.5)",
+          "text": "(1.5, 1.5)"
+        },
+        "owns": [
+          3,
+          1,
+          2
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "(1.5, 1.5)",
+              "text": "(1.5, 1.5)"
+            }
+          }
+        ],
+        "row": 3,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "a",
+        "error": null,
+        "input": "a := 3",
+        "inputLatex": "a \\coloneqq 3",
+        "mode": "exact",
+        "object": 4,
+        "output": {
+          "latex": "a = 3",
+          "text": "a = 3"
+        },
+        "owns": [
+          4
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "a = 3",
+              "text": "a = 3"
+            }
+          }
+        ],
+        "row": 4,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "f",
+        "error": null,
+        "input": "f(x) = a*x + x(A)",
+        "inputLatex": "f(x) = a x + x(A)",
+        "interpretation": {
+          "reading": "definition",
+          "variable": "x"
+        },
+        "mode": "exact",
+        "object": 5,
+        "output": {
+          "latex": "f(x) = a x - 1",
+          "text": "f(x) = a*x - 1"
+        },
+        "owns": [
+          5,
+          1
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "f(x) = a x - 1",
+              "text": "f(x) = a*x - 1"
+            }
+          }
+        ],
+        "row": 5,
+        "shown": true,
+        "sliders": [
+          4
+        ],
+        "status": "ok"
+      },
+      {
+        "alternate": true,
+        "error": null,
+        "input": "Avstand(A, B)",
+        "inputLatex": "\\operatorname{Avstand}(A, B)",
+        "mode": "exact",
+        "numberOnly": true,
+        "output": {
+          "latex": "\\sqrt{26}",
+          "text": "sqrt(26)"
+        },
+        "result": [
+          {
+            "sign": "equals",
+            "value": {
+              "latex": "\\sqrt{26}",
+              "text": "sqrt(26)"
+            }
+          }
+        ],
+        "row": 6,
+        "shown": false,
+        "status": "ok"
+      },
+      {
+        "error": null,
+        "input": "f(1)",
+        "inputLatex": "f(1)",
+        "mode": "exact",
+        "numberOnly": true,
+        "output": {
+          "latex": "2",
+          "text": "2"
+        },
+        "result": [
+          {
+            "sign": "equals",
+            "value": {
+              "latex": "2",
+              "text": "2"
+            }
+          }
+        ],
+        "row": 7,
+        "shown": false,
+        "status": "ok"
+      },
+      {
+        "error": null,
+        "input": "$7 + x(M)",
+        "inputLatex": "\\$ 7 + x(M)",
+        "mode": "exact",
+        "numberOnly": true,
+        "output": {
+          "latex": "3.5",
+          "text": "3.5"
+        },
+        "result": [
+          {
+            "sign": "equals",
+            "value": {
+              "latex": "3.5",
+              "text": "3.5"
+            }
+          }
+        ],
+        "row": 8,
+        "shown": false,
+        "status": "ok"
+      },
+      {
+        "alternate": true,
+        "error": null,
+        "input": "1 / (x(A) - 2)",
+        "inputLatex": "\\frac{1}{x(A) - 2}",
+        "mode": "exact",
+        "numberOnly": true,
+        "output": {
+          "latex": "\\frac{-1}{3}",
+          "text": "-1/3"
+        },
+        "result": [
+          {
+            "sign": "equals",
+            "value": {
+              "latex": "\\frac{-1}{3}",
+              "text": "-1/3"
+            }
+          }
+        ],
+        "row": 9,
+        "shown": false,
+        "status": "ok"
+      }
+    ],
+    "rom": [],
+    "svar": [
+      {
+        "object": {
+          "color": "--geo-ink",
+          "decimalValue": null,
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 1,
+          "kind": "point",
+          "latex": "A = (1, 2)",
+          "lineWidth": 2.0,
+          "name": "A",
+          "result": [],
+          "slider": null,
+          "text": "A = (1, 2)",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "object": {
+          "color": "--geo-ink",
+          "decimalValue": null,
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 2,
+          "kind": "point",
+          "latex": "B = (3, 1)",
+          "lineWidth": 2.0,
+          "name": "B",
+          "result": [],
+          "slider": null,
+          "text": "B = (3, 1)",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "object": {
+          "color": "--geo-dependent",
+          "decimalValue": {
+            "latex": "(2, 1.5)",
+            "text": "(2, 1.5)"
+          },
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 3,
+          "kind": "point",
+          "latex": "M = \\operatorname{Midtpunkt}(A, B)",
+          "lineWidth": 2.0,
+          "name": "M",
+          "result": [
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "(2, 1.5)",
+                "text": "(2, 1.5)"
+              }
+            }
+          ],
+          "slider": null,
+          "text": "M = Midtpunkt(A, B)",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "object": {
+          "color": "--obj-1",
+          "decimalValue": null,
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 4,
+          "kind": "number",
+          "latex": "a = 2",
+          "lineWidth": 2.0,
+          "name": "a",
+          "result": [],
+          "slider": {
+            "max": 5.0,
+            "min": -5.0,
+            "step": 0.1,
+            "value": 2.0
+          },
+          "text": "a = 2",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "object": {
+          "color": "--obj-1",
+          "decimalValue": null,
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 5,
+          "kind": "function",
+          "latex": "f(x) = a x + x(A)",
+          "lineWidth": 3.0,
+          "name": "f",
+          "result": [],
+          "slider": null,
+          "text": "f(x) = a*x + x(A)",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "alternate": true,
+          "error": null,
+          "input": "Avstand(A, B)",
+          "inputLatex": "\\operatorname{Avstand}(A, B)",
+          "mode": "exact",
+          "numberOnly": true,
+          "output": {
+            "latex": "\\sqrt{5}",
+            "text": "sqrt(5)"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "\\sqrt{5}",
+                "text": "sqrt(5)"
+              }
+            }
+          ],
+          "row": 6,
+          "shown": false,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": null,
+          "input": "f(1)",
+          "inputLatex": "f(1)",
+          "mode": "exact",
+          "numberOnly": true,
+          "output": {
+            "latex": "3",
+            "text": "3"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "3",
+                "text": "3"
+              }
+            }
+          ],
+          "row": 7,
+          "shown": false,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": null,
+          "input": "$7 + x(M)",
+          "inputLatex": "\\$ 7 + x(M)",
+          "mode": "exact",
+          "numberOnly": true,
+          "output": {
+            "latex": "5",
+            "text": "5"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "5",
+                "text": "5"
+              }
+            }
+          ],
+          "row": 8,
+          "shown": false,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": null,
+          "input": "1 / (x(A) - 2)",
+          "inputLatex": "\\frac{1}{x(A) - 2}",
+          "mode": "exact",
+          "numberOnly": true,
+          "output": {
+            "latex": "-1",
+            "text": "-1"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "-1",
+                "text": "-1"
+              }
+            }
+          ],
+          "row": 9,
+          "shown": false,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      [
+        {
+          "defines": "A",
+          "error": null,
+          "input": "A := (1, 2)",
+          "inputLatex": "A \\coloneqq (1, 2)",
+          "mode": "exact",
+          "object": 1,
+          "output": {
+            "latex": "A = (1, 2)",
+            "text": "A = (1, 2)"
+          },
+          "owns": [
+            1
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "A = (1, 2)",
+                "text": "A = (1, 2)"
+              }
+            }
+          ],
+          "row": 1,
+          "shown": true,
+          "status": "ok"
+        },
+        {
+          "defines": "B",
+          "error": null,
+          "input": "B := (3, 1)",
+          "inputLatex": "B \\coloneqq (3, 1)",
+          "mode": "exact",
+          "object": 2,
+          "output": {
+            "latex": "B = (3, 1)",
+            "text": "B = (3, 1)"
+          },
+          "owns": [
+            2
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "B = (3, 1)",
+                "text": "B = (3, 1)"
+              }
+            }
+          ],
+          "row": 2,
+          "shown": true,
+          "status": "ok"
+        },
+        {
+          "defines": "M",
+          "error": null,
+          "figure": true,
+          "input": "M := Midtpunkt(A, B)",
+          "inputLatex": "M \\coloneqq \\operatorname{Midtpunkt}(A, B)",
+          "mode": "exact",
+          "object": 3,
+          "output": {
+            "latex": "(2, 1.5)",
+            "text": "(2, 1.5)"
+          },
+          "owns": [
+            3,
+            1,
+            2
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "(2, 1.5)",
+                "text": "(2, 1.5)"
+              }
+            }
+          ],
+          "row": 3,
+          "shown": true,
+          "status": "ok"
+        },
+        {
+          "defines": "a",
+          "error": null,
+          "input": "a := 2",
+          "inputLatex": "a \\coloneqq 2",
+          "mode": "exact",
+          "object": 4,
+          "output": {
+            "latex": "a = 2",
+            "text": "a = 2"
+          },
+          "owns": [
+            4
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "a = 2",
+                "text": "a = 2"
+              }
+            }
+          ],
+          "row": 4,
+          "shown": true,
+          "status": "ok"
+        },
+        {
+          "defines": "f",
+          "error": null,
+          "input": "f(x) = a*x + x(A)",
+          "inputLatex": "f(x) = a x + x(A)",
+          "interpretation": {
+            "reading": "definition",
+            "variable": "x"
+          },
+          "mode": "exact",
+          "object": 5,
+          "output": {
+            "latex": "f(x) = a x + 1",
+            "text": "f(x) = a*x + 1"
+          },
+          "owns": [
+            5,
+            1
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "f(x) = a x + 1",
+                "text": "f(x) = a*x + 1"
+              }
+            }
+          ],
+          "row": 5,
+          "shown": true,
+          "sliders": [
+            4
+          ],
+          "status": "ok"
+        },
+        {
+          "alternate": true,
+          "error": null,
+          "input": "Avstand(A, B)",
+          "inputLatex": "\\operatorname{Avstand}(A, B)",
+          "mode": "exact",
+          "numberOnly": true,
+          "output": {
+            "latex": "\\sqrt{5}",
+            "text": "sqrt(5)"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "\\sqrt{5}",
+                "text": "sqrt(5)"
+              }
+            }
+          ],
+          "row": 6,
+          "shown": false,
+          "status": "ok"
+        },
+        {
+          "error": null,
+          "input": "f(1)",
+          "inputLatex": "f(1)",
+          "mode": "exact",
+          "numberOnly": true,
+          "output": {
+            "latex": "3",
+            "text": "3"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "3",
+                "text": "3"
+              }
+            }
+          ],
+          "row": 7,
+          "shown": false,
+          "status": "ok"
+        },
+        {
+          "error": null,
+          "input": "$7 + x(M)",
+          "inputLatex": "\\$ 7 + x(M)",
+          "mode": "exact",
+          "numberOnly": true,
+          "output": {
+            "latex": "5",
+            "text": "5"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "5",
+                "text": "5"
+              }
+            }
+          ],
+          "row": 8,
+          "shown": false,
+          "status": "ok"
+        },
+        {
+          "error": null,
+          "input": "1 / (x(A) - 2)",
+          "inputLatex": "\\frac{1}{x(A) - 2}",
+          "mode": "exact",
+          "numberOnly": true,
+          "output": {
+            "latex": "-1",
+            "text": "-1"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "-1",
+                "text": "-1"
+              }
+            }
+          ],
+          "row": 9,
+          "shown": false,
+          "status": "ok"
+        }
+      ],
+      {
+        "endret": true,
+        "rader": [
+          {
+            "defines": "A",
+            "error": null,
+            "input": "A := (2.5, 2)",
+            "inputLatex": "A \\coloneqq (2.5, 2)",
+            "mode": "exact",
+            "object": 1,
+            "output": {
+              "latex": "A = (2.5, 2)",
+              "text": "A = (2.5, 2)"
+            },
+            "owns": [
+              1
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "A = (2.5, 2)",
+                  "text": "A = (2.5, 2)"
+                }
+              }
+            ],
+            "row": 1,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "B",
+            "error": null,
+            "input": "B := (3, 1)",
+            "inputLatex": "B \\coloneqq (3, 1)",
+            "mode": "exact",
+            "object": 2,
+            "output": {
+              "latex": "B = (3, 1)",
+              "text": "B = (3, 1)"
+            },
+            "owns": [
+              2
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "B = (3, 1)",
+                  "text": "B = (3, 1)"
+                }
+              }
+            ],
+            "row": 2,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "M",
+            "error": null,
+            "figure": true,
+            "input": "M := Midtpunkt(A, B)",
+            "inputLatex": "M \\coloneqq \\operatorname{Midtpunkt}(A, B)",
+            "mode": "exact",
+            "object": 3,
+            "output": {
+              "latex": "(2.75, 1.5)",
+              "text": "(2.75, 1.5)"
+            },
+            "owns": [
+              3,
+              1,
+              2
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "(2.75, 1.5)",
+                  "text": "(2.75, 1.5)"
+                }
+              }
+            ],
+            "row": 3,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "a",
+            "error": null,
+            "input": "a := 2",
+            "inputLatex": "a \\coloneqq 2",
+            "mode": "exact",
+            "object": 4,
+            "output": {
+              "latex": "a = 2",
+              "text": "a = 2"
+            },
+            "owns": [
+              4
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "a = 2",
+                  "text": "a = 2"
+                }
+              }
+            ],
+            "row": 4,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "f",
+            "error": null,
+            "input": "f(x) = a*x + x(A)",
+            "inputLatex": "f(x) = a x + x(A)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "x"
+            },
+            "mode": "exact",
+            "object": 5,
+            "output": {
+              "latex": "f(x) = a x + 2.5",
+              "text": "f(x) = a*x + 2.5"
+            },
+            "owns": [
+              5,
+              1
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "f(x) = a x + 2.5",
+                  "text": "f(x) = a*x + 2.5"
+                }
+              }
+            ],
+            "row": 5,
+            "shown": true,
+            "sliders": [
+              4
+            ],
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "input": "Avstand(A, B)",
+            "inputLatex": "\\operatorname{Avstand}(A, B)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "1.118033989",
+              "text": "1.118033989"
+            },
+            "result": [
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "1.118033989",
+                  "text": "1.118033989"
+                }
+              }
+            ],
+            "row": 6,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "input": "f(1)",
+            "inputLatex": "f(1)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "4.5",
+              "text": "4.5"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "4.5",
+                  "text": "4.5"
+                }
+              }
+            ],
+            "row": 7,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "input": "$7 + x(M)",
+            "inputLatex": "\\$ 7 + x(M)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "7.25",
+              "text": "7.25"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "7.25",
+                  "text": "7.25"
+                }
+              }
+            ],
+            "row": 8,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "input": "1 / (x(A) - 2)",
+            "inputLatex": "\\frac{1}{x(A) - 2}",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "2",
+              "text": "2"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "2",
+                  "text": "2"
+                }
+              }
+            ],
+            "row": 9,
+            "shown": false,
+            "status": "ok"
+          }
+        ]
+      },
+      {
+        "endret": true,
+        "rader": [
+          {
+            "defines": "A",
+            "error": null,
+            "input": "A := (2, 2)",
+            "inputLatex": "A \\coloneqq (2, 2)",
+            "mode": "exact",
+            "object": 1,
+            "output": {
+              "latex": "A = (2, 2)",
+              "text": "A = (2, 2)"
+            },
+            "owns": [
+              1
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "A = (2, 2)",
+                  "text": "A = (2, 2)"
+                }
+              }
+            ],
+            "row": 1,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "B",
+            "error": null,
+            "input": "B := (3, 1)",
+            "inputLatex": "B \\coloneqq (3, 1)",
+            "mode": "exact",
+            "object": 2,
+            "output": {
+              "latex": "B = (3, 1)",
+              "text": "B = (3, 1)"
+            },
+            "owns": [
+              2
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "B = (3, 1)",
+                  "text": "B = (3, 1)"
+                }
+              }
+            ],
+            "row": 2,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "M",
+            "error": null,
+            "figure": true,
+            "input": "M := Midtpunkt(A, B)",
+            "inputLatex": "M \\coloneqq \\operatorname{Midtpunkt}(A, B)",
+            "mode": "exact",
+            "object": 3,
+            "output": {
+              "latex": "(2.5, 1.5)",
+              "text": "(2.5, 1.5)"
+            },
+            "owns": [
+              3,
+              1,
+              2
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "(2.5, 1.5)",
+                  "text": "(2.5, 1.5)"
+                }
+              }
+            ],
+            "row": 3,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "a",
+            "error": null,
+            "input": "a := 2",
+            "inputLatex": "a \\coloneqq 2",
+            "mode": "exact",
+            "object": 4,
+            "output": {
+              "latex": "a = 2",
+              "text": "a = 2"
+            },
+            "owns": [
+              4
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "a = 2",
+                  "text": "a = 2"
+                }
+              }
+            ],
+            "row": 4,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "f",
+            "error": null,
+            "input": "f(x) = a*x + x(A)",
+            "inputLatex": "f(x) = a x + x(A)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "x"
+            },
+            "mode": "exact",
+            "object": 5,
+            "output": {
+              "latex": "f(x) = a x + 2",
+              "text": "f(x) = a*x + 2"
+            },
+            "owns": [
+              5,
+              1
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "f(x) = a x + 2",
+                  "text": "f(x) = a*x + 2"
+                }
+              }
+            ],
+            "row": 5,
+            "shown": true,
+            "sliders": [
+              4
+            ],
+            "status": "ok"
+          },
+          {
+            "alternate": true,
+            "error": null,
+            "input": "Avstand(A, B)",
+            "inputLatex": "\\operatorname{Avstand}(A, B)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "\\sqrt{2}",
+              "text": "sqrt(2)"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "\\sqrt{2}",
+                  "text": "sqrt(2)"
+                }
+              }
+            ],
+            "row": 6,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "input": "f(1)",
+            "inputLatex": "f(1)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "4",
+              "text": "4"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "4",
+                  "text": "4"
+                }
+              }
+            ],
+            "row": 7,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "input": "$7 + x(M)",
+            "inputLatex": "\\$ 7 + x(M)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "6.5",
+              "text": "6.5"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "6.5",
+                  "text": "6.5"
+                }
+              }
+            ],
+            "row": 8,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": {
+              "code": "cas.undefined",
+              "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+            },
+            "input": "1 / (x(A) - 2)",
+            "inputLatex": "\\frac{1}{x(A) - 2}",
+            "mode": "exact",
+            "output": null,
+            "result": [],
+            "row": 9,
+            "shown": false,
+            "status": "error"
+          }
+        ]
+      },
+      {
+        "endret": true,
+        "rader": [
+          {
+            "defines": "A",
+            "error": null,
+            "input": "A := (-1, 2)",
+            "inputLatex": "A \\coloneqq ({-1}, 2)",
+            "mode": "exact",
+            "object": 1,
+            "output": {
+              "latex": "A = ({-1}, 2)",
+              "text": "A = (-1, 2)"
+            },
+            "owns": [
+              1
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "A = ({-1}, 2)",
+                  "text": "A = (-1, 2)"
+                }
+              }
+            ],
+            "row": 1,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "B",
+            "error": null,
+            "input": "B := (3, 1)",
+            "inputLatex": "B \\coloneqq (3, 1)",
+            "mode": "exact",
+            "object": 2,
+            "output": {
+              "latex": "B = (3, 1)",
+              "text": "B = (3, 1)"
+            },
+            "owns": [
+              2
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "B = (3, 1)",
+                  "text": "B = (3, 1)"
+                }
+              }
+            ],
+            "row": 2,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "M",
+            "error": null,
+            "figure": true,
+            "input": "M := Midtpunkt(A, B)",
+            "inputLatex": "M \\coloneqq \\operatorname{Midtpunkt}(A, B)",
+            "mode": "exact",
+            "object": 3,
+            "output": {
+              "latex": "(1, 1.5)",
+              "text": "(1, 1.5)"
+            },
+            "owns": [
+              3,
+              1,
+              2
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "(1, 1.5)",
+                  "text": "(1, 1.5)"
+                }
+              }
+            ],
+            "row": 3,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "a",
+            "error": null,
+            "input": "a := 2",
+            "inputLatex": "a \\coloneqq 2",
+            "mode": "exact",
+            "object": 4,
+            "output": {
+              "latex": "a = 2",
+              "text": "a = 2"
+            },
+            "owns": [
+              4
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "a = 2",
+                  "text": "a = 2"
+                }
+              }
+            ],
+            "row": 4,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "f",
+            "error": null,
+            "input": "f(x) = a*x + x(A)",
+            "inputLatex": "f(x) = a x + x(A)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "x"
+            },
+            "mode": "exact",
+            "object": 5,
+            "output": {
+              "latex": "f(x) = a x - 1",
+              "text": "f(x) = a*x - 1"
+            },
+            "owns": [
+              5,
+              1
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "f(x) = a x - 1",
+                  "text": "f(x) = a*x - 1"
+                }
+              }
+            ],
+            "row": 5,
+            "shown": true,
+            "sliders": [
+              4
+            ],
+            "status": "ok"
+          },
+          {
+            "alternate": true,
+            "error": null,
+            "input": "Avstand(A, B)",
+            "inputLatex": "\\operatorname{Avstand}(A, B)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "\\sqrt{17}",
+              "text": "sqrt(17)"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "\\sqrt{17}",
+                  "text": "sqrt(17)"
+                }
+              }
+            ],
+            "row": 6,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "input": "f(1)",
+            "inputLatex": "f(1)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "1",
+              "text": "1"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "1",
+                  "text": "1"
+                }
+              }
+            ],
+            "row": 7,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "input": "$7 + x(M)",
+            "inputLatex": "\\$ 7 + x(M)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "2",
+              "text": "2"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "2",
+                  "text": "2"
+                }
+              }
+            ],
+            "row": 8,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "alternate": true,
+            "error": null,
+            "input": "1 / (x(A) - 2)",
+            "inputLatex": "\\frac{1}{x(A) - 2}",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "\\frac{-1}{3}",
+              "text": "-1/3"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "\\frac{-1}{3}",
+                  "text": "-1/3"
+                }
+              }
+            ],
+            "row": 9,
+            "shown": false,
+            "status": "ok"
+          }
+        ]
+      },
+      {
+        "endret": true,
+        "rader": [
+          {
+            "defines": "A",
+            "error": null,
+            "input": "A := (-1, 2)",
+            "inputLatex": "A \\coloneqq ({-1}, 2)",
+            "mode": "exact",
+            "object": 1,
+            "output": {
+              "latex": "A = ({-1}, 2)",
+              "text": "A = (-1, 2)"
+            },
+            "owns": [
+              1
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "A = ({-1}, 2)",
+                  "text": "A = (-1, 2)"
+                }
+              }
+            ],
+            "row": 1,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "B",
+            "error": null,
+            "input": "B := (4, 1)",
+            "inputLatex": "B \\coloneqq (4, 1)",
+            "mode": "exact",
+            "object": 2,
+            "output": {
+              "latex": "B = (4, 1)",
+              "text": "B = (4, 1)"
+            },
+            "owns": [
+              2
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "B = (4, 1)",
+                  "text": "B = (4, 1)"
+                }
+              }
+            ],
+            "row": 2,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "M",
+            "error": null,
+            "figure": true,
+            "input": "M := Midtpunkt(A, B)",
+            "inputLatex": "M \\coloneqq \\operatorname{Midtpunkt}(A, B)",
+            "mode": "exact",
+            "object": 3,
+            "output": {
+              "latex": "(1.5, 1.5)",
+              "text": "(1.5, 1.5)"
+            },
+            "owns": [
+              3,
+              1,
+              2
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "(1.5, 1.5)",
+                  "text": "(1.5, 1.5)"
+                }
+              }
+            ],
+            "row": 3,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "a",
+            "error": null,
+            "input": "a := 2",
+            "inputLatex": "a \\coloneqq 2",
+            "mode": "exact",
+            "object": 4,
+            "output": {
+              "latex": "a = 2",
+              "text": "a = 2"
+            },
+            "owns": [
+              4
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "a = 2",
+                  "text": "a = 2"
+                }
+              }
+            ],
+            "row": 4,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "f",
+            "error": null,
+            "input": "f(x) = a*x + x(A)",
+            "inputLatex": "f(x) = a x + x(A)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "x"
+            },
+            "mode": "exact",
+            "object": 5,
+            "output": {
+              "latex": "f(x) = a x - 1",
+              "text": "f(x) = a*x - 1"
+            },
+            "owns": [
+              5,
+              1
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "f(x) = a x - 1",
+                  "text": "f(x) = a*x - 1"
+                }
+              }
+            ],
+            "row": 5,
+            "shown": true,
+            "sliders": [
+              4
+            ],
+            "status": "ok"
+          },
+          {
+            "alternate": true,
+            "error": null,
+            "input": "Avstand(A, B)",
+            "inputLatex": "\\operatorname{Avstand}(A, B)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "\\sqrt{26}",
+              "text": "sqrt(26)"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "\\sqrt{26}",
+                  "text": "sqrt(26)"
+                }
+              }
+            ],
+            "row": 6,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "input": "f(1)",
+            "inputLatex": "f(1)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "1",
+              "text": "1"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "1",
+                  "text": "1"
+                }
+              }
+            ],
+            "row": 7,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "input": "$7 + x(M)",
+            "inputLatex": "\\$ 7 + x(M)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "2.5",
+              "text": "2.5"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "2.5",
+                  "text": "2.5"
+                }
+              }
+            ],
+            "row": 8,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "alternate": true,
+            "error": null,
+            "input": "1 / (x(A) - 2)",
+            "inputLatex": "\\frac{1}{x(A) - 2}",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "\\frac{-1}{3}",
+              "text": "-1/3"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "\\frac{-1}{3}",
+                  "text": "-1/3"
+                }
+              }
+            ],
+            "row": 9,
+            "shown": false,
+            "status": "ok"
+          }
+        ]
+      },
+      {
+        "endret": true,
+        "rader": [
+          {
+            "defines": "A",
+            "error": null,
+            "input": "A := (-1, 2)",
+            "inputLatex": "A \\coloneqq ({-1}, 2)",
+            "mode": "exact",
+            "object": 1,
+            "output": {
+              "latex": "A = ({-1}, 2)",
+              "text": "A = (-1, 2)"
+            },
+            "owns": [
+              1
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "A = ({-1}, 2)",
+                  "text": "A = (-1, 2)"
+                }
+              }
+            ],
+            "row": 1,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "B",
+            "error": null,
+            "input": "B := (4, 1)",
+            "inputLatex": "B \\coloneqq (4, 1)",
+            "mode": "exact",
+            "object": 2,
+            "output": {
+              "latex": "B = (4, 1)",
+              "text": "B = (4, 1)"
+            },
+            "owns": [
+              2
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "B = (4, 1)",
+                  "text": "B = (4, 1)"
+                }
+              }
+            ],
+            "row": 2,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "M",
+            "error": null,
+            "figure": true,
+            "input": "M := Midtpunkt(A, B)",
+            "inputLatex": "M \\coloneqq \\operatorname{Midtpunkt}(A, B)",
+            "mode": "exact",
+            "object": 3,
+            "output": {
+              "latex": "(1.5, 1.5)",
+              "text": "(1.5, 1.5)"
+            },
+            "owns": [
+              3,
+              1,
+              2
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "(1.5, 1.5)",
+                  "text": "(1.5, 1.5)"
+                }
+              }
+            ],
+            "row": 3,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "a",
+            "error": null,
+            "input": "a := 3",
+            "inputLatex": "a \\coloneqq 3",
+            "mode": "exact",
+            "object": 4,
+            "output": {
+              "latex": "a = 3",
+              "text": "a = 3"
+            },
+            "owns": [
+              4
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "a = 3",
+                  "text": "a = 3"
+                }
+              }
+            ],
+            "row": 4,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "f",
+            "error": null,
+            "input": "f(x) = a*x + x(A)",
+            "inputLatex": "f(x) = a x + x(A)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "x"
+            },
+            "mode": "exact",
+            "object": 5,
+            "output": {
+              "latex": "f(x) = a x - 1",
+              "text": "f(x) = a*x - 1"
+            },
+            "owns": [
+              5,
+              1
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "f(x) = a x - 1",
+                  "text": "f(x) = a*x - 1"
+                }
+              }
+            ],
+            "row": 5,
+            "shown": true,
+            "sliders": [
+              4
+            ],
+            "status": "ok"
+          },
+          {
+            "alternate": true,
+            "error": null,
+            "input": "Avstand(A, B)",
+            "inputLatex": "\\operatorname{Avstand}(A, B)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "\\sqrt{26}",
+              "text": "sqrt(26)"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "\\sqrt{26}",
+                  "text": "sqrt(26)"
+                }
+              }
+            ],
+            "row": 6,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "input": "f(1)",
+            "inputLatex": "f(1)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "2",
+              "text": "2"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "2",
+                  "text": "2"
+                }
+              }
+            ],
+            "row": 7,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "input": "$7 + x(M)",
+            "inputLatex": "\\$ 7 + x(M)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "3.5",
+              "text": "3.5"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "3.5",
+                  "text": "3.5"
+                }
+              }
+            ],
+            "row": 8,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "alternate": true,
+            "error": null,
+            "input": "1 / (x(A) - 2)",
+            "inputLatex": "\\frac{1}{x(A) - 2}",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "\\frac{-1}{3}",
+              "text": "-1/3"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "\\frac{-1}{3}",
+                  "text": "-1/3"
+                }
+              }
+            ],
+            "row": 9,
+            "shown": false,
+            "status": "ok"
+          }
+        ]
+      },
+      {
+        "endret": true,
+        "rader": [
+          {
+            "defines": "A",
+            "error": null,
+            "input": "A := (-1, 2)",
+            "inputLatex": "A \\coloneqq ({-1}, 2)",
+            "mode": "exact",
+            "object": 1,
+            "output": {
+              "latex": "A = ({-1}, 2)",
+              "text": "A = (-1, 2)"
+            },
+            "owns": [
+              1
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "A = ({-1}, 2)",
+                  "text": "A = (-1, 2)"
+                }
+              }
+            ],
+            "row": 1,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "B",
+            "error": null,
+            "input": "B := (4, 1)",
+            "inputLatex": "B \\coloneqq (4, 1)",
+            "mode": "exact",
+            "object": 2,
+            "output": {
+              "latex": "B = (4, 1)",
+              "text": "B = (4, 1)"
+            },
+            "owns": [
+              2
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "B = (4, 1)",
+                  "text": "B = (4, 1)"
+                }
+              }
+            ],
+            "row": 2,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "M",
+            "error": null,
+            "figure": true,
+            "input": "M := Midtpunkt(A, B)",
+            "inputLatex": "M \\coloneqq \\operatorname{Midtpunkt}(A, B)",
+            "mode": "exact",
+            "object": 3,
+            "output": {
+              "latex": "(1.5, 1.5)",
+              "text": "(1.5, 1.5)"
+            },
+            "owns": [
+              3,
+              1,
+              2
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "(1.5, 1.5)",
+                  "text": "(1.5, 1.5)"
+                }
+              }
+            ],
+            "row": 3,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "a",
+            "error": null,
+            "input": "a := 2",
+            "inputLatex": "a \\coloneqq 2",
+            "mode": "exact",
+            "object": 4,
+            "output": {
+              "latex": "a = 2",
+              "text": "a = 2"
+            },
+            "owns": [
+              4
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "a = 2",
+                  "text": "a = 2"
+                }
+              }
+            ],
+            "row": 4,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "f",
+            "error": null,
+            "input": "f(x) = a*x + x(A)",
+            "inputLatex": "f(x) = a x + x(A)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "x"
+            },
+            "mode": "exact",
+            "object": 5,
+            "output": {
+              "latex": "f(x) = a x - 1",
+              "text": "f(x) = a*x - 1"
+            },
+            "owns": [
+              5,
+              1
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "f(x) = a x - 1",
+                  "text": "f(x) = a*x - 1"
+                }
+              }
+            ],
+            "row": 5,
+            "shown": true,
+            "sliders": [
+              4
+            ],
+            "status": "ok"
+          },
+          {
+            "alternate": true,
+            "error": null,
+            "input": "Avstand(A, B)",
+            "inputLatex": "\\operatorname{Avstand}(A, B)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "\\sqrt{26}",
+              "text": "sqrt(26)"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "\\sqrt{26}",
+                  "text": "sqrt(26)"
+                }
+              }
+            ],
+            "row": 6,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "input": "f(1)",
+            "inputLatex": "f(1)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "1",
+              "text": "1"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "1",
+                  "text": "1"
+                }
+              }
+            ],
+            "row": 7,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "input": "$7 + x(M)",
+            "inputLatex": "\\$ 7 + x(M)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "2.5",
+              "text": "2.5"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "2.5",
+                  "text": "2.5"
+                }
+              }
+            ],
+            "row": 8,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "alternate": true,
+            "error": null,
+            "input": "1 / (x(A) - 2)",
+            "inputLatex": "\\frac{1}{x(A) - 2}",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "\\frac{-1}{3}",
+              "text": "-1/3"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "\\frac{-1}{3}",
+                  "text": "-1/3"
+                }
+              }
+            ],
+            "row": 9,
+            "shown": false,
+            "status": "ok"
+          }
+        ]
+      },
+      {
+        "endret": true,
+        "rader": [
+          {
+            "defines": "A",
+            "error": null,
+            "input": "A := (-1, 2)",
+            "inputLatex": "A \\coloneqq ({-1}, 2)",
+            "mode": "exact",
+            "object": 1,
+            "output": {
+              "latex": "A = ({-1}, 2)",
+              "text": "A = (-1, 2)"
+            },
+            "owns": [
+              1
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "A = ({-1}, 2)",
+                  "text": "A = (-1, 2)"
+                }
+              }
+            ],
+            "row": 1,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "B",
+            "error": null,
+            "input": "B := (4, 1)",
+            "inputLatex": "B \\coloneqq (4, 1)",
+            "mode": "exact",
+            "object": 2,
+            "output": {
+              "latex": "B = (4, 1)",
+              "text": "B = (4, 1)"
+            },
+            "owns": [
+              2
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "B = (4, 1)",
+                  "text": "B = (4, 1)"
+                }
+              }
+            ],
+            "row": 2,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "M",
+            "error": null,
+            "figure": true,
+            "input": "M := Midtpunkt(A, B)",
+            "inputLatex": "M \\coloneqq \\operatorname{Midtpunkt}(A, B)",
+            "mode": "exact",
+            "object": 3,
+            "output": {
+              "latex": "(1.5, 1.5)",
+              "text": "(1.5, 1.5)"
+            },
+            "owns": [
+              3,
+              1,
+              2
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "(1.5, 1.5)",
+                  "text": "(1.5, 1.5)"
+                }
+              }
+            ],
+            "row": 3,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "a",
+            "error": null,
+            "input": "a := 3",
+            "inputLatex": "a \\coloneqq 3",
+            "mode": "exact",
+            "object": 4,
+            "output": {
+              "latex": "a = 3",
+              "text": "a = 3"
+            },
+            "owns": [
+              4
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "a = 3",
+                  "text": "a = 3"
+                }
+              }
+            ],
+            "row": 4,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "f",
+            "error": null,
+            "input": "f(x) = a*x + x(A)",
+            "inputLatex": "f(x) = a x + x(A)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "x"
+            },
+            "mode": "exact",
+            "object": 5,
+            "output": {
+              "latex": "f(x) = a x - 1",
+              "text": "f(x) = a*x - 1"
+            },
+            "owns": [
+              5,
+              1
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "f(x) = a x - 1",
+                  "text": "f(x) = a*x - 1"
+                }
+              }
+            ],
+            "row": 5,
+            "shown": true,
+            "sliders": [
+              4
+            ],
+            "status": "ok"
+          },
+          {
+            "alternate": true,
+            "error": null,
+            "input": "Avstand(A, B)",
+            "inputLatex": "\\operatorname{Avstand}(A, B)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "\\sqrt{26}",
+              "text": "sqrt(26)"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "\\sqrt{26}",
+                  "text": "sqrt(26)"
+                }
+              }
+            ],
+            "row": 6,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "input": "f(1)",
+            "inputLatex": "f(1)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "2",
+              "text": "2"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "2",
+                  "text": "2"
+                }
+              }
+            ],
+            "row": 7,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "input": "$7 + x(M)",
+            "inputLatex": "\\$ 7 + x(M)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "3.5",
+              "text": "3.5"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "3.5",
+                  "text": "3.5"
+                }
+              }
+            ],
+            "row": 8,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "alternate": true,
+            "error": null,
+            "input": "1 / (x(A) - 2)",
+            "inputLatex": "\\frac{1}{x(A) - 2}",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "\\frac{-1}{3}",
+              "text": "-1/3"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "\\frac{-1}{3}",
+                  "text": "-1/3"
+                }
+              }
+            ],
+            "row": 9,
+            "shown": false,
+            "status": "ok"
+          }
+        ]
+      }
+    ]
+  },
   "flytte og glider": {
     "plan": [
       {

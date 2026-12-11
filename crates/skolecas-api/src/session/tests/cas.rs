@@ -438,6 +438,22 @@ fn a_change_redoes_only_the_rows_it_touches() {
     assert_eq!(redone(&s), 2);
 }
 
+/// Formen på en radtekst: bare tall som står for seg selv, byttes ut.
+#[test]
+fn the_shape_of_a_row_hides_only_numbers() {
+    use crate::cas_rows::shape;
+    assert_eq!(shape("P_0 = (1, 2.5)"), "P_0 = (#, #)");
+    assert_eq!(shape("P_0 = (1, 2.5)"), shape("P_0 = (10.25, 3)"));
+    // Fortegn, navn med sifre, `$n`, `#n` og tegnsetting er form.
+    assert_ne!(shape("(1, 2)"), shape("(-1, 2)"));
+    assert_ne!(shape("A1 + 1"), shape("A2 + 1"));
+    assert_ne!(shape("$1 + 1"), shape("$2 + 1"));
+    assert_ne!(shape("#1 + 1"), shape("#2 + 1"));
+    assert_ne!(shape("(1, 5)"), shape("(1.5)"));
+    assert_ne!(shape("\"au\""), shape("au"));
+    assert_eq!(shape("2x^3"), "#x^#");
+}
+
 /// De huskede radene er de samme som dem en ny utregning gir, etter alt som kan endre dem.
 #[test]
 fn remembered_rows_follow_every_change() {
