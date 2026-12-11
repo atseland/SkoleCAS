@@ -247,3 +247,8 @@ Mutasjonene til F7, A7 og A8:
 - De 2 feilene er WebGL med låst skjerm («webviewen er hidden»), altså miljøet.
 - PDF-eksporten med den nye diven i Portal besto i WKWebView.
 - Python-editoren (S8) kjøres ikke av e2e-app.
+
+### Etter flettingen til `main` (4f081349)
+- Feilene over som fantes på `main` (a11y-kontrast, cas-merking, shared-ui, WebGL) ble rettet på `main` før flettingen (f191fbdf, 1d33db99).
+- Codex-review: VERDICT CLEAN. De tre P2-funnene om svake tester er rettet i 4f081349.
+- 20 berørte e2e-filer: 233 tester, 229 bestått, 4 hoppet over, 0 feilet. `e2e:app`: 24 av 24.
