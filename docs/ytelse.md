@@ -223,7 +223,9 @@ Rettingen [kode], i `cas_rows.rs` og `cas_names.rs`:
 - `Memo` husker forrige gjennomgang (`Last`): radene, en kopi av objektene, og per rad hva den
   leste (`Trace`: navnene i teksten og uttrykket, definisjonene den slo opp, `$n`, punktene den
   la til og det den ga videre). Etter en endring finner `Reuse` objektene som er endret
-  (sammenlignet med kopien) og alt som bygger på dem. En rad regnes ut på nytt når den har
+  (sammenlignet med kopien) og alt som bygger på dem. Navnene en rad leser, er også alle navnene
+  motoren slo opp for den, med eller uten definisjon (`cas_engine::Seen`), og navnene `$n` setter
+  inn (rettingsrunde 2). En rad regnes ut på nytt når den har
   feil, leser et endret navn, en celle i regnearket, eller en `$n`-rad som er regnet ut på nytt,
   eller når raden selv er endret. De andre spilles av. Gir en ny utregning radene under noe annet
   å lese, regnes alt ut. Velg heller å regne en rad for mye enn å spille av en som er feil
@@ -232,8 +234,10 @@ Rettingen [kode], i `cas_rows.rs` og `cas_names.rs`:
   cellene er ingen foreldre, og verdien kan være den samme selv om svaret er et annet.
 - Alt regnes ut som før når formen er endret: et objekt eller en rad er lagt til eller tatt bort,
   et navn er endret, søkeutsnittet er endret, valgene (flate, modus, vist i grafikken) er endret,
-  eller teksten i en rad er endret. Unntaket er raden til et objekt som er flyttet: teksten følger
-  objektet, og bare tallene i den er andre (`P = (1, 2)` blir `P = (1.5, 2)`, `shape`). Da kommer kopien
+  eller teksten i en rad er endret. Unntaket er raden til et fritt punkt eller en glider som selv
+  er flyttet: teksten er den `follow_points` skriver, og før og nå er bare tallene i verdien ulike
+  (`P = (1, 2)` blir `P = (1.5, 2)`, `PointRow` og `number_form`; navn, indekser, eksponenter og
+  regning i verdien gir full utregning, rettingsrunde 2). Da kommer kopien
   av objektene og sporene i tillegg: første skjerm og lagring etter inntastingen tar 10–20 ms
   mer enn før (tabellen under).
 - `name_rows` husker hvilke rader som følger grafikken og følgeobjektene per rad (`Names`), og
@@ -328,6 +332,40 @@ regnes ut, trolig når et fortegn skifter); dra 176 / 183 → 93 / 93; glider 15
 skrive én celle 169 / 169 → 78 / 79; `cas_rows` rett etter en flytting 132 / 131 → 47 / 49.
 `e2e:ytelse` (last 2,1–2,4): dra punkt steg 46,8 ms (motor 5,2), ny CAS-rad 74,9 ms (motor 34,4),
 som før rettingen av radene (47,1 / 74,4).
+
+### Rettingsrunde 2 (Codex, 11. desember 2026)
+
+- **F4** (`a`, `a := 1 / (k - 2)`, `$1 + 1` med glider `k = 2`, så `k = 3`; det samme med
+  `P := (2, 2)` skrevet om til `P := (3, 2)`): rad 3 ser `a` først etter at `$1` er satt inn, og
+  motoren regnet bare navn med definisjon som lest. Release spilte av `a + 1`, riktig er `2`.
+  Rettet [kode]: motoren logger alle oppslag på tråden mens en rad regnes, også uten definisjon og i
+  utregninger som ikke blir svaret (`cas_engine::Seen`), og de frie navnene etter innsetting av
+  `$n` leses også. `used` (til «Fra figuren») er som før.
+- **F5**: tallunntaket (`shape`) likestilte `A_{1}` og `A_{2}` og slapp gjennom endrede
+  eksponenter. Rettet [kode]: unntaket gjelder bare raden til et fritt punkt eller en glider som
+  selv er flyttet, teksten må være den `follow_points` skriver, og før og nå må ha samme form med
+  bare tall i verdien (`number_form`). Ingen synlig feil rad funnet på `d92fc816`; låst med antall
+  rader som regnes (`P := (2^2, 3)` → `P := (2^3, 3)` regnet 2 rader, nå alle).
+
+Rotårsak: hullene ble funnet ett og ett av en reviewer. Differensialtest
+(`session/tests/cas_differential.rs`, orkestratorens krav): tilfeldige dokumenter med frie navn,
+`:=`, `$n`, `#n`, feil, glider, punkter fra algebrafeltet og CAS, lister, celler, funksjoner som
+leser celler, deloppgaver og numerisk modus; tilfeldige steg (flytte punkt, glider, celle,
+skrive, legge til og slette rad, vise, snu, algebrafeltet, angre og gjøre om); etter hvert steg
+sammenlignes radene med en full utregning med egen motor, også i release (`cargo nextest run
+--release -p skolecas-api cas_differential`; flere frø med `CAS_DIFF_SEEDS`). 40 frø × 25 steg
+i den vanlige kjøringen (ca. 7 s i debug, under 1 s i release) [målt]. Den fant F4-klassen av
+seg selv på koden før rettingen, og fanger F2 når den rettingen slås av [målt]. Slås regelen om
+feilrader (F1) av, finner den ingenting så lenge F4-rettingen står (oppslagene dekker det samme);
+med begge av finner den feilen [målt]. Etter
+rettingen: 6 500 frø, ca. 150 000 steg i release, ingen avvik; 85 % av stegene regnet bare noen
+av radene [målt].
+
+Tall (`bench_dokument`, runde 1 og runde 2 annenhver gang, to kjøringer, ms, median): flytte ett
+punkt 103 / 93 → 93 / 93, maks 187–194 → 96–104 (fortegnsskifte gir ikke lenger full utregning);
+dra 103 / 94 → 93 / 93; glider 71 / 65 → 65 / 64; skrive én celle 87 / 79 → 79 / 79. Første
+kjøring av runde 1 hadde last. `e2e:ytelse` etter flettingen av `main`: dra punkt steg 16,9 ms
+(motor 4,5), ny CAS-rad 63,6 ms (motor 34,4).
 
 ## Dra-steget i hovedtråden (11. desember 2026)
 
