@@ -188,7 +188,13 @@ const OWN_HEADER: PanelId[] = ["graphics3d"];
 
 export default function Workspace() {
   // Egenskapsdialogen hører til delappen; en gammel forespørsel følger ikke med videre.
-  createEffect(app, () => void setPropertiesFor(undefined), { defer: true });
+  createEffect(
+    app,
+    () => {
+      setPropertiesFor(undefined);
+    },
+    { defer: true },
+  );
   // Fast bredde bare når et annet panel deler plassen; ellers fyller panelet flaten.
   const fixed = (panel: PanelId) => (panels().length > 1 ? widthOf(panel) : undefined);
   const grid = (panel: PanelId) => panel === "graphics" || panel === "graphics3d";

@@ -106,17 +106,17 @@ export default function ViewCorner(props: {
               {
                 label: t("graphics.axes"),
                 checked: flat()?.axesVisible ?? true,
-                run: () => void toggle("axesVisible"),
+                run: () => toggle("axesVisible"),
               },
               {
                 label: t("graphics.grid"),
                 checked: flat()?.gridVisible ?? true,
-                run: () => void toggle("gridVisible"),
+                run: () => toggle("gridVisible"),
               },
               {
                 label: t("graphics.numbers"),
                 checked: flat()?.numbersVisible ?? true,
-                run: () => void toggle("numbersVisible"),
+                run: () => toggle("numbersVisible"),
               },
             ]}
           />

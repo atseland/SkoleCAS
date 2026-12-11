@@ -123,7 +123,10 @@ async function flush() {
   const lang = language();
   const texts = [...batch.keys()];
   // Kallet under regnes selv som underveis (`call`).
-  if (texts.length === 0) return void settled?.();
+  if (texts.length === 0) {
+    settled?.();
+    return;
+  }
   const sent = a11yApi.speech(texts);
   settled?.();
   try {
@@ -146,9 +149,15 @@ export function useSpeech(text: Accessor<string | undefined>): Accessor<string |
   createEffect(
     () => ({ source: text(), lang: language(), moving: inMotion() }),
     ({ source, lang, moving }) => {
-      if (!source) return void setSaid(undefined);
+      if (!source) {
+        setSaid(undefined);
+        return;
+      }
       const found = spoken.get(`${lang} ${source}`);
-      if (found !== undefined) return void setSaid(found);
+      if (found !== undefined) {
+        setSaid(found);
+        return;
+      }
       // Det som er i bevegelse, leses opp når det står stille.
       if (moving) return;
       let current = true;

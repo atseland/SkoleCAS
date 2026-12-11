@@ -210,9 +210,10 @@ export function onHost<T>(event: "close-requested" | "menu", handler: (payload: 
     return () => window.removeEventListener(`skolecas:${event}`, forward);
   }
   // Uten abonnementet kommer f.eks. aldri spørsmålet ved lukking; det må brukeren få vite.
-  const stop = listen<T>(event, (e) => handler(e.payload)).catch(
-    (reason) => void hostFailed(reason),
-  );
+  const stop = listen<T>(event, (e) => handler(e.payload)).catch((reason: unknown) => {
+    hostFailed(reason);
+    return undefined;
+  });
   return () => void stop.then((unlisten) => unlisten?.());
 }
 

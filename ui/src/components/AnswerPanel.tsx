@@ -52,7 +52,9 @@ export default function AnswerPanel() {
       (reason) => mine === asked && !outdated(reason) && fail(reason),
     );
   });
-  onCleanup(() => void ++asked);
+  onCleanup(() => {
+    asked++;
+  });
 
   const status = () => {
     const missing = view()?.missing ?? [];
@@ -114,7 +116,9 @@ async function removeOrphan(letter: string, text: string) {
   inform(() => t("answers.deleted", { letter }), "info", {
     action: {
       label: () => t("answers.undo"),
-      run: () => void (unchanged() && writeAnswer(letter, text)),
+      run: () => {
+        if (unchanged()) void writeAnswer(letter, text);
+      },
     },
     valid: unchanged,
   });
@@ -236,7 +240,9 @@ function FigureBox(props: { letter: string | null }) {
       );
     },
   );
-  onCleanup(() => void ++asked);
+  onCleanup(() => {
+    asked++;
+  });
   const name = () =>
     props.letter ? t("answers.figure", { letter: props.letter }) : t("answers.figureFirst");
   return (

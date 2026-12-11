@@ -549,9 +549,13 @@ export default function PythonEditor(props: {
 
   createEffect(
     () => {
-      // Leses her, så effekten kjører på nytt når et av valgene endres.
-      void [props.completion.enabled, props.completion.keywords, props.liveCheck, props.wrap];
-      return { ready: ready(), python: props.document.python, label: props.document.label };
+      return {
+        ready: ready(),
+        python: props.document.python,
+        label: props.document.label,
+        // Leses her, så effekten kjører på nytt når et av valgene endres.
+        options: [props.completion.enabled, props.completion.keywords, props.liveCheck, props.wrap],
+      };
     },
     ({ ready, python, label }) => {
       if (ready) view?.dispatch({ effects: settings(python, label) });

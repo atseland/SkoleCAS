@@ -96,7 +96,10 @@ function CreateDialog(props: { onClose: () => void }) {
   async function create(event: Event) {
     event.preventDefault();
     // Enter før siste steg går videre, den lager ikke verktøyet.
-    if (step() < 3) return void (canNext() && setStep(step() + 1));
+    if (step() < 3) {
+      if (canNext()) setStep(step() + 1);
+      return;
+    }
     setProblem(undefined);
     try {
       await propose.idle();
@@ -368,9 +371,9 @@ function ToolRow(props: {
           type="button"
           aria-label={label("tools.export.named")}
           onClick={() =>
-            void props.run(
-              async () => void (await customToolsApi.exportTools(props.scope, [own()])),
-            )
+            void props.run(async () => {
+              await customToolsApi.exportTools(props.scope, [own()]);
+            })
           }
         >
           {t("tools.export")}
@@ -479,13 +482,12 @@ function ManageDialog(props: { onClose: () => void }) {
             <button
               type="button"
               onClick={() =>
-                void run(
-                  async () =>
-                    void (await customToolsApi.exportTools(
-                      own.scope,
-                      list().map((x) => x.name),
-                    )),
-                )
+                void run(async () => {
+                  await customToolsApi.exportTools(
+                    own.scope,
+                    list().map((x) => x.name),
+                  );
+                })
               }
             >
               {t(`tools.exportAll.${own.scope}`)}

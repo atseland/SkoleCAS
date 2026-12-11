@@ -67,14 +67,13 @@ export default function Header() {
   });
   // Innholdet som kan gjøre fanene og knappene bredere: språk, valgte faner, dokumentnavn og størrelse.
   createEffect(
-    () =>
-      void [
-        t("app.cas"),
-        tabs().length,
-        documentState().name,
-        fontSize(),
-        appSettings()?.largeScreen,
-      ],
+    () => [
+      t("app.cas"),
+      tabs().length,
+      documentState().name,
+      fontSize(),
+      appSettings()?.largeScreen,
+    ],
     () => {
       if (bar) refit();
     },

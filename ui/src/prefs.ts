@@ -210,7 +210,9 @@ createRoot(() => {
   );
   createEffect(
     () => [fontSize(), appSettings()?.largeScreen ?? false] as const,
-    ([size, large]) => void setZoom((size + (large ? LARGE_SCREEN_STEP : 0)) / BASE_FONT),
+    ([size, large]) => {
+      setZoom((size + (large ? LARGE_SCREEN_STEP : 0)) / BASE_FONT);
+    },
     { defer: true },
   );
 });

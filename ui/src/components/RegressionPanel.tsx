@@ -221,7 +221,10 @@ export default function RegressionPanel() {
     () => ({ at: revision(), id: dataset(), options: modelOptions() }),
     ({ at, id, options }) => {
       const mine = ask();
-      if (id === null) return void setAnswered(undefined);
+      if (id === null) {
+        setAnswered(undefined);
+        return;
+      }
       regressionApi
         .models(id, options)
         .then((reply) => {
@@ -263,7 +266,10 @@ export default function RegressionPanel() {
         throw new EngineFailure(error);
       }
       // Dokumentet er endret uansett; det som deles med grafikken, endres bare av et åpent panel.
-      if (disposed) return void (await change(Promise.resolve()));
+      if (disposed) {
+        await change(Promise.resolve());
+        return;
+      }
       setProblem();
       synced = ready;
       setDataset(reply.id);

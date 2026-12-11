@@ -327,8 +327,10 @@ export function createCasController(): CasCtx {
       evaluating++;
       const result = await change(onHome(() => api.casAddSubtask())).finally(() => evaluating--);
       if (!result || born !== documentEpoch()) return;
-      if (result.status === "error")
-        return void (onScreen() && inform(() => errorText(result), "error"));
+      if (result.status === "error") {
+        if (onScreen()) inform(() => errorText(result), "error");
+        return;
+      }
       // Lytteren på radene venter mens en utregning pågår, så flyttingen gjøres her (review F4).
       // Utkastene og køen hører til panelets flate, også når en annen flate vises nå.
       const shift: RowShift = { at: result.row.row - 1, delta: 1 };

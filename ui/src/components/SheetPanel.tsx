@@ -194,7 +194,13 @@ export default function SheetPanel() {
   });
 
   // Menyen gjaldt innholdet slik det var.
-  createEffect(revision, () => void setMenu(undefined), { defer: true });
+  createEffect(
+    revision,
+    () => {
+      setMenu(undefined);
+    },
+    { defer: true },
+  );
 
   return (
     <div class="panel-body sheet">

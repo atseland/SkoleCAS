@@ -105,7 +105,9 @@ export function sheetClipboard(moved: (from: Pos, columns: number, rows: number)
   const pasteFromClipboard = () =>
     navigator.clipboard.readText().then(
       // Utklippstavlen leses direkte her, så eksamenssperren må spørres.
-      (text) => void (allowPaste(text) && paste(text)),
+      (text) => {
+        if (allowPaste(text)) paste(text);
+      },
       () => setSheetProblem(() => t("sheet.clipboard")),
     );
 

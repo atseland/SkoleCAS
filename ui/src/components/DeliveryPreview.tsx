@@ -37,7 +37,9 @@ export default function DeliveryPreview() {
       (reason) => mine === asked && fail(reason),
     );
   });
-  onCleanup(() => void ++asked);
+  onCleanup(() => {
+    asked++;
+  });
 
   const header = () => shownHeader(view()?.header ?? { candidate: "", subject: "", date: "" });
   const missing = () =>
