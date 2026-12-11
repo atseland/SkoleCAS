@@ -33,12 +33,19 @@ en gang til over de samme verdiene. Det rapporteres median, p95 og maks:
 Merk: tidene er veggklokke. Sammenlign bare tall tatt på samme maskin, annenhver gang gammel og ny
 utgave.
 
-`bench_dokument` har også to verktøy:
+`bench_dokument` har også tre verktøy:
 
 ```sh
 cargo run --release -p skolecas-api --example bench_dokument -- --skala [punkter|blandet] 50 100 200
 cargo run --release -p skolecas-api --example bench_dokument -- --skriv <mappe>
+cargo run --release -p skolecas-api --example bench_dokument -- --bytes <fil.skcas|stor> [dybde]
 ```
+
+`--bytes` åpner fila (`stor` er fila med 5000 objekter) og deler `ui_snapshot` og `draw_list`
+opp etter felt (kB, andel og antall per sti, til den oppgitte dybden), teller kurvepunktene, og
+viser hva som er nytt i øyeblikksbildet etter at punktet `P_0` er flyttet. Merk at «hele
+UI-runden» i `bench_dokument` og `bench_interaktiv` henter `objects` og `cas_rows` hver for seg;
+grensesnittet henter `ui_snapshot`.
 
 `--skala` måler åpning, `cas_rows`, `ui_snapshot`, `objects` og `draw_list` for filer med så mange
 objektgrupper som oppgitt (fem objekter per gruppe, så `50` gir 250 objekter; utskriften viser
@@ -81,6 +88,112 @@ Begrensninger: dette er Chromium, ikke WKWebView eller WebView2, og transporten 
 kall om gangen, ikke kanalen i Tauri. Tallene sammenligner utgaver; de er ikke tiden i appen.
 Én runde (alle scenariene, gammel og ny) tar ca. 4 min; fem runder ca. 19 min, pluss ca. 2,5 min
 første gang for å lage CAS-filen med 300 rader.
+
+## Datamengden mellom motor og grensesnitt (11. desember 2026)
+
+Grenen `t3/reduce-ui-payload`. Utsnittet er 1200 × 800 px over [-12, 12] × [-8, 8], som i
+målingene ellers. Testfilene er de fra «Grensesnittet» over; CAS-fila har 300 rader (100
+`k x^2 + 2x - k`, 100 `(x + k)^2`, 100 `a_k = k`).
+
+### Hva bytene består av [målt]
+
+`bench_dokument -- --bytes`, før rettingen:
+
+| Svar | Fil | kB | Det meste |
+|---|---|---|---|
+| `draw_list` | CAS-fila | 3818 | 99 % er punktene i 221 polylinjer: 99 657 punkter, ca. 450 per graf, ca. 17 byte per tall. Bare 33 % av punktene ligger i utsnittet; resten ligger i margen på én skjermhøyde over og under som samplingen klipper til. |
+| `ui_snapshot` | CAS-fila | 160 | `casRows` 102, `objects` 49, `subtasks` 9 |
+| `ui_snapshot` | middels (100 objekter) | 73 | `casRows` 36, `objects` 34, `subtasks` 3 |
+| `draw_list` | middels | 20 | `style` på hvert element: 24 % på punktene alene |
+| `ui_snapshot` | stor (5000 objekter) | 3701 | `casRows` 1834, `objects` 1712, `subtasks` 150 |
+| `draw_list` | stor | 670 | `style` på de 3000 punktene er 240 kB (36 %), samme stil gjentatt |
+
+Per kall i grensesnittet (`e2e:ytelse`, før): ny CAS-rad er `draw_list` 3682 kB og
+`ui_snapshot` 164 kB av 3866 kB. Bytte fra middels til CAS-fila er fire `draw_list` à 3656 kB og
+tre `ui_snapshot` (doble hentinger, flaskehals 4). Et drasteg i middels er `ui_snapshot` 75 kB og
+`draw_list` 18 kB. `objects` og `casRows` har ett element per objekt eller rad; i den store fila
+står hvert objekt også som en CAS-rad, og begge har tekst, LaTeX og resultat for det. Det store
+der er antallet, og at alt sendes på nytt ved hver endring (punkt 1 under).
+
+Årsak til de store tegnelistene [kode]: samplingen (`crates/skolecas-num/src/sample.rs`) deler
+til kurven er flat innenfor 0,25 px, men også til hvert stykke er kortere enn 8 px
+(`MAX_SEGMENT_PX`), og den klipper til utsnittet med én skjermhøyde margin over og under. En bratt
+parabel som `300x^2 + 2x - 300` er nesten rett gjennom hele margen og får ca. 400 punkter der tre
+tegner det samme.
+
+### Rettingen: færre punkter, samme form
+
+`draw_list` tar ut punkter i polylinjene som ligger innenfor 0,05 px fra linjen mellom naboene
+som står igjen (`draw::slim`, kalt fra `rpc.rs`; Douglas–Peucker i vinduer på 256 punkter, så
+tiden vokser lineært også for kurver som svinger). Punktene som står igjen, er de samme tallene
+som før. En polylinje med flere enn to punkter beholder minst tre, fordi `crisp` i
+`ui/src/render.ts` legger vannrette og loddrette linjer med to punkter på pikselgitteret. Bare
+svaret på `draw_list` endres: eksporten (`export_svg`), sporet, skjermleseren og avstanden til
+kurvene bruker de fulle kurvene som før. Kommandoene, DTO-ene, filformatet og angreloggen er ikke
+endret.
+
+Ser likt ut [målt, `draw::slim_tests`]: rasterert med motorens rasterer skiller bildet seg fra
+det fulle på 700–2000 av 3,84 mill. fargekanaler, og høyst ett trinn i kantutjevningen (ca. 60
+av 255; 75 for `sin(1/x)`). Det samme fulle bildet flyttet 0,05 px til siden skiller seg på
+40 000–60 000 kanaler med samme største forskjell. Testen feiler ved 0,5 px. Unntak: stiplet
+strek på en kurve som svinger tettere enn 0,05 px, som `sin(1/x)` nær 0. Der blir streken
+kortere, så strekmønsteret forskyves fra det stedet [målt]. Valgt bort (agentens forslag):
+koordinater avrundet til 1/100 piksel sparte bare 24 kB etter forenklingen og må følge zoomen;
+å klippe bort margen ville gitt avkuttede kurver mens grensesnittet tegner den gamle listen under
+panorering.
+
+Tid i motoren [målt]: forenklingen tar ca. 0,5 ms for 20 000 punkter. `bench_interaktiv`, før /
+etter annenhver gang, to ganger: tegning i scenario a 0,42–0,51 / 0,36–0,37 ms og 90,8 / 16,0 kB;
+scenario f 1,85–2,20 / 1,75–1,78 ms og 1054 / 435 kB.
+
+Før / etter (`e2e:ytelse --runder 3 --scenario drag --scenario cas --scenario dokument`, før og
+så etter på samme maskin med lastsnitt ca. 4,7; median, ms):
+
+| Måling | Synlig | kB | Motor | Transport |
+|---|---|---|---|---|
+| CAS 300 rader: ny rad | 93,6 / 70,4 | 3866 / 295 | 33,7 / 31,7 | 22,8 / 14,5 |
+| bytte dokument: middels til CAS-fil | 299 / 233 | 14 555 / 697 | 100 / 72 | 89 / 56 |
+| bytte dokument: CAS-fil til middels | 151 / 132 | 3793 / 329 | 55 / 48 | 40 / 29 |
+| dra punkt (100 objekter): steg | 32,5 / 33,5 | 91 / 91 | 5,2 / 5,3 | 3,0 / 2,8 |
+
+Flytte ett punkt i den store fila (`bench_dokument`, gammel og ny annenhver gang, to ganger):
+motorsteg 8,6 / 8,6 ms, hel UI-runde 154,7–154,9 / 155,3–155,4 ms, 686 kB tegning og 1753 kB
+`objects` i begge. Den fila har ingen grafer, så rettingen virker ikke der.
+
+### Det som står igjen [målt]
+
+1. **Stor fil, flytte ett punkt:** øyeblikksbildet er 3701 kB per runde, men bare 3 av 5000
+   objekter og 2 av 5000 CAS-rader er endret (under 1 kB til sammen), og `subtasks` (150 kB) er
+   uendret. Tiden går likevel mest til utregning, ikke bytes: rett etter en endring tar
+   `ui_snapshot` 150–173 ms og `cas_rows` alene 135 ms, mot 54 og 35 ms når ingenting er endret
+   imellom; `objects` (1,75 MB) tar 15 ms. Hvorfor radene koster 100 ms mer etter en endring, er
+   ikke undersøkt (motoren alene, ingen kontraktsendring). Se K1 og K2.
+2. **Dra punkt i 100 objekter, 33 ms per steg:** motor 5 ms, transport 3 ms og JSON-tolking 0,2
+   ms; CPU i JavaScript 4,3 ms og stil og layout under 1 ms per steg. Resten, ca. 24 ms, er
+   ventetid i hovedtråden (tidtakere eller bilder), ikke data. Ikke profilert videre; hentingen
+   går gjennom `ui/src/state.ts`, som en annen agent endrer nå.
+3. **Bytte dokument** henter fortsatt `draw_list` fire ganger og `ui_snapshot` tre ganger
+   (flaskehals 4); nå 697 kB i stedet for 14,6 MB.
+4. **Stil på hvert tegneelement:** 240 kB av 670 kB i den store fila (K3).
+
+### Forslag som krever endring i kontrakten (ikke bygget)
+
+Forslag fra agenten, ikke vedtatt. En annen agent eier kontrakten nå.
+
+- **K1. `objects` og `casRows` som endringer.** `Known` får et merke for objektlisten (som for
+  `casRows` og `tools` i dag), og svaret har bare objektene og radene som er nye eller endret
+  siden merket, og id-ene som er borte. Stor fil: ca. 3,5 MB → under 1 kB per drasteg. Tid spart:
+  serialiseringen av `objects` (15 ms) og radene i motoren, og transport og tolking i
+  grensesnittet (ikke målt der; den store fila åpnes ikke i `e2e:ytelse`). Motoren må vite hvilke
+  objekter som er endret, ellers må den fortsatt regne og sammenligne alt, og punkt 1 over står
+  igjen. Berørte filer: `crates/skolecas-api/src/snapshot.rs` (`Known`, `Snapshot`),
+  `dto.rs`, `ui/src/generated/`, `ui/src/state.ts` (fletter endringene inn).
+- **K2. Merke på `subtasks`**, som på `casRows`: 150 kB per runde i den store fila, 9 kB i
+  CAS-fila. Berørte filer: `snapshot.rs`, `ui/src/generated/`, `ui/src/state.ts`.
+- **K3. Stilene som tabell i `draw_list`** (hvert element peker på en stil): 240 kB → noen få kB i
+  den store fila, ca. 20 → 14 kB i middels. Berørte filer: `dto.rs` (`DrawItem`, `DrawList`),
+  `draw.rs`, `ui/src/render.ts`, `ui/src/a11y.ts`, og `svg.rs` og `raster.rs`, som tegner samme
+  liste. Lav prioritet.
 
 ## Retting av cas_rows (11. desember 2026)
 
@@ -149,8 +262,9 @@ Grensesnittet (`e2e:ytelse --runder 3 --scenario drag --scenario cas --scenario 
 Én runde av før-målingen gikk samtidig med en annen måling. Hele kjøringen tok 356 s før og 96 s
 etter.
 
-Igjen etter rettingen [målt]: ny CAS-rad i dokumentet med 300 rader sender fortsatt ca. 3,9 MB, og
-bytte til CAS-fila ca. 14,6 MB (flaskehals 2 og 4, ikke undersøkt her).
+Igjen etter rettingen [målt]: ny CAS-rad i dokumentet med 300 rader sendte fortsatt ca. 3,9 MB, og
+bytte til CAS-fila ca. 14,6 MB. Det var punktene i grafene; se «Datamengden mellom motor og
+grensesnitt».
 
 ## Resultater (11. desember 2026)
 
@@ -248,7 +362,8 @@ Tall er gammel / ny der begge er målt. Punkt 1 og 3 er rettet, og punkt 2 i hov
 2. **Ny CAS-rad i et dokument med 300 rader tar 2,4 s** (2393 / 2409 ms; `cas_eval` ca. 1,1 s og
    `ui_snapshot` ca. 1,0 s), og hver endring sender 3,6 MB tegneliste. [målt] Årsak [kode]: `cas_eval` tolker alle
    radene på nytt (`locals_before`, `cas_rows.rs:657`), og samme kjede som i punkt 1. Forslag:
-   som punkt 1, og finn ut hvorfor tegnelisten er 3,6 MB (ikke undersøkt).
+   som punkt 1. Tegnelisten var punktene i grafene; rettet, se «Datamengden mellom motor og
+   grensesnitt».
 3. **En fil med 5000 objekter tar 6,3 s å åpne og kommer ikke til første skjerm** (åpning 6,1–6,6
    s i begge utgavene). [målt] Årsak
    [kode]: `companions` og `definition_expr` under lasting (kvadratisk), og deretter punkt 1. Å

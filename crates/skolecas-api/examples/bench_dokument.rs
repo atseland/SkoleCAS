@@ -253,8 +253,12 @@ fn bytes(path: &str, depth: usize) {
     }
     let mut h = host();
     h.open(path).expect("åpning");
+    let mut before = Value::Null;
     for (command, args) in [("ui_snapshot", json!({})), ("draw_list", draw())] {
         let (_, total, reply) = call(&mut h, command, args);
+        if command == "ui_snapshot" {
+            before = reply.clone();
+        }
         let mut out = std::collections::BTreeMap::new();
         tally(&reply, "", &mut out);
         println!("\n# {command}: {} kB", total / 1024);
@@ -270,6 +274,55 @@ fn bytes(path: &str, depth: usize) {
         if command == "draw_list" {
             polylines(&reply);
         }
+    }
+    // Hvor mye av øyeblikksbildet som er nytt etter at ett fritt punkt er flyttet, slik
+    // grensesnittet henter det under draing (med merket på CAS-radene det har).
+    let Some(point) = h.session.construction().find("P_0").map(|id| id.0) else { return };
+    let args = json!({ "id": point, "x": 0.5, "y": 0.5, "unitsPerPx": 0.02, "gesture": 1 });
+    call(&mut h, "move_point", args);
+    let known = json!({ "known": { "casRows": before["casStamp"] } });
+    let (took, total, after) = call(&mut h, "ui_snapshot", known.clone());
+    println!(
+        "\n# ui_snapshot etter at P_0 er flyttet: {} kB, {:.1} ms",
+        total / 1024,
+        took.as_secs_f64() * 1e3
+    );
+    // Det samme kallet uten endring imellom, og bare objektene, for å skille utregning og
+    // serialisering.
+    let (again, ..) = call(&mut h, "ui_snapshot", known);
+    let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
+    print!("samme ui_snapshot igjen {:.1} ms; rett etter en ny flytting:", ms(again));
+    for (i, command) in ["objects", "cas_rows", "document_state"].into_iter().enumerate() {
+        let x = 0.6 + 0.1 * i as f64;
+        let args = json!({ "id": point, "x": x, "y": 0.5, "unitsPerPx": 0.02, "gesture": 1 });
+        call(&mut h, "move_point", args);
+        let (took, ..) = call(&mut h, command, json!({}));
+        print!(" {command} {:.1} ms", ms(took));
+    }
+    println!();
+    for list in ["objects", "casRows", "subtasks"] {
+        let size = |v: &Value| serde_json::to_string(v).expect("JSON").len();
+        let (old, new) = (&before[list], &after[list]);
+        let changed = match (old.as_array(), new.as_array()) {
+            (Some(old), Some(new)) => {
+                let differ: Vec<&Value> = new
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, v)| old.get(*i) != Some(*v))
+                    .map(|(_, v)| v)
+                    .collect();
+                format!(
+                    "{} av {} endret ({} kB)",
+                    differ.len(),
+                    new.len(),
+                    differ.iter().map(|v| size(v)).sum::<usize>() / 1024
+                )
+            }
+            _ if old == new => "uendret".to_owned(),
+            _ if new.is_null() => "ikke sendt".to_owned(),
+            _ => "endret".to_owned(),
+        };
+        println!("{list}: {} kB, {changed}", size(new) / 1024);
     }
 }
 
