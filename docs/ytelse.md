@@ -130,17 +130,20 @@ tegner det samme.
 som står igjen (`draw::slim`, kalt fra `rpc.rs`; Douglas–Peucker i vinduer på 256 punkter, så
 tiden vokser lineært også for kurver som svinger). Punktene som står igjen, er de samme tallene
 som før. En polylinje med flere enn to punkter beholder minst tre, fordi `crisp` i
-`ui/src/render.ts` legger vannrette og loddrette linjer med to punkter på pikselgitteret. Bare
-svaret på `draw_list` endres: eksporten (`export_svg`), sporet, skjermleseren og avstanden til
-kurvene bruker de fulle kurvene som før. Kommandoene, DTO-ene, filformatet og angreloggen er ikke
-endret.
+`ui/src/render.ts` legger vannrette og loddrette linjer med to punkter på pikselgitteret. Ingen
+polylinje blir mer enn 0,25 px kortere (et vindu som ville gjort den kortere, beholdes helt), så
+strekmønsteret står der det stod; motoren gir selv kurve nr. 2, 3 og 4 hvert sitt strekmønster.
+Bare svaret på `draw_list` endres: eksporten (`export_svg`), sporet, skjermleseren og avstanden
+til kurvene bruker de fulle kurvene som før. Kommandoene, DTO-ene, filformatet og angreloggen er
+ikke endret.
 
 Ser likt ut [målt, `draw::slim_tests`]: rasterert med motorens rasterer skiller bildet seg fra
-det fulle på 700–2000 av 3,84 mill. fargekanaler, og høyst ett trinn i kantutjevningen (ca. 60
-av 255; 75 for `sin(1/x)`). Det samme fulle bildet flyttet 0,05 px til siden skiller seg på
-40 000–60 000 kanaler med samme største forskjell. Testen feiler ved 0,5 px. Unntak: stiplet
-strek på en kurve som svinger tettere enn 0,05 px, som `sin(1/x)` nær 0. Der blir streken
-kortere, så strekmønsteret forskyves fra det stedet [målt]. Valgt bort (agentens forslag):
+det fulle på 700–5400 av 3,84 mill. fargekanaler, og høyst ett trinn i kantutjevningen (ca. 60
+av 255). Det samme fulle bildet flyttet 0,05 px til siden skiller seg på 40 000–60 000 kanaler
+med samme største forskjell. Testen feiler ved 0,5 px, og uten lengdegrensen: `sin(1/x)` svinger
+tettere enn 0,05 px nær 0, så streken ble kortere der og prikkene etter det stedet flyttet seg
+(største forskjell 225). Med grensen beholdes de punktene; vanlige kurver blir like små som uten
+(CAS-fila 116 kB, scenario f 438 kB). Valgt bort (agentens forslag):
 koordinater avrundet til 1/100 piksel sparte bare 24 kB etter forenklingen og må følge zoomen;
 å klippe bort margen ville gitt avkuttede kurver mens grensesnittet tegner den gamle listen under
 panorering.
@@ -173,8 +176,11 @@ motorsteg 8,6 / 8,6 ms, hel UI-runde 154,7–154,9 / 155,3–155,4 ms, 686 kB te
    objekter og 2 av 5000 CAS-rader er endret (under 1 kB til sammen), og `subtasks` (150 kB) er
    uendret. Tiden går likevel mest til utregning, ikke bytes: rett etter en endring tar
    `ui_snapshot` 150–173 ms og `cas_rows` alene 135 ms, mot 54 og 35 ms når ingenting er endret
-   imellom; `objects` (1,75 MB) tar 15 ms. Hvorfor radene koster 100 ms mer etter en endring, er
-   ikke undersøkt (motoren alene, ingen kontraktsendring). Se K1 og K2.
+   imellom; `objects` (1,75 MB) tar 15 ms. De 135 ms er omtrent hele radutregningen for 5000
+   objekter (`--skala`: `cas_rows` 148,6 ms første gang), så det ser ut til at alle radene regnes
+   ut på nytt når ett punkt flyttes, selv om bare 2 endres [målt; årsaken i koden er ikke
+   undersøkt]. Rettingen ligger i motoren og krever ingen kontraktsendring. K1 og K2 sparer
+   bytene, ikke denne tiden.
 2. **Dra punkt i 100 objekter, 33 ms per steg:** motor 5 ms, transport 3 ms og JSON-tolking 0,2
    ms; CPU i JavaScript 4,3 ms og stil og layout under 1 ms per steg. Resten, ca. 24 ms, er
    ventetid i hovedtråden (tidtakere eller bilder), ikke data. Ikke profilert videre; hentingen
@@ -249,7 +255,9 @@ Stor fil (5000 objekter, 10 000 celler, `bench_dokument` uten argumenter, to kj�
 åpne 91–96 ms (før 6,1–6,6 s), første skjerm 177–196 ms (før ikke innen 90 s), minne 26 MiB
 (topp 53 MiB). Lagre rett etter åpning tar 70–76 ms; lagring etter en innskriving, som hang i over
 10 min før, er ikke målt på nytt. Flytte ett punkt: motorsteg 9–10 ms i median, hel UI-runde
-157–184 ms, der `objects` (1,75 MB per runde) er det meste. Angre 200 steg: 49–50 ms.
+157–184 ms. At `objects` (1,75 MB per runde) var det meste, stemmer ikke: `objects` tar 15 ms og
+`cas_rows` 135 ms rett etter en endring (se «Datamengden mellom motor og grensesnitt»). Angre
+200 steg: 49–50 ms.
 
 Grensesnittet (`e2e:ytelse --runder 3 --scenario drag --scenario cas --scenario dokument
 --scenario apne`, synlig median i ms, før / etter; motor i parentes):

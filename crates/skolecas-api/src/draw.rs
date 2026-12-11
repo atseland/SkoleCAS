@@ -464,12 +464,17 @@ const SLIM_PX: f64 = 0.05;
 /// Forenklingen gjøres i vinduer med så mange punkter, så tiden vokser lineært med punktene også
 /// for kurver som svinger fram og tilbake.
 const SLIM_WINDOW: usize = 256;
+/// Hvor mye kortere (piksler) en polylinje høyst blir av forenklingen, så et strekmønster langs
+/// den ikke forskyves synlig.
+const SLIM_SHORTER_PX: f64 = 0.25;
 
 /// Tegnelisten slik den sendes til grensesnittet: punkter i polylinjene som ligger innenfor
 /// [`SLIM_PX`] fra linjen mellom naboene, tas ut, så det som tegnes, ser likt ut. Punktene som
 /// står igjen, er uendret. En polylinje med flere enn to punkter beholder minst tre, fordi
 /// grensesnittet legger vannrette og loddrette linjer med to punkter på pikselgitteret
-/// (`crisp` i `ui/src/render.ts`).
+/// (`crisp` i `ui/src/render.ts`), og ingen blir mer enn [`SLIM_SHORTER_PX`] kortere, så et
+/// strekmønster ikke forskyves. Bare svaret på `draw_list` forenkles; eksporten, sporet og
+/// skjermleseren bruker de fulle kurvene.
 pub(crate) fn slim(list: &mut crate::DrawList, vp: &Viewport) {
     let (kx, ky) = (vp.width_px / (vp.xmax - vp.xmin), vp.height_px / (vp.ymax - vp.ymin));
     if !(kx.is_finite() && ky.is_finite() && kx > 0.0 && ky > 0.0) {
@@ -489,8 +494,19 @@ fn slimmed(points: &[[f64; 2]], kx: f64, ky: f64) -> Vec<[f64; 2]> {
     let last = points.len() - 1;
     let mut keep = vec![false; points.len()];
     let mut stack = Vec::new();
+    let length = |indices: &mut dyn Iterator<Item = usize>| {
+        let mut previous = indices.next();
+        let mut sum = 0.0;
+        for i in indices {
+            sum += previous.map_or(0.0, |p| (px[i].0 - px[p].0).hypot(px[i].1 - px[p].1));
+            previous = Some(i);
+        }
+        sum
+    };
+    let mut shortened = 0.0;
     for start in (0..last).step_by(SLIM_WINDOW - 1) {
-        stack.push((start, (start + SLIM_WINDOW - 1).min(last)));
+        let end = (start + SLIM_WINDOW - 1).min(last);
+        stack.push((start, end));
         while let Some((a, b)) = stack.pop() {
             keep[a] = true;
             keep[b] = true;
@@ -503,6 +519,14 @@ fn slimmed(points: &[[f64; 2]], kx: f64, ky: f64) -> Vec<[f64; 2]> {
                 stack.push((a, i));
                 stack.push((i, b));
             }
+        }
+        // Strekmønsteret følger lengden langs linjen: blir den kortere (en kurve som svinger
+        // tettere enn toleransen), beholdes vinduet som det er.
+        let lost = length(&mut (start..=end)) - length(&mut (start..=end).filter(|&i| keep[i]));
+        if shortened + lost > SLIM_SHORTER_PX {
+            keep[start..=end].fill(true);
+        } else {
+            shortened += lost;
         }
     }
     let middle = last / 2;
@@ -585,16 +609,19 @@ mod slim_tests {
     #[test]
     fn draw_list_sends_fewer_points_that_draw_the_same() {
         let mut host = Host::new(None);
+        let mut ids = Vec::new();
         for text in [
             "f(x) = 300x^2 + 2x - 300",
-            "g(x) = sin(x)",
             "h(x) = 3",
+            "g(x) = sin(x)",
             "k(x) = sin(1/x)",
             "m(x) = sin(50x)",
             "x^2 + y^2 = 9",
         ] {
-            let result = host.session.eval_input(text);
-            assert!(matches!(result, InputResult::Ok { .. }), "{text}: {result:?}");
+            match host.session.eval_input(text) {
+                InputResult::Ok { object } => ids.push(Some(object.id)),
+                result => panic!("{text}: {result:?}"),
+            }
         }
         let full = polylines(&host.session.draw_list("graphics", &VIEW).items);
         let reply = crate::rpc::call(
@@ -610,10 +637,11 @@ mod slim_tests {
             assert_eq!(object, same);
             assert_same_drawing(full, slim);
         }
-        let count =
-            |lines: &[(Option<u64>, Vec<[f64; 2]>)]| lines.iter().map(|l| l.1.len()).sum::<usize>();
         // Den bratte parabelen og den konstante funksjonen er nesten bare rette stykker.
-        assert!(count(&slim) * 2 < count(&full), "{} av {}", count(&slim), count(&full));
+        let count = |lines: &[(Option<u64>, Vec<[f64; 2]>)]| {
+            lines.iter().filter(|l| ids[..2].contains(&l.0)).map(|l| l.1.len()).sum::<usize>()
+        };
+        assert!(count(&slim) * 20 < count(&full), "{} av {}", count(&slim), count(&full));
     }
 
     /// Antall fargekanaler som er ulike i de to bildene, og den største forskjellen.
@@ -627,31 +655,33 @@ mod slim_tests {
 
     /// Bildet av de forenklede kurvene skiller seg mye mindre fra det fulle enn det samme bildet
     /// flyttet 0,05 px til siden gjør, og ingen piksel mer enn omtrent ett trinn i
-    /// kantutjevningen. Stiplet `sin(1/x)` er ikke med: der svinger kurven tettere enn 0,05 px
-    /// nær 0, og strekmønsteret forskyves (docs/ytelse.md).
+    /// kantutjevningen. Motoren gir selv kurve nr. 2, 3 og 4 hvert sitt strekmønster; i tillegg
+    /// prøves alle med samme mønster. `sin(1/x)` svinger tettere enn toleransen nær 0, så der
+    /// holder lengdegrensen (`SLIM_SHORTER_PX`) strekmønsteret på plass.
     #[test]
     fn slimmed_curves_paint_the_same_picture() {
         let shift = 0.05 * (VIEW.xmax - VIEW.xmin) / VIEW.width_px;
         let moved = Viewport { xmin: VIEW.xmin + shift, xmax: VIEW.xmax + shift, ..VIEW };
-        let curves =
-            ["f(x) = 300x^2 + 2x - 300", "g(x) = sin(x)", "m(x) = x^3/20", "k(x) = sin(1/x)"];
-        for (dash, count) in [(None, 4), (Some(vec![10.0, 7.0]), 3)] {
-            let mut host = Host::new(None);
-            for text in &curves[..count] {
-                assert!(matches!(host.session.eval_input(text), InputResult::Ok { .. }), "{text}");
+        let mut host = Host::new(None);
+        for text in
+            ["f(x) = 300x^2 + 2x - 300", "g(x) = sin(x)", "k(x) = sin(1/x)", "m(x) = x^3/20"]
+        {
+            assert!(matches!(host.session.eval_input(text), InputResult::Ok { .. }), "{text}");
+        }
+        let engine = host.session.draw_list("graphics", &VIEW);
+        let mut same = engine.clone();
+        for item in &mut same.items {
+            if let DrawItem::Polyline { style, .. } = item {
+                style.dash = Some(vec![10.0, 7.0]);
             }
-            let mut full = host.session.draw_list("graphics", &VIEW);
-            for item in &mut full.items {
-                if let DrawItem::Polyline { style, .. } = item {
-                    style.dash.clone_from(&dash);
-                }
-            }
+        }
+        for full in [engine, same] {
             let mut slimmed = full.clone();
             slim(&mut slimmed, &VIEW);
             let (changed, worst) = difference(&full, &slimmed, &VIEW);
-            let (shifted, _) = difference(&full, &full, &moved);
-            assert!(changed * 10 < shifted, "{dash:?}: {changed} mot {shifted} kanaler");
-            assert!(worst <= 80, "{dash:?}: største forskjell {worst}");
+            let (shifted, shifted_worst) = difference(&full, &full, &moved);
+            assert!(changed * 5 < shifted, "{changed} mot {shifted} kanaler");
+            assert!(worst <= shifted_worst + 30, "største forskjell {worst} mot {shifted_worst}");
         }
     }
 

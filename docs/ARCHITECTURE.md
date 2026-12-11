@@ -50,7 +50,9 @@ crates/
   skolecas-doc      Dokumentmodell og lagring i eget format (.skcas = zip med JSON), grenser for
                     filinnhold, sikker skriving og listen over nylige filer.
   skolecas-api      Serde-DTO-er, fasaden `Session`, appverten `Host` og kommandotolken `rpc`.
-                    Lager tegnelistene og eksportene (SVG, PNG, GIF, Markdown, CSV).
+                    Lager tegnelistene og eksportene (SVG, PNG, GIF, Markdown, CSV). Svaret
+                    på `draw_list` sendes med forenklede kurver (`draw::slim`); eksport,
+                    spor og skjermleser bruker de fulle.
 src-tauri/          Tauri-appen: motortråd, vindu, filvelgere og meny rundt `skolecas_api::rpc`,
                     PDF-utskrift (`pdf.rs`), eksamenspolicy og Python-selvtesten.
 ui/                 Frontend.
