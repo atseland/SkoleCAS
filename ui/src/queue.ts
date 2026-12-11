@@ -18,7 +18,7 @@ export const carriedThroughQueues = (next: () => Within) => void (capture = next
 export interface Serial {
   <T>(task: () => T | Promise<T>): Promise<T>;
   /** Løses når alt som ligger i køen nå, er ferdig. Feiler aldri. */
-  settled(): Promise<void>;
+  settled: () => Promise<void>;
 }
 
 /** En oppgave som feiler, stopper ikke køen. */
@@ -37,9 +37,9 @@ export interface Coalescing<A extends unknown[]> {
   /** Be om en kjøring. Løses når alt som er bedt om, er kjørt. */
   (...args: A): Promise<void>;
   /** Løses når det ikke er noe mer å kjøre. */
-  idle(): Promise<void>;
+  idle: () => Promise<void>;
   /** Glem kjøringen som venter; den som pågår, gjøres ferdig. */
-  drop(): void;
+  drop: () => void;
 }
 
 /**

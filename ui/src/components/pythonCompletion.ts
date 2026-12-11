@@ -142,7 +142,7 @@ function source(settings: CompletionSettings) {
     if (!context.explicit && word.text.length < 2) return null;
     if (/\d/.test(before)) return null; // 2e…
 
-    const local = ((await localCompletionSource(context))?.options ?? []).map((o) => ({
+    const local = (localCompletionSource(context)?.options ?? []).map((o) => ({
       ...o,
       boost: 2,
     }));

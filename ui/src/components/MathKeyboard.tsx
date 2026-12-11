@@ -58,6 +58,7 @@ const FUNCTIONS: KeyDef[][] = [
 ];
 
 const letters = (upper: boolean): KeyDef[][] => {
+  // oxlint-disable-next-line typescript/no-misused-spread -- én tast per bokstav; tekstene i i18n har bare enkle bokstaver
   const row = (chars: string) => plain(...(upper ? chars.toUpperCase() : chars));
   return [
     // De to øverste radene har bokstavene språket skriver.

@@ -86,6 +86,7 @@ export function lockDown() {
     writable: false,
   });
   if (typeof XMLHttpRequest !== "undefined") {
+    // oxlint-disable-next-line typescript/unbound-method -- kalles med `open.call(this, …)` under
     const open = XMLHttpRequest.prototype.open as (...args: unknown[]) => void;
     Object.defineProperty(XMLHttpRequest.prototype, "open", {
       value(this: XMLHttpRequest, method: string, url: string | URL, ...rest: unknown[]) {

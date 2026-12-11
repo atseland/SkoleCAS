@@ -21,6 +21,7 @@ const MAX_NAME = 30;
  * forhåndsvisningen; motoren avgjør navnet.
  */
 export function listName(label: string): string | null {
+  // oxlint-disable-next-line typescript/no-misused-spread -- bare \p{L}\p{N} er igjen (ingen kombinerende tegn), så hvert kodepunkt er ett tegn
   const name = [...label.replace(/\$[^$]*\$/g, "").replace(/[^\p{L}\p{N}]/gu, "")]
     .slice(0, MAX_NAME)
     .join("");

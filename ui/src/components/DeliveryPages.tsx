@@ -75,10 +75,10 @@ function Row(props: { row: DeliveryRow }) {
 }
 
 /**
- * Radene til venstre og figuren til høyre (skissen). `figure` er en tom plass i en fortsettelse;
- * `name` er figurens navn for skjermlesere.
+ * Radene til venstre og figuren til høyre (skissen). `figure` er SVG-en, eller `"space"` for en tom
+ * plass i en fortsettelse; `name` er figurens navn for skjermlesere.
  */
-function work(rows: HTMLElement[], figure: string | null | "space", name = ""): HTMLElement {
+function work(rows: HTMLElement[], figure: string | null, name = ""): HTMLElement {
   return el(
     <div class="d-work">
       <div class="d-rows">{rows}</div>
