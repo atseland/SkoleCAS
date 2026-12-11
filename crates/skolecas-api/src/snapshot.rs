@@ -219,8 +219,8 @@ fn rows_since(
                 .into_iter()
                 .zip(&encoded)
                 .enumerate()
-                .filter(|(index, (_, (_, json)))| {
-                    base.items.get(*index).map(|(_, j)| j) != Some(json)
+                .filter(|(index, (_, ((), json)))| {
+                    base.items.get(*index).map(|((), j)| j) != Some(json)
                 })
                 .map(|(index, (row, _))| RowAt { index, row })
                 .collect();
