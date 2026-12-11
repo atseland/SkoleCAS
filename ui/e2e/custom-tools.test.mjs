@@ -249,6 +249,35 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
     await t.until(async () => (await value("Fra")) === first.from && (await value("Til")) === first.to, "området");
   });
 
+  // Solid 2-grunnlaget (Codex-review av fase 1): også når eleven bytter objekt, er det området til det
+  // nye objektet som fylles inn og sendes.
+  it("fyller inn og sender området til objektet eleven bytter til", async () => {
+    await t.type("b = 40");
+    const box = await animation(8);
+    const objects = await t.rpc("anim_objects", { viewport: VIEWPORT });
+    const shownFirst = Number(await box.getByRole("combobox", { name: "Animer" }).inputValue());
+    const first = objects.find((o) => o.id === shownFirst);
+    const other = objects.find((o) => o.id !== shownFirst && (o.from !== first.from || o.to !== first.to));
+    assert.ok(other, `et objekt med et annet område enn det første: ${JSON.stringify(objects)}`);
+    await box.getByRole("combobox", { name: "Animer" }).selectOption(String(other.id));
+    const value = async (name) => Number(await box.getByRole("textbox", { name, exact: true }).inputValue());
+    await t.until(async () => (await value("Fra")) === other.from && (await value("Til")) === other.to, "området");
+    const sent = [];
+    const listen = (r) => {
+      const body = r.postDataJSON?.();
+      if (body?.command === "anim_start") sent.push(body.args.request);
+    };
+    t.page.on("request", listen);
+    await t.rpc("test_set_dialog_path", { name: "bytte.gif" });
+    await box.getByRole("button", { name: "Lag animasjon" }).click();
+    await box.getByText("Lagret.").waitFor({ timeout: 120_000 });
+    t.page.off("request", listen);
+    assert.deepEqual(
+      sent.map(({ object, from, to }) => ({ object, from, to })),
+      [{ object: other.id, from: other.from, to: other.to }],
+    );
+  });
+
   it("kan avbryte en lang eksport", async () => {
     const box = await animation(600);
     await t.rpc("test_set_dialog_path", { name: "lang.gif" });

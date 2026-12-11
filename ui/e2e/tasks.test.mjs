@@ -84,7 +84,19 @@ describe("Oppgavefaner", () => {
     await add();
     await selected("Oppgave 2");
     await select("Oppgave 1");
+    const sent = [];
+    const listen = (r) => {
+      const body = r.postDataJSON?.();
+      if (body?.command === "view_state") sent.push(body.args?.task);
+    };
+    t.page.on("request", listen);
     await select("Oppgave 2");
+    await t.idle();
+    t.page.off("request", listen);
+    const { tasks, active } = await t.rpc("task_list");
+    assert.equal(active, tasks[1].id, "oppgave 2 er valgt");
+    assert.ok(sent.length > 0, "visningen hentes ved byttet");
+    assert.deepEqual([...new Set(sent)], [active], "visningen hentes for oppgaven det byttes til");
     assert.equal(await t.page.locator(".error-toast").count(), 0, await t.page.locator(".toasts").innerText());
   });
 

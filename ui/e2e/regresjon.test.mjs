@@ -182,10 +182,18 @@ describe("regresjon i CAS", () => {
     await cell("x", 1).click();
     await t.page.keyboard.type("1");
     await t.page.keyboard.press("Tab");
+    const sent = [];
+    const listen = (r) => {
+      const body = r.postDataJSON?.();
+      if (body?.command === "regression_data_set") sent.push(body.args?.rows);
+    };
+    t.page.on("request", listen);
     await t.page.keyboard.type("2a");
     await t.page.waitForTimeout(500);
     await t.idle();
-    assert.deepEqual(await inputs(), [], "ingenting sendt med en bokstav i feltet");
+    t.page.off("request", listen);
+    assert.deepEqual(await inputs(), [], "ingenting lagret med en bokstav i feltet");
+    assert.deepEqual(sent, [], "ingenting sendt til motoren med en bokstav i feltet");
     // Feltet beholder fokus: ingen Enter og ingen blur.
     await t.page.keyboard.press("Backspace");
     await rowWith("data := {(1, 2)}");
