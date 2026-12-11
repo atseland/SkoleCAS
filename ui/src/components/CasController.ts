@@ -71,7 +71,7 @@ createRoot(() =>
     () => new Set(taskList().tasks.map((task) => String(task.id))),
     (live) => {
       const all = untrack(allDrafts);
-      const kept = Object.entries(all).filter(([key]) => live.has(key.split(":")[0]!));
+      const kept = Object.entries(all).filter(([key]) => live.has(key.split(":")[0]));
       if (kept.length < Object.keys(all).length) setAllDrafts(Object.fromEntries(kept));
     },
   ),
@@ -111,7 +111,7 @@ export function rowShift(before: CasRow[], after: CasRow[]): RowShift | undefine
   const size = Math.abs(delta);
   // Fra nederst: en ny rad nederst er den vanlige.
   for (let at = short.length; at >= 0; at--) {
-    if (short.every((row, i) => sameRow(row, long[i < at ? i : i + size]!))) return { at, delta };
+    if (short.every((row, i) => sameRow(row, long[i < at ? i : i + size]))) return { at, delta };
   }
   return undefined;
 }
@@ -411,7 +411,7 @@ export function createCasController(): CasCtx {
       // nederst er nå rad `row + 1`.
       const typed = drafts()[row];
       setDrafts((all) => {
-        const rest = { ...all, [row + 1]: typed! };
+        const rest = { ...all, [row + 1]: typed };
         delete rest[row];
         return rest;
       });
@@ -476,7 +476,7 @@ export function createCasController(): CasCtx {
   // Escape tar tilbake den lagrede raden; det forkastede kan hentes igjen. Den nye
   // raden nederst har ingenting å gå tilbake til, og beholder teksten.
   function discard(row: number) {
-    const draft = drafts()[row]!;
+    const draft = drafts()[row];
     const saved = casRows()[row - 1]?.input;
     setDraft(row, undefined);
     inform(() => t("flow.casDiscarded", { row }), "info", {

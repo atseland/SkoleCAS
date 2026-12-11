@@ -322,9 +322,7 @@ export function patterned(list: DrawList): DrawList {
       if (!mark) return item;
       if (item.type === "point") {
         final.set(item.object, mark);
-        return mark.shape === "dot"
-          ? item
-          : ({ ...item, type: "marker", shape: mark.shape } as DrawItem);
+        return mark.shape === "dot" ? item : { ...item, type: "marker", shape: mark.shape };
       }
       // Et punkt med stil eleven har valgt (ring, kors …), tegnes slik og beholder den.
       if (item.type === "marker") {

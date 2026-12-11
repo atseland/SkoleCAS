@@ -133,7 +133,7 @@ function Contents(props: { request: HelpRequest }) {
     // Den valgte kategorien står alt over listen.
     if (here === category() || (index > 0 && section(all[index - 1]) === here)) return undefined;
     return all[index].group
-      ? t(`help.group.${all[index].group!}`)
+      ? t(`help.group.${all[index].group}`)
       : t(`help.category.${all[index].category}`);
   };
 

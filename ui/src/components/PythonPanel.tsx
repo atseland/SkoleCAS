@@ -617,7 +617,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
           onAnswer={answer}
           onGoTo={goToLine}
           onFix={fixName}
-          onDownload={(name, bytes) => void saveFile(name, bytes as Uint8Array)}
+          onDownload={(name, bytes) => void saveFile(name, bytes)}
           onCopyFigure={copyFigure}
           onSaveFigure={(n, png) => void saveFigure(n, png)}
           onSendFigure={(n, data) => setSending({ n, data })}

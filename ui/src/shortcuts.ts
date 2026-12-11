@@ -5,13 +5,10 @@ import { t } from "./i18n";
 export type Platform = "windows" | "mac" | "chromebook";
 
 export function platform(): Platform {
-  const nav = typeof navigator === "undefined" ? undefined : navigator;
-  const name =
-    (nav as (Navigator & { userAgentData?: { platform?: string } }) | undefined)?.userAgentData
-      ?.platform ||
-    nav?.platform ||
-    nav?.userAgent ||
-    "";
+  // `userAgentData` finnes bare i Chromium-baserte motorer, og ikke i TS sin DOM-lib.
+  const nav: (Navigator & { userAgentData?: { platform?: string } }) | undefined =
+    typeof navigator === "undefined" ? undefined : navigator;
+  const name = nav?.userAgentData?.platform || nav?.platform || nav?.userAgent || "";
   if (/CrOS|Chrome OS/i.test(nav?.userAgent ?? "") || /CrOS|Chrome OS/i.test(name))
     return "chromebook";
   if (/Mac|iPhone|iPad/i.test(name)) return "mac";

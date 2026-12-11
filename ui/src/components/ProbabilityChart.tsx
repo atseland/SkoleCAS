@@ -125,7 +125,7 @@ function draw(
   ctx.clip();
 
   if (props.discrete) {
-    const slot = (f.x(chart.stride) - f.x(0)) as number;
+    const slot = f.x(chart.stride) - f.x(0);
     // Stolpene er opptil 44 piksler brede, med luft imellom.
     const width = Math.max(1, Math.min(44, slot > 6 ? slot - Math.max(2, slot * 0.2) : slot));
     // Verdiene over stolpene vises bare når den lengste får plass uten å treffe naboen.

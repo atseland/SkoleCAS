@@ -218,8 +218,8 @@ const errorDecorations = EditorView.decorations.compute([errorLine, errorWord], 
     : [];
   const marks = found.map((m) =>
     Decoration.mark({ class: "cm-error-word" }).range(
-      target.from + m.index!,
-      target.from + m.index! + word!.length,
+      target.from + m.index,
+      target.from + m.index + word!.length,
     ),
   );
   return Decoration.set(
@@ -504,10 +504,10 @@ export default function PythonEditor(props: {
           return true;
         };
         const changes = [...target.text.matchAll(pattern)]
-          .filter((m) => isCode(target.from + m.index!))
+          .filter((m) => isCode(target.from + m.index))
           .map((m) => ({
-            from: target.from + m.index!,
-            to: target.from + m.index! + wrong.length,
+            from: target.from + m.index,
+            to: target.from + m.index + wrong.length,
             insert: right,
           }));
         if (changes.length === 0) return false;

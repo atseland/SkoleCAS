@@ -39,7 +39,7 @@ export default function CasNextSteps(props: {
         )}
       </For>
       <Show when={props.saved && documentState().surface === "plane" && isDataset(props.object)}>
-        <button type="button" class="tekstknapp kant" onClick={() => openRegression(props.object!)}>
+        <button type="button" class="tekstknapp kant" onClick={() => openRegression(props.object)}>
           {t("cas.next.regression")}
         </button>
       </Show>

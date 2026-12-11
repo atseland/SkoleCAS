@@ -49,7 +49,7 @@
     "typescript/no-base-to-string": "error",
 
     "typescript/no-unnecessary-condition": "off",
-    "typescript/no-unnecessary-type-assertion": "off",
+    "typescript/no-unnecessary-type-assertion": "error",
     "typescript/no-meaningless-void-operator": "error",
     "typescript/unbound-method": "off",
     "typescript/no-misused-spread": "off",

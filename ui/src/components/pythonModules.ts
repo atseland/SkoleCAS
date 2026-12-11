@@ -31,7 +31,7 @@ const common = (() => {
   for (const group of help.groups) {
     if (!("import" in group) || !group.import) continue;
     const tree = pythonLanguage.parser.parse(group.import);
-    for (const [alias, module] of importsIn(tree, (from, to) => group.import!.slice(from, to)))
+    for (const [alias, module] of importsIn(tree, (from, to) => group.import.slice(from, to)))
       imports.set(alias, module);
   }
   const names = new Set<string>();

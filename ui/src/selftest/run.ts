@@ -238,7 +238,7 @@ async function scenario() {
   await check(
     "(a) python_to_graphics med dataene fra figuren (som «Send til grafikk»)",
     async () => {
-      const data = figureData as FigureData | null;
+      const data = figureData;
       if (!data) throw new Error("figuren ga ingen data");
       const shape = data.series.map((s) => `${s.kind}:${s.name}:${s.points.length}`).join(", ");
       log(`  figurdata: ${shape}; utsnitt ${JSON.stringify(data.view)}`);
