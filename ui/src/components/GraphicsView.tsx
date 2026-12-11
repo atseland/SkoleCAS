@@ -87,7 +87,8 @@ export default function GraphicsView(props: { view: ViewId }) {
       return {
         s: size(),
         cam: camera(),
-        current: list(),
+        // Mønstrene følger brukerens valg og merkingen, så de leses her, der det spores.
+        current: patterned(list()),
         preview: sketch.preview(),
         fitted: regression(),
         highlight,
@@ -96,7 +97,7 @@ export default function GraphicsView(props: { view: ViewId }) {
     ({ s, cam, current, preview, fitted, highlight }) => {
       const { ctx, ratio } = fitCanvas(canvas, s.width, s.height, true);
       if (!ctx) return;
-      render(ctx, [patterned(current), preview, fitted], cam, s, ratio, highlight);
+      render(ctx, [current, preview, fitted], cam, s, ratio, highlight);
     },
   );
 
