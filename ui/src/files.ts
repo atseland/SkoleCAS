@@ -52,8 +52,8 @@ export function replacing(action: () => Promise<unknown>) {
         warnUser(() => t("open.failed", { reason: String(reason) }));
       }
       await followTasks();
+      // Henter også innholdet.
       await loadView();
-      await refresh();
       if (working && document.activeElement === document.body) {
         document
           .querySelector<HTMLElement>(".content :is(input[data-complete], .sheet-editor, canvas)")
@@ -67,8 +67,16 @@ export function replacing(action: () => Promise<unknown>) {
   // Fra sendingen til spørsmålet om lagring (eller byttet) tar ikke besvarelsen imot tekst.
   void whileLeaving(async () => {
     await flushEdits();
-    await refresh();
-    return documentState().dirty;
+    // Bare tilstanden, ikke hele øyeblikksbildet (som regner ut CAS-radene): innholdet hentes etter
+    // byttet uansett. Har sendingen endret noe som ikke vises ennå, hentes det, så skjermen er
+    // riktig om eleven avbryter spørsmålet om lagring.
+    const engine = await api.documentState();
+    const shown = documentState();
+    const keys = Object.keys(engine) as (keyof typeof engine)[];
+    if (keys.some((key) => engine[key] !== shown[key])) await refresh();
+    // Kan en endring ha kommet etter at tilstanden ble lest (en lagring som pågikk, svarte
+    // `dirty: false`), viser den siste hentingen det: spør da heller én gang for mye (Codex F1).
+    return engine.dirty || documentState().dirty;
   })
     .then(async (dirty) => {
       if (dirty) setWaiting(() => run);

@@ -71,7 +71,10 @@ bilde); det er ikke CPU-tid, og ventetid på tidtakere telles med. CPU-tiden st�
 som påvirker skjermen; «ferdig» tar med de utsatte kallene for skjermleseren (`a11y_*`, ca. 600
 ms senere). Lagringen av utsnittet (`set_view_state`, 200 ms etter siste endring,
 `ui/src/prefs.ts`) telles ikke i «synlig». Første steg i hver bevegelse er oppvarming og telles
-ikke. `--profil` lagrer CPU-profiler (`.cpuprofile`).
+ikke. `--profil` lagrer CPU-profiler (`.cpuprofile`). Sammendraget har en andre tabell med alle
+kallene i steget og antall `ui_snapshot`, `draw_list`, `set_surface`, `a11y_view` og
+`a11y_speech`; i `maalinger.json` viser `commands` utsnittet for hver `draw_list` og antall
+uttrykk i hvert `a11y_speech`.
 
 Begge utgavene av grensesnittet kjører mot samme testserver, bygget fra arbeidskopien. Målingen
 sammenligner derfor bare grensesnittet; motoren sammenlignes med `bench_interaktiv` og
@@ -369,7 +372,7 @@ Tall er gammel / ny der begge er målt. Punkt 1 og 3 er rettet, og punkt 2 i hov
    [kode]: `companions` og `definition_expr` under lasting (kvadratisk), og deretter punkt 1. Å
    lagre etter en endring i en slik fil hang i over 10 min i `bench_dokument --skriv` (ikke
    undersøkt nærmere). Forslag: som punkt 1.
-4. **Doble kall ved åpning og bytte.** [målt] Åpne og bytte oppgave henter `ui_snapshot` to ganger
+4. **Doble kall ved åpning og bytte.** Rettet, se «Retting av doble hentinger» under. [målt] Åpne og bytte oppgave henter `ui_snapshot` to ganger
    (75 og 38 kB, ca. 130 ms hver, fordi den andre også regner radene, se punkt 1); bytte oppgave
    til middels tar 334 / 333 ms, 276 ms av det i motoren. Bytte dokument med en CAS-fil henter
    `ui_snapshot` to ganger à ca. 1 s og `draw_list` fire ganger à 3,5 MB (1375 / 1364 ms). Å åpne
@@ -397,6 +400,61 @@ Forslag: profiler `reload` med CDP i begge utgavene.
 `objects` sendes nå i `ui_snapshot` ved hver endring, ca. 0,73 kB per objekt; for 5000 objekter
 gir det rundt 3,6 MB (regnet ut). Etter rettingen av `cas_rows` er det målt: øyeblikksbildet for
 5000 objekter er 3,7 MB, og `objects` alene 1,75 MB per UI-runde.
+
+## Retting av doble hentinger (11. desember 2026)
+
+Flaskehals 4 over. «Gammel» er `dcf2103c` (før rettingen), «ny» er grenen
+`t3/dedupe-view-load-requests`; begge mot samme testserver, annenhver gang, 3 runder (oppstart 8
+runder, målt etter at grafikken også venter på første henting ved oppstart; den endringen rører
+ikke de andre målingene). Synlig er median / p95 / maks i ms. Kallene er median per steg over alle kallene, også
+opplesningen etter «synlig» (andre tabell i `sammendrag.txt`).
+
+| Måling | Synlig gammel | Synlig ny | Motor g / n | `ui_snapshot` g / n | `draw_list` g / n | `a11y_speech` g / n | Alle kall g / n | kB g / n | Ferdig g / n |
+|---|---|---|---|---|---|---|---|---|---|
+| oppstart til første skjerm (n = 16) | 54,7 / 57,2 / 77,0 | 55,1 / 57,3 / 59,1 | 0,5 / 0,3 | 2 / 2 | 5 / 2 | 0 / 0 | 15 / 12 | 25,6 / 12,2 | 656 / 655 |
+| åpne middels fil | 384 / 396 / 396 | 282 / 366 / 366 | 313 / 191 | 3 / 1 | 4 / 1 | 90 / 1 | 104 / 11 | 191 / 113 | 984 / 868 |
+| åpne regneark | 214 / 215 / 215 | 83 / 99 / 99 | 174 / 36 | 3 / 1 | 3 / 1 | 1 / 1 | 14 / 11 | 67 / 7,1 | 815 / 683 |
+| bytte oppgave: til middels | 347 / 351 / 352 | 216 / 315 / 319 | 283 / 151 | 2 / 1 | 4 / 1 | 0 / 0 | 12 / 8 | 201 / 110 | 948 / 816 |
+| bytte oppgave: til tom | 49,7 / 50,9 / 66,1 | 49,3 / 51,0 / 51,4 | 0,3 / 0,2 | 2 / 1 | 3 / 1 | 0 / 0 | 11 / 8 | 15,7 / 6,4 | 650 / 649 |
+| bytte dokument: middels til CAS-fil | 1471 / 1606 / 1606 | 1289 / 1609 / 1609 | 1336 / 1154 | 3 / 1 | 5 / 1 | 300 / 1 første gang | 18 / 12 | 14 671 / 3809 | 3181 / 1901 |
+| bytte dokument: CAS-fil til middels | 1515 / 1835 / 1835 | 265 / 267 / 267 | 1430 / 180 | 3 / 1 | 4 / 1 | 0 / 0 | 14 / 10 | 3811 / 110 | 2116 / 863 |
+
+`a11y_speech` for CAS-fila: 300 kall med ett uttrykk hver første gang den vises, mot ett kall med
+300 uttrykk; ved senere bytter kommer opplesningen fra minnet i begge utgavene. Spredningen i «til
+middels» (p95 315 ms) er motortiden i det ene `ui_snapshot` (135–259 ms), ikke flere kall.
+
+Hva som var galt [kode, sporet med utsnittet i `draw_list` i `commands`]:
+
+- **To hentinger per bytte.** `loadView` → `restoreLayout`/`showDefaultApp` → `setApp` →
+  `syncSurface` sendte `set_surface` og hentet så selv, uten at noen ventet, og den som lastet
+  (`tasks.ts`, `files.ts`, `RecoveryDialog`, `PythonSendDialog`), hentet i tillegg. Nå samler
+  `restoringSurface` (`ui/src/layout.ts`) flatebyttene under `loadView`, og `loadView` henter én
+  gang når de er utført; den som kaller, henter ikke selv. Et flatebytte som feiler, rettes opp
+  etterpå som før (`confirmSurface`).
+- **Et øyeblikksbilde bare for å lese `dirty`.** Før «Åpne» hentet `replacing` (`ui/src/files.ts`)
+  hele øyeblikksbildet av dokumentet som forlates, for å spørre om lagring; for CAS-fila ca. 1 s
+  (`cas_rows`, flaskehals 1). Nå holder `document_state`, og innholdet hentes bare hvis
+  sendingen av det halvskrevne endret noe som ikke vises.
+- **Tegnelister for det gamle innholdet.** Mens `loadView` satte innstillinger, kamera og
+  lagret utsnitt, ba den gamle grafikkvisningen om tegnelister (to like), før arbeidsflaten ble
+  bygget på nytt og ba om sin egen. Nå venter grafikken fra `loadView` starter til innholdet er
+  hentet (`drawingHeld` i `ui/src/state.ts`, også ved oppstart til første henting), og samme
+  innhold og utsnitt bes ikke om to ganger (`ui/src/graphics/content.ts`).
+- **Ett `a11y_speech`-kall per formel.** Hver formel hadde sin egen tidtaker på 150 ms, og hver
+  tidtaker sendte sitt eget kall, så samlingen i `flush` fikk aldri mer enn ett uttrykk. Nå
+  samler én felles tidtaker alt som ber om opplesning innen 150 ms (`requestSpeech` i
+  `ui/src/a11y.ts`). Ingen endring i kontrakten. Forskjell: før ble et uttrykk sendt 150 ms
+  etter sin egen siste endring, nå 150 ms etter første forespørsel i vinduet. Uttrykk i
+  bevegelse venter fortsatt til de står stille (`inMotion`), og ingen `Formula` får tekst som
+  endres per tastetrykk [kode, sjekket i kallstedene].
+
+Igjen [målt]: oppstart henter fortsatt to `ui_snapshot` (ett for første skjerm, ett etter at
+dokumentets oppsett er lest); begge er små. Bytte til CAS-fila henter `a11y_view` to ganger
+(ikke sporet). Bytte til CAS-fila tar fortsatt ca. 1,3 s; det er det ene `ui_snapshot` med
+`cas_rows` (flaskehals 1) og tegnelisten på 3,6 MB (flaskehals 2).
+
+`e2e/ytelse.test.mjs` («henter innholdet og tegnelisten én gang når dokument og oppgave byttes»)
+låser én `ui_snapshot`, én `draw_list` og høyst ett `a11y_speech` for åpne og bytte oppgave.
 
 ## Resultater (3. desember 2026)
 

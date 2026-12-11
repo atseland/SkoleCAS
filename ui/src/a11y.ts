@@ -89,22 +89,49 @@ const spoken = new Map<string, string>();
 const MAX_SPOKEN = 500;
 /** Et uttrykk som endres mens noe dras eller animeres, leses først når det har roet seg. */
 const SPEECH_SETTLE_MS = 150;
-let wanted = new Map<string, ((said: string) => void)[]>();
-let scheduled = false;
+/** Uttrykkene som venter på neste samlede kall, med hvem som venter på hvert. */
+let wanted = new Map<string, Set<(said: string) => void>>();
+/** Tidtakeren for neste samlede kall, og løftet om at det regnes som underveis (`track`). */
+let batchTimer: ReturnType<typeof setTimeout> | undefined;
+let batchDone: (() => void) | undefined;
+
+/**
+ * Be om opplesningen av `source` i neste samlede kall. Kallet sendes når det har vært rolig i
+ * [`SPEECH_SETTLE_MS`] etter den første forespørselen, så alle formlene som vises samtidig (en hel
+ * CAS-logg) går i ett kall, ikke ett hver. Returverdien trekker forespørselen tilbake.
+ */
+function requestSpeech(source: string, done: (said: string) => void) {
+  let waiting = wanted.get(source);
+  if (!waiting) wanted.set(source, (waiting = new Set()));
+  waiting.add(done);
+  if (batchTimer === undefined) {
+    batchDone = track();
+    batchTimer = setTimeout(() => void flush(), SPEECH_SETTLE_MS);
+  }
+  return () => {
+    waiting.delete(done);
+    if (waiting.size === 0 && wanted.get(source) === waiting) wanted.delete(source);
+  };
+}
 
 async function flush() {
-  scheduled = false;
+  batchTimer = undefined;
+  const settled = batchDone;
+  batchDone = undefined;
   const batch = wanted;
   wanted = new Map();
   const lang = language();
   const texts = [...batch.keys()];
-  if (texts.length === 0) return;
+  // Kallet under regnes selv som underveis (`call`).
+  if (texts.length === 0) return void settled?.();
+  const sent = a11yApi.speech(texts);
+  settled?.();
   try {
-    const said = await a11yApi.speech(texts);
+    const said = await sent;
     texts.forEach((text, i) => {
       if (spoken.size >= MAX_SPOKEN) spoken.clear();
       spoken.set(`${lang} ${text}`, said[i]);
-      batch.get(text)!.forEach((done) => done(said[i]));
+      batch.get(text)?.forEach((done) => done(said[i]));
     });
   } catch (reason) {
     // Formelen har fortsatt MathML.
@@ -125,22 +152,10 @@ export function useSpeech(text: Accessor<string | undefined>): Accessor<string |
       // Det som er i bevegelse, leses opp når det står stille.
       if (moving) return;
       let current = true;
-      // Den utsatte hentingen regnes som underveis.
-      const done = track();
-      const settle = setTimeout(() => {
-        const waiting = wanted.get(source) ?? [];
-        waiting.push((value) => current && setSaid(value));
-        wanted.set(source, waiting);
-        if (!scheduled) {
-          scheduled = true;
-          queueMicrotask(() => void flush());
-        }
-        done();
-      }, SPEECH_SETTLE_MS);
+      const withdraw = requestSpeech(source, (value) => current && setSaid(value));
       return () => {
         current = false;
-        clearTimeout(settle);
-        done();
+        withdraw();
       };
     },
   );

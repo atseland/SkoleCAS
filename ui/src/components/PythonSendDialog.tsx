@@ -6,7 +6,7 @@ import type { PythonSent } from "../generated/dto";
 import { language, t } from "../i18n";
 import { flushView, holdView, loadView } from "../prefs";
 import type { FigureData } from "../python/runner";
-import { objects, refresh } from "../state";
+import { objects } from "../state";
 import { inform } from "../toast";
 import { call } from "../transport";
 import Dialog from "./Dialog";
@@ -90,8 +90,8 @@ export default function PythonSendDialog(props: {
     } catch (reason) {
       setProblem(String(reason));
     }
+    // Henter også innholdet.
     await loadView();
-    await refresh();
     setBusy(false);
     if (!sent) return;
     const done = sent;

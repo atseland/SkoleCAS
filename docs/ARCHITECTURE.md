@@ -243,6 +243,11 @@ funksjon (`Wording`, `ui/src/wording.ts`), ikke som en ferdig streng.
   oppstart, «Nytt», eksamen) får `DEFAULT_APP` (`showDefaultApp` i `loadView`, `ui/src/prefs.ts`).
   `Layout::sub_app` er `Cas` når feltet mangler, og en fil lagret i Graf eller Geometri åpnes i CAS
   (`skolecas-doc`, `lenient`); ellers er filformatet uendret.
+- **Én henting per åpning og bytte.** Etter at dokumentet eller oppgaven er byttet i motoren, henter
+  `loadView` (`ui/src/prefs.ts`) innholdet én gang, etter flatebyttet (`restoringSurface` i
+  `ui/src/layout.ts`); den som kaller, henter ikke selv. Grafikken ber ikke om tegnelister mens
+  `loadView` pågår (`drawingHeld` i `ui/src/state.ts`), og opplest matematikk samles i ett
+  `a11y_speech`-kall (`ui/src/a11y.ts`). `e2e/ytelse.test.mjs` låser antall kall.
 - **Utforsk (panel-id `algebra`) er fjernet** (bølge 3 i [en-flate.md](en-flate.md)). 3D har
   CAS-panelet ved siden av rommet, og romverktøyene gir én CAS-rad per handling (`as_cas_row`).
   Egenskaper åpnes alltid i en dialog (agentens forslag 2026-12-09: «nærmest planet»). En fil lagret med panelet `algebra` åpnes med CAS i stedet

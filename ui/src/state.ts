@@ -91,6 +91,32 @@ export function showShelves(next: Shelves) {
   setShelves(next);
 }
 
+// Ved oppstart er ingenting hentet ennå.
+const [drawingHeld, setDrawingHeld] = createSignal(true);
+/**
+ * Grafikken venter med nye tegnelister fra et dokument eller en oppgave lastes (`loadView`), til
+ * innholdet er hentet: utsnittet og innstillingene som settes underveis, gjelder det nye innholdet,
+ * og en tegneliste bedt om før det, ville blitt kastet med visningen. Likedan ved oppstart, til
+ * første henting.
+ */
+export { drawingHeld };
+/** Lastingen som holder grafikken nå; bare den slipper den (Codex F4). */
+let holder = 0;
+let loading = false;
+/** Hold grafikken til [`releaseDrawing`] med samme merke. */
+export function holdDrawing(): number {
+  holder += 1;
+  loading = true;
+  setDrawingHeld(true);
+  return holder;
+}
+/** Slipp grafikken, om ingen nyere lasting har holdt den siden. */
+export function releaseDrawing(token: number) {
+  if (token !== holder) return;
+  loading = false;
+  setDrawingHeld(false);
+}
+
 /** Er det bedt om en henting som skyldes mer enn at noe flytter på seg? */
 let more = false;
 /** Se [`calmRevision`]. */
@@ -121,6 +147,10 @@ const reload = coalescing(async () => {
   } catch (reason) {
     fail(reason);
   }
+  // Ved oppstart slipper første henting grafikken, også når den feilet: ellers ble grafikken
+  // stående. Under en lasting slipper lastingen den selv, så en henting fra en glider som
+  // animeres, ikke slipper den før utsnittet er satt.
+  if (!loading) setDrawingHeld(false);
 });
 
 /** Hent innholdet på nytt. Kall som kommer mens en henting pågår, slås sammen til én ny. */

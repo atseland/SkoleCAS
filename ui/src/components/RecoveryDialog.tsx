@@ -3,7 +3,7 @@ import { api } from "../api";
 import { showAppNotices } from "../appdata";
 import { t } from "../i18n";
 import { loadView } from "../prefs";
-import { fail, followTasks, refresh } from "../state";
+import { fail, followTasks } from "../state";
 import Dialog from "./Dialog";
 
 /** Tilbyr sikkerhetskopien fra en økt som ikke ble avsluttet. */
@@ -25,8 +25,8 @@ export default function RecoveryDialog() {
       fail(reason);
     }
     await followTasks();
+    // Henter også innholdet.
     await loadView();
-    await refresh();
     await showAppNotices();
   }
 
