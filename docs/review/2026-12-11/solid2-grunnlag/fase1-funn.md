@@ -29,8 +29,8 @@ Følge for omskrivingene: der koden leser noe den nettopp har satt, sendes verdi
 | Skriving, så lesing (ufarlig) | 3 | 0 | 3 |
 | `lazy()` uten `<Suspense>` | 3 | 3 | 0 |
 | `Portal ref` | 2 | 2 | 0 |
-| `createSignal(props.x)` og props lest på toppnivå | 14 | 0 | 14 |
-| Effekter som både leser og skriver | 20 | 0 | 20 |
+| `createSignal(props.x)`, props lest på toppnivå, `activeElement` når komponenten lages | 23 | 0 | 23 |
+| Effekter som både leser og skriver | 24 | 0 | 24 |
 | `createResource` | 8 kall i 6 filer | 0 | 8 |
 | Rekkefølgen til `onMount` | 6 | 1 | 5 |
 | Andre ting fase 2 må ta (kompileringsfeil, måling) | 3 | 0 | 3 |
@@ -58,7 +58,7 @@ Følge for omskrivingene: der koden leser noe den nettopp har satt, sendes verdi
 | R4 | `ui/src/components/sheetPointer.ts:117-123`, `sheetEditing.ts:35` | Skift+dobbeltklikk redigerer cellen som var aktiv før klikket | `begin(mode, text?, at = selection().active)`, kalt med cellen som ble klikket | ny: sheet «Skift+dobbeltklikk redigerer cellen som ble klikket» | [kode] |
 | A6 | `ui/src/components/AnimationExportDialog.tsx:82-95` (`pick`) | Ved åpning: `found()` er ennå tom, så Fra/Til blir stående 0 og 1. Ved bytte av objekt: området til det forrige objektet | `pick(id, list = found())`, kalt med lista i `onMount` | ny: custom-tools «fyller inn området til objektet som er valgt …» | [kode] |
 | A7 | `ui/src/components/AxisNames.tsx:116-118` | `focusButton` treffer den gamle, frakoblede knappen; fokus havner på `body` | `queueMicrotask(() => focusButton(axis))` | finnes: settings «aksenavn …» (fokus tilbake på boksen) | [kode] |
-| A8 | `ui/src/components/A11yNavigator.tsx:60-65` (`load`) | `enterNow` finner listen fra før `setContent` | `queueMicrotask(enterNow)` | finnes: a11y `openList` (fokus i objektlisten) | [kode] |
+| A8 | `ui/src/components/A11yNavigator.tsx:60-65` (`load`) | `enterNow` finner listen fra før `setContent` | `queueMicrotask(enterNow)` | ingen som skiller: a11y «flytter et punkt med tastaturet fra objektlisten» holdt seg grønn under mutasjonen (listen er alt tegnet fra en tidligere henting, så de gamle elementene er de samme) | [kode] |
 
 I tillegg er `updateDrafts` i `CasController.ts:45-56` skrevet om til å regne ut inne i den funksjonelle setteren. To oppdateringer i samme tick (`moveToSpace`) bygger da på hverandre i begge versjoner [kode].
 
@@ -110,21 +110,24 @@ Utskriftsreglene tåler begge plasseringene:
 
 ## D. Props kopiert eller lest på toppnivå (bare notert)
 
-Alle er bevisste øyeblikksbilder, eller komponenten lages på nytt når verdien endres. Oppførselen er lik i 1.9 og 2.0, så ingenting er skrevet om [kode, skanning]:
-- RenameDialog, SettingsExport, SettingsTabs, SettingsPreferences, SettingsPrint, SettingsProperties, SheetStatsDialog, SheetGrid, ToolValueDialog.
-- CommandHelpDialog:18-23 (keyed `Show`), CustomToolDialogs:286-288, PythonSendDialog:34-35, PythonTurtle:33, AdjustFigure:41-42.
+Alle er bevisste øyeblikksbilder, eller komponenten lages på nytt når verdien endres. Oppførselen er lik i 1.9 og 2.0, så ingenting er skrevet om [kode, skanning]. Stiene er under `ui/src/components/`:
+- `RenameDialog.tsx:10`, `SettingsTabs.tsx:13`, `SettingsProperties.tsx:31-32`, `SheetStatsDialog.tsx:174-178`, `SettingsPreferences.tsx:35-41`.
+- `SettingsExport.tsx`, `SettingsPrint.tsx`, `SheetGrid.tsx`, `ToolValueDialog.tsx`: skanningen oppga ikke linje, og et søk fant dem ikke igjen (ikke verifisert).
+- `CommandHelpDialog.tsx:18-23` (keyed `Show`), `CustomToolDialogs.tsx:286-288`, `PythonSendDialog.tsx:34-35`, `PythonTurtle.tsx:33`, `AdjustFigure.tsx:41-42`.
+- `ContextMenu.tsx:39`, `GraphicsView.tsx:46` og `:66-69` (`props.view` er fast per visning), `PythonEditor.tsx:264`, `CasRow.tsx:22-27` (`props.index` er et tall under `For keyed={false}` [docs]), `PythonFigure.tsx:20` og `:46`, `CasComposer.tsx:12`, `CasNextSteps.tsx:18`.
+- `Dialog.tsx:22`, `AllTools.tsx:22`, `ContextMenu.tsx:39` tar `document.activeElement` når komponenten lages. I 2.0 skjer det i oppdateringen; ingen kaller flytter fokus mellom settingen og oppdateringen.
 
 ## E. Effekter som både leser og skriver (bare notert)
 
 I 2.0 deles slike effekter i en beregning og en anvendelse (`createEffect(compute, apply)`) [docs]. Den formen finnes ikke i 1.9, så delingen kan ikke gjøres versjonsnøytralt. Den hører til fase 2. Ingen av effektene under endrer oppførsel av at de kjører i Solids oppdatering i stedet for med en gang: skrivingene er vaktet eller nullstiller seg selv [kode, skanning].
 
-- `ui/src/selection.ts`
-- `ui/src/a11y.ts` `useSpeech`
+- `ui/src/selection.ts:10`
+- `ui/src/a11y.ts:112` (`useSpeech`)
 - `ui/src/regression.ts:97`, `:130`
-- `ui/src/graphics/content.ts`
+- `ui/src/graphics/content.ts:30`, `:57`
 - `ui/src/App.tsx:56/58` (`hideKeyboard`, `cancel`)
-- effektene i `ui/src/prefs.ts`
-- `ui/src/state.ts` `on(inMotion)`
+- `ui/src/prefs.ts:132`, `:175`, `:181`, `:204`
+- `ui/src/state.ts:222` (`on(inMotion)`)
 - `RegressionPanel.tsx:165` `setShownModel`
 - `Toasts.tsx:32`
 - `sheetViewport.ts:135`
@@ -137,6 +140,26 @@ I 2.0 deles slike effekter i en beregning og en anvendelse (`createEffect(comput
 - `CommandHelpDialog.tsx:34-80`
 
 Mulig følge i 2.0, ikke prøvd: én ekstra lagring av innstillinger ved oppstart.
+
+## Notater som ikke er verifisert
+
+- **`unwrap` på en store-skriving som venter.** `TablePanel` (fjerning) og `SettingsProperties` setter og sender så inne i en `saves`-oppgave. Lesingen er asynkron og derfor trygg for signaler; om `unwrap` ser en store-skriving som venter i 2.0, er ikke prøvd [kode, skanning].
+- **`documentScope` `flushEdits`.** En avhengighet som kan endre rekkefølge i 2.0 er nevnt av skanningen og ikke sjekket [kode, skanning].
+- **F9, glidebryteren og `inMotion`.** Liten endring i når `calmRevision` følger etter et grep; bare notert [kode, skanning].
+- **F12, lesing etter `await`.** Trygt ifølge prøven; ingen endring.
+- **`space/motion.ts:23-30` `pan`.** Leser `orbit()` og setter uten funksjon. Klyp i 3D kaller `pan` og så `zoom`, og `zoom` er funksjonell, så den bygger på panoreringen også i 2.0. Ikke skrevet om [kode].
+- **Feil som ikke har med Solid å gjøre: `ProtocolPanel.tsx:220-224`.** `event.currentTarget` leses i `.then`, etter at hendelsen er ferdig, og er da alltid `null`. Fokus flyttes aldri til steget etter piltaster, Home eller End [kode, skanning].
+
+## Hvor skanningen gikk
+
+Tre skanningsagenter delte `ui/src` (utenom `generated/`):
+- toppnivåfilene og undermappene;
+- `components/` A til P;
+- `components/` R til Z.
+
+Utenom `components/` er det fem filer i undermappene som importerer Solid. To var med i skanningen: `graphics/content.ts` og `python/consoleModel.ts`. De tre andre er lest her: `python/announcer.ts` (ingen lesing etter skriving), `space/motion.ts` (se notatet over) og `space/orbit.ts` (bare signaler). Filer som tar imot signaler uten å importere Solid, som `graphics/camera.ts` og `graphics/pointer.ts`, er fulgt fra stedene som kaller dem. Ellers er de ikke gjennomgått.
+
+Agentene oppga ikke en fullstendig filliste for toppnivået. Om hver toppnivåfil med Solid ble lest linje for linje, er ikke verifisert.
 
 ## F. `createResource` (bare notert)
 
@@ -198,13 +221,27 @@ Resultatet: 12 av 12 tester feilet. A6-testen feilet først fordi den lette ette
 - Den første S2-mutasjonen var feil. `undefined` utløste standardverdien, som leser den nye verdien.
 - Den eksisterende oppgavetesten fanget ikke F1: `fail()` viser bare en melding og logger ikke til konsollen i nettleseren. Derfor kom den nye F1-testen.
 
+En andre mutasjonskjøring prøvde de eksisterende testene som er oppgitt å dekke funn:
+- **Feilet, som de skal:** S3 `substitute` (cas «… substituerer»), F5 (python-runtime «input() venter på svar fra eleven», feltet med navnet «Hva heter du?» finnes ikke), F7 (touch «zoomer 2D om midten mellom fingrene …», midtpunktet flytter seg), R2 (regresjon «to kolonner kan limes inn …») og A7 (settings «står som bokser med x og y …», fokus tilbake på boksen).
+- **Grønn:** A8 (a11y «flytter et punkt med tastaturet fra objektlisten …»). A8 står derfor som «ingen som skiller» i tabellen.
+
+Mutasjonene til F7, A7 og A8:
+- **F7:** alle kameraendringer i samme tick bygger på kameraet fra starten av ticken.
+- **A7:** fokus på knappen som fantes før redigeringen sluttet.
+- **A8:** fokus på listeelementene som fantes før `setContent`.
+
 ### Kjøringene etter omskrivingen (Solid 1.9)
 
 **Berørte e2e-filer (17 av 55):** 216 tester, 207 bestått, 4 hoppet over, 5 feilet.
 - Én av feilene var A6-testens rolle, rettet og grønn etterpå (custom-tools: 4 bestått, 3 hoppet over).
 - Fire feiler også med kildekoden fra `main` (0c207423) og er ikke fra grenen:
-  - a11y «har nok kontrast på objektfarger og fokusring» (light, light høy kontrast, dark høy kontrast): `obj-1 mot surface: NaN`. Sist grønn 2026-12-10 20:21, før a226bfaf (designtokens).
-  - cas-merking «viser kjeglesnittet i generell form …»: svaret er `c: 4x^2 + 9y^2 - 36 = 0` der testen venter det uten `c: `.
+  - a11y «har nok kontrast på objektfarger og fokusring» (light, light høy kontrast, dark høy kontrast): `obj-1 mot surface: NaN`. Testen var sist grønn 2026-12-10 kl. 20:21, før a226bfaf (designtokens). Den sammenhengen bygger bare på tidspunktet; årsaken er ikke funnet.
+  - cas-merking «viser kjeglesnittet i generell form …»: svaret er `c: 4x^2 + 9y^2 - 36 = 0` der testen venter det uten `c: `. Årsaken er ikke funnet.
+  - Sammenligningen er gjort med `ui/src` fra `main` og `ui/e2e` fra grenen.
+
+**Seks filer til som rører endret kode:** vindusbytte, cas-tools, graph-search, pupil-ux, shared-ui og language. Til sammen 44 tester: 43 bestått, 1 feilet.
+- Feilen er shared-ui «spør nettleseren om skrift, oppløsning og bilder av lerreter ett sted». Det er en statisk sjekk som finner `data:image/svg+xml` i `ui/src/answers.ts`.
+- Grenen har ikke endret den fila, så feilen fantes på `main`.
 
 **`pnpm -C ui e2e:app`:** 24 tester, 22 bestått.
 - De 2 feilene er WebGL med låst skjerm («webviewen er hidden»), altså miljøet.
