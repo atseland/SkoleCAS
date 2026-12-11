@@ -13593,6 +13593,1262 @@
       }
     ]
   },
+  "navn som får verdi": {
+    "plan": [
+      {
+        "error": null,
+        "input": "a",
+        "inputLatex": "a",
+        "mode": "exact",
+        "output": {
+          "latex": "a",
+          "text": "a"
+        },
+        "result": [
+          {
+            "sign": "equals",
+            "value": {
+              "latex": "a",
+              "text": "a"
+            }
+          }
+        ],
+        "row": 1,
+        "shown": false,
+        "status": "ok",
+        "undefinedNames": [
+          "a"
+        ]
+      },
+      {
+        "error": {
+          "code": "cas.undefined",
+          "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+        },
+        "input": "a := 1 / (k - 2)",
+        "inputLatex": "a \\coloneqq \\frac{1}{k - 2}",
+        "mode": "exact",
+        "output": null,
+        "result": [],
+        "row": 2,
+        "shown": false,
+        "sliders": [
+          1
+        ],
+        "status": "error"
+      },
+      {
+        "error": null,
+        "input": "$1 + 1",
+        "inputLatex": "\\$ 1 + 1",
+        "mode": "exact",
+        "output": {
+          "latex": "a + 1",
+          "text": "a + 1"
+        },
+        "result": [
+          {
+            "sign": "equals",
+            "value": {
+              "latex": "a + 1",
+              "text": "a + 1"
+            }
+          }
+        ],
+        "row": 3,
+        "shown": false,
+        "status": "ok"
+      },
+      {
+        "defines": "f",
+        "error": null,
+        "input": "f(x) := c x",
+        "inputLatex": "f(x) \\coloneqq c x",
+        "mode": "exact",
+        "output": {
+          "latex": "f(x) = c x",
+          "text": "f(x) = c*x"
+        },
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "f(x) = c x",
+              "text": "f(x) = c*x"
+            }
+          }
+        ],
+        "row": 4,
+        "shown": false,
+        "status": "ok",
+        "undefinedNames": [
+          "c"
+        ]
+      },
+      {
+        "error": {
+          "code": "cas.undefined",
+          "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+        },
+        "input": "c := 1 / (k - 2)",
+        "inputLatex": "c \\coloneqq \\frac{1}{k - 2}",
+        "mode": "exact",
+        "output": null,
+        "result": [],
+        "row": 5,
+        "shown": false,
+        "sliders": [
+          1
+        ],
+        "status": "error"
+      },
+      {
+        "error": null,
+        "input": "f(1)",
+        "inputLatex": "f(1)",
+        "mode": "exact",
+        "output": {
+          "latex": "c",
+          "text": "c"
+        },
+        "result": [
+          {
+            "sign": "equals",
+            "value": {
+              "latex": "c",
+              "text": "c"
+            }
+          }
+        ],
+        "row": 6,
+        "shown": false,
+        "status": "ok"
+      },
+      {
+        "defines": "P",
+        "error": null,
+        "input": "P := (2, 2)",
+        "inputLatex": "P \\coloneqq (2, 2)",
+        "mode": "exact",
+        "object": 11,
+        "output": {
+          "latex": "P = (2, 2)",
+          "text": "P = (2, 2)"
+        },
+        "owns": [
+          11
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "P = (2, 2)",
+              "text": "P = (2, 2)"
+            }
+          }
+        ],
+        "row": 7,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "definedIn": 7,
+        "error": {
+          "code": "cas.alreadyDefined",
+          "message": "P er alt definert i rad 7.",
+          "params": {
+            "name": "P",
+            "row": "7"
+          }
+        },
+        "input": "P := (3, 2)",
+        "inputLatex": "P \\coloneqq (3, 2)",
+        "mode": "exact",
+        "output": null,
+        "result": [],
+        "row": 8,
+        "shown": false,
+        "status": "error"
+      },
+      {
+        "error": {
+          "code": "cas.undefined",
+          "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+        },
+        "input": "d := 1 / (x(P) - 2)",
+        "inputLatex": "d \\coloneqq \\frac{1}{x(P) - 2}",
+        "mode": "exact",
+        "output": null,
+        "result": [],
+        "row": 9,
+        "shown": false,
+        "status": "error"
+      },
+      {
+        "error": {
+          "code": "cas.unknownRowUnnamed",
+          "message": "Det finnes ingen tidligere rad."
+        },
+        "input": "$9 + 1",
+        "inputLatex": "\\$ 9 + 1",
+        "mode": "exact",
+        "output": null,
+        "result": [],
+        "row": 10,
+        "shown": false,
+        "status": "error"
+      }
+    ],
+    "rom": [],
+    "svar": [
+      {
+        "object": {
+          "color": "--obj-1",
+          "decimalValue": null,
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 1,
+          "kind": "number",
+          "latex": "k = 2",
+          "lineWidth": 2.0,
+          "name": "k",
+          "result": [],
+          "slider": {
+            "max": 5.0,
+            "min": -5.0,
+            "step": 0.1,
+            "value": 2.0
+          },
+          "text": "k = 2",
+          "visible": true
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": null,
+          "input": "a",
+          "inputLatex": "a",
+          "mode": "exact",
+          "output": {
+            "latex": "a",
+            "text": "a"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "a",
+                "text": "a"
+              }
+            }
+          ],
+          "row": 1,
+          "shown": false,
+          "status": "ok",
+          "undefinedNames": [
+            "a"
+          ]
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": {
+            "code": "cas.undefined",
+            "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+          },
+          "input": "a := 1 / (k - 2)",
+          "inputLatex": "a \\coloneqq \\frac{1}{k - 2}",
+          "mode": "exact",
+          "output": null,
+          "result": [],
+          "row": 2,
+          "shown": false,
+          "sliders": [
+            1
+          ],
+          "status": "error"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": null,
+          "input": "$1 + 1",
+          "inputLatex": "\\$ 1 + 1",
+          "mode": "exact",
+          "output": {
+            "latex": "a + 1",
+            "text": "a + 1"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "a + 1",
+                "text": "a + 1"
+              }
+            }
+          ],
+          "row": 3,
+          "shown": false,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "f",
+          "error": null,
+          "input": "f(x) := c x",
+          "inputLatex": "f(x) \\coloneqq c x",
+          "mode": "exact",
+          "output": {
+            "latex": "f(x) = c x",
+            "text": "f(x) = c*x"
+          },
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "f(x) = c x",
+                "text": "f(x) = c*x"
+              }
+            }
+          ],
+          "row": 4,
+          "shown": false,
+          "status": "ok",
+          "undefinedNames": [
+            "c"
+          ]
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": {
+            "code": "cas.undefined",
+            "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+          },
+          "input": "c := 1 / (k - 2)",
+          "inputLatex": "c \\coloneqq \\frac{1}{k - 2}",
+          "mode": "exact",
+          "output": null,
+          "result": [],
+          "row": 5,
+          "shown": false,
+          "sliders": [
+            1
+          ],
+          "status": "error"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": null,
+          "input": "f(1)",
+          "inputLatex": "f(1)",
+          "mode": "exact",
+          "output": {
+            "latex": "c",
+            "text": "c"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "c",
+                "text": "c"
+              }
+            }
+          ],
+          "row": 6,
+          "shown": false,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "endret": true,
+        "rader": [
+          {
+            "error": null,
+            "input": "a",
+            "inputLatex": "a",
+            "mode": "exact",
+            "output": {
+              "latex": "a",
+              "text": "a"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "a",
+                  "text": "a"
+                }
+              }
+            ],
+            "row": 1,
+            "shown": false,
+            "status": "ok",
+            "undefinedNames": [
+              "a"
+            ]
+          },
+          {
+            "defines": "a",
+            "error": null,
+            "fromFigure": {
+              "code": "cas.fromFigure",
+              "message": "Fra figuren: k = 3",
+              "params": {
+                "names": [
+                  {
+                    "code": "math.value",
+                    "params": {
+                      "latex": "k = 3",
+                      "text": "k = 3"
+                    }
+                  }
+                ]
+              }
+            },
+            "input": "a := 1 / (k - 2)",
+            "inputLatex": "a \\coloneqq \\frac{1}{k - 2}",
+            "mode": "exact",
+            "output": {
+              "latex": "a = 1",
+              "text": "a = 1"
+            },
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "a = 1",
+                  "text": "a = 1"
+                }
+              }
+            ],
+            "row": 2,
+            "shown": false,
+            "sliders": [
+              1
+            ],
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "fromFigure": {
+              "code": "cas.fromFigure",
+              "message": "Fra figuren: k = 3",
+              "params": {
+                "names": [
+                  {
+                    "code": "math.value",
+                    "params": {
+                      "latex": "k = 3",
+                      "text": "k = 3"
+                    }
+                  }
+                ]
+              }
+            },
+            "input": "$1 + 1",
+            "inputLatex": "\\$ 1 + 1",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "2",
+              "text": "2"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "2",
+                  "text": "2"
+                }
+              }
+            ],
+            "row": 3,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "defines": "f",
+            "error": null,
+            "input": "f(x) := c x",
+            "inputLatex": "f(x) \\coloneqq c x",
+            "mode": "exact",
+            "output": {
+              "latex": "f(x) = c x",
+              "text": "f(x) = c*x"
+            },
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "f(x) = c x",
+                  "text": "f(x) = c*x"
+                }
+              }
+            ],
+            "row": 4,
+            "shown": false,
+            "status": "ok",
+            "undefinedNames": [
+              "c"
+            ]
+          },
+          {
+            "defines": "c",
+            "error": null,
+            "fromFigure": {
+              "code": "cas.fromFigure",
+              "message": "Fra figuren: k = 3",
+              "params": {
+                "names": [
+                  {
+                    "code": "math.value",
+                    "params": {
+                      "latex": "k = 3",
+                      "text": "k = 3"
+                    }
+                  }
+                ]
+              }
+            },
+            "input": "c := 1 / (k - 2)",
+            "inputLatex": "c \\coloneqq \\frac{1}{k - 2}",
+            "mode": "exact",
+            "output": {
+              "latex": "c = 1",
+              "text": "c = 1"
+            },
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "c = 1",
+                  "text": "c = 1"
+                }
+              }
+            ],
+            "row": 5,
+            "shown": false,
+            "sliders": [
+              1
+            ],
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "fromFigure": {
+              "code": "cas.fromFigure",
+              "message": "Fra figuren: k = 3",
+              "params": {
+                "names": [
+                  {
+                    "code": "math.value",
+                    "params": {
+                      "latex": "k = 3",
+                      "text": "k = 3"
+                    }
+                  }
+                ]
+              }
+            },
+            "input": "f(1)",
+            "inputLatex": "f(1)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "1",
+              "text": "1"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "1",
+                  "text": "1"
+                }
+              }
+            ],
+            "row": 6,
+            "shown": false,
+            "status": "ok"
+          }
+        ]
+      },
+      {
+        "endret": true,
+        "rader": [
+          {
+            "error": null,
+            "input": "a",
+            "inputLatex": "a",
+            "mode": "exact",
+            "output": {
+              "latex": "a",
+              "text": "a"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "a",
+                  "text": "a"
+                }
+              }
+            ],
+            "row": 1,
+            "shown": false,
+            "status": "ok",
+            "undefinedNames": [
+              "a"
+            ]
+          },
+          {
+            "error": {
+              "code": "cas.undefined",
+              "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+            },
+            "input": "a := 1 / (k - 2)",
+            "inputLatex": "a \\coloneqq \\frac{1}{k - 2}",
+            "mode": "exact",
+            "output": null,
+            "result": [],
+            "row": 2,
+            "shown": false,
+            "sliders": [
+              1
+            ],
+            "status": "error"
+          },
+          {
+            "error": null,
+            "input": "$1 + 1",
+            "inputLatex": "\\$ 1 + 1",
+            "mode": "exact",
+            "output": {
+              "latex": "a + 1",
+              "text": "a + 1"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "a + 1",
+                  "text": "a + 1"
+                }
+              }
+            ],
+            "row": 3,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "defines": "f",
+            "error": null,
+            "input": "f(x) := c x",
+            "inputLatex": "f(x) \\coloneqq c x",
+            "mode": "exact",
+            "output": {
+              "latex": "f(x) = c x",
+              "text": "f(x) = c*x"
+            },
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "f(x) = c x",
+                  "text": "f(x) = c*x"
+                }
+              }
+            ],
+            "row": 4,
+            "shown": false,
+            "status": "ok",
+            "undefinedNames": [
+              "c"
+            ]
+          },
+          {
+            "error": {
+              "code": "cas.undefined",
+              "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+            },
+            "input": "c := 1 / (k - 2)",
+            "inputLatex": "c \\coloneqq \\frac{1}{k - 2}",
+            "mode": "exact",
+            "output": null,
+            "result": [],
+            "row": 5,
+            "shown": false,
+            "sliders": [
+              1
+            ],
+            "status": "error"
+          },
+          {
+            "error": null,
+            "input": "f(1)",
+            "inputLatex": "f(1)",
+            "mode": "exact",
+            "output": {
+              "latex": "c",
+              "text": "c"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "c",
+                  "text": "c"
+                }
+              }
+            ],
+            "row": 6,
+            "shown": false,
+            "status": "ok"
+          }
+        ]
+      },
+      {
+        "row": {
+          "defines": "P",
+          "error": null,
+          "input": "P := (2, 2)",
+          "inputLatex": "P \\coloneqq (2, 2)",
+          "mode": "exact",
+          "object": 11,
+          "output": {
+            "latex": "P = (2, 2)",
+            "text": "P = (2, 2)"
+          },
+          "owns": [
+            11
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "P = (2, 2)",
+                "text": "P = (2, 2)"
+              }
+            }
+          ],
+          "row": 7,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": null,
+          "input": "d",
+          "inputLatex": "d",
+          "mode": "exact",
+          "output": {
+            "latex": "d",
+            "text": "d"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "d",
+                "text": "d"
+              }
+            }
+          ],
+          "row": 8,
+          "shown": false,
+          "status": "ok",
+          "undefinedNames": [
+            "d"
+          ]
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": {
+            "code": "cas.undefined",
+            "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+          },
+          "input": "d := 1 / (x(P) - 2)",
+          "inputLatex": "d \\coloneqq \\frac{1}{x(P) - 2}",
+          "mode": "exact",
+          "output": null,
+          "result": [],
+          "row": 9,
+          "shown": false,
+          "status": "error"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": {
+            "code": "cas.unknownRowUnnamed",
+            "message": "Det finnes ingen tidligere rad."
+          },
+          "input": "$9 + 1",
+          "inputLatex": "\\$ 9 + 1",
+          "mode": "exact",
+          "output": null,
+          "result": [],
+          "row": 10,
+          "shown": false,
+          "status": "error"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "definedIn": 7,
+          "error": {
+            "code": "cas.alreadyDefined",
+            "message": "P er alt definert i rad 7.",
+            "params": {
+              "name": "P",
+              "row": "7"
+            }
+          },
+          "input": "P := (3, 2)",
+          "inputLatex": "P \\coloneqq (3, 2)",
+          "mode": "exact",
+          "output": null,
+          "result": [],
+          "row": 8,
+          "shown": false,
+          "status": "error"
+        },
+        "status": "ok"
+      },
+      [
+        {
+          "error": null,
+          "input": "a",
+          "inputLatex": "a",
+          "mode": "exact",
+          "output": {
+            "latex": "a",
+            "text": "a"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "a",
+                "text": "a"
+              }
+            }
+          ],
+          "row": 1,
+          "shown": false,
+          "status": "ok",
+          "undefinedNames": [
+            "a"
+          ]
+        },
+        {
+          "error": {
+            "code": "cas.undefined",
+            "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+          },
+          "input": "a := 1 / (k - 2)",
+          "inputLatex": "a \\coloneqq \\frac{1}{k - 2}",
+          "mode": "exact",
+          "output": null,
+          "result": [],
+          "row": 2,
+          "shown": false,
+          "sliders": [
+            1
+          ],
+          "status": "error"
+        },
+        {
+          "error": null,
+          "input": "$1 + 1",
+          "inputLatex": "\\$ 1 + 1",
+          "mode": "exact",
+          "output": {
+            "latex": "a + 1",
+            "text": "a + 1"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "a + 1",
+                "text": "a + 1"
+              }
+            }
+          ],
+          "row": 3,
+          "shown": false,
+          "status": "ok"
+        },
+        {
+          "defines": "f",
+          "error": null,
+          "input": "f(x) := c x",
+          "inputLatex": "f(x) \\coloneqq c x",
+          "mode": "exact",
+          "output": {
+            "latex": "f(x) = c x",
+            "text": "f(x) = c*x"
+          },
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "f(x) = c x",
+                "text": "f(x) = c*x"
+              }
+            }
+          ],
+          "row": 4,
+          "shown": false,
+          "status": "ok",
+          "undefinedNames": [
+            "c"
+          ]
+        },
+        {
+          "error": {
+            "code": "cas.undefined",
+            "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+          },
+          "input": "c := 1 / (k - 2)",
+          "inputLatex": "c \\coloneqq \\frac{1}{k - 2}",
+          "mode": "exact",
+          "output": null,
+          "result": [],
+          "row": 5,
+          "shown": false,
+          "sliders": [
+            1
+          ],
+          "status": "error"
+        },
+        {
+          "error": null,
+          "input": "f(1)",
+          "inputLatex": "f(1)",
+          "mode": "exact",
+          "output": {
+            "latex": "c",
+            "text": "c"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "c",
+                "text": "c"
+              }
+            }
+          ],
+          "row": 6,
+          "shown": false,
+          "status": "ok"
+        },
+        {
+          "defines": "P",
+          "error": null,
+          "input": "P := (2, 2)",
+          "inputLatex": "P \\coloneqq (2, 2)",
+          "mode": "exact",
+          "object": 11,
+          "output": {
+            "latex": "P = (2, 2)",
+            "text": "P = (2, 2)"
+          },
+          "owns": [
+            11
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "P = (2, 2)",
+                "text": "P = (2, 2)"
+              }
+            }
+          ],
+          "row": 7,
+          "shown": true,
+          "status": "ok"
+        },
+        {
+          "definedIn": 7,
+          "error": {
+            "code": "cas.alreadyDefined",
+            "message": "P er alt definert i rad 7.",
+            "params": {
+              "name": "P",
+              "row": "7"
+            }
+          },
+          "input": "P := (3, 2)",
+          "inputLatex": "P \\coloneqq (3, 2)",
+          "mode": "exact",
+          "output": null,
+          "result": [],
+          "row": 8,
+          "shown": false,
+          "status": "error"
+        },
+        {
+          "error": {
+            "code": "cas.undefined",
+            "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+          },
+          "input": "d := 1 / (x(P) - 2)",
+          "inputLatex": "d \\coloneqq \\frac{1}{x(P) - 2}",
+          "mode": "exact",
+          "output": null,
+          "result": [],
+          "row": 9,
+          "shown": false,
+          "status": "error"
+        },
+        {
+          "error": {
+            "code": "cas.unknownRowUnnamed",
+            "message": "Det finnes ingen tidligere rad."
+          },
+          "input": "$9 + 1",
+          "inputLatex": "\\$ 9 + 1",
+          "mode": "exact",
+          "output": null,
+          "result": [],
+          "row": 10,
+          "shown": false,
+          "status": "error"
+        }
+      ],
+      {
+        "endret": true,
+        "rader": [
+          {
+            "error": null,
+            "input": "a",
+            "inputLatex": "a",
+            "mode": "exact",
+            "output": {
+              "latex": "a",
+              "text": "a"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "a",
+                  "text": "a"
+                }
+              }
+            ],
+            "row": 1,
+            "shown": false,
+            "status": "ok",
+            "undefinedNames": [
+              "a"
+            ]
+          },
+          {
+            "error": {
+              "code": "cas.undefined",
+              "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+            },
+            "input": "a := 1 / (k - 2)",
+            "inputLatex": "a \\coloneqq \\frac{1}{k - 2}",
+            "mode": "exact",
+            "output": null,
+            "result": [],
+            "row": 2,
+            "shown": false,
+            "sliders": [
+              1
+            ],
+            "status": "error"
+          },
+          {
+            "error": null,
+            "input": "$1 + 1",
+            "inputLatex": "\\$ 1 + 1",
+            "mode": "exact",
+            "output": {
+              "latex": "a + 1",
+              "text": "a + 1"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "a + 1",
+                  "text": "a + 1"
+                }
+              }
+            ],
+            "row": 3,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "defines": "f",
+            "error": null,
+            "input": "f(x) := c x",
+            "inputLatex": "f(x) \\coloneqq c x",
+            "mode": "exact",
+            "output": {
+              "latex": "f(x) = c x",
+              "text": "f(x) = c*x"
+            },
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "f(x) = c x",
+                  "text": "f(x) = c*x"
+                }
+              }
+            ],
+            "row": 4,
+            "shown": false,
+            "status": "ok",
+            "undefinedNames": [
+              "c"
+            ]
+          },
+          {
+            "error": {
+              "code": "cas.undefined",
+              "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+            },
+            "input": "c := 1 / (k - 2)",
+            "inputLatex": "c \\coloneqq \\frac{1}{k - 2}",
+            "mode": "exact",
+            "output": null,
+            "result": [],
+            "row": 5,
+            "shown": false,
+            "sliders": [
+              1
+            ],
+            "status": "error"
+          },
+          {
+            "error": null,
+            "input": "f(1)",
+            "inputLatex": "f(1)",
+            "mode": "exact",
+            "output": {
+              "latex": "c",
+              "text": "c"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "c",
+                  "text": "c"
+                }
+              }
+            ],
+            "row": 6,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "defines": "P",
+            "error": null,
+            "input": "P := (2, 2)",
+            "inputLatex": "P \\coloneqq (2, 2)",
+            "mode": "exact",
+            "object": 11,
+            "output": {
+              "latex": "P = (2, 2)",
+              "text": "P = (2, 2)"
+            },
+            "owns": [
+              11
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "P = (2, 2)",
+                  "text": "P = (2, 2)"
+                }
+              }
+            ],
+            "row": 7,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "definedIn": 7,
+            "error": {
+              "code": "cas.alreadyDefined",
+              "message": "P er alt definert i rad 7.",
+              "params": {
+                "name": "P",
+                "row": "7"
+              }
+            },
+            "input": "P := (3, 2)",
+            "inputLatex": "P \\coloneqq (3, 2)",
+            "mode": "exact",
+            "output": null,
+            "result": [],
+            "row": 8,
+            "shown": false,
+            "status": "error"
+          },
+          {
+            "error": {
+              "code": "cas.undefined",
+              "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+            },
+            "input": "d := 1 / (x(P) - 2)",
+            "inputLatex": "d \\coloneqq \\frac{1}{x(P) - 2}",
+            "mode": "exact",
+            "output": null,
+            "result": [],
+            "row": 9,
+            "shown": false,
+            "status": "error"
+          },
+          {
+            "error": {
+              "code": "cas.unknownRowUnnamed",
+              "message": "Det finnes ingen tidligere rad."
+            },
+            "input": "$9 + 1",
+            "inputLatex": "\\$ 9 + 1",
+            "mode": "exact",
+            "output": null,
+            "result": [],
+            "row": 10,
+            "shown": false,
+            "status": "error"
+          }
+        ]
+      }
+    ]
+  },
   "referanser": {
     "plan": [
       {
@@ -16978,6 +18234,1131 @@
           "status": "ok"
         },
         "status": "ok"
+      }
+    ]
+  },
+  "tall i punktrad": {
+    "plan": [
+      {
+        "defines": "A_1",
+        "error": null,
+        "input": "A_1 := (3, 2)",
+        "inputLatex": "A_{1} \\coloneqq (3, 2)",
+        "mode": "exact",
+        "object": 1,
+        "output": {
+          "latex": "A_{1} = (3, 2)",
+          "text": "A_1 = (3, 2)"
+        },
+        "owns": [
+          1
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "A_{1} = (3, 2)",
+              "text": "A_1 = (3, 2)"
+            }
+          }
+        ],
+        "row": 1,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "defines": "A_2",
+        "error": null,
+        "input": "A_{2} := (2, 1)",
+        "inputLatex": "A_{2} \\coloneqq (2, 1)",
+        "mode": "exact",
+        "object": 2,
+        "output": {
+          "latex": "A_{2} = (2, 1)",
+          "text": "A_2 = (2, 1)"
+        },
+        "owns": [
+          2
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "A_{2} = (2, 1)",
+              "text": "A_2 = (2, 1)"
+            }
+          }
+        ],
+        "row": 2,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "error": null,
+        "input": "x(A_{1}) + x(A_{2})",
+        "inputLatex": "x(A_{1}) + x(A_{2})",
+        "mode": "exact",
+        "numberOnly": true,
+        "output": {
+          "latex": "5",
+          "text": "5"
+        },
+        "result": [
+          {
+            "sign": "equals",
+            "value": {
+              "latex": "5",
+              "text": "5"
+            }
+          }
+        ],
+        "row": 3,
+        "shown": false,
+        "status": "ok"
+      },
+      {
+        "defines": "P",
+        "error": null,
+        "input": "P := (2, 2)",
+        "inputLatex": "P \\coloneqq (2, 2)",
+        "mode": "exact",
+        "object": 4,
+        "output": {
+          "latex": "P = (2, 2)",
+          "text": "P = (2, 2)"
+        },
+        "owns": [
+          4
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "P = (2, 2)",
+              "text": "P = (2, 2)"
+            }
+          }
+        ],
+        "row": 4,
+        "shown": true,
+        "status": "ok"
+      },
+      {
+        "error": {
+          "code": "cas.undefined",
+          "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+        },
+        "input": "1 / (x(P) - 2)",
+        "inputLatex": "\\frac{1}{x(P) - 2}",
+        "mode": "exact",
+        "output": null,
+        "result": [],
+        "row": 5,
+        "shown": false,
+        "status": "error"
+      }
+    ],
+    "rom": [],
+    "svar": [
+      {
+        "row": {
+          "defines": "A_1",
+          "error": null,
+          "input": "A_{1} := (1, 2)",
+          "inputLatex": "A_{1} \\coloneqq (1, 2)",
+          "mode": "exact",
+          "object": 1,
+          "output": {
+            "latex": "A_{1} = (1, 2)",
+            "text": "A_1 = (1, 2)"
+          },
+          "owns": [
+            1
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "A_{1} = (1, 2)",
+                "text": "A_1 = (1, 2)"
+              }
+            }
+          ],
+          "row": 1,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "A_2",
+          "error": null,
+          "input": "A_{2} := (2, 1)",
+          "inputLatex": "A_{2} \\coloneqq (2, 1)",
+          "mode": "exact",
+          "object": 2,
+          "output": {
+            "latex": "A_{2} = (2, 1)",
+            "text": "A_2 = (2, 1)"
+          },
+          "owns": [
+            2
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "A_{2} = (2, 1)",
+                "text": "A_2 = (2, 1)"
+              }
+            }
+          ],
+          "row": 2,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": null,
+          "input": "x(A_{1}) + x(A_{2})",
+          "inputLatex": "x(A_{1}) + x(A_{2})",
+          "mode": "exact",
+          "numberOnly": true,
+          "output": {
+            "latex": "3",
+            "text": "3"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "3",
+                "text": "3"
+              }
+            }
+          ],
+          "row": 3,
+          "shown": false,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "defines": "P",
+          "error": null,
+          "input": "P := (1, 2)",
+          "inputLatex": "P \\coloneqq (1, 2)",
+          "mode": "exact",
+          "object": 4,
+          "output": {
+            "latex": "P = (1, 2)",
+            "text": "P = (1, 2)"
+          },
+          "owns": [
+            4
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "P = (1, 2)",
+                "text": "P = (1, 2)"
+              }
+            }
+          ],
+          "row": 4,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "row": {
+          "error": null,
+          "input": "1 / (x(P) - 2)",
+          "inputLatex": "\\frac{1}{x(P) - 2}",
+          "mode": "exact",
+          "numberOnly": true,
+          "output": {
+            "latex": "-1",
+            "text": "-1"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "-1",
+                "text": "-1"
+              }
+            }
+          ],
+          "row": 5,
+          "shown": false,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      {
+        "endret": true,
+        "rader": [
+          {
+            "defines": "A_1",
+            "error": null,
+            "input": "A_1 := (3, 2)",
+            "inputLatex": "A_{1} \\coloneqq (3, 2)",
+            "mode": "exact",
+            "object": 1,
+            "output": {
+              "latex": "A_{1} = (3, 2)",
+              "text": "A_1 = (3, 2)"
+            },
+            "owns": [
+              1
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "A_{1} = (3, 2)",
+                  "text": "A_1 = (3, 2)"
+                }
+              }
+            ],
+            "row": 1,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "A_2",
+            "error": null,
+            "input": "A_{2} := (2, 1)",
+            "inputLatex": "A_{2} \\coloneqq (2, 1)",
+            "mode": "exact",
+            "object": 2,
+            "output": {
+              "latex": "A_{2} = (2, 1)",
+              "text": "A_2 = (2, 1)"
+            },
+            "owns": [
+              2
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "A_{2} = (2, 1)",
+                  "text": "A_2 = (2, 1)"
+                }
+              }
+            ],
+            "row": 2,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "input": "x(A_{1}) + x(A_{2})",
+            "inputLatex": "x(A_{1}) + x(A_{2})",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "5",
+              "text": "5"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "5",
+                  "text": "5"
+                }
+              }
+            ],
+            "row": 3,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "defines": "P",
+            "error": null,
+            "input": "P := (1, 2)",
+            "inputLatex": "P \\coloneqq (1, 2)",
+            "mode": "exact",
+            "object": 4,
+            "output": {
+              "latex": "P = (1, 2)",
+              "text": "P = (1, 2)"
+            },
+            "owns": [
+              4
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "P = (1, 2)",
+                  "text": "P = (1, 2)"
+                }
+              }
+            ],
+            "row": 4,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "input": "1 / (x(P) - 2)",
+            "inputLatex": "\\frac{1}{x(P) - 2}",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "-1",
+              "text": "-1"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "-1",
+                  "text": "-1"
+                }
+              }
+            ],
+            "row": 5,
+            "shown": false,
+            "status": "ok"
+          }
+        ]
+      },
+      {
+        "row": {
+          "defines": "P",
+          "error": null,
+          "input": "P := (2, 2)",
+          "inputLatex": "P \\coloneqq (2, 2)",
+          "mode": "exact",
+          "object": 4,
+          "output": {
+            "latex": "P = (2, 2)",
+            "text": "P = (2, 2)"
+          },
+          "owns": [
+            4
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "P = (2, 2)",
+                "text": "P = (2, 2)"
+              }
+            }
+          ],
+          "row": 4,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      [
+        {
+          "defines": "A_1",
+          "error": null,
+          "input": "A_1 := (3, 2)",
+          "inputLatex": "A_{1} \\coloneqq (3, 2)",
+          "mode": "exact",
+          "object": 1,
+          "output": {
+            "latex": "A_{1} = (3, 2)",
+            "text": "A_1 = (3, 2)"
+          },
+          "owns": [
+            1
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "A_{1} = (3, 2)",
+                "text": "A_1 = (3, 2)"
+              }
+            }
+          ],
+          "row": 1,
+          "shown": true,
+          "status": "ok"
+        },
+        {
+          "defines": "A_2",
+          "error": null,
+          "input": "A_{2} := (2, 1)",
+          "inputLatex": "A_{2} \\coloneqq (2, 1)",
+          "mode": "exact",
+          "object": 2,
+          "output": {
+            "latex": "A_{2} = (2, 1)",
+            "text": "A_2 = (2, 1)"
+          },
+          "owns": [
+            2
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "A_{2} = (2, 1)",
+                "text": "A_2 = (2, 1)"
+              }
+            }
+          ],
+          "row": 2,
+          "shown": true,
+          "status": "ok"
+        },
+        {
+          "error": null,
+          "input": "x(A_{1}) + x(A_{2})",
+          "inputLatex": "x(A_{1}) + x(A_{2})",
+          "mode": "exact",
+          "numberOnly": true,
+          "output": {
+            "latex": "5",
+            "text": "5"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "5",
+                "text": "5"
+              }
+            }
+          ],
+          "row": 3,
+          "shown": false,
+          "status": "ok"
+        },
+        {
+          "defines": "P",
+          "error": null,
+          "input": "P := (2, 2)",
+          "inputLatex": "P \\coloneqq (2, 2)",
+          "mode": "exact",
+          "object": 4,
+          "output": {
+            "latex": "P = (2, 2)",
+            "text": "P = (2, 2)"
+          },
+          "owns": [
+            4
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "P = (2, 2)",
+                "text": "P = (2, 2)"
+              }
+            }
+          ],
+          "row": 4,
+          "shown": true,
+          "status": "ok"
+        },
+        {
+          "error": {
+            "code": "cas.undefined",
+            "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+          },
+          "input": "1 / (x(P) - 2)",
+          "inputLatex": "\\frac{1}{x(P) - 2}",
+          "mode": "exact",
+          "output": null,
+          "result": [],
+          "row": 5,
+          "shown": false,
+          "status": "error"
+        }
+      ],
+      {
+        "row": {
+          "defines": "P",
+          "error": null,
+          "input": "P := (2^2, 2)",
+          "inputLatex": "P \\coloneqq (2^{2}, 2)",
+          "mode": "exact",
+          "object": 4,
+          "output": {
+            "latex": "P = (4, 2)",
+            "text": "P = (4, 2)"
+          },
+          "owns": [
+            4
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "P = (4, 2)",
+                "text": "P = (4, 2)"
+              }
+            }
+          ],
+          "row": 4,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      [
+        {
+          "defines": "A_1",
+          "error": null,
+          "input": "A_1 := (3, 2)",
+          "inputLatex": "A_{1} \\coloneqq (3, 2)",
+          "mode": "exact",
+          "object": 1,
+          "output": {
+            "latex": "A_{1} = (3, 2)",
+            "text": "A_1 = (3, 2)"
+          },
+          "owns": [
+            1
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "A_{1} = (3, 2)",
+                "text": "A_1 = (3, 2)"
+              }
+            }
+          ],
+          "row": 1,
+          "shown": true,
+          "status": "ok"
+        },
+        {
+          "defines": "A_2",
+          "error": null,
+          "input": "A_{2} := (2, 1)",
+          "inputLatex": "A_{2} \\coloneqq (2, 1)",
+          "mode": "exact",
+          "object": 2,
+          "output": {
+            "latex": "A_{2} = (2, 1)",
+            "text": "A_2 = (2, 1)"
+          },
+          "owns": [
+            2
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "A_{2} = (2, 1)",
+                "text": "A_2 = (2, 1)"
+              }
+            }
+          ],
+          "row": 2,
+          "shown": true,
+          "status": "ok"
+        },
+        {
+          "error": null,
+          "input": "x(A_{1}) + x(A_{2})",
+          "inputLatex": "x(A_{1}) + x(A_{2})",
+          "mode": "exact",
+          "numberOnly": true,
+          "output": {
+            "latex": "5",
+            "text": "5"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "5",
+                "text": "5"
+              }
+            }
+          ],
+          "row": 3,
+          "shown": false,
+          "status": "ok"
+        },
+        {
+          "defines": "P",
+          "error": null,
+          "input": "P := (2^2, 2)",
+          "inputLatex": "P \\coloneqq (2^{2}, 2)",
+          "mode": "exact",
+          "object": 4,
+          "output": {
+            "latex": "P = (4, 2)",
+            "text": "P = (4, 2)"
+          },
+          "owns": [
+            4
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "P = (4, 2)",
+                "text": "P = (4, 2)"
+              }
+            }
+          ],
+          "row": 4,
+          "shown": true,
+          "status": "ok"
+        },
+        {
+          "alternate": true,
+          "error": null,
+          "input": "1 / (x(P) - 2)",
+          "inputLatex": "\\frac{1}{x(P) - 2}",
+          "mode": "exact",
+          "numberOnly": true,
+          "output": {
+            "latex": "\\frac{1}{2}",
+            "text": "1/2"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "\\frac{1}{2}",
+                "text": "1/2"
+              }
+            }
+          ],
+          "row": 5,
+          "shown": false,
+          "status": "ok"
+        }
+      ],
+      {
+        "row": {
+          "defines": "A_1",
+          "error": null,
+          "input": "A_{1} := (2, 2)",
+          "inputLatex": "A_{1} \\coloneqq (2, 2)",
+          "mode": "exact",
+          "object": 1,
+          "output": {
+            "latex": "A_{1} = (2, 2)",
+            "text": "A_1 = (2, 2)"
+          },
+          "owns": [
+            1
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "A_{1} = (2, 2)",
+                "text": "A_1 = (2, 2)"
+              }
+            }
+          ],
+          "row": 1,
+          "shown": true,
+          "status": "ok"
+        },
+        "status": "ok"
+      },
+      [
+        {
+          "defines": "A_1",
+          "error": null,
+          "input": "A_{1} := (2, 2)",
+          "inputLatex": "A_{1} \\coloneqq (2, 2)",
+          "mode": "exact",
+          "object": 1,
+          "output": {
+            "latex": "A_{1} = (2, 2)",
+            "text": "A_1 = (2, 2)"
+          },
+          "owns": [
+            1
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "A_{1} = (2, 2)",
+                "text": "A_1 = (2, 2)"
+              }
+            }
+          ],
+          "row": 1,
+          "shown": true,
+          "status": "ok"
+        },
+        {
+          "defines": "A_2",
+          "error": null,
+          "input": "A_{2} := (2, 1)",
+          "inputLatex": "A_{2} \\coloneqq (2, 1)",
+          "mode": "exact",
+          "object": 2,
+          "output": {
+            "latex": "A_{2} = (2, 1)",
+            "text": "A_2 = (2, 1)"
+          },
+          "owns": [
+            2
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "A_{2} = (2, 1)",
+                "text": "A_2 = (2, 1)"
+              }
+            }
+          ],
+          "row": 2,
+          "shown": true,
+          "status": "ok"
+        },
+        {
+          "error": null,
+          "input": "x(A_{1}) + x(A_{2})",
+          "inputLatex": "x(A_{1}) + x(A_{2})",
+          "mode": "exact",
+          "numberOnly": true,
+          "output": {
+            "latex": "4",
+            "text": "4"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "4",
+                "text": "4"
+              }
+            }
+          ],
+          "row": 3,
+          "shown": false,
+          "status": "ok"
+        },
+        {
+          "defines": "P",
+          "error": null,
+          "input": "P := (2^2, 2)",
+          "inputLatex": "P \\coloneqq (2^{2}, 2)",
+          "mode": "exact",
+          "object": 4,
+          "output": {
+            "latex": "P = (4, 2)",
+            "text": "P = (4, 2)"
+          },
+          "owns": [
+            4
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "P = (4, 2)",
+                "text": "P = (4, 2)"
+              }
+            }
+          ],
+          "row": 4,
+          "shown": true,
+          "status": "ok"
+        },
+        {
+          "alternate": true,
+          "error": null,
+          "input": "1 / (x(P) - 2)",
+          "inputLatex": "\\frac{1}{x(P) - 2}",
+          "mode": "exact",
+          "numberOnly": true,
+          "output": {
+            "latex": "\\frac{1}{2}",
+            "text": "1/2"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "\\frac{1}{2}",
+                "text": "1/2"
+              }
+            }
+          ],
+          "row": 5,
+          "shown": false,
+          "status": "ok"
+        }
+      ],
+      {
+        "endret": true,
+        "rader": [
+          {
+            "defines": "A_1",
+            "error": null,
+            "input": "A_1 := (3, 2)",
+            "inputLatex": "A_{1} \\coloneqq (3, 2)",
+            "mode": "exact",
+            "object": 1,
+            "output": {
+              "latex": "A_{1} = (3, 2)",
+              "text": "A_1 = (3, 2)"
+            },
+            "owns": [
+              1
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "A_{1} = (3, 2)",
+                  "text": "A_1 = (3, 2)"
+                }
+              }
+            ],
+            "row": 1,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "A_2",
+            "error": null,
+            "input": "A_{2} := (2, 1)",
+            "inputLatex": "A_{2} \\coloneqq (2, 1)",
+            "mode": "exact",
+            "object": 2,
+            "output": {
+              "latex": "A_{2} = (2, 1)",
+              "text": "A_2 = (2, 1)"
+            },
+            "owns": [
+              2
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "A_{2} = (2, 1)",
+                  "text": "A_2 = (2, 1)"
+                }
+              }
+            ],
+            "row": 2,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "input": "x(A_{1}) + x(A_{2})",
+            "inputLatex": "x(A_{1}) + x(A_{2})",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "5",
+              "text": "5"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "5",
+                  "text": "5"
+                }
+              }
+            ],
+            "row": 3,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "defines": "P",
+            "error": null,
+            "input": "P := (2^2, 2)",
+            "inputLatex": "P \\coloneqq (2^{2}, 2)",
+            "mode": "exact",
+            "object": 4,
+            "output": {
+              "latex": "P = (4, 2)",
+              "text": "P = (4, 2)"
+            },
+            "owns": [
+              4
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "P = (4, 2)",
+                  "text": "P = (4, 2)"
+                }
+              }
+            ],
+            "row": 4,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "alternate": true,
+            "error": null,
+            "input": "1 / (x(P) - 2)",
+            "inputLatex": "\\frac{1}{x(P) - 2}",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "\\frac{1}{2}",
+              "text": "1/2"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "\\frac{1}{2}",
+                  "text": "1/2"
+                }
+              }
+            ],
+            "row": 5,
+            "shown": false,
+            "status": "ok"
+          }
+        ]
+      },
+      {
+        "endret": true,
+        "rader": [
+          {
+            "defines": "A_1",
+            "error": null,
+            "input": "A_1 := (3, 2)",
+            "inputLatex": "A_{1} \\coloneqq (3, 2)",
+            "mode": "exact",
+            "object": 1,
+            "output": {
+              "latex": "A_{1} = (3, 2)",
+              "text": "A_1 = (3, 2)"
+            },
+            "owns": [
+              1
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "A_{1} = (3, 2)",
+                  "text": "A_1 = (3, 2)"
+                }
+              }
+            ],
+            "row": 1,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "A_2",
+            "error": null,
+            "input": "A_{2} := (2, 1)",
+            "inputLatex": "A_{2} \\coloneqq (2, 1)",
+            "mode": "exact",
+            "object": 2,
+            "output": {
+              "latex": "A_{2} = (2, 1)",
+              "text": "A_2 = (2, 1)"
+            },
+            "owns": [
+              2
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "A_{2} = (2, 1)",
+                  "text": "A_2 = (2, 1)"
+                }
+              }
+            ],
+            "row": 2,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "input": "x(A_{1}) + x(A_{2})",
+            "inputLatex": "x(A_{1}) + x(A_{2})",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "5",
+              "text": "5"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "5",
+                  "text": "5"
+                }
+              }
+            ],
+            "row": 3,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "defines": "P",
+            "error": null,
+            "input": "P := (2, 2)",
+            "inputLatex": "P \\coloneqq (2, 2)",
+            "mode": "exact",
+            "object": 4,
+            "output": {
+              "latex": "P = (2, 2)",
+              "text": "P = (2, 2)"
+            },
+            "owns": [
+              4
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "P = (2, 2)",
+                  "text": "P = (2, 2)"
+                }
+              }
+            ],
+            "row": 4,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "error": {
+              "code": "cas.undefined",
+              "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+            },
+            "input": "1 / (x(P) - 2)",
+            "inputLatex": "\\frac{1}{x(P) - 2}",
+            "mode": "exact",
+            "output": null,
+            "result": [],
+            "row": 5,
+            "shown": false,
+            "status": "error"
+          }
+        ]
       }
     ]
   },

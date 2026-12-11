@@ -438,20 +438,82 @@ fn a_change_redoes_only_the_rows_it_touches() {
     assert_eq!(redone(&s), 2);
 }
 
-/// Formen på en radtekst: bare tall som står for seg selv, byttes ut.
+/// Formen på raden til et punkt eller en glider: bare tallene i verdien kan være ulike (Codex F5).
 #[test]
-fn the_shape_of_a_row_hides_only_numbers() {
-    use crate::cas_rows::shape;
-    assert_eq!(shape("P_0 = (1, 2.5)"), "P_0 = (#, #)");
-    assert_eq!(shape("P_0 = (1, 2.5)"), shape("P_0 = (10.25, 3)"));
-    // Fortegn, navn med sifre, `$n`, `#n` og tegnsetting er form.
-    assert_ne!(shape("(1, 2)"), shape("(-1, 2)"));
-    assert_ne!(shape("A1 + 1"), shape("A2 + 1"));
-    assert_ne!(shape("$1 + 1"), shape("$2 + 1"));
-    assert_ne!(shape("#1 + 1"), shape("#2 + 1"));
-    assert_ne!(shape("(1, 5)"), shape("(1.5)"));
-    assert_ne!(shape("\"au\""), shape("au"));
-    assert_eq!(shape("2x^3"), "#x^#");
+fn the_number_form_of_a_row_allows_only_other_numbers() {
+    use crate::cas_rows::number_form;
+    let same = |a: &str, b: &str, name: &str| {
+        number_form(a, name).is_some_and(|f| Some(f) == number_form(b, name))
+    };
+    assert!(same("P = (1, 2)", "P = (-1.5, 3)", "P"));
+    assert!(same("P := (2, 2)", "P := (3, 2)", "P"));
+    assert!(same("(1, 2)", "(3, 4)", "P"));
+    assert!(same("k = 2", "k = -3", "k"));
+    // Navn, indekser, eksponenter, regning og antall er ikke tall.
+    assert!(!same("A_{1} = (1, 2)", "A_{2} = (1, 2)", "A_{1}"));
+    assert!(number_form("P = (l(1), 2)", "P").is_none());
+    assert!(number_form("P = (2^3, 1)", "P").is_none());
+    assert!(number_form("P = (a, 1)", "P").is_none());
+    assert!(number_form("k = 1 / 2", "k").is_none());
+    assert!(!same("P = (1, 2)", "P = (1, 2, 3)", "P"));
+    assert!(!same("P = (1, 2)", "(1, 2)", "P"));
+}
+
+/// Et navn som ble slått opp uten verdi, får en: radene som leste det, regnes ut på nytt, også
+/// når navnet først kommer inn med `$n` (Codex F4).
+#[test]
+fn a_name_that_gets_a_value_redoes_the_rows_that_looked_for_it() {
+    let mut s = session();
+    let k = ok(&mut s, "k = 2").id;
+    for (line, text) in ["a", "a := 1 / (k - 2)", "$1 + 1"].iter().enumerate() {
+        s.cas_eval(line + 1, text, CasMode::Exact);
+    }
+    assert_eq!(outputs_or_errors(&s)[2], "a + 1");
+    assert!(s.set_slider(k, 3.0, None));
+    assert_eq!(outputs_or_errors(&s), ["a", "a = 1", "2"]);
+    // Det samme når raden med punktet skrives om, og bare tallene er andre.
+    let mut s = session();
+    for (line, text) in ["a", "P := (2, 2)", "a := 1 / (x(P) - 2)", "$1 + 1"].iter().enumerate() {
+        s.cas_eval(line + 1, text, CasMode::Exact);
+    }
+    assert_eq!(outputs_or_errors(&s)[3], "a + 1");
+    s.cas_eval(2, "P := (3, 2)", CasMode::Exact);
+    assert_eq!(outputs_or_errors(&s)[3], "2");
+    // Gjennom en definisjon: `f` leser `a`, som først får verdi når glideren flyttes.
+    let mut s = session();
+    let k = ok(&mut s, "k = 2").id;
+    for (line, text) in ["f(x) := a x", "a := 1 / (k - 2)", "f(1)"].iter().enumerate() {
+        s.cas_eval(line + 1, text, CasMode::Exact);
+    }
+    assert!(s.set_slider(k, 3.0, None));
+    assert_eq!(outputs_or_errors(&s)[2], "1");
+}
+
+/// En rad med et annet navn eller noe annet enn tall i verdien gir full utregning, også når
+/// objektet raden viser er flyttet (Codex F5).
+#[test]
+fn only_the_numbers_of_a_moved_point_may_change_without_a_full_evaluation() {
+    let mut s = session();
+    for (line, text) in ["P := (1, 2)", "x(P)", "1 + 1", "2 + 2"].iter().enumerate() {
+        s.cas_eval(line + 1, text, CasMode::Exact);
+    }
+    let redone = |s: &Session| s.surface.row_memo.borrow().redone;
+    let p = s.construction().find("P").unwrap().0;
+    // Flyttes punktet, regnes raden og raden som leser det, ut.
+    assert!(s.move_point(p, 3.0, 2.0, 0.01, None));
+    assert_eq!(outputs_or_errors(&s)[1], "3");
+    assert_eq!(redone(&s), 2);
+    // Skriver eleven bare et annet tall, er det som å flytte punktet.
+    s.cas_eval(1, "P := (4, 2)", CasMode::Exact);
+    assert_eq!(outputs_or_errors(&s)[1], "4");
+    assert_eq!(redone(&s), 2);
+    // En eksponent i verdien er ikke et tall: alt regnes ut, også når bare eksponenten endres
+    // (tallunntaket i runde 1 slapp det gjennom).
+    s.cas_eval(1, "P := (2^2, 3)", CasMode::Exact);
+    assert_eq!(redone(&s), 4);
+    s.cas_eval(1, "P := (2^3, 3)", CasMode::Exact);
+    assert_eq!(outputs_or_errors(&s)[1], "8");
+    assert_eq!(redone(&s), 4);
 }
 
 /// De huskede radene er de samme som dem en ny utregning gir, etter alt som kan endre dem.

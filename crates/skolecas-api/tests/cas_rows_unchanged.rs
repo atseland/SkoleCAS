@@ -346,6 +346,50 @@ fn scenarios() -> Vec<(&'static str, Vec<Step>)> {
                 Undo(true),
             ],
         ),
+        // Codex F4: et navn som ble slått opp uten verdi, får en, også gjennom `$n` og en
+        // definisjon.
+        (
+            "navn som får verdi",
+            vec![
+                Input("k = 2"),
+                Cas(LAST, "a"),
+                Cas(LAST, "a := 1 / (k - 2)"),
+                Cas(LAST, "$1 + 1"),
+                Cas(LAST, "f(x) := c x"),
+                Cas(LAST, "c := 1 / (k - 2)"),
+                Cas(LAST, "f(1)"),
+                Slide("k", 3.0),
+                Slide("k", 2.0),
+                Cas(LAST, "P := (2, 2)"),
+                Cas(LAST, "d"),
+                Cas(LAST, "d := 1 / (x(P) - 2)"),
+                Cas(LAST, "$9 + 1"),
+                Cas(8, "P := (3, 2)"),
+                Rows,
+                Move("P", 2.0, 2.0),
+            ],
+        ),
+        // Codex F5: bare tallene i raden til et flyttet punkt kan være andre uten full
+        // utregning; navn, indekser og eksponenter er ikke tall.
+        (
+            "tall i punktrad",
+            vec![
+                Cas(LAST, "A_{1} := (1, 2)"),
+                Cas(LAST, "A_{2} := (2, 1)"),
+                Cas(LAST, "x(A_{1}) + x(A_{2})"),
+                Cas(LAST, "P := (1, 2)"),
+                Cas(LAST, "1 / (x(P) - 2)"),
+                Move("A_1", 3.0, 2.0),
+                Cas(4, "P := (2, 2)"),
+                Rows,
+                Cas(4, "P := (2^2, 2)"),
+                Rows,
+                Cas(1, "A_{1} := (2, 2)"),
+                Rows,
+                Undo(false),
+                Undo(false),
+            ],
+        ),
         (
             "celler og følger",
             vec![

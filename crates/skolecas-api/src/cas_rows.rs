@@ -1298,6 +1298,10 @@ fn pass(
         // Det raden leser: navnene i teksten, i uttrykket, de motoren slo opp, og objektene
         // svaret bygger på.
         let mut reads = words(&saved.input);
+        // Alle navnene motoren slår opp for raden, også i utregninger som ikke blir svaret og
+        // navn som ikke var definert: får et av dem en definisjon, kan svaret bli et annet
+        // (Codex F4).
+        let seen = crate::cas_engine::Seen::start();
         let mut after = None;
         let mut defined = None;
         let mut equation = false;
@@ -1332,6 +1336,8 @@ fn pass(
                 // Før svar fra tidligere rader settes inn; de er alt på radianform.
                 let asked = if c.degrees() { angles::radian_form(&expr) } else { expr.clone() };
                 let full = substitute(&asked, &results);
+                // Navnene `$n` setter inn, leses også.
+                reads.extend(full.iter().flat_map(Expr::free_symbols));
                 // En del av en følgedefinisjon vises som den er; leddene regnes ut når de brukes.
                 let sequence = full
                     .as_ref()
@@ -1520,6 +1526,7 @@ fn pass(
         let mut listed = Vec::new();
         let new_points = new_points(c, saved, &shown_by_rows, &mut listed_points, &mut listed);
         reads.extend(figure.iter().cloned());
+        reads.extend(seen.finish());
         let trace = Trace {
             saved: saved.clone(),
             result: result.clone(),
@@ -1644,31 +1651,6 @@ fn cell_like(name: &str) -> bool {
     letters > 0 && name.len() > letters && name.bytes().skip(letters).all(|b| b.is_ascii_digit())
 }
 
-/// Teksten med tallene byttet ut med `#`: to tekster med samme form er ulike bare i tallene.
-/// Sifre i et navn (`A1`, `P_2`) og etter `$` og `#` hører til navnet eller radnummeret, og
-/// fortegn og komma er form.
-pub(crate) fn shape(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut previous = ' ';
-    let mut in_number = false;
-    for ch in text.chars() {
-        let starts = ch.is_ascii_digit()
-            && !(previous.is_alphanumeric() || matches!(previous, '_' | '$' | '#'));
-        if in_number && (ch.is_ascii_digit() || ch == '.') {
-            previous = ch;
-            continue;
-        }
-        in_number = starts;
-        if starts {
-            out.push('#');
-        } else {
-            out.push(ch);
-        }
-        previous = ch;
-    }
-    out
-}
-
 /// Leser objektet et navn som kan være en celle i regnearket og ikke er et objekt?
 fn reads_cells(o: &skolecas_geo::GeoObject) -> bool {
     let expressions = o.definition.expr().into_iter().chain(o.effective_expr());
@@ -1712,6 +1694,8 @@ impl<'a> Reuse<'a> {
         }
         let mut at = Vec::new();
         let mut changed = HashSet::new();
+        // Objektene som selv har en annen verdi enn sist (uten det som bygger på dem).
+        let mut moved = HashSet::new();
         for (i, (now, before)) in c.objects().zip(&last.objects).enumerate() {
             if now.id != before.id || now.name != before.name || now.kind != before.kind {
                 return None;
@@ -1719,6 +1703,7 @@ impl<'a> Reuse<'a> {
             if now != before {
                 at.push(i);
                 changed.insert(now.id);
+                moved.insert(now.id);
             }
             // Et objekt som leser celler i regnearket, kan regne annerledes med samme definisjon
             // og verdi (`f(x) = A1 x`), og cellene er ingen foreldre: det regnes alltid som endret
@@ -1745,12 +1730,17 @@ impl<'a> Reuse<'a> {
         }
         // En endret rad kan endre hva radene over og under den svarer på mange måter (navnene
         // under, flyttetilbud, `$n`, deloppgaver); da regnes alt ut (Codex F3, 2026-12-11). Unntaket
-        // er raden til et objekt som er flyttet: teksten følger objektet, og bare tallene i den er
-        // andre (`P = (1, 2)` blir `P = (1.5, 2)`). Den regnes ut på nytt.
+        // er raden til et fritt punkt eller en glider som selv er flyttet: teksten er den
+        // `follow_points` skriver, og før og nå er bare tallene i verdien ulike (`P = (1, 2)` blir
+        // `P = (1.5, 2)`). Den regnes ut på nytt. Et annet navn, en indeks, en eksponent eller noe
+        // annet enn tall i verdien gir full utregning (Codex F5).
         let followed = |now: &Row, before: &Row| {
-            now.graphics.is_some_and(|id| changed.contains(&id))
-                && shape(&now.input) == shape(&before.input)
+            let Some(object) = now.graphics.and_then(|id| c.get(id)) else { return false };
+            let form = |text: &str| number_form(text, &object.name);
+            moved.contains(&object.id)
                 && Row { input: before.input.clone(), ..now.clone() } == *before
+                && PointRow::of(c, now).and_then(|p| p.text(c)).is_some_and(|t| t == now.input)
+                && form(&now.input).is_some_and(|f| Some(f) == form(&before.input))
         };
         if rows.iter().zip(&last.traces).any(|(now, t)| *now != t.saved && !followed(now, &t.saved))
         {
@@ -3383,50 +3373,108 @@ pub(crate) fn adopt(
 pub(crate) fn follow_points(c: &Construction, rows: &mut [Row]) -> Option<usize> {
     let mut changed = None;
     for (index, row) in rows.iter_mut().enumerate() {
-        let Some(object) = row.object(c) else { continue };
-        let name = object.name.as_str();
+        let Some(point) = PointRow::of(c, row) else { continue };
+        if point.holds() {
+            continue;
+        }
+        if let Some(text) = point.text(c) {
+            row.input = text;
+            changed.get_or_insert(index + 1);
+        }
+    }
+    changed
+}
+
+/// En rad som viser et fritt punkt eller en glider med verdien skrevet ut (`P = (1, 2)`, `(1, 2)`,
+/// `a = 3`): raden [`follow_points`] skriver om når objektet får en ny verdi.
+pub(crate) struct PointRow {
+    id: ObjectId,
+    /// Raden har navnet (`P = …`, `P := …`).
+    named: bool,
+    /// Verdiene raden skriver.
+    written: Vec<Expr>,
+    /// Verdiene objektet har nå.
+    now: Vec<f64>,
+}
+
+impl PointRow {
+    pub(crate) fn of(c: &Construction, row: &Row) -> Option<PointRow> {
+        let object = row.object(c)?;
         let now = match object.definition {
             Built::FreePoint { x, y } => vec![x, y],
             _ if c.is_free_point3(object.id) => match &object.value {
                 skolecas_geo::GeoValue::Space(skolecas_geo::SpaceValue::Point(p)) => {
                     vec![p.x, p.y, p.z]
                 }
-                _ => continue,
+                _ => return None,
             },
-            _ if object.slider.is_some() => match object.value.as_number() {
-                Some(v) => vec![v],
-                None => continue,
-            },
-            _ => continue,
+            _ if object.slider.is_some() => vec![object.value.as_number()?],
+            _ => return None,
         };
-        let Ok(written) = skolecas_expr::parse(&row.input) else { continue };
+        let written = skolecas_expr::parse(&row.input).ok()?;
         let named = matches!(written, Expr::Assign { .. } | Expr::Equation { .. });
-        let value = match value_of(&written, name) {
+        let value = match value_of(&written, &object.name) {
             Some(value) => value,
             None if !named => &written,
-            None => continue,
+            None => return None,
         };
-        let items = match value {
+        let written = match value {
             Expr::Tuple(items) => items.clone(),
             other => vec![other.clone()],
         };
+        Some(PointRow { id: object.id, named, written, now })
+    }
+
+    /// Skriver raden verdien objektet har nå?
+    fn holds(&self) -> bool {
         let at = |e: &Expr| skolecas_expr::eval_f64(e, &skolecas_expr::EmptyEnv).ok();
         let same =
             |e: &Expr, v: f64| at(e).is_some_and(|w| (w - v).abs() <= 1e-12 * v.abs().max(1.0));
-        if items.len() == now.len() && items.iter().zip(&now).all(|(e, &v)| same(e, v)) {
-            continue;
-        }
-        let text = if named {
-            object_row_input(c, object.id)
-        } else {
-            c.definition_expr(object.id).map(|expr| to_text(value_of(&expr, name).unwrap_or(&expr)))
-        };
-        if let Ok(text) = text {
-            row.input = text;
-            changed.get_or_insert(index + 1);
-        }
+        self.written.len() == self.now.len()
+            && self.written.iter().zip(&self.now).all(|(e, &v)| same(e, v))
     }
-    changed
+
+    /// Raden med verdien objektet har nå, i samme form (med eller uten navn).
+    pub(crate) fn text(&self, c: &Construction) -> Option<String> {
+        let text = match self.named {
+            true => object_row_input(c, self.id),
+            false => {
+                let name = &c.get(self.id)?.name;
+                c.definition_expr(self.id)
+                    .map(|expr| to_text(value_of(&expr, name).unwrap_or(&expr)))
+            }
+        };
+        text.ok()
+    }
+}
+
+/// Formen på raden til et fritt punkt eller en glider når verdien er tall (`P = (1, -2.5)`): alt
+/// utenom tallene, og hvor mange det er. To rader med samme form er ulike bare i tallene.
+/// `None` når verdien er noe annet enn tall (navn, regning, indekser, eksponenter).
+pub(crate) fn number_form(text: &str, name: &str) -> Option<(Expr, usize)> {
+    let expr = skolecas_expr::parse(text).ok()?;
+    let number = |e: &Expr| match e {
+        Expr::Number(_) => true,
+        Expr::Unary { op: skolecas_expr::UnaryOp::Neg, expr } => matches!(**expr, Expr::Number(_)),
+        _ => false,
+    };
+    let count = |value: &Expr| match value {
+        Expr::Tuple(items) => items.iter().all(number).then_some(items.len()),
+        other => number(other).then_some(1),
+    };
+    let hole = || Expr::Symbol(String::new());
+    match expr {
+        Expr::Assign { name: n, params: None, mut pieces } if n == name && pieces.len() == 1 => {
+            let count = count(&pieces[0].value)?;
+            pieces[0].value = hole();
+            Some((Expr::Assign { name: n, params: None, pieces }, count))
+        }
+        Expr::Equation { lhs, rhs } if matches!(&*lhs, Expr::Symbol(n) if n == name) => {
+            Some((Expr::Equation { lhs, rhs: Box::new(hole()) }, count(&rhs)?))
+        }
+        Expr::Assign { .. } | Expr::Equation { .. } => None,
+        other => Some((hole(), count(&other)?)),
+    }
 }
 
 /// Det som går når en rad slettes (C5, som Utforsk slettet): objektet raden viser med det teksten

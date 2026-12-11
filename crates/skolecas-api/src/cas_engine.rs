@@ -3,7 +3,7 @@
 use skolecas_expr::Message;
 use skolecas_expr::msg;
 use std::cell::RefCell;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Mutex, PoisonError};
 
 use skolecas_expr::commands::{self, CasOp, Op, Owner};
@@ -243,6 +243,58 @@ fn compute(mode: CasMode, expr: &Expr, scope: &dyn Lookup) -> Answer {
     .map_err(|e| e.message())
 }
 
+thread_local! {
+    /// Alle navnene motoren har slått opp på denne tråden siden [`Seen::start`], også dem uten
+    /// definisjon. `None`: ingen ser etter.
+    static SEEN: RefCell<Option<BTreeSet<String>>> = const { RefCell::new(None) };
+}
+
+/// Ser etter navnene motoren slår opp, med eller uten definisjon, i alle utregningene til den
+/// er ferdig ([`Seen::finish`]). Et navn som manglet definisjon, kan få en senere; svaret
+/// avhenger av det likevel (Codex F4). Gjenbruken av CAS-rader leser dette.
+pub(crate) struct Seen {
+    /// Det en ytre [`Seen`] hadde sett; det den indre ser, legges til der også.
+    outer: Option<Option<BTreeSet<String>>>,
+}
+
+impl Seen {
+    pub(crate) fn start() -> Seen {
+        Seen { outer: Some(SEEN.with(|s| s.replace(Some(BTreeSet::new())))) }
+    }
+
+    /// Navnene som er slått opp siden starten.
+    pub(crate) fn finish(mut self) -> BTreeSet<String> {
+        self.restore()
+    }
+
+    fn restore(&mut self) -> BTreeSet<String> {
+        let Some(outer) = self.outer.take() else { return BTreeSet::new() };
+        SEEN.with(|s| {
+            let mine = s.borrow_mut().take().unwrap_or_default();
+            let outer = outer.map(|mut o| {
+                o.extend(mine.iter().cloned());
+                o
+            });
+            *s.borrow_mut() = outer;
+            mine
+        })
+    }
+}
+
+impl Drop for Seen {
+    fn drop(&mut self) {
+        self.restore();
+    }
+}
+
+fn saw<'a>(names: impl Iterator<Item = &'a String>) {
+    SEEN.with(|s| {
+        if let Some(seen) = s.borrow_mut().as_mut() {
+            seen.extend(names.cloned());
+        }
+    });
+}
+
 /// Navnene motoren fikk en definisjon på. Den ukjente i en likning som løses, er slått opp, men
 /// ikke brukt.
 fn found(
@@ -309,6 +361,7 @@ impl SymbolicCas {
         if let Some(known) = known {
             known.used = now;
             skolecas_cas::set_approximation(known.approximated);
+            saw(known.looked_up.keys());
             return (known.answer.clone(), found(&known.looked_up, mode, expr, definitions));
         }
         let scope = Scope::new(definitions);
@@ -319,6 +372,7 @@ impl SymbolicCas {
             memory.computed += 1;
         }
         let looked_up = scope.looked_up.into_inner();
+        saw(looked_up.keys());
         let names = found(&looked_up, mode, expr, definitions);
         memory.remember(
             question,
