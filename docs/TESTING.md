@@ -1,6 +1,6 @@
 # Testregime for SkoleCAS
 
-**Status (oppdatert 2026-12-10):** delvis innført; resten er forslag. Gjeldende regler for testkjøring står i `CLAUDE.md` under «Tester», og de går foran dette dokumentet der de er uenige. Åpne punkter står også i [gjenstar.md](gjenstar.md) (V3, V4, B6).
+**Status (oppdatert 2026-12-10):** delvis innført; resten er forslag. Gjeldende regler for testkjøring står i `CLAUDE.md` under «Tester», og de går foran dette dokumentet der de er uenige. Åpne punkter står også i [gjenstar.md](gjenstar.md) (V3, V4, B12, B13).
 
 **Innført og sjekket i repoet 2026-12-09:**
 - e2e-vakta i `.claude/hooks/agent-guard.sh`: hele suiten og `--på-nytt` krever `# godkjent-av-bruker`, og e2e startet direkte med `node` nektes. Sperren mot samme fil på samme kode (2026-12-08) er erstattet av køens lagrede resultat (2026-12-09).
@@ -10,7 +10,9 @@
 - Trace ved feil i `ui/e2e/harness.mjs`, og `a11y` delt i `a11y` og `a11y-axe`.
 - `pnpm -C ui e2e:app`: røyktest mot den ekte Tauri-appen (WKWebView) i `ui/e2e-app/smoke.test.mjs`, med featuren `e2e-webdriver` (bare debug-bygg). Dette erstatter ikke røyktesten som er foreslått under L4. `ui/e2e-app` kjøres også i en Windows 11-VM på hermes ([windows-test.md](windows-test.md)).
 
-**Fortsatt forslag, ikke bygget:** G3-hooken (bestemt av brukeren, ikke bygget), fasitfilene (Q4 utsatt), den vanlige røyktesten per område i Chromium og WebKit, T1 (tabell fra sti til e2e-filer), T3 (én testbinær per crate), LU (Vitest) og FLYTT NED-gjennomgangen. Tallene i avsnitt 6 er målt før T2 og e2e:app, bortsett fra det som er merket «Målt 2026-12-08».
+**G3-hooken (bygget 2026-12-11):** `.githooks/pre-push`, se avsnitt 3.
+
+**Fortsatt forslag, ikke bygget:** LP lokalt, fasitfilene (Q4 utsatt), den vanlige røyktesten per område i Chromium og WebKit, T1 (tabell fra sti til e2e-filer), T3 (én testbinær per crate), LU (Vitest) og FLYTT NED-gjennomgangen. Tallene i avsnitt 6 er målt før T2 og e2e:app, bortsett fra det som er merket «Målt 2026-12-08».
 
 Forslaget er gjennomgått mot koden av to andre modeller samme dag (GPT-6.2 Astra og Gemini 4 Neon), og funnene er ført inn.
 
@@ -24,7 +26,8 @@ Dokumentet er skrevet for agenter som skal gå gjennom testene som finnes, og fo
 | Agentene kjører bare testene som er berørt av endringen. | brukeren | bestemt (`CLAUDE.md`) |
 | Samme kode og kommando gir det lagrede resultatet fra køen; hele suiten og `--på-nytt` krever `# godkjent-av-bruker`. | brukeren (2026-12-08, endret 2026-12-09) | bestemt, bygget (`agent-guard.sh`, `testkjor.py`) |
 | GIAC eller SymPy kan brukes som fasit for matematisk riktighet. GIAC er antatt raskest. | brukeren | bestemt |
-| G3 (før push) håndheves med en hook. | brukeren | bestemt, ikke bygget |
+| G3 (før push) håndheves med en hook. | brukeren | bestemt, bygget (`.githooks/pre-push`) |
+| I hooken betyr LU de tre filene uten nettleser, og røyktesten betyr `e2e:app` og eksamenstesten i `shell.test.mjs`, til laget per område finnes. LP kjøres ikke, for det finnes ikke lokalt. | agenten (2026-12-11) | forslag, bygget |
 | Appen skal støtte Windows og macOS ved lansering (Q7). | brukeren | bestemt |
 | Tester på Windows/WebView2 mangler og er et hull (H4). | brukeren | bestemt |
 | Windows-appen testes i GitHub Actions hvis kjøringen kommer i gang med en gang, ellers finnes en annen løsning (Q8). | brukeren | bestemt, bygget: Actions bygger appen, VM-en på hermes kjører `ui/e2e-app` ([windows-test.md](windows-test.md)) |
@@ -106,8 +109,10 @@ En tredjedel av e2e-filene gjelder Python. Logikk i Python-delen skal testes ute
 |---|---|---|---|
 | G1 | commit | `cargo fmt --all`, `cargo check` | forslag: hook |
 | G2 | agenten melder ferdig | `cargo nextest run` og `cargo test --doc` for berørt crate, clippy, kontrakt, `pnpm -C ui build`, berørte e2e-filer | agentens ansvar. Samme kode gir det lagrede resultatet fra køen (`testkjor.py`). |
-| G3 | før push av `main` | alle Rust-tester (L1–L3), LP, LU og røyktesten | hook (bestemt av brukeren, ikke bygget) |
+| G3 | før push av `main` | alle Rust-tester (L1–L3), LP, LU og røyktesten; i hooken også fmt, clippy og `pnpm -C ui build` | `.githooks/pre-push` (brukerens valg), se under |
 | Full | når brukeren ber om det | alle e2e-filer | `agent-guard.sh` krever `# godkjent-av-bruker` |
+
+**G3-hooken (`.githooks/pre-push`):** slås på per klon med `git config core.hooksPath .githooks` (ikke globalt; det slår av hooks i `.git/hooks`, der det bare ligger eksempelfiler). Den sjekker bare push til `main`; andre grener slipper gjennom. Commiten som pushes må være `HEAD`, og sporede filer må være uendret, fordi hooken tester arbeidstreet. Stegene, billigst først: `cargo fmt --all --check`, `pnpm -C ui build` (Biome, oxlint, tsc), clippy med `-D warnings`, `cargo nextest run --workspace` (kontrakten med, uten `UPDATE_TS`), `cargo test --doc --workspace`, `pnpm -C ui e2e:files` med `queue`, `shared-ui`, `i18n-text` (LU i dag) og `shell` (eksamenstesten), og `pnpm -C ui e2e:app`. e2e går gjennom køen og gir lagret resultat på samme kode. En commit som har bestått, hoppes over (`<git-common-dir>/pre-push/ok-<sha>`); loggene ligger i samme mappe. Ved feil skrives halen av loggen og stien. Kode 75 betyr at køen er full, ikke en testfeil. LP mangler (B12 i gjenstar), og røyktesten per område er ikke bygget (B13). Målt 2026-12-11: 92–151 s uten lagrede testresultater, 42 s med køens lagrede e2e-resultat. Nødutgang: `git push --no-verify`, bare når brukeren sier det.
 
 **Endring i en delt crate eller i `ui/src/generated/`** (`skolecas-expr`, `skolecas-api` o.l.): «berørte e2e» kan ikke bety alle filene. Da kjøres L1–L3, røyktesten og i tillegg e2e-filene som bruker akkurat det som ble endret. Eksempler: en endret kommandosignatur i registeret utløser `autocomplete`, og en endret konstant i `generated/` utløser filene som tester den. Røyktesten alene er ikke nok, for den dekker ett eksempel per område. Full e2e bare på forespørsel.
 
@@ -232,7 +237,7 @@ Chromium på macen, 2026-12-06, fra tabellen i `ui/e2e/shard.mjs`. Tabellen dekk
 | UI-logikk | G2 og 1–2 e2e-filer | 2–4 min |
 | Én motor-crate | G2 og 1–2 e2e-filer | 4–8 min |
 | Delt crate | G2 med L1–L3 og røyktest | 6–10 min |
-| Push av `main` | G3 | 4–7 min |
+| Push av `main` | G3 | 4–7 min (hooken uten LP og røyktest per område: 1,5–2,5 min målt 2026-12-11) |
 | Full e2e | | over 16 min i dag (16 min målt uten Python), målet er 5 |
 
 Veien til 5 min er T2 (to filer samtidig) og FLYTT NED i gjennomgangen. Ingen av dem er målt.
