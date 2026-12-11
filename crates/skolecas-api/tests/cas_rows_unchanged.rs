@@ -8,7 +8,7 @@
 
 use std::collections::BTreeMap;
 
-use skolecas_api::{CasMode, Session, Sliders, SurfaceKind, ViewUpdate};
+use skolecas_api::{CasMode, ObjectPatch, Session, Sliders, SurfaceKind, ViewUpdate};
 use skolecas_doc::ViewportBounds;
 
 enum Step {
@@ -25,9 +25,19 @@ enum Step {
     Surface(SurfaceKind),
     /// Lagre dokumentet og last det inn igjen: objekter uten rad får rader ved lasting.
     Reload,
+    /// Dra punktet med navnet til (x, y). Radene etterpå logges.
+    Move(&'static str, f64, f64),
+    /// Sett glideren med navnet. Radene etterpå logges.
+    Slide(&'static str, f64),
+    /// Angre eller gjør om (`true`). Radene etterpå logges.
+    Undo(bool),
+    /// Endre objektet med navnet (`ObjectPatch` som JSON). Radene etterpå logges.
+    Patch(&'static str, &'static str),
+    /// Skriv i en celle i regnearket. Radene etterpå logges.
+    Cell(&'static str, &'static str),
 }
 
-use Step::{Cas, Delete, Input, Pan, Reload, Show, Surface};
+use Step::{Cas, Cell, Delete, Input, Move, Pan, Patch, Reload, Show, Slide, Surface, Undo};
 
 /// `Cas(0, …)` legger raden til sist.
 const LAST: usize = 0;
@@ -168,7 +178,104 @@ fn scenarios() -> Vec<(&'static str, Vec<Step>)> {
                 Cas(LAST, "Linje((0, 0, 0), (1, 1, 1))"),
             ],
         ),
+        // Tilfellene under endrer innholdet uten å legge til eller ta bort rader, og logger radene
+        // etter hvert steg: da regnes bare radene som kan være berørt, ut på nytt (rader etter en
+        // endring, 11. desember 2026). Fasiten er skrevet med koden før den rettingen.
+        (
+            "flytte og glider",
+            vec![
+                Input("A = (1, 2)"),
+                Input("B = (3, 1)"),
+                Input("s = Linjestykke(A, B)"),
+                Input("M = Midtpunkt(A, B)"),
+                Input("c = Sirkel(A, B)"),
+                Input("a = 2"),
+                Cas(LAST, "f(x) := a x^2"),
+                Cas(LAST, "f(1)"),
+                Cas(LAST, "$2 + 1"),
+                Cas(LAST, "g(x) := f(x) + Avstand(A, B)"),
+                Cas(LAST, "g(0)"),
+                Cas(LAST, "Avstand(A, M)"),
+                Cas(LAST, "x(M) + 1"),
+                Cas(LAST, "Nullpunkt(f - 2)"),
+                Cas(LAST, "Skjæring(c, Linje(A, M))"),
+                Move("A", 2.0, 2.0),
+                Slide("a", 3.0),
+                Move("B", -1.0, 0.5),
+                Move("A", 2.0, 2.0),
+                Undo(false),
+                Undo(true),
+                Undo(false),
+                Undo(false),
+                Undo(true),
+            ],
+        ),
+        (
+            "endret rad",
+            vec![
+                Cas(LAST, "b := 2"),
+                Cas(LAST, "h(x) := b x"),
+                Cas(LAST, "h(3)"),
+                Cas(LAST, "$3 * 2"),
+                Cas(LAST, "k := h(1) + 1"),
+                Cas(LAST, "k + b"),
+                Cas(LAST, "(k, b)"),
+                Cas(1, "b := 5"),
+                Cas(2, "h(x) := b x + 1"),
+                Cas(3, "h(4)"),
+                Cas(5, "k := h(2)"),
+                Cas(1, "b := 5"),
+                Undo(false),
+                Undo(false),
+                Undo(true),
+            ],
+        ),
+        (
+            "skjult og omdøpt",
+            vec![
+                Input("A = (1, 2)"),
+                Input("B = (3, 1)"),
+                Cas(LAST, "Avstand(A, B)"),
+                Cas(LAST, "Midtpunkt(A, B)"),
+                Cas(LAST, "Linjestykke(A, B)"),
+                Cas(LAST, "Linjestykke((0, 0), (1, 1))"),
+                Cas(LAST, "Mangekant((5, 5), (6, 5), (5, 6))"),
+                Patch("A", r#"{"visible": false}"#),
+                Patch("A", r#"{"visible": true}"#),
+                Move("A", 0.0, 0.0),
+                Patch("B", r#"{"name": "Q"}"#),
+                Move("Q", 1.0, 1.0),
+                Undo(false),
+                Undo(false),
+                Move("B", 2.0, 3.0),
+            ],
+        ),
+        (
+            "celler og følger",
+            vec![
+                Cell("A1", "3"),
+                Input("P = (A1, 2)"),
+                Cas(LAST, "x(P) + 1"),
+                Cas(LAST, "A1 + 1"),
+                Cas(LAST, "u(1) := 2"),
+                Cas(LAST, "u(n) := u(n - 1) + 3"),
+                Cas(LAST, "u(5)"),
+                Cell("A1", "5"),
+                Cas(3, "u(1) := 4"),
+                Cell("A1", "7"),
+                Move("P", 1.0, 1.0),
+            ],
+        ),
     ]
+}
+
+/// Radene på den valgte flaten etter et steg som endrer innholdet.
+fn rows_after(s: &Session, changed: bool) -> serde_json::Value {
+    serde_json::json!({ "endret": changed, "rader": s.cas_rows() })
+}
+
+fn id(s: &Session, name: &str) -> Option<u64> {
+    s.construction().find(name).map(|id| id.0)
 }
 
 fn run(steps: &[Step]) -> serde_json::Value {
@@ -205,6 +312,28 @@ fn run(steps: &[Step]) -> serde_json::Value {
                 let mut fresh = Session::new();
                 fresh.load_document(&document).expect("lasting");
                 s = fresh;
+            }
+            Move(name, x, y) => {
+                let moved = id(&s, name).is_some_and(|id| s.move_point(id, *x, *y, 0.01, None));
+                log.push(rows_after(&s, moved));
+            }
+            Slide(name, value) => {
+                let moved = id(&s, name).is_some_and(|id| s.set_slider(id, *value, None));
+                log.push(rows_after(&s, moved));
+            }
+            Undo(redo) => {
+                let changed = if *redo { s.redo() } else { s.undo() };
+                log.push(rows_after(&s, changed));
+            }
+            Patch(name, patch) => {
+                let patch: ObjectPatch = serde_json::from_str(patch).expect("endring");
+                let changed = id(&s, name).map(|id| s.update_objects(&[id], &patch));
+                let changed = serde_json::to_value(changed).expect("JSON");
+                log.push(serde_json::json!({ "svar": changed, "rader": s.cas_rows() }));
+            }
+            Cell(cell, text) => {
+                let changed = s.sheet_set(cell, text).is_ok();
+                log.push(rows_after(&s, changed));
             }
         }
     }

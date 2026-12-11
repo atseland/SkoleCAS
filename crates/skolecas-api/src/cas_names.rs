@@ -83,12 +83,8 @@ pub(crate) fn name_rows(
     names.follows.resize(rows.len(), None);
     let wanted = |(index, shown): (usize, &Option<_>)| shown.is_some().then_some(index);
     // Kildene regnes bare fram til den siste raden som viser noe og ikke er husket.
-    let unknown = shown
-        .iter()
-        .enumerate()
-        .filter_map(wanted)
-        .filter(|i| names.follows[*i].is_none())
-        .max();
+    let unknown =
+        shown.iter().enumerate().filter_map(wanted).filter(|i| names.follows[*i].is_none()).max();
     if let Some(index) = unknown {
         let groups = Groups::new(c, rows);
         let sources =

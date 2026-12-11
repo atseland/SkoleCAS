@@ -397,6 +397,41 @@ fn cas_rows_are_computed_once_per_change() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// Etter en endring regnes bare radene som kan være berørt, ut på nytt; resten spilles av.
+#[test]
+fn a_change_redoes_only_the_rows_it_touches() {
+    let mut s = session();
+    ok(&mut s, "A = (1, 2)");
+    ok(&mut s, "a = 2");
+    for i in 1..=20 {
+        eval(&mut s, i, &format!("{i} y + 1"), CasMode::Exact);
+    }
+    eval(&mut s, 21, "x(A) + 1", CasMode::Exact);
+    eval(&mut s, 22, "f(x) := a x", CasMode::Exact);
+    eval(&mut s, 23, "f(2)", CasMode::Exact);
+    eval(&mut s, 24, "$21 * 2", CasMode::Exact);
+    let redone = |s: &Session| s.surface.row_memo.borrow().redone;
+    let id = |s: &Session, name: &str| s.construction().find(name).unwrap().0;
+    assert_eq!(outputs(&s)[20..], ["2", "f(x) = a*x", "4", "4"]);
+
+    // Punktet flyttes: raden som bruker det, og raden som bruker svaret der.
+    assert!(s.move_point(id(&s, "A"), 3.0, 0.0, 0.01, None));
+    assert_eq!(outputs(&s)[20..], ["4", "f(x) = a*x", "4", "8"]);
+    assert_eq!(redone(&s), 2);
+    // Glideren endres: funksjonen og kallet på den (raden som definerer `f`, leser `a`).
+    assert!(s.set_slider(id(&s, "a"), 3.0, None));
+    assert_eq!(outputs(&s)[20..], ["4", "f(x) = a*x", "6", "8"]);
+    assert_eq!(redone(&s), 2);
+    // En rad skrives om: den, og radene under som leser det den gir videre.
+    eval(&mut s, 21, "x(A) + 2", CasMode::Exact);
+    assert_eq!(outputs(&s)[20..], ["5", "f(x) = a*x", "6", "10"]);
+    assert_eq!(redone(&s), 2);
+    // Angre regner de samme radene.
+    assert!(s.undo());
+    assert_eq!(outputs(&s)[20..], ["4", "f(x) = a*x", "6", "8"]);
+    assert_eq!(redone(&s), 2);
+}
+
 /// De huskede radene er de samme som dem en ny utregning gir, etter alt som kan endre dem.
 #[test]
 fn remembered_rows_follow_every_change() {

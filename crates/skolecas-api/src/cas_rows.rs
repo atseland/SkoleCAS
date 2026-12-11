@@ -127,13 +127,7 @@ impl Locals {
         let below = owned.iter().flatten().cloned().collect();
         let figure = std::sync::Arc::new(c.parse_context());
         let context = ParseContext::over(std::sync::Arc::clone(&figure));
-        Locals {
-            below,
-            owned: std::sync::Arc::new(owned),
-            figure,
-            context,
-            ..Locals::default()
-        }
+        Locals { below, owned: std::sync::Arc::new(owned), figure, context, ..Locals::default() }
     }
 
     pub(crate) fn contains_key(&self, name: &str) -> bool {
@@ -1582,14 +1576,7 @@ fn pass(
             subtask: None,
         });
     }
-    Some(Pass {
-        dtos: out,
-        results,
-        figure_definitions,
-        owned: locals.owned,
-        redone,
-        traces,
-    })
+    Some(Pass { dtos: out, results, figure_definitions, owned: locals.owned, redone, traces })
 }
 
 /// Det en rad leste og ga radene under sist den ble regnet ut, så den kan spilles av i stedet
@@ -1636,8 +1623,7 @@ impl Trace {
         self.passed == now.passed
             && self.listed == now.listed
             && (self.saved.input == now.saved.input
-                || (words(&self.saved.input) == words(&now.saved.input)
-                    && self.refs == now.refs))
+                || (words(&self.saved.input) == words(&now.saved.input) && self.refs == now.refs))
     }
 }
 
@@ -1654,9 +1640,7 @@ fn words(text: &str) -> BTreeSet<String> {
 /// i dem synes ikke i objektene en rad leser.
 fn cell_like(name: &str) -> bool {
     let letters = name.bytes().take_while(u8::is_ascii_uppercase).count();
-    letters > 0
-        && name.len() > letters
-        && name.bytes().skip(letters).all(|b| b.is_ascii_digit())
+    letters > 0 && name.len() > letters && name.bytes().skip(letters).all(|b| b.is_ascii_digit())
 }
 
 /// Forrige gjennomgang og det som er endret siden: radene som ikke leser noe av det, spilles av.
@@ -1755,9 +1739,10 @@ impl<'a> Reuse<'a> {
             && self.last.dtos[index].owns == owns
             && !saved.graphics.is_some_and(changed)
             && !owns.iter().any(|id| changed(ObjectId(*id)))
-            && !trace.refs.iter().any(|n| {
-                n.checked_sub(1).and_then(|k| redone.get(k)).copied().unwrap_or(false)
-            })
+            && !trace
+                .refs
+                .iter()
+                .any(|n| n.checked_sub(1).and_then(|k| redone.get(k)).copied().unwrap_or(false))
             && !trace.reads.iter().any(|n| dirty.contains(n) || cell_like(n))
     }
 }
@@ -2190,7 +2175,13 @@ impl Memo {
 /// Radene som er spilt av, er de samme som en ny utregning av alt gir (bare i debug-bygg, så
 /// testene og e2e prøver gjenbruken).
 #[cfg(debug_assertions)]
-fn same_as_full(reused: &Pass, rows: &[Row], c: &Construction, cas: &SymbolicCas, form: AnswerForm) {
+fn same_as_full(
+    reused: &Pass,
+    rows: &[Row],
+    c: &Construction,
+    cas: &SymbolicCas,
+    form: AnswerForm,
+) {
     let full = pass(rows, c, cas, form, None).expect("uten gjenbruk gir gjennomgangen svar");
     for (i, (a, b)) in reused.dtos.iter().zip(&full.dtos).enumerate() {
         assert_eq!(a, b, "rad {} brukt om igjen er ikke den samme som utregnet", i + 1);
@@ -3658,9 +3649,11 @@ fn new_points(
     let entries: Vec<Message> = free_points_of(c, id)
         .into_iter()
         .filter(|p| c.get(*p).is_some_and(|o| !shown_by_rows.contains(o.name.as_str())))
-        .filter(|p| listed.insert(*p) && {
-            added.push(*p);
-            true
+        .filter(|p| {
+            listed.insert(*p) && {
+                added.push(*p);
+                true
+            }
         })
         .filter_map(|p| definition_text(c, p).ok())
         .map(|(text, latex)| msg!("math.value", text = text).with("latex", latex))
