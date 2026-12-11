@@ -198,6 +198,9 @@ impl Server {
                 }
                 let mut body = vec![0; length];
                 reader.read_exact(&mut body)?;
+                // Motortiden (kommandoen og svaret som tekst) går med i `Server-Timing`, så
+                // ytelsesmålingen i e2e/ytelse-ui.mjs kan skille den fra transporten.
+                let started = std::time::Instant::now();
                 let result =
                     serde_json::from_slice::<Value>(&body).map_err(raw).and_then(|request| {
                         let command =
@@ -210,9 +213,11 @@ impl Server {
                 };
                 let stream = reader.get_mut();
                 let body = reply.to_string();
+                let engine = started.elapsed().as_secs_f64() * 1e3;
                 write!(
                     stream,
                     "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\
+                     Server-Timing: motor;dur={engine:.3}\r\n\
                      Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
                     body.len()
                 )

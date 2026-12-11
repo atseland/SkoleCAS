@@ -15,6 +15,7 @@
     "e2e:files": "sh e2e/testkjor.sh --bygg 'pnpm build' -- node --test --test-concurrency=5 --test-global-setup=e2e/global-setup.mjs",
     "e2e:app": "sh e2e/testkjor.sh --bygg 'sh e2e-app/bygg.sh' -- node --test e2e-app/*.test.mjs",
     "e2e:stress": "sh e2e/testkjor.sh --uten-gjenbruk --bygg 'pnpm build' -- node e2e/stress.mjs",
+    "e2e:ytelse": "sh e2e/testkjor.sh --uten-gjenbruk --bygg 'pnpm build' -- node e2e/ytelse-ui.mjs",
     "e2e:webkit": "sh e2e/testkjor.sh --hele-suiten --bygg 'pnpm build' -- node e2e/webkit.mjs",
     "pyodide": "node scripts/fetch-pyodide.mjs",
     "members": "node scripts/module-members.mjs"

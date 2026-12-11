@@ -1,5 +1,6 @@
 //! Oppstart, åpning av en stor fil, redigering i den og minnet angreloggen bruker:
 //! `cargo run --release -p skolecas-api --example bench_dokument`. Se docs/ytelse.md.
+//! Med `-- --skriv <mappe>` skrives bare testfilene til ytelsesmålingen i grensesnittet.
 
 mod bench_felles;
 
@@ -137,7 +138,41 @@ fn first_screen(h: &mut Host) {
     call(h, "draw_list", draw());
 }
 
+/// Skriv filene ytelsesmålingen i grensesnittet åpner (`ui/e2e/ytelse-ui.mjs`) til `dir`:
+/// `stor.skcas` er dokumentet over, `stor-glider.skcas` det samme med glideren `a` i
+/// grafikkfeltet og `=A·a` i B1:B1000, så et glidertrekk endrer 9000 celler.
+///
+/// Glideren settes inn som post, ikke gjennom en åpnet stor fil: å lagre den store fila etter
+/// en innskriving tok over 10 minutter (`cas_rows::companions`, målt 2026-12-11, docs/ytelse.md).
+fn write_fixtures(dir: &std::path::Path) {
+    std::fs::create_dir_all(dir).expect("mappe");
+    let mut document = large_document();
+    skolecas_doc::save(&document, &dir.join("stor.skcas")).expect("lagring");
+    let mut h = host();
+    let a = input(&mut h, "a = 1");
+    let patch = json!({ "sliderStep": 0.0001, "sliderShown": true, "sliderAt": [-2.0, 1.0] });
+    call(&mut h, "update_object", json!({ "ids": [a], "patch": patch }));
+    let sample = h.session.to_document().expect("dokument");
+    let mut slider =
+        sample.tasks[0].plane.objects.iter().find(|o| o.name == "a").expect("glider").clone();
+    let objects = &mut document.tasks[0].plane.objects;
+    if let Some(tool) = slider.tool_definition.as_mut() {
+        tool["order"] = json!(objects.len() as u64 + 1);
+    }
+    objects.push(slider);
+    for r in 1..=1000 {
+        document.tasks[0].spreadsheet.insert(format!("B{r}"), format!("=A{r}*a"));
+    }
+    skolecas_doc::save(&document, &dir.join("stor-glider.skcas")).expect("lagring");
+}
+
 fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(at) = args.iter().position(|a| a == "--skriv") {
+        let dir = args.get(at + 1).expect("--skriv <mappe>");
+        write_fixtures(std::path::Path::new(dir));
+        return;
+    }
     let dir = std::env::temp_dir().join(format!("skolecas-bench-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("mappe");
 
