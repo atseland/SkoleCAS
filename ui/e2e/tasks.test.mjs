@@ -79,6 +79,15 @@ describe("Oppgavefaner", () => {
     assert.match(await f(), /x/);
   });
 
+  it("et bytte henter visningen for oppgaven det byttes til, uten feilmelding", async () => {
+    // Visningen hentes med en gang listen er satt; spør den for den gamle oppgaven, avviser motoren det.
+    await add();
+    await selected("Oppgave 2");
+    await select("Oppgave 1");
+    await select("Oppgave 2");
+    assert.equal(await t.page.locator(".error-toast").count(), 0, await t.page.locator(".toasts").innerText());
+  });
+
   it("lagre og åpne gir alle oppgavene tilbake", async () => {
     await twoTasks();
     await t.rpc("test_set_dialog_path", { name: "oppgaver.skcas" });
