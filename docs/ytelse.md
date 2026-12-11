@@ -230,8 +230,10 @@ Rettingen [kode], i `cas_rows.rs` og `cas_names.rs`:
   et navn er endret, eller valgene (flate, modus, vist i grafikken) er endret. Da kommer kopien
   av objektene og sporene i tillegg: første skjerm og lagring etter inntastingen tar 10–20 ms
   mer enn før (tabellen under).
-- `name_rows` husker hvilke rader som følger grafikken (`Names`), og regner bare kildene for
-  rader som er regnet ut på nytt.
+- `name_rows` husker hvilke rader som følger grafikken og følgeobjektene per rad (`Names`), og
+  regner bare kildene for rader som er regnet ut på nytt. Begge bygger på tekst og definisjoner,
+  ikke på utsnittet; hva som vises (synlig, definert verdi), regnes ved hvert kall. Setningen i
+  «Retting av cas_rows» om at `name_rows` ikke huskes, gjelder ikke lenger.
 - I debug-bygg (testene og e2e) regnes alt også ut på nytt og sammenlignes rad for rad med det som
   er spilt av (`same_as_full`), og grafikkildene sjekkes mot en ny utregning.
 
