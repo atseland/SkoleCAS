@@ -115,8 +115,20 @@ const INSTRUMENT = `(() => {
     const url = typeof input === "string" ? input : input.url;
     if (!String(url).endsWith("/rpc")) return real(input, init);
     let command = "?";
-    try { command = JSON.parse(init.body).command; } catch {}
-    const call = { command, start: performance.now() };
+    let detail = "";
+    try {
+      const sent = JSON.parse(init.body);
+      command = sent.command;
+      // Utsnittet en tegneliste ble bedt om for, og antall uttrykk i en opplesning, så like og
+      // ulike kall kan skilles i \`commands\`.
+      const v = sent.args && sent.args.viewport;
+      if (command === "draw_list" && v) {
+        const box = [v.xmin, v.xmax, v.ymin, v.ymax].map((x) => x.toFixed(2)).join(",");
+        detail = "(" + sent.args.view + " " + box + " " + v.widthPx + "x" + v.heightPx + ")";
+      }
+      if (command === "a11y_speech") detail = "(" + sent.args.texts.length + ")";
+    } catch {}
+    const call = { command, detail, start: performance.now() };
     Y.calls.push(call);
     const response = await real(input, init);
     call.headers = performance.now();
@@ -181,7 +193,7 @@ const INSTRUMENT = `(() => {
       main: total - net,
       bytes: sum((c) => c.bytes),
       calls: calls.length,
-      commands: all.map((c) => c.command + ":" + c.bytes + ":" + (c.motor || 0).toFixed(2)),
+      commands: all.map((c) => c.command + c.detail + ":" + c.bytes + ":" + (c.motor || 0).toFixed(2)),
       longtask: Y.longtasks.filter((l) => l.start >= t0).reduce((s, l) => s + l.duration, 0),
       unfinished: Y.calls.length - all.length,
     };
@@ -455,6 +467,10 @@ const quantile = (values, q) => {
   return v.length ? v[Math.round((v.length - 1) * q)] : NaN;
 };
 const f = (v) => (Number.isFinite(v) ? (v >= 100 ? v.toFixed(0) : v.toFixed(1)) : "-");
+/** Kommandoene som telles for seg i sammendraget (doble hentinger, opplesning). */
+const COUNTED = ["ui_snapshot", "draw_list", "set_surface", "a11y_view", "a11y_speech"];
+/** Kommandonavnet i en linje fra `commands` («draw_list(graphics …):bytes:motor»). */
+const named = (line) => line.split(/[(:]/)[0];
 
 /** Tabell: median / p95 / maks per måling og utgave, uten første steg av hver bevegelse. */
 function summarize(samples) {
@@ -493,6 +509,27 @@ function summarize(samples) {
         layout: med("layout"),
         kb: med("bytes") / 1024,
         calls: med("calls"),
+        // Alle kallene i steget, også opplesningen etter «synlig»: median per kommando.
+        each: Object.fromEntries(
+          COUNTED.map((command) => [
+            command,
+            quantile(
+              rest.map((s) => (s.commands ?? []).filter((c) => named(c) === command).length),
+              0.5,
+            ),
+          ]),
+        ),
+        allCalls: quantile(
+          rest.map((s) => (s.commands ?? []).length),
+          0.5,
+        ),
+        allKb:
+          quantile(
+            rest.map((s) =>
+              (s.commands ?? []).reduce((sum, c) => sum + Number(c.split(":")[1]), 0),
+            ),
+            0.5,
+          ) / 1024,
       };
       stats.push(row);
       lines.push(
@@ -513,6 +550,12 @@ function summarize(samples) {
         ].join(" | "),
       );
     }
+  }
+  // Alle kallene i steget, også de etter «synlig» (median per steg).
+  lines.push("", ["måling", "utgave", "alle kall", "kB alle", ...COUNTED].join(" | "));
+  for (const row of stats) {
+    const calls = Object.values(row.each);
+    lines.push([row.name, row.variant, row.allCalls, f(row.allKb), ...calls].join(" | "));
   }
   return { text: lines.join("\n"), stats };
 }
